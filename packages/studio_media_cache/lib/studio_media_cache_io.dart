@@ -10,8 +10,10 @@ export 'src/io/ffmpeg_prerender_executor.dart';
 export 'src/io/local_process_caption_translator.dart';
 export 'src/io/local_process_scene_cut_detector.dart';
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -29,13 +31,90 @@ Future<void> _verify(MediaCacheSource source) async {
   }
 }
 
-Future<ProcessResult> _run(String binary, List<String> args) async {
+final class DerivedMediaCancelled implements Exception {
+  const DerivedMediaCancelled();
+}
+
+/// Filmstrip extractions and waveform segments share this limiter.
+/// Filmstrip default concurrency 2, waveform segments 2, total derived 4.
+final class DerivedMediaLimiter {
+  DerivedMediaLimiter({
+    this.filmstripLimit = 2,
+    this.waveformLimit = 2,
+    this.totalLimit = 4,
+  });
+  final int filmstripLimit, waveformLimit, totalLimit;
+  int filmstripRunning = 0;
+  int waveformRunning = 0;
+  int peakFilmstrip = 0;
+  int peakWaveform = 0;
+  int peakTotal = 0;
+  final _waiters = <Completer<void>>[];
+
+  int get totalRunning => filmstripRunning + waveformRunning;
+
+  Future<void> acquireFilmstrip() => _acquire(filmstrip: true);
+  Future<void> acquireWaveform() => _acquire(filmstrip: false);
+
+  Future<void> _acquire({required bool filmstrip}) async {
+    while (true) {
+      final kindOk = filmstrip
+          ? filmstripRunning < filmstripLimit
+          : waveformRunning < waveformLimit;
+      if (kindOk && totalRunning < totalLimit) {
+        if (filmstrip) {
+          filmstripRunning++;
+          if (filmstripRunning > peakFilmstrip) peakFilmstrip = filmstripRunning;
+        } else {
+          waveformRunning++;
+          if (waveformRunning > peakWaveform) peakWaveform = waveformRunning;
+        }
+        if (totalRunning > peakTotal) peakTotal = totalRunning;
+        return;
+      }
+      final waiter = Completer<void>();
+      _waiters.add(waiter);
+      await waiter.future;
+    }
+  }
+
+  void releaseFilmstrip() {
+    if (filmstripRunning > 0) filmstripRunning--;
+    _wake();
+  }
+
+  void releaseWaveform() {
+    if (waveformRunning > 0) waveformRunning--;
+    _wake();
+  }
+
+  void _wake() {
+    final pending = List<Completer<void>>.of(_waiters);
+    _waiters.clear();
+    for (final waiter in pending) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
+  }
+}
+
+final DerivedMediaLimiter derivedMediaLimiter = DerivedMediaLimiter();
+
+Future<ProcessResult> _run(
+  String binary,
+  List<String> args, {
+  bool Function()? isCancelled,
+  int outputLimit = 64000000,
+}) async {
   try {
     final process = await Process.start(binary, args);
     Future<List<int>> output() async {
       final bytes = <int>[];
       await for (final chunk in process.stdout) {
-        if (bytes.length + chunk.length > 64000000) {
+        if (isCancelled != null && isCancelled()) {
+          process.kill(ProcessSignal.sigkill);
+          throw const DerivedMediaCancelled();
+        }
+        if (bytes.length + chunk.length > outputLimit) {
           process.kill(ProcessSignal.sigkill);
           throw const MediaCacheException('FFMPEG_OUTPUT_LIMIT');
         }
@@ -73,118 +152,539 @@ Future<ProcessResult> _run(String binary, List<String> args) async {
   }
 }
 
-final class FfmpegFilmstripExtractor implements FilmstripCachePort {
+final class FfmpegFilmstripExtractor implements FilmstripCachePort, FilmstripCancelPort {
   FfmpegFilmstripExtractor({
     required this.cacheDirectory,
     this.ffmpeg = 'ffmpeg',
-  });
+    DerivedMediaLimiter? limiter,
+  }) : limiter = limiter ?? derivedMediaLimiter {
+    MediaCacheDirectoryRegistry.framesDirectory = cacheDirectory;
+    bindRegisteredMediaCacheQuota();
+  }
   final String cacheDirectory, ffmpeg;
+  final DerivedMediaLimiter limiter;
+  final _cancelled = <String>{};
+
+  void cancel(String requestId) {
+    if (requestId.isNotEmpty) _cancelled.add(requestId);
+  }
+
+  @override
+  void cancelFilmstrip(String requestId) => cancel(requestId);
+
   @override
   Future<List<Uint8List>> read(FilmstripRequest request) async {
+    await limiter.acquireFilmstrip();
+    try {
+      return await _read(request);
+    } finally {
+      limiter.releaseFilmstrip();
+    }
+  }
+
+  Future<List<Uint8List>> _read(FilmstripRequest request) async {
     await _verify(request.source);
     final root = await Directory(cacheDirectory).create(recursive: true);
     final frames = <Uint8List>[];
+    bool cancelled() =>
+        request.requestId.isNotEmpty && _cancelled.contains(request.requestId);
     for (var i = 0; i < request.frameCount; i++) {
+      if (cancelled()) throw const MediaCacheException('FILMSTRIP_CANCELLED');
       final file = File('${root.path}/${request.key}-$i.png');
+      final quota = bindRegisteredMediaCacheQuota();
+      quota?.pinTask(file.path);
+      try {
       if (await file.exists()) {
         final bytes = await file.readAsBytes();
         if (isPng(bytes)) {
           frames.add(bytes);
+          await _touch(file);
           continue;
         }
       }
-      final time = request.source.durationUs * i / request.frameCount / 1e6;
-      final result = await _run(ffmpeg, [
-        '-v',
-        'error',
-        '-nostdin',
-        '-ss',
-        '$time',
-        '-i',
-        request.source.uri,
-        '-frames:v',
-        '1',
-        '-vf',
-        'scale=${request.thumbWidth}:-1',
-        '-threads',
-        '1',
-        '-f',
-        'image2pipe',
-        '-c:v',
-        'png',
-        'pipe:1',
-      ]);
+      final time = request.sampleTimeUs(i) / 1e6;
+      late final ProcessResult result;
+      try {
+        result = await _run(ffmpeg, [
+          '-v',
+          'error',
+          '-nostdin',
+          '-ss',
+          '$time',
+          '-i',
+          request.source.uri,
+          '-frames:v',
+          '1',
+          '-vf',
+          'scale=${request.thumbWidth}:-1',
+          '-threads',
+          '1',
+          '-f',
+          'image2pipe',
+          '-c:v',
+          'png',
+          'pipe:1',
+        ], isCancelled: cancelled);
+      } on DerivedMediaCancelled {
+        throw const MediaCacheException('FILMSTRIP_CANCELLED');
+      }
+      if (cancelled()) throw const MediaCacheException('FILMSTRIP_CANCELLED');
       final bytes = Uint8List.fromList(result.stdout as List<int>);
       if (!isPng(bytes)) throw const MediaCacheException('FILMSTRIP_INVALID');
       final temporary = await File('${file.path}.stage')
           .writeAsBytes(bytes, flush: true);
       await temporary.rename(file.path);
+      await quota?.rememberSource(file.path, request.source.sourceHash);
       frames.add(bytes);
+      } finally {
+        quota?.unpinTask(file.path);
+      }
     }
+    await bindRegisteredMediaCacheQuota()?.noteWrite();
     return frames;
   }
 }
 
-final class FfmpegWaveformPeakExtractor implements WaveformPeakCachePort {
+Future<void> _touch(File file) async {
+  try {
+    await file.setLastAccessed(DateTime.now());
+  } catch (_) {
+    /* Access time may be unavailable; index timestamp is updated by quota manager. */
+  }
+}
+
+const int waveformSegmentUs = 30 * 1000000;
+const int waveformLongSourceUs = 60 * 1000000;
+const int waveformSegmentBufferLimitBytes = 32 * 1024 * 1024;
+const int waveformResidentBudgetBytes = 64 * 1024 * 1024;
+
+final class _PeakBuild {
+  _PeakBuild(this.totalFrames, this.bucketFrames)
+    : count = (totalFrames / bucketFrames).ceil(),
+      minimum = List<double>.filled((totalFrames / bucketFrames).ceil(), 0),
+      maximum = List<double>.filled((totalFrames / bucketFrames).ceil(), 0),
+      rms = List<double>.filled((totalFrames / bucketFrames).ceil(), 0),
+      ready = List<bool>.filled((totalFrames / bucketFrames).ceil(), false),
+      sumSq = List<double>.filled((totalFrames / bucketFrames).ceil(), 0),
+      samples = List<int>.filled((totalFrames / bucketFrames).ceil(), 0);
+  final int totalFrames, bucketFrames, count;
+  final List<double> minimum, maximum, rms, sumSq;
+  final List<bool> ready;
+  final List<int> samples;
+  int completedSegments = 0;
+  int segmentCount = 0;
+  bool cancelled = false;
+
+  void addSample(int frame, double value) {
+    final bucket = frame ~/ bucketFrames;
+    if (bucket < 0 || bucket >= count) return;
+    if (samples[bucket] == 0) {
+      minimum[bucket] = value;
+      maximum[bucket] = value;
+    } else {
+      if (value < minimum[bucket]) minimum[bucket] = value;
+      if (value > maximum[bucket]) maximum[bucket] = value;
+    }
+    sumSq[bucket] += value * value;
+    samples[bucket]++;
+  }
+
+  void markRangeReady(int startFrame, int endFrame) {
+    if (count == 0) return;
+    final start = (startFrame ~/ bucketFrames).clamp(0, count - 1);
+    final end = ((endFrame - 1) ~/ bucketFrames).clamp(0, count - 1);
+    for (var i = start; i <= end; i++) {
+      if (samples[i] == 0) {
+        minimum[i] = 0;
+        maximum[i] = 0;
+        rms[i] = 0;
+      } else {
+        rms[i] = math.sqrt(sumSq[i] / samples[i]);
+      }
+      ready[i] = true;
+    }
+  }
+
+  WaveformPeaks toPeaks({required int sampleRate, required int channels}) {
+    return WaveformPeaks(
+      sampleRate: sampleRate,
+      channels: channels,
+      bucketFrames: bucketFrames,
+      totalFrames: totalFrames < 1 ? 1 : totalFrames,
+      minimum: minimum,
+      maximum: maximum,
+      rms: [
+        for (var i = 0; i < count; i++)
+          samples[i] == 0 ? 0 : math.sqrt(sumSq[i] / samples[i]),
+      ],
+      ready: ready,
+    );
+  }
+}
+
+final class FfmpegWaveformPeakExtractor
+    implements WaveformPeakCachePort, WaveformPeakProgressPort {
   FfmpegWaveformPeakExtractor({
     required this.cacheDirectory,
     this.ffmpeg = 'ffmpeg',
-  });
+    DerivedMediaLimiter? limiter,
+  }) : limiter = limiter ?? derivedMediaLimiter {
+    MediaCacheDirectoryRegistry.peaksDirectory = cacheDirectory;
+    bindRegisteredMediaCacheQuota();
+  }
   final String cacheDirectory, ffmpeg;
+  final DerivedMediaLimiter limiter;
+  final scheduler = BackgroundMediaJobScheduler(clock: () => DateTime.now().toUtc());
+  final _partial = <String, _PeakBuild>{};
+  final _cancelled = <String>{};
+  final _playhead = <String, int>{};
+  final _visible = <String, ({int startUs, int endUs})>{};
+  final segmentStartOrder = <int>[];
+  int residentPcmBytes = 0;
+  int peakResidentPcmBytes = 0;
+  int peakSegmentBufferBytes = 0;
+
+  @override
+  void hintPlayhead({required String sourceHash, required int sourceTimeUs}) {
+    _playhead[sourceHash] = sourceTimeUs;
+  }
+
+  @override
+  void hintVisibleRange({
+    required String sourceHash,
+    required int startUs,
+    required int endUs,
+  }) {
+    _visible[sourceHash] = (startUs: startUs, endUs: endUs);
+  }
+
+  void _applySchedulerIdle() {
+    final now = DateTime.now().toUtc();
+    scheduler.applySignals(
+      SchedulerRuntimeSignals(
+        isPlaying: false,
+        lastActivityAt: now.subtract(const Duration(minutes: 1)),
+        now: now,
+        batteryLevelPercent: 100,
+        isCharging: true,
+        thermalState: SchedulerThermalState.nominal,
+        availableDiskBudgetBytes: 1 << 40,
+      ),
+    );
+  }
+
+  @override
+  void cancelSource(String sourceHash) {
+    _cancelled.add(sourceHash);
+    final build = _partial[sourceHash];
+    if (build != null) build.cancelled = true;
+  }
+
+  @override
+  WaveformPeaks? peekPartial(MediaCacheSource source) {
+    final build = _partial[waveformKey(source)];
+    if (build == null || build.completedSegments == 0) return null;
+    return build.toPeaks(sampleRate: source.sampleRate, channels: source.channels);
+  }
+
+  @override
+  double? progressOf(MediaCacheSource source) {
+    final build = _partial[waveformKey(source)];
+    if (build == null || build.segmentCount == 0) return null;
+    return build.completedSegments / build.segmentCount;
+  }
+
   @override
   Future<WaveformPeaks> read(MediaCacheSource source) async {
     await _verify(source);
     final root = await Directory(cacheDirectory).create(recursive: true);
     final file = File('${root.path}/${waveformKey(source)}.wfpeak');
+    final quota = bindRegisteredMediaCacheQuota();
+    quota?.pinTask(file.path);
+    try {
     if (await file.exists()) {
       try {
-        return WaveformPeaks.decode(await file.readAsBytes());
+        final peaks = WaveformPeaks.decode(await file.readAsBytes());
+        if (peaks.isComplete) {
+          await _touch(file);
+          return peaks;
+        }
       } on MediaCacheException {
-        /* Rebuild a corrupt derived cache, not the source. */
+        /* Rebuild a corrupt or old-version derived cache, not the source. */
       }
     }
-    // Bound decoded PCM: long-form background streaming is a later capability.
-    if (source.durationUs > 60000000) {
-      throw const MediaCacheException('PCM_EXTRACTION_LIMIT');
+    _cancelled.remove(source.sourceHash);
+    final peaks = await _extract(source);
+    if (!peaks.isComplete) return peaks;
+    final temporary = await File('${file.path}.stage')
+        .writeAsBytes(peaks.encode(), flush: true);
+    await temporary.rename(file.path);
+    await quota?.rememberSource(file.path, source.sourceHash);
+    await bindRegisteredMediaCacheQuota()?.noteWrite();
+    return peaks;
+    } finally {
+      quota?.unpinTask(file.path);
     }
-    final result = await _run(ffmpeg, [
-      '-v',
-      'error',
-      '-nostdin',
-      '-i',
-      source.uri,
-      '-map',
-      '0:a:0',
-      '-vn',
-      '-t',
-      '60',
-      '-ar',
-      '${source.sampleRate}',
-      '-ac',
-      '${source.channels}',
-      '-f',
-      'f32le',
-      '-c:a',
-      'pcm_f32le',
-      'pipe:1',
-    ]);
+  }
+
+  Future<WaveformPeaks> _extract(MediaCacheSource source) async {
+    final totalFrames = math.max(
+      1,
+      (source.durationUs * source.sampleRate / 1e6).round(),
+    );
+    final build = _PeakBuild(totalFrames, 256);
+    final key = waveformKey(source);
+    _partial[key] = build;
+    final segmented = source.durationUs > waveformLongSourceUs;
+    final segmentUs = segmented ? waveformSegmentUs : source.durationUs;
+    final segments = <({int index, int startUs, int durationUs})>[];
+    for (var start = 0, index = 0; start < source.durationUs; start += segmentUs, index++) {
+      final dur = math.min(segmentUs, source.durationUs - start);
+      segments.add((index: index, startUs: start, durationUs: dur));
+    }
+    build.segmentCount = segments.length;
+    final hint = _playhead[source.sourceHash];
+    final visible = _visible[source.sourceHash];
+    final jobs = <String, ({int index, int startUs, int durationUs})>{};
+    // Enqueue in source order so equal-priority work stays FIFO.
+    for (final segment in segments) {
+      final onPlayhead = hint != null &&
+          segment.startUs <= hint &&
+          hint < segment.startUs + segment.durationUs;
+      final inVisible = visible != null &&
+          segment.startUs < visible.endUs &&
+          segment.startUs + segment.durationUs > visible.startUs;
+      final preferred = onPlayhead || inVisible;
+      final enqueued = scheduler.enqueue(
+        BackgroundMediaJobRequest(
+          fingerprint: '$key:${segment.index}',
+          priority: preferred
+              ? MediaJobPriority.playheadDirtyPrerender
+              : MediaJobPriority.projectBackgroundProxy,
+          estimatedBytes: waveformSegmentBufferLimitBytes,
+          createdAt: DateTime.now().toUtc(),
+          sourceId: source.assetId,
+          kind: BackgroundTaskKind.waveform,
+          distanceToPlayheadMs: onPlayhead
+              ? 0
+              : inVisible
+              ? 1
+              : null,
+        ),
+      );
+      jobs[enqueued.job.jobId] = segment;
+    }
+
+    final executing = <String>{};
+    final failures = <String, Object>{};
+    Object? fatal;
+
+    Future<void> runJob(String jobId) async {
+      final segment = jobs[jobId]!;
+      segmentStartOrder.add(segment.index);
+      await limiter.acquireWaveform();
+      try {
+        if (build.cancelled || _cancelled.contains(source.sourceHash)) {
+          final current = scheduler.job(jobId);
+          if (current != null && current.status.isActive) {
+            scheduler.cancel(jobId);
+          }
+          return;
+        }
+        await _decodeSegment(source, build, segment.startUs, segment.durationUs);
+        final current = scheduler.job(jobId);
+        if (current != null && current.status == BackgroundMediaJobStatus.running) {
+          scheduler.complete(jobId);
+        }
+        build.completedSegments++;
+      } catch (error) {
+        final current = scheduler.job(jobId);
+        if (build.cancelled || _cancelled.contains(source.sourceHash)) {
+          if (current != null && current.status.isActive) scheduler.cancel(jobId);
+          return;
+        }
+        if (current != null && current.status == BackgroundMediaJobStatus.running) {
+          if (current.attempt < 2) {
+            scheduler.scheduleRetry(
+              jobId,
+              nextRetryAt: DateTime.now().toUtc(),
+              errorMessage: '$error',
+            );
+          } else {
+            scheduler.fail(jobId, '$error');
+            fatal = error;
+          }
+        } else {
+          fatal = error;
+        }
+        failures[jobId] = error;
+      } finally {
+        limiter.releaseWaveform();
+        executing.remove(jobId);
+      }
+    }
+
+    while (true) {
+      final cancelled = build.cancelled || _cancelled.contains(source.sourceHash);
+      if (cancelled) {
+        for (final jobId in jobs.keys) {
+          final current = scheduler.job(jobId);
+          if (current != null && current.status.isActive) {
+            scheduler.cancel(jobId);
+          }
+        }
+      }
+      _applySchedulerIdle();
+      if (!cancelled && fatal == null) {
+        for (final job in scheduler.snapshot().jobs) {
+          if (!jobs.containsKey(job.jobId)) continue;
+          if (job.status != BackgroundMediaJobStatus.running) continue;
+          if (executing.contains(job.jobId)) continue;
+          executing.add(job.jobId);
+          unawaited(runJob(job.jobId));
+        }
+      }
+      final pending = jobs.keys.any((jobId) {
+        final current = scheduler.job(jobId);
+        return current != null && current.status.isActive;
+      });
+      if (executing.isEmpty && (!pending || cancelled || fatal != null)) break;
+      await Future<void>.delayed(const Duration(milliseconds: 8));
+    }
+    if (build.cancelled || _cancelled.contains(source.sourceHash)) {
+      throw const MediaCacheException('PCM_EXTRACTION_CANCELLED');
+    }
+    if (fatal != null) {
+      for (final jobId in jobs.keys) {
+        final current = scheduler.job(jobId);
+        if (current != null && current.status.isActive) {
+          scheduler.cancel(jobId);
+        }
+      }
+      if (fatal is MediaCacheException) throw fatal!;
+      throw const MediaCacheException('FFMPEG_EXTRACTION_FAILED');
+    }
+
+    return build.toPeaks(
+      sampleRate: source.sampleRate,
+      channels: source.channels,
+    );
+  }
+
+  Future<void> _decodeSegment(
+    MediaCacheSource source,
+    _PeakBuild build,
+    int startUs,
+    int durationUs,
+  ) async {
+    final bytesPerSecond = source.sampleRate * source.channels * 4;
+    final maxWindowUs = math.max(
+      1,
+      (waveformSegmentBufferLimitBytes * 1000000 / bytesPerSecond).floor(),
+    );
+    var offset = 0;
+    var attempt = 0;
+    while (offset < durationUs) {
+      final window = math.min(maxWindowUs, durationUs - offset);
+      while (residentPcmBytes + waveformSegmentBufferLimitBytes >
+              waveformResidentBudgetBytes &&
+          residentPcmBytes > 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      Object? lastError;
+      var decoded = false;
+      for (attempt = 0; attempt < 1 && !decoded; attempt++) {
+        try {
+          await _decodeWindow(
+            source,
+            build,
+            startUs + offset,
+            window,
+          );
+          decoded = true;
+        } catch (error) {
+          lastError = error;
+          if (error is MediaCacheException &&
+              error.code == 'PCM_EXTRACTION_CANCELLED') {
+            rethrow;
+          }
+        }
+      }
+      if (!decoded) {
+        if (lastError is MediaCacheException) throw lastError;
+        throw const MediaCacheException('FFMPEG_EXTRACTION_FAILED');
+      }
+      offset += window;
+    }
+    final startFrame = (startUs * source.sampleRate / 1e6).round();
+    final endFrame = ((startUs + durationUs) * source.sampleRate / 1e6).round();
+    build.markRangeReady(startFrame, math.max(startFrame + 1, endFrame));
+  }
+
+  Future<void> _decodeWindow(
+    MediaCacheSource source,
+    _PeakBuild build,
+    int startUs,
+    int durationUs,
+  ) async {
+    final result = await _run(
+      ffmpeg,
+      [
+        '-v',
+        'error',
+        '-nostdin',
+        '-ss',
+        (startUs / 1e6).toStringAsFixed(6),
+        '-i',
+        source.uri,
+        '-map',
+        '0:a:0',
+        '-vn',
+        '-t',
+        (durationUs / 1e6).toStringAsFixed(6),
+        '-ar',
+        '${source.sampleRate}',
+        '-ac',
+        '${source.channels}',
+        '-f',
+        'f32le',
+        '-c:a',
+        'pcm_f32le',
+        'pipe:1',
+      ],
+      isCancelled: () =>
+          build.cancelled || _cancelled.contains(source.sourceHash),
+      outputLimit: waveformSegmentBufferLimitBytes,
+    );
     final raw = Uint8List.fromList(result.stdout as List<int>);
     if (raw.isEmpty || raw.length % 4 != 0) {
       throw const MediaCacheException('PCM_INVALID');
     }
-    final data = ByteData.sublistView(raw);
-    final values = [
-      for (var i = 0; i < raw.length; i += 4) data.getFloat32(i, Endian.little),
-    ];
-    final peaks = WaveformPeaks.fromInterleavedPcm(
-      values,
-      sampleRate: source.sampleRate,
-      channels: source.channels,
-    );
-    final temporary = await File('${file.path}.stage')
-        .writeAsBytes(peaks.encode(), flush: true);
-    await temporary.rename(file.path);
-    return peaks;
+    if (raw.length > waveformSegmentBufferLimitBytes) {
+      throw const MediaCacheException('PCM_SEGMENT_BUFFER_LIMIT');
+    }
+    residentPcmBytes += raw.length;
+    if (residentPcmBytes > peakResidentPcmBytes) {
+      peakResidentPcmBytes = residentPcmBytes;
+    }
+    if (raw.length > peakSegmentBufferBytes) peakSegmentBufferBytes = raw.length;
+    try {
+      final data = ByteData.sublistView(raw);
+      final startFrame = (startUs * source.sampleRate / 1e6).round();
+      var sampleIndex = 0;
+      for (var i = 0; i < raw.length; i += 4) {
+        final value = data.getFloat32(i, Endian.little);
+        if (!value.isFinite) {
+          throw const MediaCacheException('PCM_INVALID');
+        }
+        final clamped = value.clamp(-1.0, 1.0);
+        final frame = startFrame + sampleIndex ~/ source.channels;
+        build.addSample(frame, clamped);
+        sampleIndex++;
+      }
+    } finally {
+      residentPcmBytes -= raw.length;
+    }
   }
 }
 
@@ -237,7 +737,10 @@ final class FfmpegProxyGenerator implements ProxyGeneratorPort {
     required this.cacheDirectory,
     this.ffmpeg = 'ffmpeg',
     this.ffprobe = 'ffprobe',
-  });
+  }) {
+    MediaCacheDirectoryRegistry.proxiesDirectory = cacheDirectory;
+    bindRegisteredMediaCacheQuota();
+  }
   final String cacheDirectory, ffmpeg, ffprobe;
   @override
   Future<ProxyArtifact> generate(MediaBinEntry entry, ProxyMode mode) async {
@@ -287,7 +790,14 @@ final class FfmpegProxyGenerator implements ProxyGeneratorPort {
           .toString();
       final destination =
           '${root.path}/${entry.source.sourceHash}-${mode.name}.mkv';
-      await File(output).rename(destination);
+      final quota = bindRegisteredMediaCacheQuota();
+      quota?.pinTask(destination);
+      try {
+        await File(output).rename(destination);
+        await quota?.rememberSource(destination, entry.source.sourceHash);
+      } finally {
+        quota?.unpinTask(destination);
+      }
       return ProxyArtifact(
         uri: destination,
         sourceHash: entry.source.sourceHash,
@@ -1280,3 +1790,293 @@ final class ProjectSandboxMediaStore {
     return RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(ext) ? ext : '';
   }
 }
+
+MediaCacheQuotaManager? bindRegisteredMediaCacheQuota() {
+  final frames = MediaCacheDirectoryRegistry.framesDirectory;
+  final peaks = MediaCacheDirectoryRegistry.peaksDirectory;
+  final proxies = MediaCacheDirectoryRegistry.proxiesDirectory;
+  if (frames == null && peaks == null && proxies == null) return null;
+  final existing = MediaCacheDirectoryRegistry.manager;
+  if (existing is MediaCacheQuotaManager &&
+      existing.framesDirectory == frames &&
+      existing.peaksDirectory == peaks &&
+      existing.proxiesDirectory == proxies) {
+    return existing;
+  }
+  final manager = MediaCacheQuotaManager(
+    framesDirectory: frames,
+    peaksDirectory: peaks,
+    proxiesDirectory: proxies,
+  );
+  MediaCacheDirectoryRegistry.manager = manager;
+  return manager;
+}
+
+final class _CacheEntry {
+  _CacheEntry({
+    required this.file,
+    required this.kind,
+    required this.bytes,
+    required this.accessedMs,
+    required this.pinned,
+  });
+  final File file;
+  final MediaCacheKind kind;
+  final int bytes;
+  int accessedMs;
+  bool pinned;
+}
+
+/// Disk quota and LRU for derived frames, peaks and proxies. Never deletes originals.
+final class MediaCacheQuotaManager implements MediaCacheQuotaPort {
+  MediaCacheQuotaManager({
+    required this.framesDirectory,
+    required this.peaksDirectory,
+    required this.proxiesDirectory,
+    int? quotaBytes,
+    this.framesSoftLimitBytes = mediaCacheFramesSoftLimitBytes,
+    this.peaksSoftLimitBytes = mediaCachePeaksSoftLimitBytes,
+    this.proxiesSoftLimitBytes = mediaCacheProxiesSoftLimitBytes,
+  }) : _quotaBytes = quotaBytes ?? mediaCacheDefaultQuotaBytes;
+
+  final String? framesDirectory;
+  final String? peaksDirectory;
+  final String? proxiesDirectory;
+  final int framesSoftLimitBytes;
+  final int peaksSoftLimitBytes;
+  final int proxiesSoftLimitBytes;
+  int _quotaBytes;
+  final _taskPins = <String>{};
+  final _manualPins = <String>{};
+  final _projectHashes = <String>{};
+
+  @override
+  int get quotaBytes => _quotaBytes;
+
+  String get _configPath {
+    final base = framesDirectory ?? peaksDirectory ?? proxiesDirectory ?? Directory.systemTemp.path;
+    return '${Directory(base).parent.path}/media-cache-quota.json';
+  }
+
+  Future<void> loadSavedQuota() async {
+    final file = File(_configPath);
+    if (!await file.exists()) return;
+    try {
+      final doc = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final value = doc['quotaBytes'];
+      if (value is int) _quotaBytes = value.clamp(mediaCacheMinQuotaBytes, mediaCacheMaxQuotaBytes);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> setQuotaBytes(int bytes) async {
+    if (bytes < mediaCacheMinQuotaBytes || bytes > mediaCacheMaxQuotaBytes) {
+      throw const MediaCacheException('MEDIA_CACHE_QUOTA_RANGE');
+    }
+    _quotaBytes = bytes;
+    final file = File(_configPath);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode({'quotaBytes': bytes}), flush: true);
+  }
+
+  void pinTask(String path) => _taskPins.add(path);
+  void unpinTask(String path) => _taskPins.remove(path);
+  void pinEntry(String path) => _manualPins.add(path);
+  void unpinEntry(String path) => _manualPins.remove(path);
+
+  Future<void> noteWrite() async {
+    await enforceQuota();
+  }
+
+  final _sourceByPath = <String, String>{};
+
+  Future<void> rememberSource(String path, String sourceHash) async {
+    _sourceByPath[path] = sourceHash;
+    final file = File(_sourceIndexPath);
+    await file.parent.create(recursive: true);
+    final existing = await _readSourceIndex();
+    existing[path] = sourceHash;
+    await file.writeAsString(jsonEncode(existing), flush: true);
+  }
+
+  String get _sourceIndexPath {
+    final base = framesDirectory ?? peaksDirectory ?? proxiesDirectory ?? Directory.systemTemp.path;
+    return '${Directory(base).parent.path}/.cache-sources.json';
+  }
+
+  Future<Map<String, String>> _readSourceIndex() async {
+    final file = File(_sourceIndexPath);
+    if (!await file.exists()) return Map<String, String>.of(_sourceByPath);
+    try {
+      final doc = jsonDecode(await file.readAsString());
+      if (doc is Map) {
+        return {
+          for (final e in doc.entries) '${e.key}': '${e.value}',
+          ..._sourceByPath,
+        };
+      }
+    } catch (_) {}
+    return Map<String, String>.of(_sourceByPath);
+  }
+
+  @override
+  void setProjectSourceHashes(Iterable<String> hashes) {
+    _projectHashes
+      ..clear()
+      ..addAll(hashes);
+  }
+
+  bool _markedPinned(_CacheEntry entry) {
+    return _manualPins.contains(entry.file.path) || entry.pinned;
+  }
+
+  bool _isPinned(_CacheEntry entry) {
+    if (_taskPins.contains(entry.file.path)) return true;
+    if (_manualPins.contains(entry.file.path) || entry.pinned) {
+      final hash = _sourceByPath[entry.file.path];
+      final referenced = hash != null && _projectHashes.contains(hash);
+      // A marked pin protects the entry. Open-project references are protected
+      // only when they are also marked pinned.
+      if (referenced || _projectHashes.isEmpty || _markedPinned(entry)) return true;
+    }
+    return false;
+  }
+
+  Future<List<_CacheEntry>> _scan() async {
+    final entries = <_CacheEntry>[];
+    Future<void> scan(String? dir, MediaCacheKind kind) async {
+      if (dir == null) return;
+      final root = Directory(dir);
+      if (!await root.exists()) return;
+      await for (final entity in root.list(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.isEmpty ? '' : entity.uri.pathSegments.last;
+        if (name.endsWith('.stage') || name == 'media-cache-quota.json' || name == '.pins.json' || name == '.cache-sources.json') {
+          continue;
+        }
+        final stat = await entity.stat();
+        var accessed = stat.accessed.millisecondsSinceEpoch;
+        final modified = stat.modified.millisecondsSinceEpoch;
+        if (accessed <= 0) accessed = modified;
+        entries.add(
+          _CacheEntry(
+            file: entity,
+            kind: kind,
+            bytes: stat.size,
+            accessedMs: accessed < modified ? modified : accessed,
+            pinned: false,
+          ),
+        );
+      }
+    }
+    await scan(framesDirectory, MediaCacheKind.frames);
+    await scan(peaksDirectory, MediaCacheKind.peaks);
+    await scan(proxiesDirectory, MediaCacheKind.proxies);
+    final pins = await _readPins();
+    _sourceByPath.addAll(await _readSourceIndex());
+    for (final entry in entries) {
+      if (pins.contains(entry.file.path)) entry.pinned = true;
+    }
+    return entries;
+  }
+
+  Future<Set<String>> _readPins() async {
+    final base = framesDirectory ?? peaksDirectory ?? proxiesDirectory;
+    if (base == null) return {};
+    final file = File('${Directory(base).parent.path}/.pins.json');
+    if (!await file.exists()) return {};
+    try {
+      final doc = jsonDecode(await file.readAsString());
+      if (doc is List) return doc.map((e) => '$e').toSet();
+    } catch (_) {}
+    return {};
+  }
+
+  MediaCacheUsage _usage(List<_CacheEntry> entries) {
+    int sum(MediaCacheKind kind) =>
+        entries.where((e) => e.kind == kind).fold<int>(0, (a, e) => a + e.bytes);
+    return MediaCacheUsage(
+      framesBytes: sum(MediaCacheKind.frames),
+      peaksBytes: sum(MediaCacheKind.peaks),
+      proxiesBytes: sum(MediaCacheKind.proxies),
+      quotaBytes: _quotaBytes,
+      pinnedCount: entries.where(_isPinned).length,
+    );
+  }
+
+  @override
+  Future<MediaCacheUsage> usage() async {
+    await loadSavedQuota();
+    return _usage(await _scan());
+  }
+
+  bool _over(List<_CacheEntry> entries) {
+    final usage = _usage(entries);
+    if (usage.totalBytes > _quotaBytes) return true;
+    if (usage.framesBytes > framesSoftLimitBytes) return true;
+    if (usage.peaksBytes > peaksSoftLimitBytes) return true;
+    if (usage.proxiesBytes > proxiesSoftLimitBytes) return true;
+    return false;
+  }
+
+  bool _settled(List<_CacheEntry> entries) {
+    final usage = _usage(entries);
+    final target = (_quotaBytes * 0.85).floor();
+    if (usage.totalBytes > target) return false;
+    if (usage.framesBytes > framesSoftLimitBytes) return false;
+    if (usage.peaksBytes > peaksSoftLimitBytes) return false;
+    if (usage.proxiesBytes > proxiesSoftLimitBytes) return false;
+    return true;
+  }
+
+  Future<MediaCacheCleanupResult> _evict({
+    required bool onlyIfOver,
+    required bool clearUnpinned,
+  }) async {
+    await loadSavedQuota();
+    final entries = await _scan();
+    var removed = 0;
+    if (onlyIfOver && !_over(entries) && !clearUnpinned) {
+      return MediaCacheCleanupResult(usage: _usage(entries), removedBytes: 0);
+    }
+    final candidates = entries.where((e) => !_isPinned(e)).toList()
+      ..sort((a, b) => a.accessedMs.compareTo(b.accessedMs));
+    if (candidates.isEmpty && (clearUnpinned ? entries.isNotEmpty : _over(entries))) {
+      final pinnedLeft = entries.where(_isPinned).isNotEmpty;
+      if (pinnedLeft && (clearUnpinned || _over(entries))) {
+        return MediaCacheCleanupResult(
+          usage: _usage(entries),
+          removedBytes: 0,
+          message: mediaCacheAllPinnedMessage,
+          blockedByPins: true,
+        );
+      }
+    }
+    for (final entry in candidates) {
+      if (!clearUnpinned && _settled(entries)) break;
+      if (clearUnpinned || !_settled(entries)) {
+        if (await entry.file.exists()) {
+          removed += entry.bytes;
+          await entry.file.delete();
+        }
+        entries.remove(entry);
+      }
+    }
+    final blocked = !clearUnpinned && !_settled(entries) && entries.isNotEmpty && entries.every(_isPinned);
+    return MediaCacheCleanupResult(
+      usage: _usage(entries),
+      removedBytes: removed,
+      message: blocked ? mediaCacheAllPinnedMessage : null,
+      blockedByPins: blocked,
+    );
+  }
+
+  @override
+  Future<MediaCacheCleanupResult> enforceQuota() =>
+      _evict(onlyIfOver: true, clearUnpinned: false);
+
+  @override
+  Future<MediaCacheCleanupResult> clearUnpinned() =>
+      _evict(onlyIfOver: false, clearUnpinned: true);
+}
+
