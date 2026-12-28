@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -520,5 +521,67 @@ LUT_3D_SIZE 2
         );
       },
     );
+  });
+
+  group('D7 verification regressions', () {
+    test('T1: enqueue after restoring a persisted queue creates a unique job', () async {
+      final storage = InMemoryRenderQueueStoragePort();
+      final first = DesktopWorkbenchSession()
+        ..boundDraftId = 'restore-id'
+        ..projectRoot = '/tmp/studio-projects/restore-id';
+      addTearDown(first.dispose);
+      final c1 = first.professional..renderQueueStorage = storage;
+      final original = c1.enqueue(exchange.ExportPreset.h264);
+      await c1.persistRenderQueue();
+
+      final second = DesktopWorkbenchSession()
+        ..boundDraftId = 'restore-id'
+        ..projectRoot = '/tmp/studio-projects/restore-id';
+      addTearDown(second.dispose);
+      final c2 = second.professional..renderQueueStorage = storage;
+      expect(await c2.restoreRenderQueue(), 1);
+      final next = c2.enqueue(exchange.ExportPreset.h264);
+      expect(next, isNot(original));
+      expect(c2.visibleQueueJobs.map((j) => j.id), containsAll([original, next]));
+      expect(c2.isJobInterrupted(original), isTrue);
+      expect(c2.isJobInterrupted(next), isFalse);
+
+      await c2.clearRenderJob(next);
+      final third = c2.enqueue(exchange.ExportPreset.h264);
+      expect(c2.visibleQueueJobs.map((j) => j.id), contains(third));
+      expect({original, next}.contains(third), isFalse);
+    });
+
+    test('T3: document motion and mask effects invalidate only the affected clip', () {
+      final s = DesktopWorkbenchSession();
+      addTearDown(s.dispose);
+      final firstId = s.clips.first.id;
+      final secondId = s.clips[1].id;
+      s.syncPreRenderSegmentsFromTimeline();
+      String fp(String id) => s.preRenderSegments
+          .firstWhere((seg) => seg.id == 'seg-$id').contentFingerprint;
+
+      for (final type in ['transform2d', 'mask', 'opacity']) {
+        final beforeFirst = fp(firstId);
+        final beforeSecond = fp(secondId);
+        final d = jsonDecode(jsonEncode(s.professionalData)) as Map<String, dynamic>;
+        final doc = d['nleDocument'] is Map
+            ? d['nleDocument'] as Map<String, dynamic>
+            : <String, dynamic>{};
+        final effects = doc['effects'] is List ? doc['effects'] as List : <dynamic>[];
+        effects.add({
+          'id': 'effect-$type',
+          'type': type,
+          'enabled': true,
+          'owner': {'kind': 'clip', 'id': firstId},
+          'parameters': {'value': 0.5},
+        });
+        doc['effects'] = effects;
+        d['nleDocument'] = doc;
+        s.commitProfessional(d, message: 'visual effect');
+        expect(fp(firstId), isNot(beforeFirst), reason: type);
+        expect(fp(secondId), beforeSecond, reason: type);
+      }
+    });
   });
 }

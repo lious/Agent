@@ -117,6 +117,8 @@ void main() {
           rightCollapsed: true,
           basePreset: WorkbenchWorkspacePreset.color,
         );
+        session.setLeftFraction(340 / 1280);
+        session.setRightFraction(380 / 1280);
         await tester.enterText(
           find.byKey(const Key('workbench-layout-name-input')),
           '调色宽屏',
@@ -125,8 +127,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(layouts.customLayouts.length, 1);
         expect(layouts.activeLayout.name, '调色宽屏');
-        expect(layouts.activeLayout.leftRailWidth, 340);
-        expect(layouts.activeLayout.rightInspectorWidth, 380);
+        expect(layouts.activeLayout.leftRailWidth, closeTo(340, 0.001));
+        expect(layouts.activeLayout.rightInspectorWidth, closeTo(380, 0.001));
         expect(layouts.activeLayout.rightCollapsed, isTrue);
 
         // Save second custom layout.
@@ -137,6 +139,8 @@ void main() {
           rightCollapsed: false,
           basePreset: WorkbenchWorkspacePreset.captions,
         );
+        session.setLeftFraction(220 / 1280);
+        session.setRightFraction(260 / 1280);
         await tester.enterText(
           find.byKey(const Key('workbench-layout-name-input')),
           '字幕精简',
@@ -658,5 +662,37 @@ void main() {
         },
       );
     }
+  });
+
+  testWidgets('T1e: save current layout captures session widths without dragging', (tester) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final layouts = WorkspaceLayoutController();
+    final session = DesktopWorkbenchSession();
+    final drafts = CreationDraftsController();
+    final controllers = ShellPanelControllers();
+    addTearDown(layouts.dispose);
+    addTearDown(session.dispose);
+    addTearDown(drafts.dispose);
+    addTearDown(controllers.dispose);
+    session.leftFraction = 0.30;
+    session.rightFraction = 0.30;
+    await tester.pumpWidget(_wrapShell(
+      session: session,
+      drafts: drafts,
+      profile: StudioPlatformUxProfile.forKind(StudioPlatformUxKind.linuxDesktop),
+      controllers: controllers,
+      workspaceLayouts: layouts,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('workbench-layout-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('workbench-layout-name-input')), '当前宽度');
+    await tester.tap(find.byKey(const Key('workbench-layout-save')));
+    await tester.pumpAndSettle();
+    expect(layouts.activeLayout.leftRailWidth, closeTo(480, 0.001));
+    expect(layouts.activeLayout.rightInspectorWidth, closeTo(480, 0.001));
   });
 }
