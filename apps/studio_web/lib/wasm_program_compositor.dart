@@ -217,6 +217,9 @@ void registerWasmEncodeS1Override({
         }
       }
     }
+    if (snapshot.burnCaptions && snapshot.captionEntries.isNotEmpty) {
+      throw const StudioException('CAPTION_BURN_WEB_EXPORT_UNSUPPORTED');
+    }
     final doc = ProjectDocument.fromJson(Map<String, dynamic>.from(fixed));
     final json = Map<String, dynamic>.from(doc.toJson());
     final tracks = videoTracksSortedByOrder(json);
