@@ -563,8 +563,12 @@ List<Widget> phase10ProjectArchiveWidgets(
 List<Widget> phase11HardwareCodecWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 11 · 硬件编解码探测与自适应编码器', key: Key('p11-hw-codec-title')),
+  Text(
+    c.hardwareCodecStatusLabel,
+    key: const Key('p11-hw-codec-status'),
+  ),
   const Text(
-    'AdaptiveEncoderPlanner：Linux 目录演示探测，可切换偏好硬件 / 软件，查看选中编码器与中英双语回退原因。',
+    'AdaptiveEncoderPlanner：当前硬件编码未启用（不宣称硬件编解码或设备资格），输出编码器为软件编码 libx264；探测操作不写入撤销历史。',
   ),
   Wrap(
     spacing: 6,
@@ -1167,6 +1171,26 @@ List<Widget> phase13SnapshotRecoveryWidgets(
       'hash=${c.projectSnapshotDiff!.canonicalHash}',
       key: const Key('p13-recovery-diff-badge'),
     ),
+  if (c.session.autosaveRecords.isEmpty)
+    const Text(
+      '当前工程暂无自动保存记录',
+      key: Key('p13-recovery-empty'),
+    )
+  else
+    for (final rec in c.session.autosaveRecords)
+      Row(
+        key: Key('p13-recovery-record-${rec.id}'),
+        children: [
+          Expanded(
+            child: Text('${rec.label}（#${rec.sequence}）'),
+          ),
+          TextButton(
+            key: Key('p13-recovery-restore-${rec.id}'),
+            onPressed: () => c.restoreAutosaveRecord(rec.id),
+            child: const Text('恢复此快照'),
+          ),
+        ],
+      ),
   if (c.crashRecoveryPlan != null)
     Text(
       '自动保存健康：valid=${c.crashRecoveryPlan!.validCount} '

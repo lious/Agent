@@ -42,6 +42,7 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/creation_hub.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
+import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/inspector_file_lut_push_controls.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
 import 'package:studio_editor_ui/shell_destination_wiring.dart';
@@ -140,6 +141,9 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.onWorkbenchSessionBound,
     this.voiceCloneSurface,
     this.fileLutCubeTextPicker,
+    this.interchangeFileSaver,
+    this.interchangeFileOpener,
+    this.renderQueueStorage,
     this.computeSchedule,
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
@@ -251,6 +255,9 @@ class StudioDesktopShellApp extends StatefulWidget {
   final void Function(DesktopWorkbenchSession session)? onWorkbenchSessionBound;
   final VoiceCloneSurface? voiceCloneSurface;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final InterchangeFileSaver? interchangeFileSaver;
+  final InterchangeFileOpener? interchangeFileOpener;
+  final RenderQueueStoragePort? renderQueueStorage;
   final ComputeSessionScheduleSnapshot? computeSchedule;
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
@@ -337,7 +344,13 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     _syncing = true;
     final id = session.boundDraftId;
     if (id != null && route == StudioDesktopRoute.workbench) {
-      drafts.saveProject(id, session.toProjectJson());
+      final savedJson = session.toProjectJson();
+      drafts.saveProject(id, savedJson);
+      session.recordAutosaveSnapshot(projectJson: savedJson);
+      final root = session.projectRoot;
+      if (root != null && root.isNotEmpty) {
+        unawaited(session.professional.migrateRenderQueueToSavedProject(root));
+      }
     }
     _syncing = false;
 
@@ -454,6 +467,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
     }
+    session.professional.renderQueueStorage = widget.renderQueueStorage;
+    session.professional.isWebHost = widget.pairingIsWeb;
     widget.onWorkbenchSessionBound?.call(session);
     final proxyOut = widget.renderOutputDirectory;
     if (proxyOut != null &&
@@ -719,6 +734,12 @@ playHost = null;
     if (widget.projectRootForDraft != null) {
       session.projectRoot = widget.projectRootForDraft!(draft.id);
     }
+    unawaited(
+      session.professional.restoreRenderQueue(
+        draftId: draft.id,
+        projectRoot: session.projectRoot,
+      ),
+    );
     if (draft.project.isNotEmpty) {
       if (!session.restoreProjectJson(
         draft.project,
@@ -1079,6 +1100,8 @@ playHost = null;
                 programAudioScratchDirectory:
                     widget.programAudioScratchDirectory,
                 fileLutCubeTextPicker: widget.fileLutCubeTextPicker,
+                interchangeFileSaver: widget.interchangeFileSaver,
+                interchangeFileOpener: widget.interchangeFileOpener,
                 touchTrimPreviewController: touchTrimPreviewController,
                 onCommitTouchTrim: _handleCommitTouchTrim,
               );

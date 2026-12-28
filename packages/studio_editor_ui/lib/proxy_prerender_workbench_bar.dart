@@ -196,10 +196,22 @@ class SmartPreRenderStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final valid = session.preRenderValidCount;
     final stale = session.preRenderStaleCount;
-    final note =
-        session.proxyPrerenderNote ?? '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区';
+    final isEmptySegments = session.preRenderSegments.isEmpty;
+    final note = session.proxyPrerenderNote ??
+        (isEmptySegments
+            ? '当前无预渲染区段'
+            : '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区');
 
-    final counters = Row(
+    final counters = isEmptySegments
+        ? const Text(
+            '当前无预渲染区段',
+            key: Key('smart-prerender-empty-state'),
+            style: TextStyle(
+              color: Color(EditingBayTokens.textSecondary),
+              fontSize: 12,
+            ),
+          )
+        : Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         const Icon(

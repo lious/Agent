@@ -1,6 +1,7 @@
 /// Web-safe adapters for real engine calls and session-atomic history.
 library;
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -196,6 +197,108 @@ typedef ExportFontSnapshotCopier = Map<String, String> Function(
   List<String> fontRefs,
 );
 
+/// Active persistence mode for the render queue (D7 / P-025).
+enum RenderQueueStorageMode {
+  /// Native desktop saved project: `<projectRoot>/render_queue.json`.
+  savedProjectFile,
+
+  /// Native desktop unsaved project: `<appRoot>/unsaved-queues/<draftId>.json`.
+  unsavedLocalTemp,
+
+  /// Web browser localStorage: key `studio.renderQueue.<draftId>` (never indexedDB).
+  webLocalStorage,
+
+  /// Unsaved / unconfigured host: in-memory only.
+  memoryOnly,
+}
+
+/// Host-injected persistence port for the render queue (no dart:io in studio_editor_ui).
+abstract interface class RenderQueueStoragePort {
+  Future<String?> readQueueJson({
+    required String draftId,
+    String? projectRoot,
+  });
+
+  Future<void> writeQueueJson({
+    required String draftId,
+    String? projectRoot,
+    required String jsonText,
+  });
+
+  Future<bool> migrateUnsavedToProject({
+    required String draftId,
+    required String projectRoot,
+  });
+
+  RenderQueueStorageMode storageModeFor({String? projectRoot});
+}
+
+/// In-memory [RenderQueueStoragePort] for tests and non-IO hosts.
+final class InMemoryRenderQueueStoragePort implements RenderQueueStoragePort {
+  InMemoryRenderQueueStoragePort({this.isWeb = false});
+
+  final bool isWeb;
+  final Map<String, String> savedByProjectPath = {};
+  final Map<String, String> unsavedByDraftId = {};
+  final Map<String, String> webLocalStorage = {};
+
+  String savedPathFor(String projectRoot) => '$projectRoot/render_queue.json';
+  String webKeyFor(String draftId) => 'studio.renderQueue.$draftId';
+
+  @override
+  RenderQueueStorageMode storageModeFor({String? projectRoot}) {
+    if (isWeb) return RenderQueueStorageMode.webLocalStorage;
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      return RenderQueueStorageMode.savedProjectFile;
+    }
+    return RenderQueueStorageMode.unsavedLocalTemp;
+  }
+
+  @override
+  Future<String?> readQueueJson({
+    required String draftId,
+    String? projectRoot,
+  }) async {
+    if (isWeb) {
+      return webLocalStorage[webKeyFor(draftId)];
+    }
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      return savedByProjectPath[savedPathFor(projectRoot)] ??
+          unsavedByDraftId[draftId];
+    }
+    return unsavedByDraftId[draftId];
+  }
+
+  @override
+  Future<void> writeQueueJson({
+    required String draftId,
+    String? projectRoot,
+    required String jsonText,
+  }) async {
+    if (isWeb) {
+      webLocalStorage[webKeyFor(draftId)] = jsonText;
+      return;
+    }
+    if (projectRoot != null && projectRoot.isNotEmpty) {
+      savedByProjectPath[savedPathFor(projectRoot)] = jsonText;
+      return;
+    }
+    unsavedByDraftId[draftId] = jsonText;
+  }
+
+  @override
+  Future<bool> migrateUnsavedToProject({
+    required String draftId,
+    required String projectRoot,
+  }) async {
+    if (isWeb || projectRoot.isEmpty) return false;
+    final pending = unsavedByDraftId.remove(draftId);
+    if (pending == null) return false;
+    savedByProjectPath[savedPathFor(projectRoot)] = pending;
+    return true;
+  }
+}
+
 class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session) {
     backgroundCoordinator = BackgroundTaskCoordinator(
@@ -214,6 +317,7 @@ class ProfessionalWorkbenchController {
     );
     session.addHistoryRestoreListener(_onSessionHistoryRestored);
     backgroundCoordinator.addCompletionListener(_onBackgroundJobCompleted);
+    queue.addListener(_onRenderQueueChanged);
   }
 
   /// B4: timeline content fingerprint captured when each background job
@@ -503,6 +607,310 @@ class ProfessionalWorkbenchController {
       const exchange.UnavailableRenderExecutor();
   exchange.RenderPayloadExists? renderPayloadExists;
   String? renderOutputDirectory;
+  RenderQueueStoragePort? renderQueueStorage;
+  bool isWebHost = false;
+  final Set<String> interruptedJobIds = {};
+  final Set<String> _clearedJobIds = {};
+  bool _restoringRenderQueue = false;
+
+  void _onRenderQueueChanged(exchange.RenderJob _) {
+    if (_restoringRenderQueue) return;
+    unawaited(persistRenderQueue());
+  }
+
+  bool isJobInterrupted(String jobId) => interruptedJobIds.contains(jobId);
+
+  List<exchange.RenderJob> get visibleQueueJobs => queue.jobs
+      .where((j) => !_clearedJobIds.contains(j.id))
+      .toList(growable: false);
+
+  RenderQueueStorageMode get renderQueueStorageMode {
+    final port = renderQueueStorage;
+    if (port != null) {
+      return port.storageModeFor(projectRoot: session.projectRoot);
+    }
+    if (isWebHost) return RenderQueueStorageMode.webLocalStorage;
+    return RenderQueueStorageMode.memoryOnly;
+  }
+
+  String get renderQueueStorageNotice {
+    switch (renderQueueStorageMode) {
+      case RenderQueueStorageMode.webLocalStorage:
+        return 'Web 端无本地文件导出路径，队列记录保存在浏览器存储中（可能被浏览器清理）；不支持本地编码时任务按能力说明失败';
+      case RenderQueueStorageMode.memoryOnly:
+        return '工程未保存且未配置本地队列存储，重开后队列不会恢复';
+      case RenderQueueStorageMode.savedProjectFile:
+        return '队列持久化：已保存工程（${session.projectRoot}/render_queue.json）；重开后未完成任务恢复为「中断」';
+      case RenderQueueStorageMode.unsavedLocalTemp:
+        return '队列持久化：工程未保存，暂存本地临时队列目录；首次保存后自动迁移至工程目录旁';
+    }
+  }
+
+  String _effectiveQueueDraftId([String? draftId]) =>
+      (draftId != null && draftId.isNotEmpty)
+          ? draftId
+          : (session.boundDraftId ?? 'workbench');
+
+  Map<String, dynamic> _encodeOutputSelection(
+    exchange.ExportOutputSelection sel,
+  ) => {
+    'resolution': sel.resolution?.id.name,
+    'portrait': sel.portrait,
+    'customWidth': sel.customWidth,
+    'customHeight': sel.customHeight,
+    'frameRate': sel.frameRate.name,
+    'videoBitrateTier': sel.videoBitrateTier?.name,
+    'customVideoCrf': sel.customVideoCrf,
+    'audioSampleRate': sel.audioSampleRate.name,
+  };
+
+  exchange.ExportOutputSelection _decodeOutputSelection(Object? raw) {
+    if (raw is! Map) return const exchange.ExportOutputSelection.raw();
+    final resName = raw['resolution']?.toString();
+    exchange.ExportResolutionOption? res;
+    if (resName != null) {
+      for (final opt in [
+        ...exchange.ExportResolutionOption.named,
+        exchange.ExportResolutionOption.custom,
+      ]) {
+        if (opt.id.name == resName) {
+          res = opt;
+          break;
+        }
+      }
+    }
+    final fps = exchange.ExportFrameRateOption.values.firstWhere(
+      (v) => v.name == raw['frameRate'],
+      orElse: () => exchange.ExportFrameRateOption.followSequence,
+    );
+    exchange.ExportVideoBitrateTier? tier;
+    final tierName = raw['videoBitrateTier']?.toString();
+    if (tierName != null) {
+      for (final v in exchange.ExportVideoBitrateTier.values) {
+        if (v.name == tierName) {
+          tier = v;
+          break;
+        }
+      }
+    }
+    final sr = exchange.ExportAudioSampleRate.values.firstWhere(
+      (v) => v.name == raw['audioSampleRate'],
+      orElse: () => exchange.ExportAudioSampleRate.hz48000,
+    );
+    return exchange.ExportOutputSelection.raw(
+      resolution: res,
+      portrait: raw['portrait'] == true,
+      customWidth: (raw['customWidth'] as num?)?.toInt(),
+      customHeight: (raw['customHeight'] as num?)?.toInt(),
+      frameRate: fps,
+      videoBitrateTier: tier,
+      customVideoCrf: (raw['customVideoCrf'] as num?)?.toInt(),
+      audioSampleRate: sr,
+    );
+  }
+
+  String serializeRenderQueueJson() {
+    final entries = <Map<String, dynamic>>[];
+    for (final job in visibleQueueJobs) {
+      final result = jobResults[job.id];
+      final interrupted = interruptedJobIds.contains(job.id);
+      entries.add({
+        'id': job.id,
+        'timelineId': job.timelineId,
+        'outputName': job.outputName,
+        'presetId': job.preset.id.name,
+        'priority': job.priority.name,
+        'status': interrupted ? 'interrupted' : job.status.name,
+        'progress': job.progress,
+        'attemptCount': job.attemptCount,
+        'maxAttempts': job.maxAttempts,
+        'revision': job.revision,
+        'pinnedParameters': Map<String, String>.from(job.pinnedParameters),
+        'errorMessage': job.errorMessage,
+        'outputSelection': _encodeOutputSelection(job.outputSelection),
+        if (result != null)
+          'result': {
+            'outputPath': result.outputPath,
+            'cacheHit': result.cacheHit,
+            'durationUs': result.durationUs,
+            'encoderNote': result.encoderNote,
+          },
+      });
+    }
+    return jsonEncode({
+      'schema': 1,
+      'draftId': _effectiveQueueDraftId(),
+      'jobs': entries,
+    });
+  }
+
+  Future<void> persistRenderQueue({
+    String? draftId,
+    String? projectRoot,
+  }) async {
+    final port = renderQueueStorage;
+    if (port == null) return;
+    await port.writeQueueJson(
+      draftId: _effectiveQueueDraftId(draftId),
+      projectRoot: projectRoot ?? session.projectRoot,
+      jsonText: serializeRenderQueueJson(),
+    );
+  }
+
+  /// Restores persisted render queue jobs for the current project/draft.
+  /// Unfinished jobs (queued / running / paused / interrupted) are restored as
+  /// interrupted so the user can retry or clear them; completed jobs are
+  /// preserved with their output paths and never re-published automatically.
+  Future<int> restoreRenderQueue({
+    String? draftId,
+    String? projectRoot,
+  }) async {
+    final port = renderQueueStorage;
+    if (port == null) return 0;
+    final raw = await port.readQueueJson(
+      draftId: _effectiveQueueDraftId(draftId),
+      projectRoot: projectRoot ?? session.projectRoot,
+    );
+    if (raw == null || raw.trim().isEmpty) return 0;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return 0;
+    }
+    if (decoded is! Map || decoded['jobs'] is! List) return 0;
+    final list = decoded['jobs'] as List;
+    var restoredCount = 0;
+    _restoringRenderQueue = true;
+    try {
+      for (final item in list) {
+        if (item is! Map) continue;
+        final id = item['id']?.toString();
+        if (id == null || id.isEmpty || queue.job(id) != null) continue;
+        final presetName = item['presetId']?.toString() ?? 'h264';
+        final presetId = exchange.ExportPresetId.values.firstWhere(
+          (v) => v.name == presetName,
+          orElse: () => exchange.ExportPresetId.h264,
+        );
+        final priority = exchange.RenderPriority.values.firstWhere(
+          (v) => v.name == item['priority'],
+          orElse: () => exchange.RenderPriority.normal,
+        );
+        final savedStatus = item['status']?.toString() ?? 'queued';
+        final savedMax = (item['maxAttempts'] as num?)?.toInt() ?? 3;
+        final savedAttempts = (item['attemptCount'] as num?)?.toInt() ?? 0;
+        final pinned = <String, String>{};
+        if (item['pinnedParameters'] is Map) {
+          for (final e in (item['pinnedParameters'] as Map).entries) {
+            pinned[e.key.toString()] = e.value?.toString() ?? '';
+          }
+        }
+        final isUnfinished = savedStatus == 'queued' ||
+            savedStatus == 'running' ||
+            savedStatus == 'paused' ||
+            savedStatus == 'interrupted';
+        final effectiveMaxAttempts = isUnfinished
+            ? math.max(savedMax, savedAttempts + 2)
+            : math.max(1, savedMax);
+
+        queue.enqueue(
+          id: id,
+          timelineId:
+              item['timelineId']?.toString() ?? _effectiveQueueDraftId(draftId),
+          outputName:
+              item['outputName']?.toString() ??
+              'export-${presetId.name}.${exchange.ExportPreset.byId(presetId).container}',
+          preset: exchange.ExportPreset.byId(presetId),
+          priority: priority,
+          maxAttempts: effectiveMaxAttempts,
+          revision: item['revision']?.toString(),
+          pinnedParameters: pinned,
+          outputSelection: _decodeOutputSelection(item['outputSelection']),
+        );
+
+        if (savedStatus == 'completed') {
+          final started = queue.startNext();
+          if (started != null && started.id == id) {
+            queue.updateProgress(id, 1.0);
+            queue.complete(id);
+          }
+          final res = item['result'];
+          if (res is Map) {
+            jobResults[id] = exchange.RenderExecutionResult(
+              outputPath: res['outputPath']?.toString() ?? '',
+              cacheHit: res['cacheHit'] == true,
+              durationUs: (res['durationUs'] as num?)?.toInt() ?? 0,
+              encoderNote: res['encoderNote']?.toString() ?? '',
+            );
+          }
+        } else if (savedStatus == 'cancelled') {
+          queue.cancel(id);
+        } else if (isUnfinished) {
+          final started = queue.startNext();
+          if (started != null && started.id == id) {
+            queue.fail(id, '上次会话中断，可重试或清除');
+          }
+          interruptedJobIds.add(id);
+        } else if (savedStatus == 'failed') {
+          final started = queue.startNext();
+          if (started != null && started.id == id) {
+            queue.fail(id, item['errorMessage']?.toString() ?? '导出失败');
+          }
+        }
+        restoredCount++;
+      }
+    } finally {
+      _restoringRenderQueue = false;
+    }
+    if (restoredCount > 0) {
+      await persistRenderQueue(draftId: draftId, projectRoot: projectRoot);
+      session.refreshUi();
+    }
+    return restoredCount;
+  }
+
+  Future<bool> migrateRenderQueueToSavedProject(String projectRoot) async {
+    final port = renderQueueStorage;
+    if (port == null || projectRoot.isEmpty) return false;
+    final migrated = await port.migrateUnsavedToProject(
+      draftId: _effectiveQueueDraftId(),
+      projectRoot: projectRoot,
+    );
+    if (visibleQueueJobs.isNotEmpty) {
+      await persistRenderQueue(projectRoot: projectRoot);
+    }
+    return migrated;
+  }
+
+  void retryRenderJob(String jobId) {
+    interruptedJobIds.remove(jobId);
+    queue.retry(jobId);
+    unawaited(persistRenderQueue());
+    session.refreshUi();
+  }
+
+  Future<void> clearRenderJob(String jobId) async {
+    final job = queue.job(jobId);
+    if (job != null &&
+        job.status != exchange.RenderJobStatus.completed &&
+        job.status != exchange.RenderJobStatus.cancelled) {
+      await cancelRender(jobId);
+    }
+    interruptedJobIds.remove(jobId);
+    _clearedJobIds.add(jobId);
+    await persistRenderQueue();
+    session.refreshUi();
+  }
+
+  void pauseRenderJob(String jobId) {
+    queue.pause(jobId);
+    unawaited(persistRenderQueue());
+  }
+
+  void resumeRenderJob(String jobId) {
+    queue.resume(jobId);
+    unawaited(persistRenderQueue());
+  }
 
   /// Export-clone data for presentation on the existing render-queue surface.
   /// Not a new control; marks come from [doc.ExportClonePresentationHints].
@@ -956,7 +1364,11 @@ class ProfessionalWorkbenchController {
   exchange.ProjectArchiveManifest? archiveManifest;
   exchange.ProjectArchiveVerification? archiveVerification;
   // Phase 11 workbench assembly state.
-  bool preferHardwareEncoder = true;
+  bool preferHardwareEncoder = false;
+  bool get hardwareEncodingEnabled => false;
+  String get activeVideoEncoderName => 'libx264';
+  String get hardwareCodecStatusLabel =>
+      '硬件编码：未启用 · 当前输出编码器：软件编码 (libx264)';
   String? hardwareCodecNote;
   exchange.AdaptiveEncoderPlan? hardwareCodecPlan;
   String colorTransformId = 'rec709';
@@ -3243,6 +3655,7 @@ class ProfessionalWorkbenchController {
             durationUs: _sequenceProgramDurationUsForJob(started),
             encoderNote: 'SmartRenderCache hit',
           );
+          unawaited(persistRenderQueue());
           status('缓存命中，跳过重编码：$ref');
           return;
         }
@@ -4410,9 +4823,18 @@ drm
   }
 
   void planHardwareCodec() {
-    final failed = preferHardwareEncoder
-        ? const <String>{}
-        : const {'h264_nvenc', 'h264_qsv', 'h264_vaapi'};
+    // D7 / P-028: hardware encoding stays disabled; output encoder is software libx264.
+    // Demo probe record does NOT write into Undo/Redo history.
+    const disabledHardwareEncoders = {
+      'h264_nvenc',
+      'h264_qsv',
+      'h264_vaapi',
+      'hevc_nvenc',
+      'hevc_qsv',
+      'hevc_vaapi',
+      'h264_videotoolbox',
+      'h264_amf',
+    };
     try {
       final plan = const exchange.AdaptiveEncoderPlanner().planFromProbeTexts(
         encodersText: _demoLinuxEncoders,
@@ -4420,30 +4842,19 @@ drm
         request: exchange.AdaptiveEncoderRequest(
           targetCodec: exchange.VideoCodecFamily.h264,
           platform: exchange.TargetPlatformKind.linux,
-          failedEncoders: failed,
+          failedEncoders: disabledHardwareEncoders,
         ),
       );
       hardwareCodecPlan = plan;
-      final kind = plan.isHardware ? '硬件' : '软件';
-      final fallback = plan.usedFallback
-          ? 'usedFallback=true · ${plan.fallbackReasonZh} / ${plan.fallbackReasonEn}'
-          : 'usedFallback=false · 未回退';
       hardwareCodecNote =
-          '硬件编码规划：preferHardware=$preferHardwareEncoder · '
-          'encoder=${plan.encoder} · backend=${plan.selected.backend.id} · '
-          '类型=$kind · $fallback';
-      final d = Map<String, dynamic>.from(data);
-      d['hardwareCodecPlan'] = {
-        'encoder': plan.encoder,
-        'backend': plan.selected.backend.id,
-        'usedFallback': plan.usedFallback,
-        'preferHardware': preferHardwareEncoder,
-      };
-      session.commitProfessional(d, message: '已生成硬件编码器规划');
+          '硬件编码：未启用（未宣称硬件编解码资格） · '
+          '输出编码器：软件编码 (${plan.encoder}) · '
+          'backend=${plan.selected.backend.id} · '
+          'usedFallback=${plan.usedFallback}';
       status(hardwareCodecNote!);
     } on exchange.HardwareCodecPlannerException catch (e) {
       hardwareCodecPlan = null;
-      hardwareCodecNote = '硬件编码规划失败：${e.code} ${e.detail ?? ""}';
+      hardwareCodecNote = '编码器规划失败：${e.code} ${e.detail ?? ""}';
       status(hardwareCodecNote!);
     }
   }
@@ -5608,15 +6019,7 @@ drm
         'missing=${report.missingItems.length} · '
         'warnings=${report.warnings.length}'
         '${warningPreview.isEmpty ? '' : ' · $warningPreview'}';
-    final d = Map<String, dynamic>.from(data);
-    d['interchangeRoundtrip'] = {
-      'format': format.name,
-      'passed': report.passed,
-      'maxDrift': report.frameDrift.maxDriftFrames,
-      'degraded': report.degradedItems.length,
-      'warnings': report.warnings.length,
-    };
-    session.commitProfessional(d, message: '已运行工程交换 Round-Trip 审计');
+    // D7 / P-028: synthetic roundtrip stress audit does NOT write into Undo/Redo history.
     status(interchangeRoundtripNote!);
   }
 
@@ -5935,83 +6338,121 @@ drm
         '快照对比：added=${diff.stats.added} · removed=${diff.stats.removed} · '
         'modified=${diff.stats.modified} · total=${diff.stats.totalChanges} · '
         'hash=${diff.canonicalHash}';
-    final d = Map<String, dynamic>.from(data);
-    d['projectSnapshotDiff'] = {
-      'added': diff.stats.added,
-      'removed': diff.stats.removed,
-      'modified': diff.stats.modified,
-      'canonicalHash': diff.canonicalHash,
-    };
-    session.commitProfessional(d, message: '已对比工程快照');
+    // D7 / P-028: snapshot diff preview does NOT write into Undo/Redo history.
     status(snapshotRecoveryNote!);
   }
 
-  void runCrashRecoveryPlan() {
-    final recovery = _recoverySnapshot(
-      snapshotId: 'snap-ok',
-      revision: 2,
-      createdAtMs: 200,
+  doc.ProjectSnapshotRecord _snapshotFromAutosaveRecord(
+    WorkbenchAutosaveRecord record,
+  ) {
+    final projectId = session.boundDraftId ?? 'workbench';
+    final rawClips = record.projectJson['clips'];
+    final clips = <doc.SnapshotClip>[];
+    if (rawClips is List) {
+      for (final item in rawClips) {
+        if (item is Map) {
+          final startUs = (item['startUs'] as num?)?.toInt() ?? 0;
+          final endUs = (item['endUs'] as num?)?.toInt() ?? startUs;
+          clips.add(
+            doc.SnapshotClip(
+              id: item['id']?.toString() ?? 'clip',
+              trackId: item['trackId']?.toString() ?? 'v1',
+              startMs: startUs ~/ 1000,
+              durationMs: math.max(1, (endUs - startUs) ~/ 1000),
+              name: item['label']?.toString() ?? '',
+            ),
+          );
+        }
+      }
+    }
+    return _recoverySnapshot(
+      snapshotId: record.id,
+      revision: record.sequence,
+      createdAtMs: record.savedAtMs,
+      label: record.label,
+      clips: clips,
+      captions: const [],
+      markers: const [],
+      metadata: {'projectId': projectId, 'label': record.label},
     );
-    final older = _recoverySnapshot(
-      snapshotId: 'snap-1',
-      revision: 1,
-      createdAtMs: 100,
-    );
-    final dirty = _recoverySnapshot(
-      snapshotId: 'snap-dirty',
-      revision: 9,
-      createdAtMs: 900,
-      label: 'unsaved',
-      clips: [
+  }
+
+  doc.ProjectSnapshotRecord _currentLiveDirtySnapshot() {
+    final projectId = session.boundDraftId ?? 'workbench';
+    final clips = [
+      for (final c in session.clips)
         doc.SnapshotClip(
-          id: 'clip-dirty',
-          trackId: 'track-v',
-          startMs: 0,
-          durationMs: 100,
-          name: 'unsaved',
+          id: c.id,
+          trackId: c.trackId,
+          startMs: c.startUs ~/ 1000,
+          durationMs: math.max(1, c.durationUs ~/ 1000),
+          name: c.label,
         ),
-      ],
-      metadata: const {'title': 'Dirty', 'fps': 24},
+    ];
+    return _recoverySnapshot(
+      snapshotId: 'live-${session.projectRevision}',
+      revision: session.projectRevision,
+      createdAtMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+      label: 'current',
+      clips: clips,
+      captions: const [],
+      markers: const [],
+      metadata: {'projectId': projectId},
     );
-    final validLatest = doc.encodeAutosaveJournalEntry(
-      entryId: 'e-ok',
-      sequence: 2,
-      savedAtMs: 200,
-      snapshot: recovery,
-    );
-    final validOlder = doc.encodeAutosaveJournalEntry(
-      entryId: 'e-old',
-      sequence: 1,
-      savedAtMs: 100,
-      snapshot: older,
-    );
+  }
+
+  /// D7 / P-028: reads real autosave records for the current project (no demo
+  /// snap-ok entries) and does NOT write into Undo/Redo history.
+  void runCrashRecoveryPlan() {
+    final records = session.autosaveRecords;
+    if (records.isEmpty) {
+      crashRecoveryPlan = null;
+      snapshotRecoveryNote = '崩溃恢复：当前工程暂无自动保存记录（空态）';
+      status(snapshotRecoveryNote!);
+      return;
+    }
+    final journal = <Object>[
+      for (final rec in records)
+        doc.encodeAutosaveJournalEntry(
+          entryId: 'entry-${rec.id}',
+          sequence: rec.sequence,
+          savedAtMs: rec.savedAtMs,
+          snapshot: _snapshotFromAutosaveRecord(rec),
+        ),
+    ];
     final plan = _crashRecoveryPlanner.plan(
-      journal: [
-        validOlder,
-        '{"entryId":"e-cut","sequence":3,"snapshot":{',
-        validLatest,
-      ],
-      currentDirtyState: dirty,
+      journal: journal,
+      currentDirtyState: _currentLiveDirtySnapshot(),
     );
     crashRecoveryPlan = plan;
-    if (projectSnapshotDiff == null) runProjectSnapshotDiff();
     snapshotRecoveryNote =
-        '崩溃恢复：outcome=${plan.outcome.name} · recoverable=${plan.isRecoverable} · '
+        '崩溃恢复（真实自动保存记录）：outcome=${plan.outcome.name} · '
+        'recoverable=${plan.isRecoverable} · '
         'valid=${plan.validCount} · truncated=${plan.truncatedCount} · '
-        'corrupted=${plan.corruptedCount} · backup=${plan.backupBranchId} · '
+        'corrupted=${plan.corruptedCount} · '
         'recovery=${plan.recoverySnapshot?.snapshotId} · '
-        '${plan.summaryZh} ${plan.summaryEn}';
-    final d = Map<String, dynamic>.from(data);
-    d['crashRecovery'] = {
-      'outcome': plan.outcome.name,
-      'backupBranchId': plan.backupBranchId,
-      'recoverySnapshotId': plan.recoverySnapshot?.snapshotId,
-      'valid': plan.validCount,
-      'truncated': plan.truncatedCount,
-      'preservesDirtyState': plan.preservesDirtyState,
-    };
-    session.commitProfessional(d, message: '已规划非破坏性崩溃恢复');
+        '${plan.summaryZh}';
     status(snapshotRecoveryNote!);
+  }
+
+  /// Loads a user-selected real autosave snapshot via normal project loading.
+  bool restoreAutosaveRecord(String recordId) {
+    WorkbenchAutosaveRecord? target;
+    for (final rec in session.autosaveRecords) {
+      if (rec.id == recordId) {
+        target = rec;
+        break;
+      }
+    }
+    if (target == null) {
+      snapshotRecoveryNote = '未找到自动保存记录：$recordId';
+      status(snapshotRecoveryNote!);
+      return false;
+    }
+    session.restoreProjectJson(target.projectJson);
+    snapshotRecoveryNote = '已恢复自动保存快照：${target.label}（${target.id}）';
+    status(snapshotRecoveryNote!);
+    return true;
   }
 
   static const _retimePlanner = nle.SpeedRampRetimePlanner();

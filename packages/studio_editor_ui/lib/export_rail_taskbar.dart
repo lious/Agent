@@ -40,6 +40,17 @@ Widget _b6MergedButton({
 /// Slice B6: live-region wrapper for status / honesty text.
 Widget _b6Live(Widget child) => Semantics(liveRegion: true, child: child);
 
+/// Host-injected interchange file saver port (D7 / P-027; no dart:io in package).
+typedef InterchangeFileSaver = Future<String?> Function({
+  required String suggestedFileName,
+  required String content,
+});
+
+/// Host-injected interchange file opener port (D7 / P-027; no dart:io in package).
+typedef InterchangeFileOpener = Future<String?> Function({
+  required List<String> allowedExtensions,
+});
+
 /// Core queue controls: presets, enqueue, run, per-job cancel/retry.
 class ProfessionalRenderQueueCore extends StatelessWidget {
   const ProfessionalRenderQueueCore({
@@ -100,6 +111,13 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
       children: [
         _b6Live(
           Text(
+            c.renderQueueStorageNotice,
+            key: const Key('pro-queue-storage-notice'),
+          ),
+        ),
+        const SizedBox(height: 4),
+        _b6Live(
+          Text(
             c.renderExecutor.capabilityNote,
             key: const Key('pro-queue-capability'),
           ),
@@ -140,7 +158,7 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
             ),
           ],
         ),
-        for (final job in c.queue.jobs)
+        for (final job in c.visibleQueueJobs)
           Material(
             key: Key('pro-queue-job-${job.id}'),
             color: const Color(EditingBayTokens.surfaceRaised),
@@ -157,7 +175,7 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                 children: [
                   _b6Live(
                     Text(
-                      '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
+                      '${job.outputName} · ${c.isJobInterrupted(job.id) ? "中断" : job.status.name} · 进度 ${(job.progress * 100).round()}%'
                       ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}'
                       '${c.session.staleExportJobIds.contains(job.id) ? ' · 工程已改，需重新入队' : ''}',
                       key: c.session.staleExportJobIds.contains(job.id)
@@ -222,7 +240,7 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                         child: TextButton(
                           onPressed: () {
                             try {
-                              c.queue.pause(job.id);
+                              c.pauseRenderJob(job.id);
                             } catch (e) {
                               c.status('队列约束：$e');
                             }
@@ -237,7 +255,7 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                         child: TextButton(
                           onPressed: () {
                             try {
-                              c.queue.resume(job.id);
+                              c.resumeRenderJob(job.id);
                             } catch (e) {
                               c.status('队列约束：$e');
                             }
@@ -261,9 +279,10 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                         enabled: true,
                         selected: false,
                         child: TextButton(
+                          key: Key('pro-queue-job-retry-${job.id}'),
                           onPressed: () {
                             try {
-                              c.queue.retry(job.id);
+                              c.retryRenderJob(job.id);
                             } catch (e) {
                               c.status('队列约束：$e');
                             }
@@ -272,6 +291,21 @@ class ProfessionalRenderQueueCore extends StatelessWidget {
                           child: const Text('重试'),
                         ),
                       ),
+                      if (c.isJobInterrupted(job.id) ||
+                          job.status == exchange.RenderJobStatus.failed ||
+                          job.status == exchange.RenderJobStatus.cancelled)
+                        _b6MergedButton(
+                          enabled: true,
+                          selected: false,
+                          child: TextButton(
+                            key: Key('pro-queue-job-clear-${job.id}'),
+                            onPressed: () async {
+                              await c.clearRenderJob(job.id);
+                              onChanged();
+                            },
+                            child: const Text('清除'),
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -854,10 +888,14 @@ class ProfessionalInterchangeRail extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onClose,
+    this.interchangeFileSaver,
+    this.interchangeFileOpener,
   });
 
   final ProfessionalWorkbenchController controller;
   final VoidCallback onClose;
+  final InterchangeFileSaver? interchangeFileSaver;
+  final InterchangeFileOpener? interchangeFileOpener;
 
   @override
   State<ProfessionalInterchangeRail> createState() =>
@@ -870,6 +908,38 @@ class _ProfessionalInterchangeRailState
   String message = '';
   final input = TextEditingController();
   exchange.InterchangeTimeline? imported;
+  List<exchange.InterchangeWarning> importWarnings = const [];
+  bool hasImportPreview = false;
+
+  String _extForFormat(String fmt) => switch (fmt) {
+    'FCPXML' => 'fcpxml',
+    'EDL' => 'edl',
+    _ => 'otio',
+  };
+
+  List<String> _extensionsForFormat(String fmt) => switch (fmt) {
+    'FCPXML' => const ['fcpxml', 'xml'],
+    'EDL' => const ['edl'],
+    _ => const ['otio', 'json'],
+  };
+
+  void _runPreview(String rawText) {
+    final c = widget.controller;
+    try {
+      final r = c.importPreview(format, rawText);
+      imported = r.timeline;
+      importWarnings = List.unmodifiable(r.warnings);
+      hasImportPreview = true;
+      message =
+          '导入预览：${r.timeline?.tracks.length ?? 0} 轨 · '
+          '损失/告警 ${r.warnings.length} 条';
+    } catch (e) {
+      imported = null;
+      importWarnings = const [];
+      hasImportPreview = false;
+      message = '解析失败：$e';
+    }
+  }
 
   @override
   void dispose() {
@@ -881,6 +951,9 @@ class _ProfessionalInterchangeRailState
   Widget build(BuildContext context) {
     final c = widget.controller;
     final result = c.exportProject(format);
+    final saver = widget.interchangeFileSaver;
+    final opener = widget.interchangeFileOpener;
+    final missingFilePort = saver == null || opener == null;
     return Material(
       key: const Key('pro-interchange-rail'),
       color: Theme.of(context).colorScheme.surface,
@@ -916,8 +989,63 @@ class _ProfessionalInterchangeRailState
                     onChanged: (v) => setState(() {
                       format = v!;
                       imported = null;
+                      importWarnings = const [];
+                      hasImportPreview = false;
                     }),
                   ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('pro-interchange-save-file'),
+                        onPressed: saver == null
+                            ? null
+                            : () async {
+                                final draftId =
+                                    c.session.boundDraftId ?? 'workbench';
+                                final savedPath = await saver(
+                                  suggestedFileName:
+                                      '$draftId.${_extForFormat(format)}',
+                                  content: result.document,
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  message = savedPath == null
+                                      ? '已取消保存互通文件'
+                                      : '已保存互通文件：$savedPath';
+                                });
+                              },
+                        child: const Text('保存互通文件'),
+                      ),
+                      OutlinedButton(
+                        key: const Key('pro-interchange-open-file'),
+                        onPressed: opener == null
+                            ? null
+                            : () async {
+                                final opened = await opener(
+                                  allowedExtensions: _extensionsForFormat(
+                                    format,
+                                  ),
+                                );
+                                if (!mounted || opened == null) return;
+                                input.text = opened;
+                                setState(() {
+                                  _runPreview(opened);
+                                });
+                              },
+                        child: const Text('打开互通文件'),
+                      ),
+                    ],
+                  ),
+                  if (missingFilePort)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4, bottom: 4),
+                      child: Text(
+                        '此平台未配置本地文件读写端口，请使用下方文本复制/粘贴互通',
+                        key: Key('pro-interchange-file-port-notice'),
+                      ),
+                    ),
                   SelectableText(
                     result.document,
                     key: const Key('pro-interchange-export'),
@@ -931,21 +1059,24 @@ class _ProfessionalInterchangeRailState
                   TextButton(
                     key: const Key('pro-interchange-roundtrip'),
                     onPressed: () => setState(() {
-                      try {
-                        final r = c.importPreview(
-                          format,
-                          input.text.isEmpty ? result.document : input.text,
-                        );
-                        imported = r.timeline;
-                        message = '导入预览：${r.timeline?.tracks.length ?? 0} 轨';
-                      } catch (e) {
-                        imported = null;
-                        message = '解析失败：$e';
-                      }
+                      _runPreview(
+                        input.text.isEmpty ? result.document : input.text,
+                      );
                     }),
                     child: const Text('往返预览'),
                   ),
                   Text(message, key: const Key('pro-interchange-result')),
+                  if (hasImportPreview)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        importWarnings.isEmpty
+                            ? '导入前损失报告：0 条结构告警（未映射的调色/特效/动态字幕在互通中可能损失，不宣称与外部商业软件无损互通）'
+                            : '导入前损失报告（${importWarnings.length} 条）：'
+                                '${importWarnings.map((w) => '[${w.severity.name}] ${w.code}: ${w.message}').join('；')}',
+                        key: const Key('pro-interchange-loss-report'),
+                      ),
+                    ),
                   ...phase10ProjectArchiveWidgets(c),
                   ...phase12RoundtripWidgets(c),
                   TextButton(

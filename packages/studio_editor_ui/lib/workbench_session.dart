@@ -289,6 +289,23 @@ enum WorkbenchRightRailKind {
 }
 
 /// Editing-bay workbench state the shell binds shortcuts and pointers to.
+/// Real autosave snapshot record for the current project (D7 / P-028).
+final class WorkbenchAutosaveRecord {
+  const WorkbenchAutosaveRecord({
+    required this.id,
+    required this.sequence,
+    required this.savedAtMs,
+    required this.label,
+    required this.projectJson,
+  });
+
+  final String id;
+  final int sequence;
+  final int savedAtMs;
+  final String label;
+  final Map<String, dynamic> projectJson;
+}
+
 final class DesktopWorkbenchSession extends ChangeNotifier {
   DesktopWorkbenchSession({int Function()? playbackMonotonicClockUs})
       : playbackClock = WorkbenchPlaybackClock(
@@ -388,6 +405,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (clips != null) _clips = List.of(clips);
     if (tracks != null) _tracks = List.of(tracks);
     if (markers != null) this.markers = List.of(markers);
+    if (preRenderSegments.isNotEmpty) {
+      syncPreRenderSegmentsFromTimeline(notify: false);
+    }
     editMessage = message;
     notifyListeners();
   }
@@ -408,6 +428,42 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   List<AppliedPrefab> _appliedPrefabs = const [];
   int _prefabSeq = 0;
   String? boundDraftId;
+  final List<WorkbenchAutosaveRecord> _autosaveRecords = [];
+  int _autosaveSeq = 0;
+
+  /// Real autosave snapshots recorded for the current project (empty until saved).
+  List<WorkbenchAutosaveRecord> get autosaveRecords =>
+      List.unmodifiable(_autosaveRecords);
+
+  /// Records a real autosave snapshot for the current project without touching Undo/Redo.
+  WorkbenchAutosaveRecord recordAutosaveSnapshot({
+    String? label,
+    Map<String, dynamic>? projectJson,
+    int? savedAtMs,
+  }) {
+    final seq = ++_autosaveSeq;
+    final ts = savedAtMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+    final snapshot = jsonDecode(
+      jsonEncode(projectJson ?? toProjectJson()),
+    ) as Map<String, dynamic>;
+    final record = WorkbenchAutosaveRecord(
+      id: 'autosave-$seq',
+      sequence: seq,
+      savedAtMs: ts,
+      label: label ?? '自动保存 #$seq',
+      projectJson: snapshot,
+    );
+    _autosaveRecords.add(record);
+    if (_autosaveRecords.length > 20) {
+      _autosaveRecords.removeAt(0);
+    }
+    return record;
+  }
+
+  void clearAutosaveRecords() {
+    _autosaveRecords.clear();
+    _autosaveSeq = 0;
+  }
   String? mountedTemplateId;
   String? mountedTemplateLabel;
 
@@ -1007,8 +1063,79 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         proxyUri: highResProxyPath,
       );
 
+  Object? _extractSequenceFileLutFingerprint() {
+    final luts = <Object?>[];
+    if (_professional.containsKey('fileLut')) {
+      luts.add(_professional['fileLut']);
+    }
+    if (_professional.containsKey('lut')) {
+      luts.add(_professional['lut']);
+    }
+    final nleDoc = _professional['nleDocument'];
+    if (nleDoc is Map) {
+      bool isLutEffect(Map eff) {
+        if (eff['enabled'] == false) return false;
+        final type = (eff['type']?.toString() ?? '').toLowerCase();
+        return type == 'filelut' ||
+            type == 'file_lut' ||
+            type == 'lut' ||
+            type == 'lut3d' ||
+            type.contains('lut');
+      }
+      final topEffects = nleDoc['effects'];
+      if (topEffects is List) {
+        for (final eff in topEffects) {
+          if (eff is Map && isLutEffect(eff)) {
+            luts.add(eff);
+          }
+        }
+      }
+      final seqs = nleDoc['sequences'];
+      if (seqs is List) {
+        for (final seq in seqs) {
+          if (seq is Map && seq['effects'] is List) {
+            for (final eff in (seq['effects'] as List)) {
+              if (eff is Map && isLutEffect(eff)) {
+                luts.add(eff);
+              }
+            }
+          }
+        }
+      }
+    }
+    return luts.isEmpty ? null : luts;
+  }
+
+  Map<String, Object?> _extractVisualProfessionalForClip(String clipId) {
+    final out = <String, Object?>{};
+    final clipsMap = _professional['clips'];
+    if (clipsMap is Map && clipsMap[clipId] != null) {
+      out['clip'] = clipsMap[clipId];
+    }
+    for (final key in const [
+      'captions',
+      'captionStyle',
+      'colorSpace',
+      'colorWheels',
+      'finisherBake',
+      'motion',
+      'masks',
+      'effects',
+    ]) {
+      if (_professional.containsKey(key)) {
+        out[key] = _professional[key];
+      }
+    }
+    final seqLut = _extractSequenceFileLutFingerprint();
+    if (seqLut != null) {
+      out['sequenceFileLut'] = seqLut;
+    }
+    return out;
+  }
+
   /// Build real timeline pre-render segments from current [_clips], preserving
   /// unchanged valid segments and reusing cached fingerprints across Undo/Redo.
+  /// Includes visual-affecting [professional] config and sequence fileLut.
   void syncPreRenderSegmentsFromTimeline({bool notify = true}) {
     const planner = TimelinePreRenderPlanner();
     final existingById = {
@@ -1022,6 +1149,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
     final sortedClips = List<WorkbenchClip>.of(_clips)
       ..sort((a, b) => a.startUs.compareTo(b.startUs));
+    if (sortedClips.isEmpty) {
+      preRenderSegments = const [];
+      preRenderValidCount = 0;
+      preRenderStaleCount = 0;
+      proxyPrerenderNote = '智能预渲染：当前时间线无预渲染区段（空态）';
+      if (notify) {
+        notifyListeners();
+      }
+      return;
+    }
     final prefabIds = [for (final p in _appliedPrefabs) p.assetId]..sort();
     final built = <TimelinePreRenderSegment>[];
     for (final clip in sortedClips) {
@@ -1029,6 +1166,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       final endMs = (clip.endUs ~/ 1000) > startMs
           ? (clip.endUs ~/ 1000)
           : (startMs + 1);
+      final visualPro = _extractVisualProfessionalForClip(clip.id);
       final raw = planner.buildSegment(
         id: 'seg-${clip.id}',
         startMs: startMs,
@@ -1046,6 +1184,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           'sourceInUs': clip.sourceInUs,
           'previewStrength': previewStrength,
           'prefabs': prefabIds,
+          if (visualPro.isNotEmpty) 'professional': jsonEncode(visualPro),
         },
       );
       final prior = existingById[raw.id];
@@ -1187,7 +1326,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   Future<void> runDirtyPreRenders() async {
     if (preRenderSegments.isEmpty) {
-      seedDemoPreRenderSegments();
+      preRenderValidCount = 0;
+      preRenderStaleCount = 0;
+      proxyPrerenderNote = '智能预渲染：当前时间线无预渲染区段（空态）';
+      notifyListeners();
+      return;
     }
     const planner = TimelinePreRenderPlanner();
     final plan = planner.plan(
@@ -1206,19 +1349,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         demoPreRenderSourcePath == null ||
         demoPreRenderSourcePath!.isEmpty ||
         demoPreRenderOutputDir.isEmpty) {
-      // Honest degrade / UI demo: flip stale → valid without IO when unavailable.
+      // D7 / P-026: honest status — never forge valid/mem:// or 2048 bytes.
+      final reason = preRenderExecutor is UnavailablePreRenderExecutor
+          ? '当前平台不可用真实预渲染执行器'
+          : (demoPreRenderSourcePath == null || demoPreRenderSourcePath!.isEmpty)
+              ? '缺少预渲染源片路径'
+              : '未配置预渲染输出目录';
       final next = <TimelinePreRenderSegment>[];
       for (final s in plan.segments) {
         if (plan.renderOrderIds.contains(s.id)) {
           next.add(
             s.copyWith(
-              status: TimelinePreRenderStatus.valid,
-              cacheUri: s.cacheUri.isEmpty ? 'mem://${s.id}' : s.cacheUri,
-              sizeBytes: s.sizeBytes == 0 ? 2048 : s.sizeBytes,
-              lastRenderedAt: DateTime.now().toUtc(),
-              errorMessage: preRenderExecutor is UnavailablePreRenderExecutor
-                  ? '当前平台不可用真实 FFmpeg 预渲染（已本地标记示例缓存）'
-                  : '',
+              status: TimelinePreRenderStatus.stale,
+              cacheUri: '',
+              sizeBytes: 0,
+              errorMessage: reason,
             ),
           );
         } else {
@@ -1226,20 +1371,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         }
       }
       preRenderSegments = next;
-      for (final seg in next) {
-        if (seg.status == TimelinePreRenderStatus.valid) {
-          _validPreRenderByFingerprint[seg.contentFingerprint] = seg;
-        }
-      }
       preRenderValidCount = next
           .where((s) => s.status == TimelinePreRenderStatus.valid)
           .length;
       preRenderStaleCount = next
-          .where((s) => s.status == TimelinePreRenderStatus.stale)
+          .where(
+            (s) =>
+                s.status == TimelinePreRenderStatus.stale ||
+                s.status == TimelinePreRenderStatus.failed,
+          )
           .length;
-      proxyPrerenderNote = preRenderExecutor is UnavailablePreRenderExecutor
-          ? 'Web/不可用端：诚实跳过真实预渲染，示例脏区已本地标记'
-          : '未配置预渲染源片；示例脏区已本地标记';
+      proxyPrerenderNote = '智能预渲染未执行：$reason（脏区保持 stale）';
       notifyListeners();
       return;
     }
@@ -3069,6 +3211,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     inPointUs = null;
     outPointUs = null;
     boundDraftId = draftId;
+    clearAutosaveRecords();
     _appliedPrefabs = const [];
     _panelSession = null;
     _undo.clear();

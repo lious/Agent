@@ -74,6 +74,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
     this.programAudioEvaluator,
     this.programAudioScratchDirectory,
     this.fileLutCubeTextPicker,
+    this.interchangeFileSaver,
+    this.interchangeFileOpener,
     this.touchTrimPreviewController,
     this.onCommitTouchTrim,
   });
@@ -106,6 +108,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
   final doc.ProductShellProgramAudioEvaluator? programAudioEvaluator;
   final String? programAudioScratchDirectory;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final InterchangeFileSaver? interchangeFileSaver;
+  final InterchangeFileOpener? interchangeFileOpener;
   final TouchTrimPreviewController? touchTrimPreviewController;
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
 
@@ -201,6 +205,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
                 controllers: controllers,
                 profile: profile,
                 fileLutCubeTextPicker: fileLutCubeTextPicker,
+                interchangeFileSaver: interchangeFileSaver,
+                interchangeFileOpener: interchangeFileOpener,
               ),
               builder: (context, compactBottomBar) {
                 Widget shellStack({required bool shortLandscapeMediaFocus}) =>
@@ -234,6 +240,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
                         prefabRegistry: prefabRegistry,
                         mediaBin: mediaBin,
                         fileLutCubeTextPicker: fileLutCubeTextPicker,
+                        interchangeFileSaver: interchangeFileSaver,
+                        interchangeFileOpener: interchangeFileOpener,
                         shortLandscapeMediaFocus: shortLandscapeMediaFocus,
                         externalCompactTabController: compactLayout,
                       ),
@@ -286,6 +294,8 @@ class DesktopWorkbenchShell extends StatelessWidget {
                           controllers: controllers,
                           profile: profile,
                           fileLutCubeTextPicker: fileLutCubeTextPicker,
+                          interchangeFileSaver: interchangeFileSaver,
+                          interchangeFileOpener: interchangeFileOpener,
                         ),
                       ),
                     ),
@@ -626,6 +636,8 @@ class _UpperStage extends StatelessWidget {
     this.prefabRegistry,
     this.mediaBin,
     this.fileLutCubeTextPicker,
+    this.interchangeFileSaver,
+    this.interchangeFileOpener,
     this.shortLandscapeMediaFocus = false,
     this.externalCompactTabController = false,
   });
@@ -639,6 +651,8 @@ class _UpperStage extends StatelessWidget {
   final PrefabRegistry? prefabRegistry;
   final Widget? mediaBin;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final InterchangeFileSaver? interchangeFileSaver;
+  final InterchangeFileOpener? interchangeFileOpener;
   final bool shortLandscapeMediaFocus;
   final bool externalCompactTabController;
 
@@ -673,6 +687,8 @@ class _UpperStage extends StatelessWidget {
                     controllers: controllers,
                     profile: profile,
                     fileLutCubeTextPicker: fileLutCubeTextPicker,
+                    interchangeFileSaver: interchangeFileSaver,
+                    interchangeFileOpener: interchangeFileOpener,
                   ),
                 ],
               ),
@@ -721,6 +737,8 @@ class _UpperStage extends StatelessWidget {
             controllers: controllers,
             profile: profile,
             fileLutCubeTextPicker: fileLutCubeTextPicker,
+            interchangeFileSaver: interchangeFileSaver,
+            interchangeFileOpener: interchangeFileOpener,
           ),
         ),
       ],
@@ -1185,12 +1203,16 @@ class _RightRailHost extends StatelessWidget {
     required this.controllers,
     required this.profile,
     this.fileLutCubeTextPicker,
+    this.interchangeFileSaver,
+    this.interchangeFileOpener,
   });
 
   final DesktopWorkbenchSession session;
   final ShellPanelControllers controllers;
   final StudioPlatformUxProfile profile;
   final FileLutCubeTextPicker? fileLutCubeTextPicker;
+  final InterchangeFileSaver? interchangeFileSaver;
+  final InterchangeFileOpener? interchangeFileOpener;
 
   @override
   Widget build(BuildContext context) {
@@ -1267,6 +1289,8 @@ class _RightRailHost extends StatelessWidget {
         return ProfessionalInterchangeRail(
           controller: session.professional,
           onClose: session.closeRightRail,
+          interchangeFileSaver: interchangeFileSaver,
+          interchangeFileOpener: interchangeFileOpener,
         );
       case WorkbenchRightRailKind.review:
         return ProfessionalReviewRail(
