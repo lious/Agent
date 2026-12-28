@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -114,6 +115,72 @@ final class _DigestSink implements Sink<crypto.Digest> {
   void close() {}
 }
 
+
+/// Wraps [FileHandle] to compute SHA-256 and byte count in the exact same
+/// streaming pass as [ZipFileEncoder] reads the file into the archive.
+final class _HashingFileHandle implements AbstractFileHandle {
+  _HashingFileHandle(this._inner) {
+    _hashInput = crypto.sha256.startChunkedConversion(_digestSink);
+  }
+
+  final FileHandle _inner;
+  final _DigestSink _digestSink = _DigestSink();
+  late final Sink<List<int>> _hashInput;
+  int _hashedUpTo = 0;
+  bool _hashFinalized = false;
+
+  int get hashedBytes => _hashedUpTo;
+
+  String finalizeHash() {
+    if (!_hashFinalized) {
+      _hashInput.close();
+      _hashFinalized = true;
+    }
+    return 'sha256:${_digestSink.digest}';
+  }
+
+  @override
+  int get position => _inner.position;
+
+  @override
+  set position(int p) => _inner.position = p;
+
+  @override
+  int get length => _inner.length;
+
+  @override
+  bool get isOpen => _inner.isOpen;
+
+  @override
+  bool open({FileAccess mode = FileAccess.read}) => _inner.open(mode: mode);
+
+  @override
+  Future<void> close() => _inner.close();
+
+  @override
+  void closeSync() => _inner.closeSync();
+
+  @override
+  int readInto(Uint8List buffer, [int? length]) {
+    final startPos = _inner.position;
+    final n = _inner.readInto(buffer, length);
+    if (n > 0 && !_hashFinalized) {
+      if (startPos == _hashedUpTo) {
+        _hashInput.add(Uint8List.sublistView(buffer, 0, n));
+        _hashedUpTo += n;
+      } else if (startPos < _hashedUpTo && startPos + n > _hashedUpTo) {
+        final skip = _hashedUpTo - startPos;
+        _hashInput.add(Uint8List.sublistView(buffer, skip, n));
+        _hashedUpTo = startPos + n;
+      }
+    }
+    return n;
+  }
+
+  @override
+  void writeFromSync(List<int> buffer, [int start = 0, int? end]) =>
+      _inner.writeFromSync(buffer, start, end);
+}
 final class _StagedEntry {
   _StagedEntry({
     required this.archivePath,
@@ -219,11 +286,26 @@ final class StreamingProjectArchive {
         cancelToken?.throwIfCancelled();
         _validateSafeEntryPath(entry.archivePath);
         if (entry.sourceFile != null) {
-          await encoder.addFile(
-            entry.sourceFile!,
-            entry.archivePath,
-            ZipFileEncoder.store,
-          );
+          final file = entry.sourceFile!;
+          final handle = _HashingFileHandle(FileHandle(file.path));
+          final fileStream = InputFileStream.withFileHandle(handle);
+          try {
+            final archiveFile = ArchiveFile.stream(
+              entry.archivePath,
+              fileStream,
+            );
+            archiveFile.compression = CompressionType.none;
+            archiveFile.lastModTime =
+                (await file.lastModified()).millisecondsSinceEpoch ~/ 1000;
+            archiveFile.mode = (await file.stat()).mode;
+            encoder.addArchiveFile(archiveFile);
+            final actualHash = handle.finalizeHash();
+            if (handle.hashedBytes != entry.bytes || actualHash != entry.hash) {
+              throw StudioException('ARCHIVE_SOURCE_MODIFIED', entry.archivePath);
+            }
+          } finally {
+            await fileStream.close();
+          }
         } else {
           final raw = entry.inlineBytes ?? const <int>[];
           encoder.addArchiveFile(
@@ -700,8 +782,10 @@ final class StreamingProjectArchive {
     required String projectRoot,
     required File destination,
     ArchiveExportMode mode = ArchiveExportMode.originals,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
     ArchiveCancelToken? cancelToken,
     void Function(ArchiveProgress)? onProgress,
+    void Function()? beforeWriteZipHookForTest,
   }) async {
     final sw = Stopwatch()..start();
     final stage = _publisher.stagingFor(destination);
@@ -722,7 +806,10 @@ final class StreamingProjectArchive {
       required bool requiredInMode,
     }) async {
       cancelToken?.throwIfCancelled();
-      final resolved = _resolveSourcePath(rawUri, projectRoot);
+      final runtimeOverride = runtimeSourcePaths[rawUri];
+      final resolved = (runtimeOverride != null && runtimeOverride.isNotEmpty)
+          ? runtimeOverride
+          : _resolveSourcePath(rawUri, projectRoot);
       final file = File(resolved);
       if (resolved.isEmpty || !file.existsSync()) {
         if (requiredInMode) {
@@ -760,34 +847,37 @@ final class StreamingProjectArchive {
         for (final rawEntry in mediaList) {
           if (rawEntry is! Map<String, dynamic>) continue;
           final entryId = (rawEntry['id'] as String?) ?? 'media';
-          final Map<String, dynamic>? uriHolder =
-              rawEntry['uri'] is String
-                  ? rawEntry
-                  : (rawEntry['source'] is Map<String, dynamic> &&
-                          (rawEntry['source'] as Map<String, dynamic>)['uri']
-                              is String
-                      ? rawEntry['source'] as Map<String, dynamic>
-                      : null);
-          if (uriHolder != null) {
-            final uri = uriHolder['uri'] as String;
+          final hasTopUri = rawEntry['uri'] is String;
+          final nestedSource = rawEntry['source'] is Map<String, dynamic>
+              ? rawEntry['source'] as Map<String, dynamic>
+              : null;
+          final hasNestedUri = nestedSource != null && nestedSource['uri'] is String;
+          final String? primaryUri = hasTopUri
+              ? rawEntry['uri'] as String
+              : (hasNestedUri ? nestedSource['uri'] as String : null);
+          void writeBothUris(String nextRel) {
+            if (hasTopUri) rawEntry['uri'] = nextRel;
+            if (hasNestedUri) nestedSource['uri'] = nextRel;
+          }
+          if (primaryUri != null) {
             if (mode == ArchiveExportMode.originals) {
               final rel = await stageAsset(
-                rawUri: uri,
+                rawUri: primaryUri,
                 category: 'originals',
                 fallbackExt: '.bin',
                 refId: entryId,
                 requiredInMode: true,
               );
-              if (rel != null) uriHolder['uri'] = rel;
+              if (rel != null) writeBothUris(rel);
             } else {
-              // Linked or proxies mode: record missing original if absent or unbundled,
-              // and ensure stored URI is a portable relative path.
               missingExternalRefs.add(entryId);
-              final legacy = _resolver.classifyLegacy(uri);
+              final legacy = _resolver.classifyLegacy(primaryUri);
               if (legacy != LegacyAssetPathKind.relative) {
-                final base = p.basename(uri);
+                final base = p.basename(primaryUri);
                 final safeName = base.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-                uriHolder['uri'] = 'originals/$safeName';
+                writeBothUris('originals/$safeName');
+              } else if (hasTopUri && hasNestedUri) {
+                nestedSource['uri'] = primaryUri;
               }
             }
           }
@@ -856,6 +946,30 @@ final class StreamingProjectArchive {
         }
       }
 
+      // 4. Professional NLE document blobs (unified path manifest)
+      final professional = synced['professional'];
+      if (professional is Map<String, dynamic>) {
+        final nleDoc = professional['nleDocument'];
+        if (nleDoc is Map<String, dynamic>) {
+          final blobs = nleDoc['blobs'];
+          if (blobs is List) {
+            for (var i = 0; i < blobs.length; i++) {
+              final rawBlob = blobs[i];
+              if (rawBlob is! Map<String, dynamic>) continue;
+              final pkgPath = rawBlob['packagePath'];
+              if (pkgPath is! String || pkgPath.isEmpty) continue;
+              final rel = await stageAsset(
+                rawUri: pkgPath,
+                category: 'assets',
+                fallbackExt: '.bin',
+                refId: (rawBlob['id'] as String?) ?? 'blob-$i',
+                requiredInMode: false,
+              );
+              if (rel != null) rawBlob['packagePath'] = rel;
+            }
+          }
+        }
+      }
       // Fail-closed guard: verify zero absolute paths remain in synced project JSON!
       final leaks = ProjectAssetResolver.scanProjectJsonForAbsolutePaths(synced);
       if (leaks.isNotEmpty) {
@@ -919,6 +1033,7 @@ final class StreamingProjectArchive {
         ),
       );
 
+      beforeWriteZipHookForTest?.call();
       final bytesWritten = await _writeZipStreaming(
         stage,
         allEntries,
