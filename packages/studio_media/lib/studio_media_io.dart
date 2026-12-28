@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart';
 
 part 'audio_pipeline.dart';
 

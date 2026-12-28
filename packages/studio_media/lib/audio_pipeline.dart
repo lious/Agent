@@ -1,10 +1,256 @@
 part of 'studio_media_io.dart';
 
+/// Parse one optional `audioGainCurve` on a prepareAudio segment, mapping
+/// [ClipMotionMaskException] to [StudioException] (`CLIP_MOTION_CURVE_INVALID`).
+KeyframeTrack? _parseSegmentAudioGainCurve(Object? rawCurve) {
+  if (rawCurve == null) return null;
+  try {
+    return parseClipAudioGainCurve(rawCurve);
+  } on ClipMotionMaskException catch (e) {
+    throw StudioException(e.code, e.detail ?? '');
+  }
+}
+
+/// Stream overlapping prepareAudio segments through stateful per-track mixer
+/// strips (fader + cosine pan -> EQ -> Compressor -> Gate), optional two-track
+/// auto-ducking (only counting active audible tracks that write samples),
+/// per-clip `audio.gainDb` Bezier curves, and [mix48k] bus routing.
+///
+/// Exposed for deterministic unit tests (T1–T7) without requiring native FFmpeg
+/// decode when PCM is supplied directly.
+double mixProgramAudioSegmentsWithMixerToSink({
+  required AudioBusGraph graph,
+  required List<Map<String, dynamic>> segments,
+  required List<Float32List?> pcmByIndex,
+  required int sampleCount,
+  required void Function(Float32List interleavedStereo) onBlock,
+  ProgramAudioMixerSpec? mixerSpec,
+  List<String>? trackOrder,
+  int blockFrames = 1024,
+}) {
+  if (pcmByIndex.length != segments.length) {
+    throw const StudioException('AUDIO_LENGTH_MISMATCH');
+  }
+  admitPrepareAudioRecipe(
+    sampleCount: sampleCount,
+    segmentCount: segments.length,
+  );
+  final parsedCurves = <KeyframeTrack?>[];
+  final parsedAutomations = <GainEnvelope?>[];
+  final clipStarts = <Q>[];
+  final sourceStarts = <Q>[];
+  final rates = <Q>[];
+  final sourceAnchoredList = <bool>[];
+  final staticDbs = <double>[];
+
+  for (var i = 0; i < segments.length; i++) {
+    final segment = segments[i];
+    final start = segment['destStart'] as int? ?? 0;
+    final n = segment['sampleCount'] as int? ?? 0;
+    if (n < 1 || start < 0 || start + n > sampleCount) {
+      throw const StudioException('AUDIO_SEGMENT_RANGE');
+    }
+    final pcm = pcmByIndex[i];
+    if (pcm != null && pcm.length < n * 2) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    parsedCurves.add(_parseSegmentAudioGainCurve(segment['audioGainCurve']));
+    parsedAutomations.add(
+      gainEnvelopeFromAudioSegmentJson(segment['automation']),
+    );
+    clipStarts.add(
+      segment['clipStart'] is Map
+          ? Q.fromJson(Map<String, dynamic>.from(segment['clipStart'] as Map))
+          : Q.of(start, 48000),
+    );
+    sourceStarts.add(
+      segment['sourceStart'] is Map
+          ? Q.fromJson(Map<String, dynamic>.from(segment['sourceStart'] as Map))
+          : Q.of(0),
+    );
+    rates.add(
+      segment['rate'] is Map
+          ? Q.fromJson(Map<String, dynamic>.from(segment['rate'] as Map))
+          : Q.of(1),
+    );
+    sourceAnchoredList.add(segment['sourceAnchored'] == true);
+    staticDbs.add((segment['gainDb'] as num?)?.toDouble() ?? 0.0);
+  }
+
+  final hasAudioGainCurves = parsedCurves.any((c) => c != null);
+  final hasTrackDspOrDucking = mixerSpec?.hasTrackDspOrDucking == true;
+
+  // Fast path when no track DSP/ducking and no non-identity audio.gainDb curve.
+  // Note: two-pass LUFS is handled post-mix by the caller, not skipped here.
+  if (!hasTrackDspOrDucking && !hasAudioGainCurves) {
+    return mixOverlappingAudioSegmentsToSink(
+      graph: graph,
+      segments: segments,
+      pcmByIndex: pcmByIndex,
+      sampleCount: sampleCount,
+      onBlock: onBlock,
+      blockFrames: blockFrames,
+    );
+  }
+
+  // Group contributing segment indices by trackId, preserving sequence trackOrder.
+  final segmentIndicesByTrack = <String, List<int>>{};
+  final trackBusIdByTrackId = <String, String>{};
+  final discoveredOrder = <String>[];
+  for (var i = 0; i < segments.length; i++) {
+    final pcm = pcmByIndex[i];
+    if (pcm == null) continue;
+    final segment = segments[i];
+    final n = segment['sampleCount'] as int? ?? 0;
+    if (n < 1) continue;
+    final trackId = (segment['trackId'] as String?) ?? '__segment_$i';
+    if (!segmentIndicesByTrack.containsKey(trackId)) {
+      segmentIndicesByTrack[trackId] = <int>[];
+      discoveredOrder.add(trackId);
+      trackBusIdByTrackId[trackId] =
+          (segment['busId'] as String?) ?? graph.masterId;
+    }
+    segmentIndicesByTrack[trackId]!.add(i);
+  }
+
+  // Active tracks: only tracks that actually write samples, ordered by trackOrder.
+  final activeTracks = <String>[];
+  if (trackOrder != null && trackOrder.isNotEmpty) {
+    for (final tid in trackOrder) {
+      if (segmentIndicesByTrack.containsKey(tid)) {
+        activeTracks.add(tid);
+      }
+    }
+    for (final tid in discoveredOrder) {
+      if (!activeTracks.contains(tid)) {
+        activeTracks.add(tid);
+      }
+    }
+  } else {
+    activeTracks.addAll(discoveredOrder);
+  }
+
+  // Persistent stateful processors per active track (reused across all blocks).
+  final stripProcessors = <String, StatefulProgramTrackStripProcessor>{
+    for (final tid in activeTracks)
+      tid: StatefulProgramTrackStripProcessor(
+        spec: mixerSpec?.tracksById[tid] ?? ProgramAudioTrackStripSpec(),
+        sampleRate: 48000,
+      ),
+  };
+
+  final AutoDuckingProcessor? ducker =
+      (mixerSpec?.duckingEnabled == true && activeTracks.length >= 2)
+          ? AutoDuckingProcessor(sampleRate: 48000)
+          : null;
+
+  var peak = 0.0;
+  for (var blockStart = 0; blockStart < sampleCount; blockStart += blockFrames) {
+    final frames = blockStart + blockFrames <= sampleCount
+        ? blockFrames
+        : sampleCount - blockStart;
+    final blockEnd = blockStart + frames;
+
+    if (activeTracks.isEmpty) {
+      onBlock(Float32List(frames * 2));
+      continue;
+    }
+
+    final processedByTrack = <String, Float32List>{};
+    for (final tid in activeTracks) {
+      final trackBlock = Float32List(frames * 2);
+      final indices = segmentIndicesByTrack[tid]!;
+      for (final segIdx in indices) {
+        final pcm = pcmByIndex[segIdx]!;
+        final segment = segments[segIdx];
+        final destStart = segment['destStart'] as int;
+        final segFrames = segment['sampleCount'] as int;
+        final segEnd = destStart + segFrames;
+        if (destStart >= blockEnd || segEnd <= blockStart) continue;
+
+        final overlapStart = destStart > blockStart ? destStart : blockStart;
+        final overlapEnd = segEnd < blockEnd ? segEnd : blockEnd;
+        final staticDb = staticDbs[segIdx];
+        final automation = parsedAutomations[segIdx];
+        final curve = parsedCurves[segIdx];
+
+        if (automation == null && curve == null) {
+          final clampedDb = staticDb.clamp(-96.0, 12.0).toDouble();
+          final linear = math.pow(10.0, clampedDb / 20.0).toDouble();
+          for (var t = overlapStart; t < overlapEnd; t++) {
+            final local = t - destStart;
+            final dst = t - blockStart;
+            trackBlock[dst * 2] += (pcm[local * 2] * linear);
+            trackBlock[dst * 2 + 1] += (pcm[local * 2 + 1] * linear);
+          }
+        } else {
+          final clipStart = clipStarts[segIdx];
+          final sourceStart = sourceStarts[segIdx];
+          final rate = rates[segIdx];
+          final sourceAnchored = sourceAnchoredList[segIdx];
+          for (var t = overlapStart; t < overlapEnd; t++) {
+            final local = t - destStart;
+            final dst = t - blockStart;
+            var baseDb = staticDb;
+            if (automation != null) {
+              baseDb += automation.atTimeline(
+                Q.of(t, 48000),
+                clipStart: clipStart,
+                sourceStart: sourceStart,
+                rate: rate,
+                sourceAnchored: sourceAnchored,
+              );
+            }
+            final curveDb = curve == null ? 0.0 : const KeyframeEvaluator().evaluate(curve, local / 48000.0);
+            final totalDb = (baseDb + curveDb).clamp(-96.0, 12.0).toDouble();
+            final linear = math.pow(10.0, totalDb / 20.0).toDouble();
+            trackBlock[dst * 2] += (pcm[local * 2] * linear);
+            trackBlock[dst * 2 + 1] += (pcm[local * 2 + 1] * linear);
+          }
+        }
+      }
+      processedByTrack[tid] =
+          stripProcessors[tid]!.processInterleavedStereoBlock(trackBlock);
+    }
+
+    if (ducker != null && activeTracks.length >= 2) {
+      final bedId = activeTracks[0];
+      final voiceId = activeTracks[1];
+      processedByTrack[bedId] = processInterleavedStereoDuckingBlock(
+        ducker: ducker,
+        programInterleavedStereo: processedByTrack[bedId]!,
+        sidechainInterleavedStereo: processedByTrack[voiceId]!,
+      );
+    }
+
+    final inputs = <PcmInput>[
+      for (final tid in activeTracks)
+        PcmInput(
+          busId: trackBusIdByTrackId[tid]!,
+          samples: processedByTrack[tid]!,
+          channels: 2,
+          gainDb: 0,
+          pan: 0,
+        ),
+    ];
+
+    final mixed = mix48k(
+      graph,
+      inputs,
+      timelineStart: Q.of(blockStart, 48000),
+    );
+    if (mixed.peak > peak) peak = mixed.peak;
+    onBlock(mixed.interleavedStereo);
+  }
+  return peak;
+}
+
 /// Offline file execution, not a device AudioSink or presented-sample clock.
 /// Shared play/export path: decode segments, then one overlapping mix48k pass
-/// streamed in blocks, then optional program limiter after the bus mix.
-/// Product 120s / 128-segment caps are removed. Limiter default is off;
-/// does not claim V-024 or I-060.
+/// streamed in blocks (with optional stateful mixer strips, ducking, and
+/// audio.gainDb curves), then optional post-mix two-pass LUFS or single-pass
+/// program limiter. Product 120s / 128-segment caps are removed. Limiter and
+/// two-pass LUFS default off; does not claim V-024 or I-060.
 Map<String, dynamic> _prepareAudio(
   NativeMedia media,
   Map<String, dynamic> recipe,
@@ -36,7 +282,19 @@ Map<String, dynamic> _prepareAudio(
     if (n < 1 || start < 0 || start + n > count) {
       throw const StudioException('AUDIO_SEGMENT_RANGE');
     }
+    // Validate any audioGainCurve eagerly so invalid curves fail before decode.
+    _parseSegmentAudioGainCurve(segment['audioGainCurve']);
   }
+
+  final mixerConfigRaw = recipe['mixerConfig'];
+  final ProgramAudioMixerSpec? mixerSpec = mixerConfigRaw == null
+      ? null
+      : ProgramAudioMixerSpec.fromJson(mixerConfigRaw);
+  final trackOrderRaw = recipe['trackOrder'];
+  final List<String>? trackOrder = trackOrderRaw is List
+      ? [for (final t in trackOrderRaw) if (t is String) t]
+      : null;
+
   final graph = AudioBusGraph(
     (recipe['buses'] as List)
         .map((b) => AudioBus.fromJson(Map<String, dynamic>.from(b as Map)))
@@ -98,8 +356,6 @@ Map<String, dynamic> _prepareAudio(
         final timeMapRaw = segment['timeMap'];
         final rateRaw = segment['rate'];
         if (speedPointsRaw is List && speedPointsRaw.isNotEmpty) {
-          // G3: consume embedded speed-curve points via studio_document
-          // SpeedCurveMap — no second curve implementation here.
           final curve = SpeedCurveMap.fromPoints([
             for (final p in speedPointsRaw)
               SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
@@ -147,24 +403,90 @@ Map<String, dynamic> _prepareAudio(
     }
 
     check();
-    final peak = mixOverlappingAudioSegmentsToSink(
-      graph: graph,
-      segments: segments,
-      pcmByIndex: pcmByIndex,
-      sampleCount: count,
-      onBlock: (block) {
-        check();
-        opened.writeFromSync(
-          block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes),
-        );
-      },
+    final hasAudioGainCurves = segments.any(
+      (s) => _parseSegmentAudioGainCurve(s['audioGainCurve']) != null,
     );
+    final twoPassEnabled = mixerSpec?.twoPassLufs.enabled == true;
+    final canUseFastPath =
+        (mixerSpec == null ||
+            (!mixerSpec.hasTrackDspOrDucking && !twoPassEnabled)) &&
+        !hasAudioGainCurves;
+
+    final double peak;
+    if (canUseFastPath) {
+      peak = mixOverlappingAudioSegmentsToSink(
+        graph: graph,
+        segments: segments,
+        pcmByIndex: pcmByIndex,
+        sampleCount: count,
+        onBlock: (block) {
+          check();
+          opened.writeFromSync(
+            block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes),
+          );
+        },
+      );
+    } else {
+      peak = mixProgramAudioSegmentsWithMixerToSink(
+        graph: graph,
+        segments: segments,
+        pcmByIndex: pcmByIndex,
+        sampleCount: count,
+        mixerSpec: mixerSpec,
+        trackOrder: trackOrder,
+        onBlock: (block) {
+          check();
+          opened.writeFromSync(
+            block.buffer.asUint8List(block.offsetInBytes, block.lengthInBytes),
+          );
+        },
+      );
+    }
     opened.flushSync();
     check();
 
     var outPeak = peak;
     var appliedLimiter = false;
-    if (limiterEnabled) {
+    var appliedTwoPassLufs = false;
+    double? measuredLufs;
+    double? appliedLufsGainDb;
+    double? outputLufs;
+    double? truePeakDbTp;
+
+    if (twoPassEnabled) {
+      // Post-mix two-pass LUFS pass (includes TruePeakLimiterNode; does NOT
+      // stack a second single-pass limiterChoice pass).
+      opened.closeSync();
+      file = null;
+      final bytes = mixed.readAsBytesSync();
+      final expected = count * 8;
+      if (bytes.length != expected) {
+        throw const StudioException('PCM_READ_FAILED');
+      }
+      final interleaved = Float32List.fromList(
+        bytes.buffer.asFloat32List(bytes.offsetInBytes, count * 2),
+      );
+      final normalized = applyProgramTwoPassLufsAfterBusMix(
+        interleavedStereo: interleaved,
+        spec: mixerSpec!.twoPassLufs,
+      );
+      appliedTwoPassLufs = normalized.appliedTwoPassLufs;
+      appliedLimiter = normalized.appliedLimiter;
+      outPeak = normalized.peak;
+      measuredLufs = normalized.measuredLufs;
+      appliedLufsGainDb = normalized.appliedLufsGainDb;
+      outputLufs = normalized.outputLufs;
+      truePeakDbTp = normalized.truePeakDbTp;
+      if (appliedTwoPassLufs) {
+        mixed.writeAsBytesSync(
+          normalized.interleavedStereo.buffer.asUint8List(
+            normalized.interleavedStereo.offsetInBytes,
+            normalized.interleavedStereo.lengthInBytes,
+          ),
+          flush: true,
+        );
+      }
+    } else if (limiterEnabled) {
       // Post-mix pass on the same prepareAudio file: one TruePeakLimiterNode
       // for play and export. Not a second export-only limiter path.
       opened.closeSync();
@@ -200,6 +522,11 @@ Map<String, dynamic> _prepareAudio(
       'warnings': [if (outPeak > 1) 'CLIPPING_RISK'],
       'regions': regions,
       'appliedLimiter': appliedLimiter,
+      'appliedTwoPassLufs': appliedTwoPassLufs,
+      'measuredLufs': measuredLufs,
+      'appliedLufsGainDb': appliedLufsGainDb,
+      'outputLufs': outputLufs,
+      'truePeakDbTp': truePeakDbTp,
       'defaultExportUsesLimiter': false,
     };
   } finally {
