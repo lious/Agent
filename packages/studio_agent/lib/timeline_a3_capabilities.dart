@@ -114,7 +114,7 @@ void registerA3TimelineCapabilities(TimelineCapabilityCatalog catalog) {
       capabilityId: 'timeline.clip.paste',
       domain: TimelineCapabilityDomain.clip,
       title: '粘贴剪贴板片段',
-      summary: '按指定时间点、轨道映射与碰撞策略（reject/overwrite/ripple）粘贴片段载荷',
+      summary: '按指定时间点、轨道映射与碰撞策略（reject/overwrite/insert）粘贴片段载荷',
       sideEffect: TimelineSideEffect.reversibleEdit,
       editOperationKinds: const ['pasteClips'],
       supportStatus: TimelineSupportStatus.routed,
@@ -130,7 +130,7 @@ void registerA3TimelineCapabilities(TimelineCapabilityCatalog catalog) {
             additionalProperties: true,
           ),
           'mode': TimelineParamSchema.enumValue(
-            const ['reject', 'overwrite', 'ripple'],
+            const ['reject', 'overwrite', 'insert'],
           ),
           'rippleTrackIds': TimelineParamSchema.array(
             TimelineParamSchema.id(),

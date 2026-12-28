@@ -545,10 +545,9 @@ void main() {
         );
       }
 
-      // E8: Visual mute/solo remains exempt with FEATURE_NOT_IMPLEMENTED
+      // Step 4A: Visual mute/solo promoted from exempt to routed
       final visMute = catalog.lookup('timeline.track.setVisualMuteSolo');
-      expect(visMute?.supportStatus, TimelineSupportStatus.exempt);
-      expect(visMute?.exemptCode, 'FEATURE_NOT_IMPLEMENTED');
+      expect(visMute?.supportStatus, TimelineSupportStatus.routed);
     });
   });
 

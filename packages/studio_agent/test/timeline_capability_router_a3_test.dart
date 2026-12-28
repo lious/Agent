@@ -292,8 +292,8 @@ void main() {
         isEmpty,
         reason: 'Unregistered EditOperation subclasses: ${unregistered.join(', ')}',
       );
-      expect(routedKinds.length, 76); // 24 A2 + 52 A3
-      expect(exemptKinds.length, 4); // visual mute/solo + 3 controlled import
+      expect(routedKinds.length, 77); // 24 A2 + 53 A3
+      expect(exemptKinds.length, 3); // 3 controlled import
       expect(txKinds.length, 1); // CompoundEditOperation
       expect(routedKinds.length + exemptKinds.length + txKinds.length, scanned.length);
     });
@@ -952,7 +952,21 @@ void main() {
       );
     });
 
-    test('C2 Completeness Meta-Check: all 52 newly routed A3 capabilities executed dryRun+apply+undo+redo', () {
+    test('10. Visual Track Mute/Solo — SetVisualTrackMuteSolo (1 capability)', () async {
+      final base = buildA3Fixture();
+
+      await verifyA3RoundTrip(
+        seed: base,
+        capabilityId: 'timeline.track.setVisualMuteSolo',
+        args: {
+          'trackId': 'track-video-main',
+          'muted': true,
+        },
+        covered: coveredA3,
+      );
+    });
+
+    test('C2 Completeness Meta-Check: all 53 newly routed A3 capabilities executed dryRun+apply+undo+redo', () {
       const a2Ids = {
         'timeline.clip.split',
         'timeline.clip.trim',
@@ -987,7 +1001,7 @@ void main() {
               !a2Ids.contains(d.capabilityId))
             d.capabilityId,
       };
-      expect(allA3RoutedIds.length, 52);
+      expect(allA3RoutedIds.length, 53);
       expect(
         coveredA3,
         equals(allA3RoutedIds),

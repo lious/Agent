@@ -160,6 +160,7 @@ class AgentConversationPage extends StatefulWidget {
     this.harness,
     this.initialPlan,
     this.planBuilder,
+    this.hostContextProvider,
     this.onPlanApplied,
   });
 
@@ -170,6 +171,7 @@ class AgentConversationPage extends StatefulWidget {
   final TimelineEditPlan? initialPlan;
   final TimelineEditPlan Function(String prompt, BigInt expectedRevision)?
   planBuilder;
+  final AgentWorkbenchHostContext Function()? hostContextProvider;
   final void Function(TimelinePlanResult result)? onPlanApplied;
 
   @override
@@ -185,6 +187,8 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
 
   TimelineEditPlan? _activePlan;
   TimelinePlanResult? _activeResult;
+  AgentPasteApprovalBinding? _activePasteBinding;
+  AgentNestedApprovalBinding? _activeNestedBinding;
   bool _planBusy = false;
   final List<AgentAppliedHistoryEntry> _appliedHistory = [];
   String? _historyUndoError;
@@ -212,6 +216,14 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       if (plan != null && preview != null) {
         _activePlan = plan;
         _activeResult = preview;
+        final port = harness.timelineRouter?.port;
+        if (port is WorkbenchTimelineEditPort) {
+          _activePasteBinding = port.pasteApprovalBindingFor(latestPlanId);
+          _activeNestedBinding = port.nestedApprovalBindingFor(latestPlanId);
+        } else {
+          _activePasteBinding = null;
+          _activeNestedBinding = null;
+        }
         _proposal = (plan.label != null && plan.label!.isNotEmpty) ? plan.label! : plan.planId;
       }
     }
@@ -226,16 +238,69 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   Future<void> _runDryRunPreview(TimelineEditPlan plan) async {
     final harness = widget.harness;
     if (harness == null) return;
+    AgentPasteApprovalBinding? pasteBinding;
+    final pasteStep = plan.steps
+        .where((s) => s.capabilityId == 'timeline.clip.paste')
+        .firstOrNull;
+    if (pasteStep != null) {
+      final ctx = widget.hostContextProvider?.call();
+      final clip = ctx?.clipboard;
+      if (ctx != null && clip != null) {
+        pasteBinding = AgentPasteApprovalBinding(
+          draftId: ctx.draftId,
+          copySequence: clip.copySequence,
+          clipboardHash: clip.payload.hash,
+          mode: pasteStep.args['mode'] as String? ?? 'reject',
+        );
+      }
+    }
+    AgentNestedApprovalBinding? nestedBinding;
+    final nestStep = plan.steps
+        .where((s) => s.capabilityId == 'timeline.nest.commitWriteback')
+        .firstOrNull;
+    if (nestStep != null) {
+      final ctx = widget.hostContextProvider?.call();
+      final nested = ctx?.nestedState;
+      if (ctx != null && nested != null) {
+        nestedBinding = AgentNestedApprovalBinding.fromState(nested);
+      }
+    }
     setState(() {
       _planBusy = true;
       _activePlan = plan;
+      _activePasteBinding = pasteBinding;
+      _activeNestedBinding = nestedBinding;
       _proposal = (plan.label != null && plan.label!.isNotEmpty) ? plan.label! : plan.planId;
       _planApplied = false;
       _planRejected = false;
       _planUndone = false;
       _confirmed = false;
     });
-    final res = await harness.previewTimelinePlan(plan);
+    final hostCtx = widget.hostContextProvider?.call();
+    final port = harness.timelineRouter?.port;
+    final isExtendPreview =
+        isNestedExtendWritebackPlan(plan, hostCtx) &&
+        port is WorkbenchTimelineEditPort;
+    final res = isExtendPreview
+        ? port.previewNestedExtendWriteback(plan)
+        : await harness.previewTimelinePlan(plan);
+    if (port is WorkbenchTimelineEditPort) {
+      if (res.ok && !isExtendPreview && pasteBinding != null) {
+        port.recordPasteApprovalBinding(plan.planId, pasteBinding);
+      } else {
+        port.clearPasteApprovalBinding(plan.planId);
+      }
+      if (res.ok && !isExtendPreview && nestedBinding != null) {
+        port.recordNestedApprovalBinding(plan.planId, nestedBinding);
+      } else {
+        port.clearNestedApprovalBinding(plan.planId);
+      }
+    }
+    if (isReadOnlyTimelinePlan(plan, catalog: harness.timelineRouter?.catalog)) {
+      harness.pendingTimelinePlans.remove(plan.planId);
+      harness.pendingTimelinePreviews.remove(plan.planId);
+      harness.approvedTimelineTokens.remove(plan.planId);
+    }
     if (!mounted) return;
     setState(() {
       _planBusy = false;
@@ -248,11 +313,47 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     final plan = _activePlan;
     final currentResult = _activeResult;
     if (harness == null || plan == null || currentResult == null) return;
+    if (isReadOnlyTimelinePlan(plan, catalog: harness.timelineRouter?.catalog)) {
+      return;
+    }
+    final approvalError = verifyAgentPlanHostApproval(
+      plan: plan,
+      hostContext: widget.hostContextProvider?.call(),
+      pasteBinding: _activePasteBinding,
+      nestedBinding: _activeNestedBinding,
+    );
+    if (approvalError != null) {
+      final code = approvalError.split(':').first.trim();
+      final rev = harness.timelineRouter?.port.revision ?? plan.expectedRevision;
+      setState(() {
+        _activeResult = TimelinePlanResult(
+          ok: false,
+          baseRevision: rev,
+          predictedRevision: rev,
+          steps: const [],
+          error: TimelineRouteError(
+            code: code,
+            path: 'hostApproval',
+            message: approvalError,
+            recoverable: true,
+          ),
+        );
+      });
+      return;
+    }
     setState(() => _planBusy = true);
-    final token = harness.pendingTimelinePlans.containsKey(plan.planId)
-        ? harness.approveTimelinePlan(plan.planId)
-        : harness.approveTimelinePlanDirect(plan);
-    final applied = await harness.applyTimelinePlan(plan, approvalToken: token);
+    final hostCtx = widget.hostContextProvider?.call();
+    final port = harness.timelineRouter?.port;
+    final TimelinePlanResult applied;
+    if (isNestedExtendWritebackPlan(plan, hostCtx) &&
+        port is WorkbenchTimelineEditPort) {
+      applied = await port.applyNestedExtendWriteback(plan);
+    } else {
+      final token = harness.pendingTimelinePlans.containsKey(plan.planId)
+          ? harness.approveTimelinePlan(plan.planId)
+          : harness.approveTimelinePlanDirect(plan);
+      applied = await harness.applyTimelinePlan(plan, approvalToken: token);
+    }
     if (!mounted) return;
     setState(() {
       _planBusy = false;
@@ -282,6 +383,10 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       }
     });
     if (applied.ok) {
+      if (port is WorkbenchTimelineEditPort) {
+        port.clearPasteApprovalBinding(plan.planId);
+        port.clearNestedApprovalBinding(plan.planId);
+      }
       widget.onPlanApplied?.call(applied);
     }
   }
@@ -293,8 +398,15 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       harness.pendingTimelinePlans.remove(plan.planId);
       harness.pendingTimelinePreviews.remove(plan.planId);
       harness.approvedTimelineTokens.remove(plan.planId);
+      final port = harness.timelineRouter?.port;
+      if (port is WorkbenchTimelineEditPort) {
+        port.clearPasteApprovalBinding(plan.planId);
+        port.clearNestedApprovalBinding(plan.planId);
+      }
     }
     setState(() {
+      _activePasteBinding = null;
+      _activeNestedBinding = null;
       _planRejected = true;
       _planApplied = false;
       _planUndone = false;
@@ -416,6 +528,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
               prompt: text,
               document: port!.current,
               sequence: ++_fallbackPlanSeq,
+              hostContext: widget.hostContextProvider?.call(),
             );
       _runDryRunPreview(plan);
       return;
@@ -576,7 +689,11 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
               child: OutlinedButton(
                 key: const Key('shell-agent-confirm'),
                 onPressed: _activePlan != null && _activeResult != null
-                    ? (!_planBusy &&
+                    ? (!isReadOnlyTimelinePlan(
+                                _activePlan!,
+                                catalog: widget.harness?.timelineRouter?.catalog,
+                              ) &&
+                              !_planBusy &&
                               !_planApplied &&
                               !_planRejected &&
                               _activeResult!.ok

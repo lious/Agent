@@ -271,24 +271,66 @@ final class TimelineCapabilityCatalog {
     // --- A3 Full EditOperation coverage (52 routed EditOperations, incl. U3 promoted) ---
     registerA3TimelineCapabilities(catalog);
 
-    // --- Explicit exempt entries (preserve existing admission refusals) ---
+    // --- Visual / caption track mute & solo (R7 2.1 / Step 4A routed) ---
     catalog.register(
       TimelineCapabilityDescriptor(
         capabilityId: 'timeline.track.setVisualMuteSolo',
         domain: TimelineCapabilityDomain.track,
-        title: '视频/字幕轨静音独奏（豁免）',
-        summary: '既有准入规则拒绝视频/字幕轨静音与 solo，原样透传 FEATURE_NOT_IMPLEMENTED',
+        title: '视频/字幕轨静音独奏',
+        summary: '设置视频轨或字幕轨的静音（muted）与独奏（solo），两者至少提供一项',
         sideEffect: TimelineSideEffect.reversibleEdit,
         editOperationKinds: const ['setVisualTrackMuteSolo'],
-        supportStatus: TimelineSupportStatus.exempt,
-        exemptCode: 'FEATURE_NOT_IMPLEMENTED',
-        exemptReason: 'Visual and caption track mute/solo is refused at admission.',
+        supportStatus: TimelineSupportStatus.routed,
         paramsSchema: TimelineParamSchema.object(
-          properties: {'trackId': TimelineParamSchema.id()},
+          properties: {
+            'trackId': TimelineParamSchema.id(),
+            'muted': TimelineParamSchema.boolean(),
+            'solo': TimelineParamSchema.boolean(),
+          },
           required: const ['trackId'],
         ),
+        compiler: (ctx) {
+          final trackId = ctx.args['trackId'] as String;
+          final muted = ctx.args['muted'] as bool?;
+          final solo = ctx.args['solo'] as bool?;
+          if (muted == null && solo == null) {
+            throw const StudioException(toolSchemaInvalid, 'args');
+          }
+          final docJson = ctx.document.toJson();
+          final sequences = (docJson['sequences'] as List).cast<Map<String, dynamic>>();
+          final rootSeq = sequences.first;
+          final tracks = (rootSeq['tracks'] as List).cast<Map<String, dynamic>>();
+          final matches = tracks.where((t) => t['id'] == trackId).toList();
+          if (matches.length != 1) {
+            throw const StudioException('TRACK_NOT_FOUND', 'trackId');
+          }
+          final track = matches.single;
+          final kind = track['kind'];
+          if (kind != 'video' && kind != 'caption') {
+            throw const StudioException('VISUAL_TRACK_REQUIRED', 'trackId');
+          }
+          if (track['locked'] == true) {
+            throw const StudioException('FIELD_LOCKED', 'trackId');
+          }
+          final nextMuted = muted ?? (track['muted'] == true);
+          final nextSolo = solo ?? (track['solo'] == true);
+          return TimelineCompiledStep(
+            operation: SetVisualTrackMuteSolo(
+              trackId,
+              muted: nextMuted,
+              solo: nextSolo,
+            ),
+            outputs: {
+              'trackId': trackId,
+              'muted': nextMuted,
+              'solo': nextSolo,
+            },
+          );
+        },
       ),
     );
+
+    // --- Explicit exempt entries (preserve existing admission refusals) ---
 
     for (final entry in const [
       (

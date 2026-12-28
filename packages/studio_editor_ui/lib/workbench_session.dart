@@ -5,6 +5,7 @@ library;
 
 import 'package:studio_document/project_asset_resolver.dart';
 import 'package:studio_document/product_shell_program_audio.dart';
+import 'package:studio_document/studio_document.dart' as doc;
 import 'workbench_playback_clock.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
@@ -22,6 +23,22 @@ import 'package:flutter/foundation.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+
+/// Immutable in-memory session clipboard snapshot (Step 4B).
+/// Never persisted, never reads or writes the OS clipboard.
+final class WorkbenchSessionClipboard {
+  WorkbenchSessionClipboard({
+    required this.payload,
+    required this.draftId,
+    required this.copySequence,
+    required Map<String, ({double gainDb, bool muted})> clipAudioBySourceId,
+  }) : clipAudioBySourceId = Map.unmodifiable(clipAudioBySourceId);
+
+  final doc.ClipboardPayload payload;
+  final String? draftId;
+  final int copySequence;
+  final Map<String, ({double gainDb, bool muted})> clipAudioBySourceId;
+}
 
 const defaultLeftFraction = 0.22;
 const defaultRightFraction = 0.24;
@@ -2509,6 +2526,83 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   int playheadUs = 0;
+
+  WorkbenchSessionClipboard? _clipboard;
+  int _clipboardCopySeq = 0;
+
+  /// Current in-memory session clipboard snapshot, or null when empty.
+  WorkbenchSessionClipboard? get clipboard => _clipboard;
+
+  /// True when a session clipboard exists and belongs to the bound draft.
+  bool get hasClipboard =>
+      _clipboard != null && _clipboard!.draftId == boundDraftId;
+
+  /// Copies currently selected clips into the in-memory session clipboard.
+  /// Does not mutate timeline, revision, undo stack, or OS clipboard.
+  bool copySelectedClipsToClipboard() {
+    final ids = [for (final c in selected) c.id];
+    if (ids.isEmpty) {
+      editMessage = '未选中可复制的片段';
+      notifyListeners();
+      return false;
+    }
+    try {
+      final payload = doc.buildClipboard(professional.nleDocument, ids);
+      final byId = {for (final c in _clips) c.id: c};
+      final audioMap = <String, ({double gainDb, bool muted})>{};
+      for (final srcId in payload.clipIds) {
+        final clip = byId[srcId];
+        if (clip == null) {
+          editMessage = '复制失败：源片段不在当前会话中';
+          notifyListeners();
+          return false;
+        }
+        audioMap[srcId] = (gainDb: clip.gainDb, muted: clip.muted);
+      }
+      _clipboardCopySeq += 1;
+      _clipboard = WorkbenchSessionClipboard(
+        payload: payload,
+        draftId: boundDraftId,
+        copySequence: _clipboardCopySeq,
+        clipAudioBySourceId: audioMap,
+      );
+      editMessage = '已复制 ${payload.clipIds.length} 个片段到会话剪贴板';
+      notifyListeners();
+      return true;
+    } on StudioException catch (e) {
+      editMessage = '复制被拒绝：${e.code}';
+      notifyListeners();
+      return false;
+    } catch (e) {
+      editMessage = '复制失败：$e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Clears the in-memory session clipboard without touching undo history.
+  void clearClipboard() {
+    if (_clipboard == null) return;
+    _clipboard = null;
+    notifyListeners();
+  }
+
+  /// Pastes the current session clipboard at [playheadUs] as a single undo step.
+  bool pasteClipboardAtPlayhead({String mode = 'reject'}) {
+    final snap = _clipboard;
+    if (snap == null || snap.draftId != boundDraftId) {
+      editMessage = '会话剪贴板为空或不属于当前工程';
+      notifyListeners();
+      return false;
+    }
+    final at = doc.Q(BigInt.from(playheadUs), BigInt.from(1000000));
+    final outcome = professional.applyDocumentEditOperation(
+      doc.PasteClips(snap.payload, at: at, mode: mode),
+      okMessage: '已粘贴剪贴板片段',
+      idPrefix: 'pro-paste',
+    );
+    return outcome.ok;
+  }
   List<int> markers = [];
   bool snapping = true;
   String? editMessage;
@@ -4223,6 +4317,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       } else {
         _panelSession = null;
         _cachedPanelHasChangesVersion = -1;
+        _clipboard = null;
         _undo.clear();
         _redo.clear();
         _editVersion++;
@@ -4504,6 +4599,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     inPointUs = null;
     outPointUs = null;
     boundDraftId = draftId;
+    _clipboard = null;
     _cancelOldProjectTasksAndAdvanceGeneration(draftId);
     _skipNextSyncRestoreCancel = true;
     scheduleMicrotask(() {

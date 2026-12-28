@@ -31,6 +31,7 @@ import 'streaming_archive_panel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_agent/agent_harness.dart';
+import 'package:studio_agent/timeline_capability_router.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/agent_approval_diff_card.dart';
 import 'package:studio_editor_ui/art_reachability_surfaces.dart';
@@ -493,8 +494,15 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     }
     agentHarness = createWorkbenchAgentHarness(
       port: widget.projectPort != null
-          ? CommandPortTimelineEditPort(widget.projectPort!)
+          ? CommandPortTimelineEditPort(
+              widget.projectPort!,
+              isPanelSessionActive: () => session.hasActivePanelSession,
+            )
           : WorkbenchTimelineEditPort(session),
+      viewStateProvider: () => TimelineViewState(
+        playhead: Q(BigInt.from(session.playheadUs), BigInt.from(1000000)),
+        selectedClipIds: [for (final c in session.selected) c.id],
+      ),
     );
     voiceCloneSurface =
         widget.voiceCloneSurface ??
@@ -757,6 +765,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     _saveScheduler.markChanged();
     unawaited(_saveScheduler.flush());
     drafts.close();
+    session.clearClipboard();
     session.closeSettings();
     session.cheatsheetOpen = false;
     if (touchTrimPreviewController.snapshot.isPreviewing) {
@@ -1007,6 +1016,7 @@ playHost = null;
   Future<void> openPlayPresentation(PlayPresentationKind kind) async {
     _save();
     drafts.close();
+    session.clearClipboard();
     session.closeSettings();
     final host = PlayPresentationController(
       kind: kind,
@@ -1220,6 +1230,12 @@ playHost = null;
             case StudioDesktopRoute.agent:
               body = AgentConversationPage(
                 harness: agentHarness,
+                hostContextProvider: () => AgentWorkbenchHostContext(
+                  draftId: session.boundDraftId,
+                  usesWorkbenchPort: widget.projectPort == null,
+                  clipboard: session.clipboard,
+                  nestedState: buildAgentNestedHostState(session),
+                ),
                 planBuilder: (prompt, _) => buildAgentTimelinePlanFromIntent(
                   prompt: prompt,
                   document: agentHarness.timelineRouter!.port.current,
@@ -1229,6 +1245,12 @@ playHost = null;
                     BigInt.from(1000000),
                   ),
                   selectedClipIds: [for (final c in session.selected) c.id],
+                  hostContext: AgentWorkbenchHostContext(
+                    draftId: session.boundDraftId,
+                    usesWorkbenchPort: widget.projectPort == null,
+                    clipboard: session.clipboard,
+                    nestedState: buildAgentNestedHostState(session),
+                  ),
                 ),
                 onBack: openHub,
                 compact: compact,

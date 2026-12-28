@@ -604,9 +604,9 @@ void main() {
       expect(pendingRes.error!.code, 'CAPABILITY_PENDING');
       expect(pendingRes.error!.recoverable, isFalse);
 
-      final exemptVisual = await router.execute(
+      final routedVisualMissingArgs = await router.execute(
         TimelineEditPlan(
-          planId: 'plan-exempt-visual',
+          planId: 'plan-visual-missing-args',
           expectedRevision: BigInt.from(7),
           mode: TimelinePlanMode.dryRun,
           steps: const [
@@ -618,8 +618,28 @@ void main() {
           ],
         ),
       );
-      expect(exemptVisual.ok, isFalse);
-      expect(exemptVisual.error!.code, 'FEATURE_NOT_IMPLEMENTED');
+      expect(routedVisualMissingArgs.ok, isFalse);
+      expect(routedVisualMissingArgs.error!.code, toolSchemaInvalid);
+
+      final writableRouter = TimelineCapabilityRouter(
+        catalog: catalog,
+        port: MemoryTimelineEditPort(buildMultiTrackFixture(includeTransition: false)),
+      );
+      final routedVisual = await writableRouter.execute(
+        TimelineEditPlan(
+          planId: 'plan-routed-visual',
+          expectedRevision: BigInt.from(7),
+          mode: TimelinePlanMode.dryRun,
+          steps: const [
+            TimelinePlanStep(
+              stepId: 's1',
+              capabilityId: 'timeline.track.setVisualMuteSolo',
+              args: {'trackId': 'track-video-main', 'muted': true},
+            ),
+          ],
+        ),
+      );
+      expect(routedVisual.ok, isTrue, reason: '${routedVisual.error?.code}: ${routedVisual.error?.message}');
 
       final exemptImport = await router.execute(
         TimelineEditPlan(

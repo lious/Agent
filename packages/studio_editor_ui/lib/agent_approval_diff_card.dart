@@ -8,6 +8,8 @@
 /// - Pure Flutter/Dart Web-safe (`package:material_ui/material_ui.dart` only).
 library;
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_agent/studio_agent.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -37,6 +39,359 @@ String formatRationalDelta(Q delta) {
   if (delta.n == BigInt.zero) return '00:00.00';
   final sign = delta.n.isNegative ? '-' : '+';
   return '$sign${formatRationalTimecode(delta)}';
+}
+
+/// Four-state capability classification shown by `timeline.query.capabilities`.
+enum AgentCapabilityDisplayState {
+  conversationWired('已接对话'),
+  catalogOnly('仅目录注册'),
+  exempt('豁免'),
+  closed('关闭');
+
+  const AgentCapabilityDisplayState(this.label);
+  final String label;
+}
+
+const Set<String> _agentClosedCapabilityIds = {
+  'timeline.caption.explicitSourceCrop',
+};
+
+const Set<String> _agentCatalogOnlyCapabilityIds = {
+  'timeline.audio.appendAsset',
+};
+
+/// Read-only snapshot of a single layer in `nestedEntryStack` (Step 4C).
+final class AgentNestedLayerSnapshot {
+  const AgentNestedLayerSnapshot({
+    required this.nestClipId,
+    required this.pinnedVersion,
+    required this.sequenceId,
+    this.lengthPolicy,
+  });
+
+  final String nestClipId;
+  final String pinnedVersion;
+  final String sequenceId;
+  final String? lengthPolicy;
+}
+
+/// Read-only snapshot of the real `nestedEntryStack` and child working copy.
+final class AgentNestedHostState {
+  AgentNestedHostState({
+    required this.draftId,
+    required List<AgentNestedLayerSnapshot> layers,
+    required this.durationChanged,
+    required Map<String, dynamic> editedChildSequence,
+    required this.contentHash,
+  }) : layers = List.unmodifiable(layers),
+       editedChildSequence = Map.unmodifiable(
+         jsonDecode(jsonEncode(editedChildSequence)) as Map<String, dynamic>,
+       );
+
+  final String? draftId;
+  final List<AgentNestedLayerSnapshot> layers;
+  final bool durationChanged;
+  final Map<String, dynamic> editedChildSequence;
+  final String contentHash;
+}
+
+/// Builds a read-only [AgentNestedHostState] ONLY from the real
+/// `session.professional.nestedEntryStack` and `nestedChildWorkingCopy`.
+/// Never falls back to the first compound clip.
+AgentNestedHostState? buildAgentNestedHostState(
+  DesktopWorkbenchSession session,
+) {
+  final stack = session.professional.nestedEntryStack;
+  final child = session.professional.nestedChildWorkingCopy;
+  if (stack.isEmpty || child == null) return null;
+  final changed =
+      '${child['duration']}' != session.professional.nestedChildOriginalDuration;
+  final deepCopy =
+      jsonDecode(jsonEncode(child)) as Map<String, dynamic>;
+  return AgentNestedHostState(
+    draftId: session.boundDraftId,
+    layers: [
+      for (final f in stack)
+        AgentNestedLayerSnapshot(
+          nestClipId: f.nestClipId,
+          pinnedVersion: f.pinnedVersion,
+          sequenceId: f.sequenceId,
+          lengthPolicy: f.defaultLengthPolicy,
+        ),
+    ],
+    durationChanged: changed,
+    editedChildSequence: deepCopy,
+    contentHash: contentHash(deepCopy),
+  );
+}
+
+/// Read-only host context supplied by the workbench shell (never constructed
+/// from prompt text).
+final class AgentWorkbenchHostContext {
+  const AgentWorkbenchHostContext({
+    required this.draftId,
+    required this.usesWorkbenchPort,
+    this.clipboard,
+    this.nestedState,
+  });
+
+  final String? draftId;
+  final bool usesWorkbenchPort;
+  final WorkbenchSessionClipboard? clipboard;
+  final AgentNestedHostState? nestedState;
+}
+
+/// Approval-binding snapshot captured at preview time for `timeline.clip.paste`.
+final class AgentPasteApprovalBinding {
+  const AgentPasteApprovalBinding({
+    required this.draftId,
+    required this.copySequence,
+    required this.clipboardHash,
+    required this.mode,
+  });
+
+  final String? draftId;
+  final int copySequence;
+  final String clipboardHash;
+  final String mode;
+}
+
+/// Approval-binding snapshot captured at preview time for
+/// `timeline.nest.commitWriteback`.
+final class AgentNestedApprovalBinding {
+  AgentNestedApprovalBinding({
+    required this.draftId,
+    required List<({String nestClipId, String pinnedVersion})> entryPath,
+    required this.contentHash,
+    this.lengthPolicy,
+    List<String?>? layerLengthPolicies,
+    this.durationChanged,
+  }) : entryPath = List.unmodifiable(entryPath),
+       layerLengthPolicies = layerLengthPolicies == null
+           ? null
+           : List.unmodifiable(layerLengthPolicies);
+
+  factory AgentNestedApprovalBinding.fromState(AgentNestedHostState state) =>
+      AgentNestedApprovalBinding(
+        draftId: state.draftId,
+        entryPath: [
+          for (final l in state.layers)
+            (nestClipId: l.nestClipId, pinnedVersion: l.pinnedVersion),
+        ],
+        contentHash: state.contentHash,
+        lengthPolicy: state.layers.isNotEmpty
+            ? state.layers.last.lengthPolicy
+            : null,
+        layerLengthPolicies: [for (final l in state.layers) l.lengthPolicy],
+        durationChanged: state.durationChanged,
+      );
+
+  final String? draftId;
+  final List<({String nestClipId, String pinnedVersion})> entryPath;
+  final String contentHash;
+  final String? lengthPolicy;
+  final List<String?>? layerLengthPolicies;
+  final bool? durationChanged;
+}
+
+/// True when [plan] is a single-step nested writeback whose active workbench
+/// frame selected the adapter-only `extend` length policy with changed duration.
+bool isNestedExtendWritebackPlan(
+  TimelineEditPlan plan,
+  AgentWorkbenchHostContext? hostContext,
+) {
+  if (plan.steps.length != 1 ||
+      plan.steps.single.capabilityId != 'timeline.nest.commitWriteback') {
+    return false;
+  }
+  final nested = hostContext?.nestedState;
+  return nested != null &&
+      nested.durationChanged &&
+      nested.layers.isNotEmpty &&
+      nested.layers.last.lengthPolicy == 'extend';
+}
+
+/// Verifies host-side approval preconditions right before calling
+/// `harness.applyTimelinePlan`. Returns null when valid, or an error string
+/// (prefixed with a stable error code) when rejected.
+String? verifyAgentPlanHostApproval({
+  required TimelineEditPlan plan,
+  required AgentWorkbenchHostContext? hostContext,
+  AgentPasteApprovalBinding? pasteBinding,
+  AgentNestedApprovalBinding? nestedBinding,
+}) {
+  final pasteSteps = plan.steps
+      .where((s) => s.capabilityId == 'timeline.clip.paste')
+      .toList();
+  if (pasteSteps.isNotEmpty) {
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持会话剪贴板粘贴';
+    }
+    final clip = hostContext.clipboard;
+    if (clip == null || clip.draftId != hostContext.draftId) {
+      return 'CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程';
+    }
+    if (pasteBinding != null) {
+      if (hostContext.draftId != pasteBinding.draftId ||
+          clip.copySequence != pasteBinding.copySequence ||
+          clip.payload.hash != pasteBinding.clipboardHash) {
+        return 'CLIPBOARD_DRIFT: 审批前剪贴板内容、序号或所属工程已变化，请重新预览';
+      }
+    }
+    for (final step in pasteSteps) {
+      final rawPayload = step.args['payload'];
+      if (rawPayload is! Map || rawPayload['hash'] != clip.payload.hash) {
+        return 'CLIPBOARD_DRIFT: 粘贴载荷与当前会话剪贴板不一致';
+      }
+    }
+  }
+
+  final nestSteps = plan.steps
+      .where((s) => s.capabilityId == 'timeline.nest.commitWriteback')
+      .toList();
+  if (nestSteps.isNotEmpty) {
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持嵌套写回';
+    }
+    final nested = hostContext.nestedState;
+    if (nested == null ||
+        nested.layers.isEmpty ||
+        nested.draftId != hostContext.draftId) {
+      return 'NOT_IN_NESTED_SEQUENCE: 当前未进入嵌套子序列';
+    }
+    if (nestedBinding == null) {
+      return 'NESTED_STATE_DRIFT: 缺少嵌套写回预览绑定快照，请重新预览';
+    }
+    {
+      if (hostContext.draftId != nestedBinding.draftId ||
+          nested.contentHash != nestedBinding.contentHash ||
+          nested.layers.length != nestedBinding.entryPath.length) {
+        return 'NESTED_STATE_DRIFT: 审批前嵌套子序列状态或工作副本已变化，请重新预览';
+      }
+      if (nestedBinding.durationChanged != null &&
+          nested.durationChanged != nestedBinding.durationChanged) {
+        return 'NESTED_STATE_DRIFT: 审批前嵌套子序列时长变化状态已改变，请重新预览';
+      }
+      if (nested.layers.last.lengthPolicy != nestedBinding.lengthPolicy) {
+        return 'NESTED_STATE_DRIFT: 审批前嵌套时长策略已变化，请重新预览';
+      }
+      final boundLayerPolicies = nestedBinding.layerLengthPolicies;
+      if (boundLayerPolicies != null) {
+        if (boundLayerPolicies.length != nested.layers.length) {
+          return 'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览';
+        }
+        for (var i = 0; i < nested.layers.length; i++) {
+          if (nested.layers[i].lengthPolicy != boundLayerPolicies[i]) {
+            return 'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览';
+          }
+        }
+      }
+      for (var i = 0; i < nested.layers.length; i++) {
+        final cur = nested.layers[i];
+        final bound = nestedBinding.entryPath[i];
+        if (cur.nestClipId != bound.nestClipId ||
+            cur.pinnedVersion != bound.pinnedVersion) {
+          return 'NESTED_STATE_DRIFT: 审批前嵌套路径或 pinnedVersion 已变化，请重新预览';
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/// Classifies a capability descriptor map from `timeline.query.capabilities`
+/// into one of the four R7/R3 display states.
+AgentCapabilityDisplayState classifyAgentTimelineCapability(
+  Map<String, Object?> capability,
+) {
+  final id = capability['capabilityId'] as String? ?? '';
+  final status = capability['supportStatus'] as String? ?? '';
+  if (_agentClosedCapabilityIds.contains(id)) {
+    return AgentCapabilityDisplayState.closed;
+  }
+  if (status == TimelineSupportStatus.exempt.name) {
+    return AgentCapabilityDisplayState.exempt;
+  }
+  if (_agentCatalogOnlyCapabilityIds.contains(id)) {
+    return AgentCapabilityDisplayState.catalogOnly;
+  }
+  if (status == TimelineSupportStatus.routed.name) {
+    return AgentCapabilityDisplayState.conversationWired;
+  }
+  return AgentCapabilityDisplayState.catalogOnly;
+}
+
+/// Returns true iff [plan] is non-empty and every step has `readOnly` side
+/// effect in [catalog] (defaulting to [TimelineCapabilityCatalog.defaults]).
+bool isReadOnlyTimelinePlan(
+  TimelineEditPlan plan, {
+  TimelineCapabilityCatalog? catalog,
+}) {
+  if (plan.steps.isEmpty) return false;
+  final cat = catalog ?? TimelineCapabilityCatalog.defaults();
+  for (final step in plan.steps) {
+    final desc = cat.lookup(step.capabilityId);
+    if (desc == null || desc.sideEffect != TimelineSideEffect.readOnly) {
+      return false;
+    }
+  }
+  return true;
+}
+
+({bool? muted, bool? solo})? _parseTrackMuteSoloIntent(
+  String trimmed,
+  String lower,
+) {
+  var unmute = false;
+  var mute = false;
+  var unsolo = false;
+  var solo = false;
+
+  var rest = trimmed;
+  if (rest.contains('取消静音') || rest.contains('解除静音')) {
+    unmute = true;
+    rest = rest.replaceAll('取消静音', '').replaceAll('解除静音', '');
+  }
+  if (rest.contains('取消独奏') || rest.contains('解除独奏')) {
+    unsolo = true;
+    rest = rest.replaceAll('取消独奏', '').replaceAll('解除独奏', '');
+  }
+
+  final lowerRest = rest.toLowerCase();
+  if (RegExp(r'\bunmute\b').hasMatch(lowerRest)) {
+    unmute = true;
+  }
+  if (RegExp(r'\bunsolo\b').hasMatch(lowerRest)) {
+    unsolo = true;
+  }
+
+  final hasCancelPrefix = rest.contains('取消') || rest.contains('解除');
+  final hasMuteWord = rest.contains('静音') || RegExp(r'\bmute\b').hasMatch(lowerRest);
+  final hasSoloWord = rest.contains('独奏') || RegExp(r'\bsolo\b').hasMatch(lowerRest);
+
+  if (hasMuteWord) {
+    if (hasCancelPrefix && !unmute) {
+      unmute = true;
+    } else {
+      mute = true;
+    }
+  }
+  if (hasSoloWord) {
+    if (hasCancelPrefix && !unsolo) {
+      unsolo = true;
+    } else {
+      solo = true;
+    }
+  }
+
+  if (mute && unmute) return null;
+  if (solo && unsolo) return null;
+  if (!mute && !unmute && !solo && !unsolo) return null;
+
+  return (
+    muted: unmute ? false : (mute ? true : null),
+    solo: unsolo ? false : (solo ? true : null),
+  );
 }
 
 /// Inline card displaying an Agent [TimelineEditPlan] dry-run diff, approval
@@ -74,10 +429,13 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final err = result.error;
     final isConflict = err?.code == revisionConflict;
+    final isReadOnly = isReadOnlyTimelinePlan(plan);
     final diff = result.diff;
 
     final Color borderColor;
-    if (isApplied && !isUndone) {
+    if (isReadOnly && err == null) {
+      borderColor = const Color(EditingBayTokens.statusInfo);
+    } else if (isApplied && !isUndone) {
       borderColor = const Color(EditingBayTokens.statusOk);
     } else if (isConflict) {
       borderColor = const Color(EditingBayTokens.statusWarn);
@@ -92,11 +450,18 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
     final (String statusLabel, Color statusColor) = _resolveStatusBadge(
       isConflict: isConflict,
       hasError: err != null,
+      isReadOnly: isReadOnly,
     );
 
     final canConfirm =
-        !isBusy && !isApplied && !isRejected && result.ok && onConfirm != null;
-    final canReject = !isBusy && !isApplied && !isRejected && onReject != null;
+        !isReadOnly &&
+        !isBusy &&
+        !isApplied &&
+        !isRejected &&
+        result.ok &&
+        onConfirm != null;
+    final canReject =
+        !isReadOnly && !isBusy && !isApplied && !isRejected && onReject != null;
 
     return Container(
       key: const Key('agent-diff-card'),
@@ -135,9 +500,25 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
                 '${plan.steps.length} 步',
                 const Color(EditingBayTokens.textSecondary),
               ),
+              for (final step in plan.steps)
+                if (step.capabilityId == 'timeline.clip.paste' &&
+                    step.args['mode'] == 'overwrite')
+                  _pill(
+                    '覆盖粘贴 (overwrite)',
+                    const Color(EditingBayTokens.statusWarn),
+                  )
+                else if (step.capabilityId == 'timeline.clip.paste' &&
+                    step.args['mode'] == 'insert')
+                  _pill(
+                    '插入粘贴 (insert)',
+                    const Color(EditingBayTokens.statusWarn),
+                  ),
             ],
           ),
-          if (diff != null) ...[
+          if (isReadOnly && result.ok) ...[
+            const SizedBox(height: 10),
+            _buildReadOnlyQuerySection(result.steps),
+          ] else if (diff != null) ...[
             const SizedBox(height: 10),
             _buildDiffSection(diff),
           ],
@@ -218,6 +599,7 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
   (String, Color) _resolveStatusBadge({
     required bool isConflict,
     required bool hasError,
+    bool isReadOnly = false,
   }) {
     if (isUndone) {
       return ('已撤销', const Color(EditingBayTokens.statusInfo));
@@ -234,10 +616,163 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
     if (hasError) {
       return ('校验失败', const Color(EditingBayTokens.statusError));
     }
+    if (isReadOnly) {
+      return ('只读查询', const Color(EditingBayTokens.statusInfo));
+    }
     if (result.approvalRequired) {
       return ('需确认审批', const Color(EditingBayTokens.statusWarn));
     }
     return ('预演通过', const Color(EditingBayTokens.statusOk));
+  }
+
+  Widget _buildReadOnlyQuerySection(List<TimelineStepResult> steps) {
+    return Container(
+      key: const Key('agent-readonly-query-result'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final step in steps)
+            if (step.data != null) _buildSingleReadOnlyStep(step),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSingleReadOnlyStep(TimelineStepResult step) {
+    final data = step.data!;
+    if (step.capabilityId == 'timeline.query.capabilities') {
+      final rawCaps = (data['capabilities'] as List? ?? const [])
+          .cast<Map<String, Object?>>();
+      final grouped = <AgentCapabilityDisplayState, List<String>>{
+        for (final s in AgentCapabilityDisplayState.values) s: <String>[],
+      };
+      for (final cap in rawCaps) {
+        final state = classifyAgentTimelineCapability(cap);
+        final id = cap['capabilityId'] as String? ?? '';
+        if (id.isNotEmpty) grouped[state]!.add(id);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '时间线能力目录（共 ${rawCaps.length} 项）',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final state in AgentCapabilityDisplayState.values) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _pill(
+                  '${state.label} (${grouped[state]!.length})',
+                  state == AgentCapabilityDisplayState.conversationWired
+                      ? const Color(EditingBayTokens.statusOk)
+                      : (state == AgentCapabilityDisplayState.catalogOnly
+                            ? const Color(EditingBayTokens.statusInfo)
+                            : (state == AgentCapabilityDisplayState.exempt
+                                  ? const Color(EditingBayTokens.statusWarn)
+                                  : const Color(EditingBayTokens.textSecondary))),
+                ),
+                Text(
+                  grouped[state]!.take(6).join('、') +
+                      (grouped[state]!.length > 6
+                          ? ' …等 ${grouped[state]!.length} 项'
+                          : ''),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(EditingBayTokens.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
+        ],
+      );
+    }
+    if (step.capabilityId == 'timeline.query.clip') {
+      final clipId = data['clipId'] ?? '';
+      final trackId = data['trackId'] ?? '';
+      final trackKind = data['trackKind'] ?? '';
+      final name = data['name'] ?? '';
+      final startMap = data['start'] as Map?;
+      final durMap = data['duration'] as Map?;
+      final startStr = startMap != null
+          ? formatRationalTimecode(Q.fromJson(Map<String, dynamic>.from(startMap)))
+          : '--';
+      final durStr = durMap != null
+          ? formatRationalTimecode(Q.fromJson(Map<String, dynamic>.from(durMap)))
+          : '--';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '片段详情：$clipId（$name）',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '轨道：$trackId（$trackKind） · 起点 $startStr · 时长 $durStr',
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+        ],
+      );
+    }
+    // timeline.query.inspect (or generic read-only)
+    final seq = data['sequence'] as Map?;
+    final tracks = (seq?['tracks'] as List? ?? const []);
+    final totalClips = data['totalClips'] ?? 0;
+    final playheadMap = data['playhead'] as Map?;
+    final selectionMap = data['selection'] as Map?;
+    final selectedClips = (selectionMap?['clipIds'] as List? ?? const []);
+    final playheadStr = playheadMap != null
+        ? formatRationalTimecode(Q.fromJson(Map<String, dynamic>.from(playheadMap)))
+        : '未提供';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '时间线全貌（r${data['revision'] ?? result.baseRevision}）',
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(EditingBayTokens.textPrimary),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '轨道 ${tracks.length} 条 · 片段 $totalClips 个 · 播放头 $playheadStr · 选中 ${selectedClips.length} 个',
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(EditingBayTokens.textSecondary),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildDiffSection(TimelinePlanDiff diff) {
@@ -527,6 +1062,38 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
   final DesktopWorkbenchSession session;
   BigInt _revision;
   String _lastKnownContentHash;
+  final Map<String, AgentNestedApprovalBinding> _pendingNestedApprovalBindings =
+      {};
+  final Map<String, AgentPasteApprovalBinding> _pendingPasteApprovalBindings =
+      {};
+
+  void recordNestedApprovalBinding(
+    String planId,
+    AgentNestedApprovalBinding binding,
+  ) {
+    _pendingNestedApprovalBindings[planId] = binding;
+  }
+
+  AgentNestedApprovalBinding? nestedApprovalBindingFor(String planId) =>
+      _pendingNestedApprovalBindings[planId];
+
+  void clearNestedApprovalBinding(String planId) {
+    _pendingNestedApprovalBindings.remove(planId);
+  }
+
+  void recordPasteApprovalBinding(
+    String planId,
+    AgentPasteApprovalBinding binding,
+  ) {
+    _pendingPasteApprovalBindings[planId] = binding;
+  }
+
+  AgentPasteApprovalBinding? pasteApprovalBindingFor(String planId) =>
+      _pendingPasteApprovalBindings[planId];
+
+  void clearPasteApprovalBinding(String planId) {
+    _pendingPasteApprovalBindings.remove(planId);
+  }
 
   @override
   final bool supportsCompound;
@@ -576,8 +1143,59 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     required BigInt expectedRevision,
   }) async {
     _syncExternalEdits();
+    if (session.hasActivePanelSession) {
+      throw const StudioException('PANEL_SESSION_ACTIVE', 'panelSession');
+    }
     if (_revision != expectedRevision) {
       throw const StudioException(revisionConflict);
+    }
+    if (op is SetVisualTrackMuteSolo) {
+      final matches = session.tracks.where((t) => t.id == op.trackId).toList();
+      if (matches.length != 1) {
+        throw const StudioException('TRACK_NOT_FOUND', 'trackId');
+      }
+      final track = matches.single;
+      final kind = session.professional.trackKindFor(op.trackId);
+      if (kind != 'video' && kind != 'caption') {
+        throw const StudioException('VISUAL_TRACK_REQUIRED', 'trackId');
+      }
+      if (track.locked) {
+        throw const StudioException('FIELD_LOCKED', 'trackId');
+      }
+      session.professional.setTrackMuteSolo(
+        op.trackId,
+        muted: op.muted,
+        solo: op.solo,
+      );
+      final afterMatches =
+          session.tracks.where((t) => t.id == op.trackId).toList();
+      if (afterMatches.length != 1 ||
+          afterMatches.single.muted != op.muted ||
+          afterMatches.single.solo != op.solo) {
+        throw const StudioException('EDIT_FAILED', 'trackId');
+      }
+      _revision = _revision + BigInt.one;
+      _lastKnownContentHash = _contentHashIgnoringRevision(
+        _liveDocument(),
+      );
+      return _withRevision(_liveDocument());
+    }
+    if (op is CommitNestedWriteback) {
+      final nestOutcome = session.professional.evaluateNestedWriteback(
+        dryRun: false,
+        rippleTrackIds: op.rippleTrackIds.isEmpty ? null : op.rippleTrackIds,
+      );
+      if (!nestOutcome.ok) {
+        throw StudioException(
+          nestOutcome.code ?? 'NEST_WRITEBACK_FAILED',
+          'commitNestedWriteback',
+        );
+      }
+      _revision = _revision + BigInt.one;
+      _lastKnownContentHash = _contentHashIgnoringRevision(
+        _liveDocument(),
+      );
+      return _withRevision(_liveDocument());
     }
     final outcome = session.professional.applyDocumentEditOperation(
       op,
@@ -617,6 +1235,166 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
     return _withRevision(_liveDocument());
   }
 
+  /// Host bridge preview for adapter-only `extend` nested writeback (Step 4C).
+  /// Calls [ProfessionalNleAdapter.evaluateNestedWriteback] with `dryRun: true`
+  /// without mutating `nestedEntryStack` or the document.
+  TimelinePlanResult previewNestedExtendWriteback(TimelineEditPlan plan) {
+    _syncExternalEdits();
+    final baseRev = _revision;
+    if (plan.expectedRevision != baseRev) {
+      return TimelinePlanResult(
+        ok: false,
+        baseRevision: baseRev,
+        predictedRevision: baseRev,
+        steps: const [],
+        error: TimelineRouteError(
+          code: revisionConflict,
+          path: 'expectedRevision',
+          message:
+              'Expected revision ${plan.expectedRevision} does not match current revision $baseRev.',
+          recoverable: true,
+          currentRevision: baseRev.toString(),
+        ),
+      );
+    }
+    final beforeDoc = _withRevision(_liveDocument());
+    final outcome = session.professional.evaluateNestedWriteback(dryRun: true);
+    if (!outcome.ok || outcome.afterDocument == null) {
+      return TimelinePlanResult(
+        ok: false,
+        baseRevision: baseRev,
+        predictedRevision: baseRev,
+        steps: const [],
+        error: TimelineRouteError(
+          code: outcome.code ?? 'NEST_WRITEBACK_FAILED',
+          path: 'commitNestedWriteback',
+          message: outcome.message,
+          recoverable: false,
+        ),
+      );
+    }
+    final predictedRev = baseRev + BigInt.one;
+    final afterDoc = ProjectDocument.fromJson(
+      outcome.afterDocument!.toJson()..['revision'] = predictedRev.toString(),
+    );
+    final diff = _buildNestedExtendDiff(beforeDoc, afterDoc);
+    return TimelinePlanResult(
+      ok: true,
+      baseRevision: baseRev,
+      predictedRevision: predictedRev,
+      steps: [
+        TimelineStepResult(
+          stepId: plan.steps.single.stepId,
+          capabilityId: 'timeline.nest.commitWriteback',
+          ok: true,
+          data: const {'usedAdapterExtend': true},
+        ),
+      ],
+      diff: diff,
+      approvalRequired: false,
+    );
+  }
+
+  /// Host bridge commit for adapter-only `extend` nested writeback (Step 4C).
+  /// Enforces `PANEL_SESSION_ACTIVE` and `expectedRevision`, then commits in
+  /// 1 undo step and pops `nestedEntryStack`.
+  Future<TimelinePlanResult> applyNestedExtendWriteback(
+    TimelineEditPlan plan,
+  ) async {
+    _syncExternalEdits();
+    final baseRev = _revision;
+    if (session.hasActivePanelSession) {
+      return TimelinePlanResult(
+        ok: false,
+        baseRevision: baseRev,
+        predictedRevision: baseRev,
+        steps: const [],
+        error: const TimelineRouteError(
+          code: 'PANEL_SESSION_ACTIVE',
+          path: 'panelSession',
+          message: '活动面板会话进行中，拒绝嵌套写回',
+          recoverable: false,
+        ),
+      );
+    }
+    if (plan.expectedRevision != baseRev) {
+      return TimelinePlanResult(
+        ok: false,
+        baseRevision: baseRev,
+        predictedRevision: baseRev,
+        steps: const [],
+        error: TimelineRouteError(
+          code: revisionConflict,
+          path: 'expectedRevision',
+          message:
+              'Expected revision ${plan.expectedRevision} does not match current revision $baseRev.',
+          recoverable: true,
+          currentRevision: baseRev.toString(),
+        ),
+      );
+    }
+    final beforeDoc = _withRevision(_liveDocument());
+    final outcome = session.professional.evaluateNestedWriteback(dryRun: false);
+    if (!outcome.ok) {
+      return TimelinePlanResult(
+        ok: false,
+        baseRevision: baseRev,
+        predictedRevision: baseRev,
+        steps: const [],
+        error: TimelineRouteError(
+          code: outcome.code ?? 'NEST_WRITEBACK_FAILED',
+          path: 'commitNestedWriteback',
+          message: outcome.message,
+          recoverable: false,
+        ),
+      );
+    }
+    _revision = _revision + BigInt.one;
+    _lastKnownContentHash = _contentHashIgnoringRevision(_liveDocument());
+    final afterDoc = _withRevision(_liveDocument());
+    final diff = _buildNestedExtendDiff(beforeDoc, afterDoc);
+    return TimelinePlanResult(
+      ok: true,
+      baseRevision: baseRev,
+      predictedRevision: _revision,
+      steps: [
+        TimelineStepResult(
+          stepId: plan.steps.single.stepId,
+          capabilityId: 'timeline.nest.commitWriteback',
+          ok: true,
+          data: const {'usedAdapterExtend': true},
+        ),
+      ],
+      diff: diff,
+      approvalRequired: false,
+    );
+  }
+
+  TimelinePlanDiff _buildNestedExtendDiff(
+    ProjectDocument beforeDoc,
+    ProjectDocument afterDoc,
+  ) {
+    Q seqDur(ProjectDocument d) {
+      final seq = (d.toJson()['sequences'] as List).first as Map;
+      return Q.fromJson(Map<String, dynamic>.from(seq['duration'] as Map));
+    }
+
+    final dBefore = seqDur(beforeDoc);
+    final dAfter = seqDur(afterDoc);
+    return TimelinePlanDiff(
+      summary: '嵌套子序列写回父序列（extend，不推移后续片段）',
+      affectedTrackIds: const [],
+      affectedRange: null,
+      added: const [],
+      removed: const [],
+      modified: const [],
+      durationBefore: dBefore,
+      durationAfter: dAfter,
+      durationDelta: dAfter - dBefore,
+      noDocumentChange: beforeDoc.canonicalJson == afterDoc.canonicalJson,
+    );
+  }
+
   @override
   Future<ProjectDocument> redo({required BigInt expectedRevision}) async {
     _syncExternalEdits();
@@ -643,10 +1421,12 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
 AgentHarness createWorkbenchAgentHarness({
   required TimelineEditPort port,
   TimelineCapabilityCatalog? catalog,
+  TimelineViewStateProvider? viewStateProvider,
 }) {
   final router = TimelineCapabilityRouter(
     catalog: catalog ?? TimelineCapabilityCatalog.defaults(),
     port: port,
+    viewStateProvider: viewStateProvider,
   );
   return AgentHarness(
     runtime: FakeLlmRuntime(),
@@ -905,6 +1685,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
   int sequence = 1,
   Q? playhead,
   List<String>? selectedClipIds,
+  AgentWorkbenchHostContext? hostContext,
 }) {
   final anchor = playhead ?? Q.of(0);
   final trimmed = prompt.trim();
@@ -1004,6 +1785,339 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       if (found == null) continue;
       ag5ValidSelected.add((id: id, kind: found.kind, item: found.item));
     }
+  }
+
+  // Step 4A: Read-only queries (capabilities / clip / inspect) before edit routing,
+  // excluded if the prompt carries write verbs.
+  final hasWriteVerb = trimmed.contains('删除') ||
+      trimmed.contains('删掉') ||
+      trimmed.contains('移除') ||
+      trimmed.contains('添加') ||
+      trimmed.contains('新增') ||
+      trimmed.contains('修改') ||
+      trimmed.contains('设置') ||
+      trimmed.contains('调整') ||
+      trimmed.contains('分割') ||
+      trimmed.contains('裁剪') ||
+      trimmed.contains('移动') ||
+      trimmed.contains('静音') ||
+      trimmed.contains('独奏') ||
+      trimmed.contains('锁定') ||
+      trimmed.contains('解锁') ||
+      trimmed.contains('重命名') ||
+      trimmed.contains('粘贴') ||
+      trimmed.contains('写回') ||
+      RegExp(r'\b(delete|remove|add|set|split|trim|move|mute|unmute|solo|unsolo|lock|unlock|rename|paste)\b')
+          .hasMatch(lower);
+
+  final wantsReadQuery = !hasWriteVerb &&
+      (trimmed.contains('查看') ||
+          trimmed.contains('查询') ||
+          trimmed.contains('观测') ||
+          trimmed.contains('检查') ||
+          trimmed.contains('有哪些') ||
+          trimmed.contains('支持哪些') ||
+          trimmed.contains('能力目录') ||
+          trimmed.contains('时间线全貌') ||
+          trimmed.contains('片段详情') ||
+          RegExp(r'\b(inspect|query|list|show|capabilities)\b').hasMatch(lower));
+
+  if (wantsReadQuery) {
+    if (trimmed.contains('能力') || lower.contains('capabilit')) {
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: const [
+          TimelinePlanStep(
+            stepId: 's1-query-capabilities',
+            capabilityId: 'timeline.query.capabilities',
+            args: {'includeUnsupported': true},
+          ),
+        ],
+      );
+    }
+    if (trimmed.contains('片段') || RegExp(r'\bclip\b').hasMatch(lower)) {
+      String? explicitClipId;
+      final explicitMatches = <String>[];
+      for (final t in tracks) {
+        final items = (t['items'] as List? ?? const []).cast<Map>();
+        for (final item in items) {
+          final id = item['id'] as String?;
+          if (id != null && !isGapItem(item) && trimmed.contains(id)) {
+            explicitMatches.add(id);
+          }
+        }
+      }
+      if (explicitMatches.length == 1) {
+        explicitClipId = explicitMatches.single;
+      } else if (explicitMatches.isEmpty && ag5ValidSelected.length == 1) {
+        explicitClipId = ag5ValidSelected.single.id;
+      }
+      if (explicitClipId == null) {
+        return TimelineEditPlan(
+          planId: planId,
+          expectedRevision: rev,
+          mode: TimelinePlanMode.dryRun,
+          label: trimmed,
+          steps: const [
+            TimelinePlanStep(
+              stepId: 's1-unrecognized',
+              capabilityId: 'timeline.intent.unrecognized',
+              args: {},
+            ),
+          ],
+        );
+      }
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-query-clip',
+            capabilityId: 'timeline.query.clip',
+            args: {'clipId': explicitClipId},
+          ),
+        ],
+      );
+    }
+    if (trimmed.contains('时间线') ||
+        trimmed.contains('全貌') ||
+        trimmed.contains('工程状态') ||
+        lower.contains('timeline') ||
+        lower.contains('inspect')) {
+      final isFull = trimmed.contains('详细') ||
+          trimmed.contains('完整') ||
+          lower.contains('full');
+      return TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: trimmed,
+        steps: [
+          TimelinePlanStep(
+            stepId: 's1-query-inspect',
+            capabilityId: 'timeline.query.inspect',
+            args: {'detail': isFull ? 'full' : 'summary'},
+          ),
+        ],
+      );
+    }
+  }
+
+  // Step 4A: Keep timeline.audio.appendAsset unwired and explicitSourceCrop closed.
+  if ((trimmed.contains('追加音频素材') ||
+          lower.contains('append audio asset') ||
+          lower.contains('timeline.audio.appendasset')) ||
+      (trimmed.contains('显式源裁剪') ||
+          lower.contains('explicitsourcecrop'))) {
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed.contains('追加音频素材') ||
+              lower.contains('append audio asset') ||
+              lower.contains('timeline.audio.appendasset')
+          ? 'timeline.audio.appendAsset 尚未接入 Agent，请通过媒体库受控导入后添加到时间线'
+          : 'timeline.caption.explicitSourceCrop 在对话入口已关闭',
+      steps: const [
+        TimelinePlanStep(
+          stepId: 's1-unrecognized',
+          capabilityId: 'timeline.intent.unrecognized',
+          args: {},
+        ),
+      ],
+    );
+  }
+
+  // Step 4B: timeline.clip.paste routing (host-supplied session clipboard only)
+  final wantsPaste =
+      trimmed.contains('粘贴') || RegExp(r'\bpaste\b').hasMatch(lower);
+  if (wantsPaste) {
+    TimelineEditPlan refusePaste(String reason) => TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: reason,
+      steps: const [
+        TimelinePlanStep(
+          stepId: 's1-unrecognized',
+          capabilityId: 'timeline.intent.unrecognized',
+          args: {},
+        ),
+      ],
+    );
+
+    // Reject forged model-supplied payloads in prompt text
+    if (trimmed.contains('{') ||
+        lower.contains('"clipids"') ||
+        lower.contains('"projectid"') ||
+        lower.contains('payload:')) {
+      return refusePaste('拒绝接受模型伪造的剪贴板载荷，请使用工作台会话剪贴板');
+    }
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return refusePaste('外部端口不支持会话剪贴板粘贴');
+    }
+    final clipSnap = hostContext.clipboard;
+    if (clipSnap == null || clipSnap.draftId != hostContext.draftId) {
+      return refusePaste('会话剪贴板为空或不属于当前工程');
+    }
+
+    final mode = (trimmed.contains('覆盖') || lower.contains('overwrite'))
+        ? 'overwrite'
+        : ((trimmed.contains('插入') ||
+                  trimmed.contains('波纹') ||
+                  lower.contains('insert'))
+              ? 'insert'
+              : 'reject');
+
+    // Parse optional explicit target time (e.g. "5 秒" / "5s"), else playhead
+    Q pasteAt = anchor;
+    final secMatch = RegExp(
+      r'(\d+(?:\.\d+)?)\s*(?:秒|sec(?:ond)?s?\b|s\b)',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (secMatch != null) {
+      final parsedSec = _decimalStringToNonNegativeQ(secMatch.group(1)!);
+      if (parsedSec != null) pasteAt = parsedSec;
+    }
+
+    // Optional targetTrackMap when user explicitly names a destination track
+    Map<String, String>? targetTrackMap;
+    final trackById = <String, Map>{
+      for (final t in tracks)
+        if (t['id'] is String) t['id'] as String: t,
+    };
+    final mentionedDestTracks = <Map>[];
+    for (final t in tracks) {
+      final tid = t['id'] as String? ?? '';
+      final tname = t['name'] as String? ?? '';
+      if ((tid.isNotEmpty &&
+              (trimmed.contains('到 $tid') ||
+                  trimmed.contains('到$tid') ||
+                  lower.contains('to ${tid.toLowerCase()}'))) ||
+          (tname.isNotEmpty &&
+              (trimmed.contains('到 $tname') || trimmed.contains('到$tname')))) {
+        mentionedDestTracks.add(t);
+      }
+    }
+    if (mentionedDestTracks.length > 1) {
+      return refusePaste('目标轨道不唯一，请指定单条目标轨道');
+    }
+    if (mentionedDestTracks.length == 1) {
+      final dest = mentionedDestTracks.single;
+      final destId = dest['id'] as String;
+      final destKind = dest['kind'];
+      final srcTracks = clipSnap.payload.tracks;
+      final map = <String, String>{};
+      for (final srcTrackId in srcTracks) {
+        final srcTrack = trackById[srcTrackId];
+        if (srcTrack == null || srcTrack['kind'] != destKind) {
+          return refusePaste('跨类型轨道粘贴被拒绝（源轨与目标轨类型不一致）');
+        }
+        map[srcTrackId] = destId;
+      }
+      targetTrackMap = map;
+    }
+
+    final args = <String, Object?>{
+      'payload': clipSnap.payload.toJson(),
+      'at': pasteAt.toJson(),
+      'mode': mode,
+    };
+    if (targetTrackMap != null && targetTrackMap.isNotEmpty) {
+      args['targetTrackMap'] = targetTrackMap;
+    }
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-paste',
+          capabilityId: 'timeline.clip.paste',
+          args: args,
+        ),
+      ],
+    );
+  }
+
+  // Step 4C: timeline.nest.commitWriteback routing (real nestedEntryStack only)
+  final wantsNestWriteback =
+      trimmed.contains('写回嵌套') ||
+      trimmed.contains('嵌套写回') ||
+      trimmed.contains('提交嵌套') ||
+      trimmed.contains('写回父序列') ||
+      lower.contains('commit nest') ||
+      lower.contains('nest writeback');
+  if (wantsNestWriteback) {
+    TimelineEditPlan refuseNest(String reason) => TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: reason,
+      steps: const [
+        TimelinePlanStep(
+          stepId: 's1-unrecognized',
+          capabilityId: 'timeline.intent.unrecognized',
+          args: {},
+        ),
+      ],
+    );
+
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return refuseNest('外部端口不支持嵌套写回');
+    }
+    final nested = hostContext.nestedState;
+    if (nested == null ||
+        nested.layers.isEmpty ||
+        nested.draftId != hostContext.draftId) {
+      return refuseNest('当前未进入嵌套子序列（禁止回落到首个复合片段）');
+    }
+    final topPolicy = nested.layers.last.lengthPolicy;
+    if (nested.durationChanged && topPolicy == null) {
+      return refuseNest('子序列时长已变化，请先选择 clamp / extend / ripple 策略');
+    }
+    final mappedPolicy = switch (topPolicy) {
+      'clamp' => 'trim',
+      'extend' => 'ripple',
+      'ripple' => 'ripple',
+      _ => null,
+    };
+    final entryPath = [
+      for (final l in nested.layers)
+        {'nestClipId': l.nestClipId, 'pinnedVersion': l.pinnedVersion},
+    ];
+    final layerPolicies = [
+      for (final l in nested.layers)
+        <String, Object?>{
+          'nestClipId': l.nestClipId,
+          if (nested.durationChanged && mappedPolicy != null)
+            'lengthPolicy': mappedPolicy,
+        },
+    ];
+    final args = <String, Object?>{
+      'entryPath': entryPath,
+      'editedChildSequence': jsonDecode(jsonEncode(nested.editedChildSequence)),
+      'layerPolicies': layerPolicies,
+    };
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-nest-writeback',
+          capabilityId: 'timeline.nest.commitWriteback',
+          args: args,
+        ),
+      ],
+    );
   }
 
   String? resolveAg5SingleTargetId() {
@@ -1134,7 +2248,9 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
 
     final wantsAudio = trimmed.contains('音频轨') || lower.contains('audio track');
-    final wantsCaption = trimmed.contains('字幕轨');
+    final wantsCaption = trimmed.contains('字幕轨') ||
+        lower.contains('caption track') ||
+        lower.contains('subtitle track');
     final wantsVideo = trimmed.contains('视频轨') ||
         trimmed.contains('画中画') ||
         lower.contains('video track');
@@ -1179,7 +2295,10 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
       lower.contains('unlock') ||
       lower.contains('mute') ||
       lower.contains('solo');
-  if (trimmed.contains('字幕轨') && ag6G0Verb) {
+  if ((trimmed.contains('字幕轨') ||
+          lower.contains('caption track') ||
+          lower.contains('subtitle track')) &&
+      ag6G0Verb) {
     if (ag6HidePhrase() || ag6SyncLockPhrase()) return unrecognizedPlan();
     final target = ag6ResolveTrack();
     if (target == null) return unrecognizedPlan();
@@ -1216,9 +2335,12 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
         'locked': !unlock,
       });
     }
-    return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', {
-      'trackId': trackId,
-    });
+    final parsed = _parseTrackMuteSoloIntent(trimmed, lower);
+    if (parsed == null) return unrecognizedPlan();
+    final args = <String, Object?>{'trackId': trackId};
+    if (parsed.muted != null) args['muted'] = parsed.muted;
+    if (parsed.solo != null) args['solo'] = parsed.solo;
+    return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', args);
   }
 
 
@@ -2503,25 +3625,22 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     final trackId = target['id'] as String?;
     if (trackId == null) return unrecognizedPlan();
     final kind = target['kind'];
+    final parsed = _parseTrackMuteSoloIntent(trimmed, lower);
+    if (parsed == null) return unrecognizedPlan();
     if (kind == 'video' || kind == 'caption') {
-      return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', {
-        'trackId': trackId,
-      });
+      final args = <String, Object?>{'trackId': trackId};
+      if (parsed.muted != null) args['muted'] = parsed.muted;
+      if (parsed.solo != null) args['solo'] = parsed.solo;
+      return ag6Step('s1-visual-mute-solo', 'timeline.track.setVisualMuteSolo', args);
     }
     if (kind != 'audio') return unrecognizedPlan();
-    final cancelWord = trimmed.contains('取消') || trimmed.contains('解除') || lower.contains('unmute');
-    final unmute = cancelWord && (trimmed.contains('静音') || lower.contains('mute') || lower.contains('unmute'));
-    final mute = (trimmed.contains('静音') || lower.contains('mute')) && !unmute;
-    final unsolo = cancelWord && (trimmed.contains('独奏') || lower.contains('solo'));
-    final solo = (trimmed.contains('独奏') || lower.contains('solo')) && !unsolo;
-    if ((mute || unmute) && (solo || unsolo)) return unrecognizedPlan();
-    if (!mute && !unmute && !solo && !unsolo) return unrecognizedPlan();
+    if (parsed.muted != null && parsed.solo != null) return unrecognizedPlan();
     final currentMuted = target['muted'] == true;
     final currentSolo = target['solo'] == true;
     return ag6Step('s1-audio-track-state', 'timeline.track.setAudioState', {
       'trackId': trackId,
-      'muted': unmute ? false : (mute ? true : currentMuted),
-      'solo': unsolo ? false : (solo ? true : currentSolo),
+      'muted': parsed.muted ?? currentMuted,
+      'solo': parsed.solo ?? currentSolo,
     });
   }
 

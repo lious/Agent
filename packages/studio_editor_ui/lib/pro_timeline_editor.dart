@@ -270,6 +270,22 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                   onPressed: s.duplicateSelected,
                   child: const Text('复制片段'),
                 ),
+                TextButton(
+                  key: const Key('pro-timeline-copy'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: s.copySelectedClipsToClipboard,
+                  child: const Text('复制'),
+                ),
+                TextButton(
+                  key: const Key('pro-timeline-paste'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: s.hasClipboard ? s.pasteClipboardAtPlayhead : null,
+                  child: const Text('粘贴'),
+                ),
                 for (final rate in [0.5, 1.0, 1.5, 2.0])
                   TextButton(
                     onPressed: () => s.rateStretchSelected(rate),

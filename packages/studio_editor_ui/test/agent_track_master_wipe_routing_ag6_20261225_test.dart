@@ -574,7 +574,7 @@ void main() {
         final plan = buildAgentTimelinePlanFromIntent(prompt: prompt, document: doc);
         expect(_cap(plan), 'timeline.track.setVisualMuteSolo', reason: prompt);
         final result = await env.router.execute(plan);
-        expect(result.error?.code, 'FEATURE_NOT_IMPLEMENTED', reason: prompt);
+        expect(result.ok, isTrue, reason: prompt);
         expect(env.port.current.revision, doc.revision);
       }
     });

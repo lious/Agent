@@ -366,10 +366,49 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     return doc.ProjectDocument.fromJson(raw);
   }
 
+  String? _resolveWorkbenchAssetId(
+    Map<dynamic, dynamic> item,
+    Map<String, dynamic> rawDoc,
+  ) {
+    final source = item['source'];
+    if (source is! Map || source['kind'] != 'asset') return null;
+    final rawId = source['id'];
+    if (rawId is! String || rawId.isEmpty) return null;
+    final mediaIds = {for (final m in session.media) m.id};
+    if (mediaIds.contains(rawId)) return rawId;
+    if (rawId.startsWith('asset-placeholder-')) {
+      final stripped = rawId.substring('asset-placeholder-'.length);
+      if (mediaIds.contains(stripped)) return stripped;
+      // If stripped matches a clip id that had no assetId, keep null;
+      // otherwise it was projected from a clip's assetId (c.assetId ?? c.id).
+      final existingClip =
+          session.clips.where((c) => c.id == stripped).firstOrNull;
+      if (existingClip != null && existingClip.assetId == null) return null;
+      final snap = session.clipboard;
+      if (snap != null &&
+          snap.payload.clipIds.contains(stripped) &&
+          !session.clips.any((c) => c.assetId == stripped)) {
+        return null;
+      }
+      return stripped.isNotEmpty ? stripped : null;
+    }
+    if (rawId.startsWith('asset-')) {
+      final stripped = rawId.substring('asset-'.length);
+      if (mediaIds.contains(stripped)) return stripped;
+      final assets = (rawDoc['assets'] as List? ?? const []).cast<Map>();
+      if (assets.any((a) => a['id'] == rawId) && stripped.isNotEmpty) {
+        return stripped;
+      }
+    }
+    return null;
+  }
+
   void _publish(
     doc.ProjectDocument document,
     String message, {
     String? operation,
+    Map<String, ({double gainDb, bool muted, String? assetId})>?
+    newClipOverrides,
   }) {
     final raw = document.toJson(),
         seq = (raw['sequences'] as List).firstWhere(
@@ -407,14 +446,20 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
                       Map<String, dynamic>.from(item['timeMap']['rate'] as Map),
                     ),
                   ),
-            assetId: previous?.assetId,
+            assetId: previous?.assetId ??
+                newClipOverrides?[item['id']]?.assetId ??
+                _resolveWorkbenchAssetId(item, raw),
             selected: previous?.selected ?? item['source'] != null,
             // Session-only audio state (rows 243/244) is not in project clip
             // JSON. Keep it for a clip id that already exists in the session;
-            // a new clip id keeps the defaults (no inheritance from a split
-            // parent).
-            muted: previous?.muted ?? false,
-            gainDb: previous?.gainDb ?? 0,
+            // for PasteClips (Step 4B) restore copy-time or split-parent values
+            // in the same undo step via newClipOverrides.
+            muted: previous?.muted ??
+                newClipOverrides?[item['id']]?.muted ??
+                false,
+            gainDb: previous?.gainDb ??
+                newClipOverrides?[item['id']]?.gainDb ??
+                0,
           ),
         );
       }
@@ -1178,22 +1223,58 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     track['items'] = rebuilt;
   }
 
-  void commitNestedExit() {
+  void _popNestedEntryStackAfterWriteback() {
+    nestedEntryStack.removeLast();
+    if (nestedEntryStack.isEmpty) {
+      nestedChildWorkingCopy = null;
+      nestedChildOriginalDuration = null;
+    } else {
+      final parent = nestedEntryStack.last;
+      nestedChildWorkingCopy =
+          parent.workingCopy ?? _sequenceJson(parent.sequenceId);
+      nestedChildOriginalDuration =
+          parent.originalDuration ??
+          (nestedChildWorkingCopy == null
+              ? null
+              : '${nestedChildWorkingCopy!['duration']}');
+    }
+  }
+
+  /// Shared nested writeback evaluator used by both the UI button
+  /// [commitNestedExit] and Agent `timeline.nest.commitWriteback` (Step 4C).
+  /// When [dryRun] is true, never publishes and never mutates [nestedEntryStack]
+  /// or [nestedChildWorkingCopy].
+  NestedWritebackOutcome evaluateNestedWriteback({
+    required bool dryRun,
+    List<String>? rippleTrackIds,
+  }) {
     if (nestedEntryStack.isEmpty || nestedChildWorkingCopy == null) {
-      status('当前位于根序列，没有可写回的子序列');
-      return;
+      return const NestedWritebackOutcome(
+        ok: false,
+        code: 'NOT_IN_NESTED_SEQUENCE',
+        message: '当前位于根序列，没有可写回的子序列',
+      );
+    }
+    for (final f in nestedEntryStack) {
+      final live = _nestRef(f.nestClipId);
+      if (live == null || live.version != f.pinnedVersion) {
+        return const NestedWritebackOutcome(
+          ok: false,
+          code: 'PINNED_VERSION_STALE',
+          message: 'pinnedVersion 已失效，拒绝写回；工程未改动',
+        );
+      }
     }
     final frame = nestedEntryStack.last;
-    final live = _nestRef(frame.nestClipId);
-    if (live == null || live.version != frame.pinnedVersion) {
-      status('pinnedVersion 已失效，拒绝写回；工程未改动');
-      return;
-    }
-    final changed = '${nestedChildWorkingCopy!['duration']}' != nestedChildOriginalDuration;
+    final changed =
+        '${nestedChildWorkingCopy!['duration']}' != nestedChildOriginalDuration;
     final policyName = frame.defaultLengthPolicy;
     if (changed && policyName == null) {
-      status('子序列时长已改变，请先确认 clamp / extend / ripple');
-      return;
+      return const NestedWritebackOutcome(
+        ok: false,
+        code: 'NEST_LENGTH_POLICY_REQUIRED',
+        message: '子序列时长已改变，请先确认 clamp / extend / ripple',
+      );
     }
     final mapped = switch (policyName) {
       'clamp' => 'trim',
@@ -1201,14 +1282,17 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       'ripple' => 'ripple',
       _ => null,
     };
+    final before = nleDocument;
     try {
-      final before = nleDocument;
       var after = doc.applyEdit(
         before,
         doc.CommitNestedWriteback(
           entryPath: [
             for (final f in nestedEntryStack)
-              doc.NestPathStep(nestClipId: f.nestClipId, pinnedVersion: f.pinnedVersion),
+              doc.NestPathStep(
+                nestClipId: f.nestClipId,
+                pinnedVersion: f.pinnedVersion,
+              ),
           ],
           editedChildSequence: nestedChildWorkingCopy!,
           layerPolicies: [
@@ -1218,36 +1302,81 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
                 lengthPolicy: changed ? mapped : null,
               ),
           ],
+          rippleTrackIds: rippleTrackIds ?? const [],
         ),
         nextVersion: (id) => _speedCurveNextVersion(before, id),
-        newId: () => 'pro-nest-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+        newId: () =>
+            'pro-nest-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
-      if (changed && policyName == 'extend') {
+      final usedExtend = changed && policyName == 'extend';
+      if (usedExtend) {
         final adjusted = _extendWithoutShiftingLaterClips(
           before: before,
           rippled: after,
           nestClipId: frame.nestClipId,
         );
         if (adjusted == null) {
-          status('extend 无法应用：延长后的复合片段会与后续片段重叠；工程未改动');
-          return;
+          return const NestedWritebackOutcome(
+            ok: false,
+            code: 'NEST_EXTEND_OVERLAP',
+            message: 'extend 无法应用：延长后的复合片段会与后续片段重叠；工程未改动',
+          );
         }
         after = adjusted;
       }
-      _publish(after, '已通过 CommitNestedWriteback 写回父序列（可撤销）', operation: 'CommitNestedWriteback');
-      nestedEntryStack.removeLast();
-      if (nestedEntryStack.isEmpty) {
-        nestedChildWorkingCopy = null;
-        nestedChildOriginalDuration = null;
-      } else {
-        final parent = nestedEntryStack.last;
-        nestedChildWorkingCopy = parent.workingCopy ??
-            _sequenceJson(parent.sequenceId);
-        nestedChildOriginalDuration = parent.originalDuration ??
-            (nestedChildWorkingCopy == null
-                ? null
-                : '${nestedChildWorkingCopy!['duration']}');
+      if (!dryRun) {
+        _publish(
+          after,
+          '已通过 CommitNestedWriteback 写回父序列（可撤销）',
+          operation: 'CommitNestedWriteback',
+        );
+        _popNestedEntryStackAfterWriteback();
       }
+      return NestedWritebackOutcome(
+        ok: true,
+        message: '已通过 CommitNestedWriteback 写回父序列（可撤销）',
+        afterDocument: after,
+        usedAdapterExtend: usedExtend,
+      );
+    } on StudioException catch (e) {
+      if (changed &&
+          policyName == 'extend' &&
+          e.code != 'NEST_CYCLE' &&
+          e.code != 'NEST_CYCLE_DETECTED' &&
+          e.code != 'PINNED_VERSION_STALE' &&
+          e.code != 'FIELD_LOCKED') {
+        final manual = _manualExtendWriteback(
+          nestClipId: frame.nestClipId,
+          child: nestedChildWorkingCopy!,
+        );
+        if (manual != null) {
+          if (!dryRun) {
+            _publish(
+              manual,
+              '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+              operation: 'CommitNestedWriteback',
+            );
+            _popNestedEntryStackAfterWriteback();
+          }
+          return NestedWritebackOutcome(
+            ok: true,
+            message:
+                '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+            afterDocument: manual,
+            usedAdapterExtend: true,
+          );
+        }
+        return const NestedWritebackOutcome(
+          ok: false,
+          code: 'NEST_EXTEND_OVERLAP',
+          message: 'extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动',
+        );
+      }
+      return NestedWritebackOutcome(
+        ok: false,
+        code: e.code,
+        message: '嵌套写回失败：${e.code}；工程未改动',
+      );
     } catch (e) {
       if (changed && policyName == 'extend') {
         final manual = _manualExtendWriteback(
@@ -1255,26 +1384,40 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           child: nestedChildWorkingCopy!,
         );
         if (manual != null) {
-          _publish(manual, '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）', operation: 'CommitNestedWriteback');
-          nestedEntryStack.removeLast();
-          if (nestedEntryStack.isEmpty) {
-            nestedChildWorkingCopy = null;
-            nestedChildOriginalDuration = null;
-          } else {
-            final parent = nestedEntryStack.last;
-            nestedChildWorkingCopy = parent.workingCopy ??
-                _sequenceJson(parent.sequenceId);
-            nestedChildOriginalDuration = parent.originalDuration ??
-                (nestedChildWorkingCopy == null
-                    ? null
-                    : '${nestedChildWorkingCopy!['duration']}');
+          if (!dryRun) {
+            _publish(
+              manual,
+              '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+              operation: 'CommitNestedWriteback',
+            );
+            _popNestedEntryStackAfterWriteback();
           }
-          return;
+          return NestedWritebackOutcome(
+            ok: true,
+            message:
+                '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+            afterDocument: manual,
+            usedAdapterExtend: true,
+          );
         }
-        status('extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动');
-        return;
+        return const NestedWritebackOutcome(
+          ok: false,
+          code: 'NEST_EXTEND_OVERLAP',
+          message: 'extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动',
+        );
       }
-      status('嵌套写回失败：$e；工程未改动');
+      return NestedWritebackOutcome(
+        ok: false,
+        code: 'NEST_WRITEBACK_FAILED',
+        message: '嵌套写回失败：$e；工程未改动',
+      );
+    }
+  }
+
+  void commitNestedExit() {
+    final res = evaluateNestedWriteback(dryRun: false);
+    if (!res.ok) {
+      status(res.message);
     }
   }
 
@@ -1477,6 +1620,23 @@ double _double(doc.Q q) => q.n.toDouble() / q.d.toDouble();
 // ---------------------------------------------------------------------------
 
 /// Structured outcome of a Slice B inspector write. [code] is null on success.
+/// Result of [ProfessionalNleAdapter.evaluateNestedWriteback] (Step 4C).
+final class NestedWritebackOutcome {
+  const NestedWritebackOutcome({
+    required this.ok,
+    this.code,
+    required this.message,
+    this.afterDocument,
+    this.usedAdapterExtend = false,
+  });
+
+  final bool ok;
+  final String? code;
+  final String message;
+  final doc.ProjectDocument? afterDocument;
+  final bool usedAdapterExtend;
+}
+
 final class InspectorEditOutcome {
   const InspectorEditOutcome.ok(this.message) : code = null, path = '';
   const InspectorEditOutcome.refused(this.code, this.message, [this.path = '']);
@@ -1587,6 +1747,192 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     idPrefix,
   );
 
+  List<doc.PasteClips> _collectPasteOps(doc.EditOperation op) {
+    if (op is doc.PasteClips) return [op];
+    if (op is doc.CompoundEditOperation) {
+      return [
+        for (final child in op.operations) ..._collectPasteOps(child),
+      ];
+    }
+    return const [];
+  }
+
+  Map<String, ({String trackId, Map<String, dynamic> clip})> _indexSourceClips(
+    doc.ProjectDocument document,
+  ) {
+    final raw = document.toJson();
+    final seq = (raw['sequences'] as List).firstWhere(
+      (s) => s['id'] == raw['rootSequenceId'],
+    ) as Map;
+    final out = <String, ({String trackId, Map<String, dynamic> clip})>{};
+    for (final t in seq['tracks'] as List) {
+      final trackId = (t as Map)['id'] as String;
+      for (final item in t['items'] as List) {
+        final m = Map<String, dynamic>.from(item as Map);
+        if (m['source'] == null) continue;
+        final id = m['id'] as String?;
+        if (id != null) {
+          out[id] = (trackId: trackId, clip: m);
+        }
+      }
+    }
+    return out;
+  }
+
+  doc.Q _clipQ(Map<String, dynamic> clip, String rangeKey, String fieldKey) {
+    final r = clip[rangeKey] as Map;
+    return doc.Q.fromJson(Map<String, dynamic>.from(r[fieldKey] as Map));
+  }
+
+  doc.Q _clipRate(Map<String, dynamic> clip) {
+    final tm = clip['timeMap'] as Map;
+    return doc.Q.fromJson(Map<String, dynamic>.from(tm['rate'] as Map));
+  }
+
+  void _resolveSinglePasteOverrides({
+    required doc.ProjectDocument stepBefore,
+    required doc.ProjectDocument stepAfter,
+    required doc.PasteClips pasteOp,
+    required List<String> stepAllocatedIds,
+    required WorkbenchSessionClipboard clipSnap,
+    required Map<String, ({double gainDb, bool muted, String? assetId})>
+    liveAudio,
+    required Map<String, ({double gainDb, bool muted, String? assetId})>
+    overrides,
+  }) {
+    final beforeClips = _indexSourceClips(stepBefore);
+    final afterClips = _indexSourceClips(stepAfter);
+    final delta = pasteOp.at - pasteOp.payload.origin;
+
+    // 1. Rebuild newClipId -> sourceClipId in exact DOC/clipboard.dart:671-684 order.
+    final remapped = <String, String>{};
+    var cursor = 0;
+    String remap(String oldId) => remapped.putIfAbsent(oldId, () {
+      if (cursor >= stepAllocatedIds.length) {
+        throw const StudioException('PASTE_MAPPING_FAILED', 'allocatedIds');
+      }
+      return stepAllocatedIds[cursor++];
+    });
+    for (final c in pasteOp.payload.clips) {
+      remap(c['id'] as String);
+      for (final e in c['effectIds'] as List) {
+        remap(e as String);
+      }
+      if (c['linkGroupId'] != null) {
+        remap(c['linkGroupId'] as String);
+      }
+      if (c['selectionGroupId'] != null) {
+        remap(c['selectionGroupId'] as String);
+      }
+    }
+
+    final pastedNewIds = <String>{};
+    doc.Q? earliestIncomingStart;
+    for (final srcClip in pasteOp.payload.clips) {
+      final srcId = srcClip['id'] as String;
+      final newId = remapped[srcId];
+      if (newId == null || !pastedNewIds.add(newId)) {
+        throw const StudioException('PASTE_MAPPING_FAILED', 'clipId');
+      }
+      if (beforeClips.containsKey(newId)) {
+        throw const StudioException('PASTE_MAPPING_FAILED', 'duplicateId');
+      }
+      final placed = afterClips[newId];
+      if (placed == null) {
+        throw const StudioException('PASTE_MAPPING_FAILED', 'missingClip');
+      }
+      final expectedTrack =
+          pasteOp.targetTrackMap[srcClip['trackId'] as String] ??
+          (srcClip['trackId'] as String);
+      final expectedStart = _clipQ(srcClip, 'timelineRange', 'start') + delta;
+      final expectedDur = _clipQ(srcClip, 'timelineRange', 'duration');
+      final actualStart = _clipQ(placed.clip, 'timelineRange', 'start');
+      final actualDur = _clipQ(placed.clip, 'timelineRange', 'duration');
+      if (placed.trackId != expectedTrack ||
+          actualStart != expectedStart ||
+          actualDur != expectedDur ||
+          jsonEncode(placed.clip['source']) != jsonEncode(srcClip['source'])) {
+        throw const StudioException('PASTE_MAPPING_FAILED', 'clipVerify');
+      }
+      if (earliestIncomingStart == null ||
+          expectedStart < earliestIncomingStart) {
+        earliestIncomingStart = expectedStart;
+      }
+      final srcAudio = clipSnap.clipAudioBySourceId[srcId];
+      if (srcAudio == null) {
+        throw const StudioException('CLIPBOARD_STALE', 'clipAudioBySourceId');
+      }
+      final entry = (
+        gainDb: srcAudio.gainDb,
+        muted: srcAudio.muted,
+        assetId: null,
+      );
+      overrides[newId] = entry;
+      liveAudio[newId] = entry;
+    }
+
+    // 2. Inherit gainDb / muted / assetId for overwrite / insert split remainders.
+    if (pasteOp.mode == 'overwrite' || pasteOp.mode == 'insert') {
+      final remainderIds = [
+        for (final id in afterClips.keys)
+          if (!beforeClips.containsKey(id) && !pastedNewIds.contains(id)) id,
+      ];
+      for (final remId in remainderIds) {
+        final remEntry = afterClips[remId]!;
+        final remStart = _clipQ(remEntry.clip, 'timelineRange', 'start');
+        final remDur = _clipQ(remEntry.clip, 'timelineRange', 'duration');
+        final remEnd = remStart + remDur;
+        final remSrcStart = _clipQ(remEntry.clip, 'sourceRange', 'start');
+        final remRate = _clipRate(remEntry.clip);
+        final remSourceJson = jsonEncode(remEntry.clip['source']);
+
+        final matches = <String>[];
+        for (final b in beforeClips.entries) {
+          if (b.value.trackId != remEntry.trackId) continue;
+          if (jsonEncode(b.value.clip['source']) != remSourceJson) continue;
+          final parentRate = _clipRate(b.value.clip);
+          if (parentRate != remRate) continue;
+          final parentStart = _clipQ(b.value.clip, 'timelineRange', 'start');
+          final parentDur = _clipQ(b.value.clip, 'timelineRange', 'duration');
+          final parentEnd = parentStart + parentDur;
+          final parentSrcStart = _clipQ(b.value.clip, 'sourceRange', 'start');
+
+          if (pasteOp.mode == 'overwrite') {
+            if (parentStart <= remStart && remEnd <= parentEnd) {
+              final offset = remStart - parentStart;
+              final expectedSrcStart = parentSrcStart + (parentRate * offset);
+              if (expectedSrcStart == remSrcStart) {
+                matches.add(b.key);
+              }
+            }
+          } else {
+            // insert mode: parent strictly straddles earliestIncomingStart
+            final cutAt = earliestIncomingStart ?? pasteOp.at;
+            if (parentStart < cutAt && cutAt < parentEnd && remStart >= cutAt) {
+              final offset = cutAt - parentStart;
+              final expectedSrcStart = parentSrcStart + (parentRate * offset);
+              if (expectedSrcStart == remSrcStart) {
+                matches.add(b.key);
+              }
+            }
+          }
+        }
+        if (matches.length != 1) {
+          throw const StudioException(
+            'PASTE_REMAINDER_MAPPING_FAILED',
+            'remainder',
+          );
+        }
+        final parentId = matches.single;
+        final parentAudio = liveAudio[parentId];
+        if (parentAudio != null) {
+          overrides[remId] = parentAudio;
+          liveAudio[remId] = parentAudio;
+        }
+      }
+    }
+  }
+
   InspectorEditOutcome _runInspectorEdit(
     doc.EditOperation op,
     String okMessage,
@@ -1595,18 +1941,118 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   ) {
     final before = nleDocument;
     try {
+      final pasteOps = _collectPasteOps(op);
+      if (pasteOps.isEmpty) {
+        final after = doc.applyEdit(
+          before,
+          op,
+          nextVersion: (id) => _nextVersionFor(before, id),
+          newId: () =>
+              '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+        );
+        if (after.canonicalJson == before.canonicalJson) {
+          status('$okMessage（无变化）');
+          return InspectorEditOutcome.ok('$okMessage（无变化）');
+        }
+        _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
+        return InspectorEditOutcome.ok('$okMessage（可撤销）');
+      }
+
+      // Step 4B: PasteClips (single or inside CompoundEditOperation)
+      final clipSnap = session.clipboard;
+      if (clipSnap == null || clipSnap.draftId != session.boundDraftId) {
+        throw const StudioException('CLIPBOARD_EMPTY', 'clipboard');
+      }
+      final snapPayloadJson = jsonEncode(clipSnap.payload.toJson());
+      for (final pasteOp in pasteOps) {
+        if (pasteOp.payload.hash != clipSnap.payload.hash ||
+            jsonEncode(pasteOp.payload.toJson()) != snapPayloadJson) {
+          throw const StudioException('CLIPBOARD_STALE', 'payload');
+        }
+        for (final srcId in pasteOp.payload.clipIds) {
+          if (!clipSnap.clipAudioBySourceId.containsKey(srcId)) {
+            throw const StudioException('CLIPBOARD_STALE', 'clipAudioBySourceId');
+          }
+        }
+      }
+
+      final allocatedIds = <String>[];
       final after = doc.applyEdit(
         before,
         op,
         nextVersion: (id) => _nextVersionFor(before, id),
-        newId: () =>
-            '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+        newId: () {
+          final id =
+              '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}';
+          allocatedIds.add(id);
+          return id;
+        },
       );
       if (after.canonicalJson == before.canonicalJson) {
         status('$okMessage（无变化）');
         return InspectorEditOutcome.ok('$okMessage（无变化）');
       }
-      _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
+
+      final liveAudio = <String, ({double gainDb, bool muted, String? assetId})>{
+        for (final c in session.clips)
+          c.id: (gainDb: c.gainDb, muted: c.muted, assetId: c.assetId),
+      };
+      final overrides =
+          <String, ({double gainDb, bool muted, String? assetId})>{};
+
+      if (op is doc.PasteClips) {
+        _resolveSinglePasteOverrides(
+          stepBefore: before,
+          stepAfter: after,
+          pasteOp: op,
+          stepAllocatedIds: allocatedIds,
+          clipSnap: clipSnap,
+          liveAudio: liveAudio,
+          overrides: overrides,
+        );
+      } else if (op is doc.CompoundEditOperation) {
+        var replayDoc = before;
+        var replayCursor = 0;
+        for (final child in op.operations) {
+          final startIdx = replayCursor;
+          final childBefore = replayDoc;
+          replayDoc = doc.applyEdit(
+            childBefore,
+            child,
+            nextVersion: (id) => _nextVersionFor(childBefore, id),
+            newId: () {
+              if (replayCursor >= allocatedIds.length) {
+                throw const StudioException(
+                  'PASTE_REPLAY_MISMATCH',
+                  'allocatedIds',
+                );
+              }
+              return allocatedIds[replayCursor++];
+            },
+          );
+          if (child is doc.PasteClips) {
+            _resolveSinglePasteOverrides(
+              stepBefore: childBefore,
+              stepAfter: replayDoc,
+              pasteOp: child,
+              stepAllocatedIds: allocatedIds.sublist(startIdx, replayCursor),
+              clipSnap: clipSnap,
+              liveAudio: liveAudio,
+              overrides: overrides,
+            );
+          }
+        }
+        if (replayDoc.canonicalJson != after.canonicalJson) {
+          throw const StudioException('PASTE_REPLAY_MISMATCH', 'document');
+        }
+      }
+
+      _publish(
+        after,
+        '$okMessage（可撤销）',
+        operation: op.runtimeType.toString(),
+        newClipOverrides: overrides,
+      );
       return InspectorEditOutcome.ok('$okMessage（可撤销）');
     } on StudioException catch (e) {
       final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
