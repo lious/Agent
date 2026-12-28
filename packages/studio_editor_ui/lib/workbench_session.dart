@@ -1130,6 +1130,75 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (seqLut != null) {
       out['sequenceFileLut'] = seqLut;
     }
+    final nleDoc = _professional['nleDocument'];
+    if (nleDoc is Map) {
+      final documentVisual = <String, Object?>{};
+      final effects = nleDoc['effects'];
+      final clipEffects = <Object?>[];
+      if (effects is List) {
+        for (final eff in effects) {
+          if (eff is! Map || eff['enabled'] == false) continue;
+          final type = (eff['type']?.toString() ?? '').toLowerCase();
+          if (type.contains('lut') || type == 'gain') continue;
+          final owner = eff['owner'];
+          if (owner is Map && owner['kind'] == 'clip') {
+            if (owner['id'] == clipId) clipEffects.add(eff);
+          } else {
+            clipEffects.add(eff);
+          }
+        }
+      }
+      if (clipEffects.isNotEmpty) documentVisual['effects'] = clipEffects;
+      final seqs = nleDoc['sequences'];
+      if (seqs is List) {
+        for (final seq in seqs) {
+          if (seq is! Map) continue;
+          if (nleDoc['rootSequenceId'] != null &&
+              seq['id'] != nleDoc['rootSequenceId']) {
+            continue;
+          }
+          final seqEffects = seq['effects'];
+          if (seqEffects is List) {
+            final visual = [
+              for (final eff in seqEffects)
+                if (eff is Map &&
+                    eff['enabled'] != false &&
+                    !(eff['type']?.toString() ?? '').toLowerCase().contains('lut') &&
+                    eff['type'] != 'gain')
+                  eff,
+            ];
+            if (visual.isNotEmpty) documentVisual['sequenceEffects'] = visual;
+          }
+          for (final key in const ['backgroundRGBA', 'canvas', 'workingColor']) {
+            if (seq[key] != null) documentVisual[key] = seq[key];
+          }
+          final tracks = seq['tracks'];
+          if (tracks is List) {
+            for (final track in tracks) {
+              if (track is! Map || track['items'] is! List) continue;
+              for (final item in track['items'] as List) {
+                if (item is Map && item['id'] == clipId) {
+                  final clipVisual = <String, Object?>{
+                    for (final key in const [
+                      'enabled', 'effectIds', 'timeMap', 'transform',
+                      'mask', 'masks', 'opacity', 'crop',
+                    ])
+                      if (item[key] != null) key: item[key],
+                  };
+                  documentVisual['clip'] = clipVisual;
+                }
+              }
+            }
+          }
+        }
+      }
+      for (final key in const ['captions', 'transitions', 'masks']) {
+        final value = nleDoc[key];
+        if (value is List && value.isNotEmpty) documentVisual[key] = value;
+        if (value is Map && value.isNotEmpty) documentVisual[key] = value;
+      }
+      if (documentVisual.isNotEmpty) out['nleDocument'] = documentVisual;
+    }
     return out;
   }
 

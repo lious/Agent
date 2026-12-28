@@ -391,6 +391,14 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                         layouts: _layouts,
                         compactLayout: compactLayout,
                         maxHeight: layoutBarMaxHeight,
+                        onBeforeSave: () {
+                          if (!compactLayout && width >= 600) {
+                            _layouts.updateLiveGeometry(
+                              leftRailWidth: session.leftFraction * width,
+                              rightInspectorWidth: session.rightFraction * width,
+                            );
+                          }
+                        },
                         onSelectLayout: (id) {
                           _layouts.selectLayout(id);
                           _syncSessionFromLayouts(width);
@@ -1945,6 +1953,7 @@ class _WorkspaceLayoutInlineBar extends StatefulWidget {
     required this.layouts,
     required this.compactLayout,
     required this.maxHeight,
+    required this.onBeforeSave,
     required this.onSelectLayout,
     required this.onResetLayout,
     required this.onToggleLeftCollapsed,
@@ -1955,6 +1964,7 @@ class _WorkspaceLayoutInlineBar extends StatefulWidget {
   final WorkspaceLayoutController layouts;
   final bool compactLayout;
   final double maxHeight;
+  final VoidCallback onBeforeSave;
   final ValueChanged<String> onSelectLayout;
   final VoidCallback onResetLayout;
   final VoidCallback onToggleLeftCollapsed;
@@ -2036,6 +2046,7 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                   OutlinedButton(
                     key: const Key('workbench-layout-save'),
                     onPressed: () {
+                      widget.onBeforeSave();
                       final ok = layouts.saveCurrentLayout(
                         _nameController.text,
                       );
@@ -2089,6 +2100,7 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                         key: const Key('workbench-layout-overwrite-confirm'),
                         onPressed: () {
                           final target = layouts.pendingOverwriteName!;
+                          widget.onBeforeSave();
                           if (layouts.saveCurrentLayout(
                             target,
                             allowOverwrite: true,

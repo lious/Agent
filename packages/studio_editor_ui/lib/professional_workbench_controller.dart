@@ -3554,7 +3554,29 @@ class ProfessionalWorkbenchController {
     final pinnedClone = exportTimelineClone?.taskFixedContent?.timeline;
     final mediaPins = _mediaBinUrisToPinAtEnqueue();
     final fontPins = _fontSnapshotUrisToPinAtEnqueue();
+    // Restored jobs keep their IDs, while a new queue starts its own counter.
+    // Preserve automatic numbering for an empty queue; otherwise choose an ID
+    // that cannot collide with restored or cleared jobs.
+    String? nextId;
+    if (queue.jobs.isNotEmpty || _clearedJobIds.isNotEmpty) {
+      var maxId = 0;
+      for (final existing in [
+        ...queue.jobs.map((j) => j.id),
+        ..._clearedJobIds,
+      ]) {
+        final match = RegExp(r'^rq-(\d+)$').firstMatch(existing);
+        if (match != null) {
+          maxId = math.max(maxId, int.tryParse(match.group(1)!) ?? 0);
+        }
+      }
+      var n = maxId + 1;
+      while (queue.job('rq-$n') != null || _clearedJobIds.contains('rq-$n')) {
+        n++;
+      }
+      nextId = 'rq-$n';
+    }
     final id = queue.enqueue(
+      id: nextId,
       timelineId: session.boundDraftId ?? 'workbench',
       outputName: 'export-${preset.id.name}.${preset.container}',
       preset: preset,
