@@ -117,6 +117,15 @@ final class RenderQueueManager {
   void removeListener(RenderJobListener listener) =>
       _listeners.remove(listener);
 
+  /// Clears all queued/active/completed jobs and resets id/sequence counters
+  /// without removing listeners or emitting change events (used on project
+  /// switch so in-memory state resets without writing an empty queue to disk).
+  void clear() {
+    _jobs.clear();
+    _sequence = 0;
+    _id = 0;
+  }
+
   String enqueue({
     String? id,
     required String timelineId,
