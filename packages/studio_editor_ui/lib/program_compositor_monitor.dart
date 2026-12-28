@@ -9,6 +9,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
+import 'package:studio_color_hdr/studio_color_hdr.dart'
+    show extractClipColorGradesByClipId;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart'
@@ -556,6 +558,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       captionSequenceFps: _sequenceFrameRateFromProjectJson(projectJson),
       // Design 3.11 item 9: timeline file LUT on the same compositor (monitor).
       programEffects: programEffects,
+      clipColorGradesByClipId: extractClipColorGradesByClipId(
+        widget.session.professionalPanelPreview['clips'],
+        clipIds: {for (final c in clips) c.id},
+      ),
     );
   }
 

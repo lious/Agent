@@ -1208,6 +1208,12 @@ class ProfessionalWorkbenchController {
       'trackGainsByTrackId': {
         for (final t in session.tracks) t.id: {'staticDb': t.gainDb},
       },
+      'clipColorGradesByClipId':
+          color.extractClipColorGradesByClipId(
+            session.professionalData['clips'],
+            clipIds: {for (final c in clips) c.id},
+          ) ??
+          <String, Map<String, dynamic>>{},
       'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
       'limiterChoice': {'enabled': limiterChoice.enabled},
       // Sequence delivery grid at export start. Execution must not read a
@@ -1385,6 +1391,7 @@ class ProfessionalWorkbenchController {
           base.includeEmbeddedAudioInProgramAudio,
       fixedProjectJson: _projectDocumentFromTimeline(timeline),
       mediaBinUriByAssetId: mediaBinUriByAssetId,
+      clipColorGradesByClipId: base.clipColorGradesByClipId,
     );
   }
 
@@ -1478,6 +1485,7 @@ class ProfessionalWorkbenchController {
       fixedProjectJson:
           _projectDocumentFromTaskFixedClone() ?? _exportFixedProjectJson,
       mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
+      clipColorGradesByClipId: base.clipColorGradesByClipId,
     );
   }
 
@@ -2434,41 +2442,6 @@ class ProfessionalWorkbenchController {
     }
   }
 
-  color.ColorLut _stageLut(String stage) {
-    final stored = config['${stage}Data'];
-    if (stored is Map && stored['cubeText'] is String) {
-      try {
-        final parsed = prefab.CubeLut.parseText(stored['cubeText'] as String);
-        return color.ColorLut3d(
-          size: parsed.size,
-          table: parsed.table,
-          domainMin: parsed.domainMin,
-          domainMax: parsed.domainMax,
-        );
-      } catch (_) {
-        return const color.IdentityLut();
-      }
-    }
-    return text(stage, 'identity') == 'warm'
-        ? color.ColorLut1d.fromMapper(
-            (r, g, b) => color.Rgb(r * 1.08, g, b * .9),
-          )
-        : const color.IdentityLut();
-  }
-
-  color.Rgb _applyStage(String stage, color.Rgb input) {
-    final bypass = config['${stage}Bypass'] == true;
-    final strength = number('${stage}Strength', 1).clamp(0.0, 1.0);
-    if (bypass || strength == 0) return input;
-    final out = _stageLut(stage).transform(input);
-    if (strength >= 1) return out;
-    return color.Rgb(
-      input.r + (out.r - input.r) * strength,
-      input.g + (out.g - input.g) * strength,
-      input.b + (out.b - input.b) * strength,
-    );
-  }
-
   List<Map<String, double>> curvePoints(String key) {
     final raw = config[key];
     if (raw is List && raw.isNotEmpty) {
@@ -2565,49 +2538,11 @@ class ProfessionalWorkbenchController {
   ProfessionalPixels? get gradedPixels {
     final input = pixels[clipId];
     if (input == null) return null;
-    final wheels = color.ColorWheelsNode(
-      lift: color.Rgb(
-        colorWheelChannelFinal('lift', 'R'),
-        colorWheelChannelFinal('lift', 'G'),
-        colorWheelChannelFinal('lift', 'B'),
-      ),
-      gamma: color.Rgb(
-        colorWheelChannelFinal('gamma', 'R'),
-        colorWheelChannelFinal('gamma', 'G'),
-        colorWheelChannelFinal('gamma', 'B'),
-      ),
-      gain: color.Rgb(
-        colorWheelChannelFinal('gain', 'R'),
-        colorWheelChannelFinal('gain', 'G'),
-        colorWheelChannelFinal('gain', 'B'),
-      ),
+    final spec = color.ClipColorGradeSpec.fromProfessionalClipConfig(config);
+    final output = color.applyClipColorGradeToRgba8(
+      Uint8List.fromList(input.rgba),
+      spec,
     );
-    final hsl = color.HslSecondaryQualifier(
-      hueShift: number('hue', 0),
-      saturationGain: number('saturation', 1),
-      luminanceGain: number('lightness', 1),
-    );
-    final curves = color.RgbLumaCurvesNode(
-      luma: _spline('lumaCurvePoints'),
-      red: _spline('redCurvePoints'),
-      green: _spline('greenCurvePoints'),
-      blue: _spline('blueCurvePoints'),
-    );
-    final output = Uint8List.fromList(input.rgba);
-    for (var i = 0; i < output.length; i += 4) {
-      var rgb = color.Rgb(
-        output[i] / 255,
-        output[i + 1] / 255,
-        output[i + 2] / 255,
-      );
-      rgb = _applyStage('inputLut', rgb);
-      rgb = _applyStage('creativeLut', rgb);
-      rgb = _applyStage('outputLut', rgb);
-      rgb = curves.evaluate(hsl.evaluate(wheels.evaluate(rgb)));
-      output[i] = (rgb.r.clamp(0, 1) * 255).round();
-      output[i + 1] = (rgb.g.clamp(0, 1) * 255).round();
-      output[i + 2] = (rgb.b.clamp(0, 1) * 255).round();
-    }
     return ProfessionalPixels(input.width, input.height, output);
   }
 
@@ -4003,6 +3938,7 @@ class ProfessionalWorkbenchController {
                 programAudioPlan.includeEmbeddedAudioInProgramAudio,
             fixedProjectJson: snapshot.fixedProjectJson,
             mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
+            clipColorGradesByClipId: snapshot.clipColorGradesByClipId,
           ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,

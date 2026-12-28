@@ -687,6 +687,10 @@ class ProfessionalInspector extends StatelessWidget {
   ) {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [
+      const Text(
+        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（单轨/底轨转场区段若含调色将显式拒绝；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
+        key: Key('pro-color-pec-honesty'),
+      ),
       for (final stage in ['inputLut', 'creativeLut', 'outputLut']) ...[
         _choice(c, stage, '三段 LUT · $stage', ['identity', 'warm'], 'identity'),
         _StageCubeLutControls(
