@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_media/studio_media.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart';
 
 /// Resolves an asset id to a local media file path (MediaCacheSource.uri).
 typedef ProductShellAssetUriResolver = String? Function(String assetId);
@@ -92,6 +93,27 @@ final class NativeProductShellProgramAudioEvaluator
       );
     }
 
+    final rawCurves = d['_clipAudioGainCurvesByClipId'];
+    final clipAudioGainCurvesByClipId = <String, Map<String, dynamic>>{};
+    if (rawCurves is Map) {
+      for (final entry in rawCurves.entries) {
+        final key = entry.key;
+        if (key is! String) continue;
+        try {
+          final parsed = parseClipAudioGainCurve(entry.value);
+          if (parsed != null) {
+            clipAudioGainCurvesByClipId[key] =
+                Map<String, dynamic>.from(parsed.toJson());
+          }
+        } on ClipMotionMaskException catch (e) {
+          throw StudioException(e.code, e.detail ?? '');
+        }
+      }
+    }
+    final trackOrder = <String>[
+      for (final t in (sequence['tracks'] as List? ?? const []))
+        if (t is Map && t['id'] is String) t['id'] as String,
+    ];
     final assets = {
       for (final a in (d['assets'] as List? ?? const []))
         if (a is Map) a['id'] as String: Map<String, dynamic>.from(a),
@@ -182,7 +204,10 @@ final class NativeProductShellProgramAudioEvaluator
             48000,
             Rounding.tiesToEven,
           ).toInt(),
+          'trackId': track['id'],
           'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
+          if (clipAudioGainCurvesByClipId[clip['id']] != null)
+            'audioGainCurve': clipAudioGainCurvesByClipId[clip['id']],
           ...officialClipGainForAudioSegment(
             d,
             Map<String, dynamic>.from(clip),
@@ -221,7 +246,10 @@ final class NativeProductShellProgramAudioEvaluator
           48000,
           Rounding.tiesToEven,
         ).toInt(),
+        'trackId': track['id'],
         'busId': track['busId'] ?? sequence['masterBusId'],
+        if (clipAudioGainCurvesByClipId[clip['id']] != null)
+          'audioGainCurve': clipAudioGainCurvesByClipId[clip['id']],
         ...officialClipGainForAudioSegment(d, Map<String, dynamic>.from(clip)),
       });
     }
@@ -241,12 +269,20 @@ final class NativeProductShellProgramAudioEvaluator
       'buses': d['audioBuses'],
       'masterId': sequence['masterBusId'],
       'limiterChoice': productShellPrepareAudioLimiterChoice(limiterChoice),
+      if (d['_programAudioMixerConfig'] != null)
+        'mixerConfig': d['_programAudioMixerConfig'],
+      'trackOrder': trackOrder,
     });
     return ProductShellProgramAudioEvaluation(
       path: pcm['path'] as String,
       sampleCount: pcm['sampleCount'] as int,
       appliedLimiter: pcm['appliedLimiter'] == true,
       peak: (pcm['peak'] as num?)?.toDouble() ?? 0,
+      appliedTwoPassLufs: pcm['appliedTwoPassLufs'] == true,
+      measuredLufs: (pcm['measuredLufs'] as num?)?.toDouble(),
+      appliedLufsGainDb: (pcm['appliedLufsGainDb'] as num?)?.toDouble(),
+      outputLufs: (pcm['outputLufs'] as num?)?.toDouble(),
+      truePeakDbTp: (pcm['truePeakDbTp'] as num?)?.toDouble(),
     );
   }
 
