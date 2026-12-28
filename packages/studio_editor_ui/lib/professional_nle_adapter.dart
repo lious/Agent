@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_sdk/explicit_source_caption_crop_preview.dart';
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
@@ -1841,15 +1842,22 @@ String _irisWipeRefusalText(String code) => switch (code) {
 extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
   String _nextVersionFor(doc.ProjectDocument before, String id) {
     final json = before.toJson();
-    final seq = (json['sequences'] as List).first as Map;
-    if (id == seq['id']) {
-      return '${(int.tryParse('${seq['version']}') ?? 0) + 1}';
+    for (final s in json['sequences'] as List? ?? const []) {
+      if ((s as Map)['id'] == id) {
+        return '${(int.tryParse('${s['version']}') ?? 0) + 1}';
+      }
+    }
+    for (final c in json['captions'] as List? ?? const []) {
+      if ((c as Map)['id'] == id) {
+        return '${(int.tryParse('${c['version']}') ?? 0) + 1}';
+      }
     }
     for (final e in json['effects'] as List? ?? const []) {
       if ((e as Map)['id'] == id) {
         return '${(int.tryParse('${e['version']}') ?? 0) + 1}';
       }
     }
+    final seq = (json['sequences'] as List).first as Map;
     for (final t in seq['tracks'] as List? ?? const []) {
       for (final item in (t as Map)['items'] as List? ?? const []) {
         if ((item as Map)['id'] == id) {
@@ -3082,5 +3090,209 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       _projectLifecycleRefusalText,
       'pro-proxy-discard',
     );
+  }
+
+  static String _explicitSourceCropCodelessMessage(
+    doc.ExplicitSourceCaptionCropRefusal refusal,
+  ) => switch (refusal) {
+    doc.ExplicitSourceCaptionCropRefusal.notConfirmed =>
+      '未显式确认，不执行源区间裁切。',
+    doc.ExplicitSourceCaptionCropRefusal.notSourceAnchored =>
+      '该字幕不是源锚定（source）字幕，不能执行源区间裁切。',
+    doc.ExplicitSourceCaptionCropRefusal.noSourceIntersection =>
+      '拟去掉的源区间与该字幕的源窗口没有交集，文档不会改变。',
+  };
+
+  static String _explicitSourceCropCodedMessage(String code) => switch (code) {
+    'REF_NOT_FOUND' => '找不到目标字幕或宿主片段（REF_NOT_FOUND）。',
+    'TIME_MAP_MISMATCH' =>
+      '宿主片段时间映射不是线性正速率，拒绝源区间裁切（TIME_MAP_MISMATCH）。',
+    doc.speedCurveEditRequiresConstantRate =>
+      '宿主片段挂有变速曲线（studio.fx/speedCurve），拒绝源区间裁切（SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE）。',
+    'INVALID_TIME_RANGE' => '拟去掉的源区间时长必须大于 0（INVALID_TIME_RANGE）。',
+    'FIELD_LOCKED' => '字幕所在字幕轨已锁定，无法执行源区间裁切（FIELD_LOCKED）。',
+    'DUPLICATE_ID' => '中间拆分生成的新字幕编号已存在（DUPLICATE_ID）。',
+    _ => '无法执行源区间裁切（$code）。',
+  };
+
+
+  /// Crop preview/execution must see a stored non-linear host timeMap.
+  /// [nleDocument] still rewrites timeMap to linear for every other edit,
+  /// because [_publish] reads `timeMap.rate`, which piecewise maps do not have.
+  doc.ProjectDocument _documentForExplicitSourceCaptionCrop() {
+    final current = nleDocument;
+    final stored = data['nleDocument'];
+    if (stored is! Map) return current;
+    final storedMaps = <Object?, Map>{};
+    final storedSeqs = stored['sequences'];
+    if (storedSeqs is! List) return current;
+    for (final seq in storedSeqs) {
+      if (seq is! Map) continue;
+      final tracks = seq['tracks'];
+      if (tracks is! List) continue;
+      for (final track in tracks) {
+        if (track is! Map) continue;
+        final items = track['items'];
+        if (items is! List) continue;
+        for (final item in items) {
+          if (item is! Map) continue;
+          final tm = item['timeMap'];
+          if (tm is Map && tm['kind'] != 'linear') {
+            storedMaps[item['id']] = Map<String, dynamic>.from(tm);
+          }
+        }
+      }
+    }
+    if (storedMaps.isEmpty) return current;
+    final json = current.toJson();
+    final seqs = json['sequences'];
+    if (seqs is List) {
+      for (final seq in seqs) {
+        if (seq is! Map) continue;
+        final tracks = seq['tracks'];
+        if (tracks is! List) continue;
+        for (final track in tracks) {
+          if (track is! Map) continue;
+          final items = track['items'];
+          if (items is! List) continue;
+          for (final item in items) {
+            if (item is! Map) continue;
+            final storedMap = storedMaps[item['id']];
+            if (storedMap != null) {
+              item['timeMap'] = Map<String, dynamic>.from(storedMap);
+            }
+          }
+        }
+      }
+    }
+    return doc.ProjectDocument.fromJson(json);
+  }
+
+  /// Read-only confirmation preview for explicit source-anchored caption crop.
+  /// Never mutates [nleDocument] or undo history.
+  ExplicitSourceCaptionCropPreview previewExplicitSourceCaptionCrop({
+    required String captionId,
+    required doc.Q removeStart,
+    required doc.Q removeDuration,
+  }) => buildExplicitSourceCaptionCropPreview(
+    _documentForExplicitSourceCaptionCrop(),
+    captionId: captionId,
+    removeStart: removeStart,
+    removeDuration: removeDuration,
+  );
+
+  /// Explicit source-interval crop for one source-anchored caption.
+  ///
+  /// Does not route through [_runInspectorEdit], so codeless refusals
+  /// (`notConfirmed`, `notSourceAnchored`, `noSourceIntersection`) return
+  /// `ok: false` with `errorCode: null` instead of being misreported as no-op ok.
+  ({
+    bool ok,
+    String message,
+    String? errorCode,
+    doc.ExplicitSourceCaptionCropRefusal? refusal,
+    doc.ExplicitSourceCaptionCropShape? shape,
+    String? rightCaptionId,
+  })
+  explicitSourceCaptionCrop({
+    required String captionId,
+    required doc.Q removeStart,
+    required doc.Q removeDuration,
+    required bool confirmed,
+    String idPrefix = 'pro-src-crop',
+    String Function()? newId,
+  }) {
+    final before = _documentForExplicitSourceCaptionCrop();
+    final allocateId =
+        newId ??
+        () =>
+            '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}';
+    try {
+      final result = doc.applyExplicitSourceCaptionCrop(
+        before,
+        captionId: captionId,
+        removeStart: removeStart,
+        removeDuration: removeDuration,
+        confirmed: confirmed,
+        newId: allocateId,
+      );
+      if (!result.applied) {
+        final refusal = result.refusal!;
+        final msg = _explicitSourceCropCodelessMessage(refusal);
+        status(msg);
+        return (
+          ok: false,
+          message: msg,
+          errorCode: null,
+          refusal: refusal,
+          shape: null,
+          rightCaptionId: null,
+        );
+      }
+
+      final rightId = result.rightCaptionId;
+      // Mirror edit_algebra.dart:2639-2655 version allocation directly on
+      // result.document so documents carrying studio.caption_words.v1 also
+      // succeed without hitting local_admission's extension allowlist.
+      final afterJson = result.document.toJson();
+      final prevCaptions = <Object?, Map>{
+        for (final c in before.toJson()['captions'] as List)
+          (c as Map)['id']: c,
+      };
+      for (final c in (afterJson['captions'] as List).cast<Map>()) {
+        final prev = prevCaptions[c['id']];
+        final left = prev == null
+            ? null
+            : (Map<String, dynamic>.from(prev)..remove('version'));
+        final right = Map<String, dynamic>.from(c)..remove('version');
+        if (left == null || doc.contentHash(left) != doc.contentHash(right)) {
+          c['version'] = _nextVersionFor(before, c['id'] as String);
+        }
+      }
+      for (final seq in (afterJson['sequences'] as List).cast<Map>()) {
+        seq['version'] = _nextVersionFor(before, seq['id'] as String);
+      }
+      final after = doc.ProjectDocument.fromJson(afterJson);
+
+      final okMsg = switch (result.shape) {
+        doc.ExplicitSourceCaptionCropShape.trimmedStart =>
+          '已完成源字幕区间裁切（裁切前端，可撤销）',
+        doc.ExplicitSourceCaptionCropShape.trimmedEnd =>
+          '已完成源字幕区间裁切（裁切后端，可撤销）',
+        doc.ExplicitSourceCaptionCropShape.split =>
+          '已完成源字幕区间裁切（拆为两段 $rightId，可撤销）',
+        doc.ExplicitSourceCaptionCropShape.croppedEmpty =>
+          '已完成源字幕区间裁切（整条裁空删除，可撤销）',
+        null => '已完成源字幕区间裁切（可撤销）',
+      };
+
+      _publish(
+        after,
+        okMsg,
+        operation: 'ExplicitSourceCaptionCrop',
+        baselineDocument: before,
+      );
+      syncExportCaptionsHaveMotion();
+
+      return (
+        ok: true,
+        message: okMsg,
+        errorCode: null,
+        refusal: null,
+        shape: result.shape,
+        rightCaptionId: rightId,
+      );
+    } on StudioException catch (e) {
+      final msg = _explicitSourceCropCodedMessage(e.code);
+      status(msg);
+      return (
+        ok: false,
+        message: msg,
+        errorCode: e.code,
+        refusal: null,
+        shape: null,
+        rightCaptionId: null,
+      );
+    }
   }
 }

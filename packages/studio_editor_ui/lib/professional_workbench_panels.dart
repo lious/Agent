@@ -39,6 +39,7 @@ import 'inspector_section_accordion.dart';
 import 'preset_thumbnail_preview_grid.dart';
 import 'studio_platform_ux.dart';
 import 'inspector_caption_style_controls.dart';
+import 'caption_source_range_crop_panel.dart';
 import 'inspector_effect_enabled_controls.dart';
 
 class ProfessionalEditingToolbar extends StatelessWidget {
@@ -486,6 +487,7 @@ class ProfessionalInspector extends StatelessWidget {
             '动态字幕' => [
               ..._caption(context, c),
               InspectorCaptionStyleControls(controller: c),
+              CaptionSourceRangeCropPanel(controller: c),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('m4-mount-c2-toggle'),
                 bodyKey: const Key('m4-mount-c2-body'),
