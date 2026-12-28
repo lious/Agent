@@ -89,6 +89,49 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
       clipAudioGainCurves = copy;
     }
   }
+  final burnCaptions = timeline['captionBurnEnabled'] is bool
+      ? timeline['captionBurnEnabled'] as bool
+      : true;
+  final captionMotionRaw = timeline['captionMotionByCaptionId'];
+  Map<String, Map<String, dynamic>>? captionMotionByCaptionId;
+  if (captionMotionRaw is Map && captionMotionRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in captionMotionRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) captionMotionByCaptionId = copy;
+  }
+  final captionStylesRaw = timeline['captionStylesByCaptionId'];
+  Map<String, Map<String, dynamic>>? captionStylesByCaptionId;
+  if (captionStylesRaw is Map && captionStylesRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in captionStylesRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) captionStylesByCaptionId = copy;
+  }
+  final captionWordsRaw = timeline['captionWordsByCaptionId'];
+  Map<String, List<Map<String, dynamic>>>? captionWordsByCaptionId;
+  if (captionWordsRaw is Map && captionWordsRaw.isNotEmpty) {
+    final copy = <String, List<Map<String, dynamic>>>{};
+    for (final e in captionWordsRaw.entries) {
+      if (e.key is String && e.value is List) {
+        copy[e.key as String] = [
+          for (final item in e.value as List)
+            if (item is Map) _deepCopyMap(Map<String, dynamic>.from(item)),
+        ];
+      }
+    }
+    if (copy.isNotEmpty) captionWordsByCaptionId = copy;
+  }
   return NormalizedTimelineSnapshot(
     mediaVersionsByClipId: Map<String, String>.from(
       (timeline['mediaVersionsByClipId'] as Map).map(
@@ -109,6 +152,10 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
     clipMotionMasksByClipId: clipMotionMasks,
     programAudioMixerConfig: programAudioMixerConfig,
     clipAudioGainCurvesByClipId: clipAudioGainCurves,
+    burnCaptions: burnCaptions,
+    captionMotionByCaptionId: captionMotionByCaptionId,
+    captionStylesByCaptionId: captionStylesByCaptionId,
+    captionWordsByCaptionId: captionWordsByCaptionId,
   );
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
+import 'caption_motion.dart';
 import 'caption_program_frame_draw.dart';
 import 'caption_s1_compose.dart';
 import 'program_compositor_contract.dart';
@@ -38,6 +39,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
     this.canvasHeight = 1080,
     this.nativeFrameSource,
     this.coverageForCaption,
+    this.coverageForEntry,
     this.sequenceFps,
     this.fileLutCubeResolver = defaultS2FileLutCubeResolver,
     this.rgbaToYuv420,
@@ -55,6 +57,7 @@ final class S1ProgramCompositor implements ProgramCompositor {
   /// Mutable so product shell can rebind when workbench project fontRefs load
   /// (startup may have bound demo/empty fontRefs only).
   CaptionCoverageForCaption? coverageForCaption;
+  CaptionCoverageForEntry? coverageForEntry;
 
   /// Sequence fps for caption delivery-frame hit testing. When null, read from
   /// [NormalizedTimelineSnapshot.fixedProjectJson] or refuse.
@@ -75,7 +78,10 @@ final class S1ProgramCompositor implements ProgramCompositor {
 
   /// Refuse S1-out-of-scope snapshot shapes before compose.
   void admitS1(NormalizedTimelineSnapshot snapshot) {
-    if (snapshot.captionEntries.isNotEmpty && coverageForCaption == null) {
+    if (snapshot.burnCaptions &&
+        snapshot.captionEntries.isNotEmpty &&
+        coverageForCaption == null &&
+        coverageForEntry == null) {
       throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
     }
   }
@@ -109,9 +115,12 @@ final class S1ProgramCompositor implements ProgramCompositor {
     ProgramFramePixels pixels,
     ProgramCompositorInput input,
   ) async {
-    if (input.snapshot.captionEntries.isEmpty) return pixels;
+    if (!input.snapshot.burnCaptions || input.snapshot.captionEntries.isEmpty) {
+      return pixels;
+    }
     final coverage = coverageForCaption;
-    if (coverage == null) {
+    final forEntry = coverageForEntry;
+    if (coverage == null && forEntry == null) {
       throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
     }
     if (pixels.width != canvasWidth || pixels.height != canvasHeight) {
@@ -126,7 +135,15 @@ final class S1ProgramCompositor implements ProgramCompositor {
       engineeringCanvasWidth: canvasWidth,
       engineeringCanvasHeight: canvasHeight,
       captions: entries,
-      coverageForCaption: coverage,
+      coverageForCaption: coverage ??
+          ({
+            required String captionId,
+            required String text,
+            required CaptionCanvas canvas,
+            required CaptionMotionFrame motion,
+          }) =>
+              null,
+      coverageForEntry: forEntry,
     );
   }
 
@@ -210,10 +227,11 @@ final class S1ProgramCompositor implements ProgramCompositor {
       throw const StudioException('S1_NATIVE_FRAME_INDEX_MISMATCH');
     }
     pixels = _applyFileLutsIfAny(pixels, input);
-    if (input.snapshot.captionEntries.isNotEmpty) {
+    if (input.snapshot.burnCaptions && input.snapshot.captionEntries.isNotEmpty) {
       // Sync compose cannot await; caption draw is sync once coverage is sync.
       final coverage = coverageForCaption;
-      if (coverage == null) {
+      final forEntry = coverageForEntry;
+      if (coverage == null && forEntry == null) {
         throw const StudioException('S1_CAPTIONS_UNSUPPORTED');
       }
       if (pixels.width != canvasWidth || pixels.height != canvasHeight) {
@@ -226,7 +244,15 @@ final class S1ProgramCompositor implements ProgramCompositor {
         engineeringCanvasWidth: canvasWidth,
         engineeringCanvasHeight: canvasHeight,
         captions: captionProgramDrawEntriesFromSnapshot(input.snapshot),
-        coverageForCaption: coverage,
+        coverageForCaption: coverage ??
+            ({
+              required String captionId,
+              required String text,
+              required CaptionCanvas canvas,
+              required CaptionMotionFrame motion,
+            }) =>
+                null,
+        coverageForEntry: forEntry,
       );
     }
     return ProgramCompositorOutput(

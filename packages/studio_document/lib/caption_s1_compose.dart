@@ -2,6 +2,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 
 import 'caption_motion.dart';
 import 'caption_program_frame_draw.dart';
+import 'dynamic_captions.dart';
+import 'edit_algebra.dart' show kCaptionStyleExtensionKey;
 import 'program_compositor_contract.dart';
 import 'time.dart';
 import 'visual_track_visibility.dart';
@@ -17,13 +19,113 @@ Map<String, dynamic> projectDocumentJsonWithoutCaptionsForVideoGraph(
   return out;
 }
 
+/// Extract validated `extensions['studio.caption_motion.v2']` map for snapshots.
+/// Corrupt motion throws `CAPTION_MOTION_INVALID`.
+Map<String, Map<String, dynamic>>? captionMotionByCaptionIdFromProjectJson(
+  Map<String, dynamic> projectJson,
+) {
+  final doc = readProjectCaptionMotion(projectJson);
+  if (doc.byCaptionId.isEmpty) return null;
+  return {
+    for (final e in doc.byCaptionId.entries)
+      e.key: Map<String, dynamic>.from(e.value.toJson()),
+  };
+}
+
+/// Extract validated `extensions['studio.caption_style.v1']` map for snapshots.
+/// Invalid style throws `TEXT_STYLE_INVALID`.
+Map<String, Map<String, dynamic>>? captionStylesByCaptionIdFromProjectJson(
+  Map<String, dynamic> projectJson,
+) {
+  final ext = projectJson['extensions'];
+  if (ext is! Map) return null;
+  final raw = ext[kCaptionStyleExtensionKey];
+  if (raw == null) return null;
+  if (raw is! Map) {
+    throw const StudioException('TEXT_STYLE_INVALID', kCaptionStyleExtensionKey);
+  }
+  final byId = raw['byCaptionId'];
+  if (byId == null) return null;
+  if (byId is! Map) {
+    throw const StudioException(
+      'TEXT_STYLE_INVALID',
+      '$kCaptionStyleExtensionKey.byCaptionId',
+    );
+  }
+  if (byId.isEmpty) return null;
+  final out = <String, Map<String, dynamic>>{};
+  for (final e in byId.entries) {
+    if (e.key is! String || (e.key as String).isEmpty || e.value is! Map) {
+      throw const StudioException(
+        'TEXT_STYLE_INVALID',
+        '$kCaptionStyleExtensionKey.byCaptionId',
+      );
+    }
+    final entryMap = Map<String, dynamic>.from(e.value as Map);
+    // Validate eagerly so corrupt style refuses at snapshot/export admission.
+    CaptionProgramStyleSpec.fromStyleEntry(entryMap);
+    out[e.key as String] = entryMap;
+  }
+  return out;
+}
+
+/// Extract validated `extensions['studio.caption_words.v1']` map for snapshots.
+/// Corrupt word timing throws `CAPTION_MOTION_INVALID`.
+Map<String, List<Map<String, dynamic>>>? captionWordsByCaptionIdFromProjectJson(
+  Map<String, dynamic> projectJson,
+) {
+  final words = readProjectCaptionWords(projectJson);
+  if (words.isEmpty) return null;
+  return captionWordsJsonByCaptionId(words);
+}
+
 /// Parse snapshot caption entries into compositor draw entries.
 ///
 /// Missing / malformed text or range → refuse (do not silently skip the cue).
 List<CaptionProgramDrawEntry> captionProgramDrawEntriesFromSnapshot(
   NormalizedTimelineSnapshot snapshot, {
   Map<String, CaptionMotionSpec>? motionByCaptionId,
+  Map<String, CaptionProgramStyleSpec>? stylesByCaptionId,
+  Map<String, List<TimedWord>>? wordsByCaptionId,
 }) {
+  final Map<String, CaptionMotionSpec> resolvedMotion;
+  if (motionByCaptionId != null) {
+    resolvedMotion = motionByCaptionId;
+  } else if (snapshot.captionMotionByCaptionId != null) {
+    resolvedMotion = {
+      for (final e in snapshot.captionMotionByCaptionId!.entries)
+        e.key: CaptionMotionSpec.fromJson(Map<String, dynamic>.from(e.value)),
+    };
+  } else {
+    resolvedMotion = const {};
+  }
+
+  final Map<String, CaptionProgramStyleSpec> resolvedStyles;
+  if (stylesByCaptionId != null) {
+    resolvedStyles = stylesByCaptionId;
+  } else if (snapshot.captionStylesByCaptionId != null) {
+    resolvedStyles = {
+      for (final e in snapshot.captionStylesByCaptionId!.entries)
+        e.key: CaptionProgramStyleSpec.fromStyleEntry(
+          Map<String, dynamic>.from(e.value),
+        ),
+    };
+  } else {
+    resolvedStyles = const {};
+  }
+
+  final Map<String, List<TimedWord>> resolvedWords;
+  if (wordsByCaptionId != null) {
+    resolvedWords = wordsByCaptionId;
+  } else if (snapshot.captionWordsByCaptionId != null) {
+    resolvedWords = {
+      for (final e in snapshot.captionWordsByCaptionId!.entries)
+        e.key: parseCaptionWordsList(e.value, path: 'captionWords.${e.key}'),
+    };
+  } else {
+    resolvedWords = const {};
+  }
+
   final out = <CaptionProgramDrawEntry>[];
   for (final raw in snapshot.captionEntries) {
     final id = raw['id'];
@@ -54,7 +156,9 @@ List<CaptionProgramDrawEntry> captionProgramDrawEntriesFromSnapshot(
         start: start,
         end: start + duration,
         text: text,
-        motion: motionByCaptionId?[id] ?? CaptionMotionSpec(),
+        motion: resolvedMotion[id] ?? CaptionMotionSpec(),
+        style: resolvedStyles[id] ?? const CaptionProgramStyleSpec.defaults(),
+        words: resolvedWords[id] ?? const <TimedWord>[],
       ),
     );
   }
@@ -80,11 +184,6 @@ FrameRate? sequenceFpsFromSnapshot(NormalizedTimelineSnapshot snapshot) {
 
 /// Copy project `captions` into [NormalizedTimelineSnapshot.captionEntries]
 /// maps. Independent deep-ish copies of each cue map (id/text/timelineRange).
-///
-/// Used by product-shell monitor / encodeS1 so caption-bearing projects do not
-/// hit [S4_CAPTION_SNAPSHOT_MISMATCH] (project has captions, snapshot empty).
-/// Not a silent drop: empty input → empty list; callers must still draw via
-/// [coverageForCaption] when non-empty.
 List<Map<String, dynamic>> captionEntriesFromProjectJson(
   Map<String, dynamic> projectJson, {
   bool visibleOnly = false,

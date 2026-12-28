@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:studio_contracts/studio_contracts.dart';
 
@@ -128,20 +129,65 @@ ExplicitSourceCaptionCropResult applyExplicitSourceCaptionCrop(
     throw const StudioException('FIELD_LOCKED');
   }
 
+  final oldTimelineStart = _range(cue['timelineRange'] as Map).start;
   final keepsStart = iStart > s;
   final keepsEnd = iEnd < e;
-  Map<String, dynamic> piece(Q start, Q end) {
+  ({Map<String, dynamic> cue, TimeRange projected}) piece(Q start, Q end) {
     final local = TimeRange(start, end - start);
     // Same linear projection the existing source anchors use.
     final projected = projectSourceCaptionTimeline(host, local);
     final next = jsonDecode(jsonEncode(cue)) as Map<String, dynamic>;
     (next['anchor'] as Map)['range'] = _rangeJson(local.start, local.duration);
     next['timelineRange'] = _rangeJson(projected.start, projected.duration);
-    return next;
+    return (cue: next, projected: projected);
+  }
+
+  int qSecondsToCaptionLocalMs(Q timelinePos) {
+    // Same projection as projectSourceCaptionTimeline:
+    // timelinePos = host.timelineRange.start + sourceOffset / rate.
+    // Convert (timelinePos - oldTimelineStart) to ms once with tiesToEven.
+    final captionLocalSec = timelinePos - oldTimelineStart;
+    return sampleIndex(captionLocalSec, 1000, Rounding.tiesToEven).toInt();
+  }
+
+  List<TimedWord> cropLeftWords(List<TimedWord> words, int leftKeepEndMs) {
+    final out = <TimedWord>[];
+    for (final w in words) {
+      if (w.startMs >= leftKeepEndMs) continue;
+      final clampedEnd = math.min(w.endMs, leftKeepEndMs);
+      if (clampedEnd < w.startMs) continue;
+      out.add(TimedWord(
+        text: w.text,
+        startMs: w.startMs,
+        endMs: clampedEnd,
+        index: out.length,
+      ));
+    }
+    return out;
+  }
+
+  List<TimedWord> cropRightWords(List<TimedWord> words, int rightKeepStartMs) {
+    final out = <TimedWord>[];
+    for (final w in words) {
+      if (w.endMs <= rightKeepStartMs) continue;
+      final clampedStart = math.max(w.startMs, rightKeepStartMs);
+      final newStart = clampedStart - rightKeepStartMs;
+      final newEnd = w.endMs - rightKeepStartMs;
+      if (newEnd < newStart) continue;
+      out.add(TimedWord(
+        text: w.text,
+        startMs: newStart,
+        endMs: newEnd,
+        index: out.length,
+      ));
+    }
+    return out;
   }
 
   final ExplicitSourceCaptionCropShape shape;
   String? rightId;
+  TimeRange? leftProjected;
+  TimeRange? rightProjected;
   if (!keepsStart && !keepsEnd) {
     shape = ExplicitSourceCaptionCropShape.croppedEmpty;
     captions.removeAt(index);
@@ -149,25 +195,127 @@ ExplicitSourceCaptionCropResult applyExplicitSourceCaptionCrop(
     shape = ExplicitSourceCaptionCropShape.split;
     final left = piece(s, iStart);
     final right = piece(iEnd, e);
+    leftProjected = left.projected;
+    rightProjected = right.projected;
     rightId = newId();
     if (captions.any((c) => c['id'] == rightId)) {
       throw const StudioException('DUPLICATE_ID');
     }
-    right['id'] = rightId;
-    right['version'] = '1';
-    captions[index] = left;
-    captions.insert(index + 1, right);
+    right.cue['id'] = rightId;
+    right.cue['version'] = '1';
+    captions[index] = left.cue;
+    captions.insert(index + 1, right.cue);
   } else if (keepsEnd) {
     shape = ExplicitSourceCaptionCropShape.trimmedStart;
-    captions[index] = piece(iEnd, e);
+    final trimmed = piece(iEnd, e);
+    rightProjected = trimmed.projected;
+    captions[index] = trimmed.cue;
   } else {
     shape = ExplicitSourceCaptionCropShape.trimmedEnd;
-    captions[index] = piece(s, iStart);
+    final trimmed = piece(s, iStart);
+    leftProjected = trimmed.projected;
+    captions[index] = trimmed.cue;
+  }
+
+  // Sync studio.caption_motion.v2, studio.caption_style.v1, studio.caption_words.v1.
+  var updated = d;
+  final motionDoc = readProjectCaptionMotion(updated);
+  if (shape == ExplicitSourceCaptionCropShape.split && rightId != null) {
+    if (motionDoc.byCaptionId.containsKey(captionId)) {
+      updated = writeProjectCaptionMotion(
+        updated,
+        inheritMotionOnCaptionSplit(
+          motionDoc,
+          leftId: captionId,
+          rightId: rightId,
+        ),
+      );
+    }
+    final existingStyle = readProjectCaptionStyle(updated, captionId);
+    if (existingStyle != null) {
+      final ext = Map<String, dynamic>.from(
+        (updated['extensions'] as Map?) ?? const {},
+      );
+      final rawStyle = Map<String, dynamic>.from(
+        (ext[kCaptionStyleExtensionKey] as Map?) ?? const {},
+      );
+      final byId = Map<String, dynamic>.from(
+        (rawStyle['byCaptionId'] as Map?) ?? const {},
+      );
+      byId[rightId] = jsonDecode(jsonEncode(existingStyle));
+      rawStyle['byCaptionId'] = byId;
+      ext[kCaptionStyleExtensionKey] = rawStyle;
+      updated['extensions'] = ext;
+    }
+  } else if (shape == ExplicitSourceCaptionCropShape.croppedEmpty) {
+    if (motionDoc.byCaptionId.containsKey(captionId)) {
+      updated = writeProjectCaptionMotion(updated, motionDoc.remove(captionId));
+    }
+    final existingStyle = readProjectCaptionStyle(updated, captionId);
+    if (existingStyle != null) {
+      final ext = Map<String, dynamic>.from(
+        (updated['extensions'] as Map?) ?? const {},
+      );
+      final rawStyle = Map<String, dynamic>.from(
+        (ext[kCaptionStyleExtensionKey] as Map?) ?? const {},
+      );
+      final byId = Map<String, dynamic>.from(
+        (rawStyle['byCaptionId'] as Map?) ?? const {},
+      )..remove(captionId);
+      if (byId.isEmpty) {
+        ext.remove(kCaptionStyleExtensionKey);
+      } else {
+        rawStyle['byCaptionId'] = byId;
+        ext[kCaptionStyleExtensionKey] = rawStyle;
+      }
+      updated['extensions'] = ext;
+    }
+  }
+
+  final wordsMap = Map<String, List<TimedWord>>.from(
+    readProjectCaptionWords(updated),
+  );
+  final oldWords = wordsMap[captionId];
+  if (oldWords != null) {
+    switch (shape) {
+      case ExplicitSourceCaptionCropShape.croppedEmpty:
+        wordsMap.remove(captionId);
+      case ExplicitSourceCaptionCropShape.split:
+        final leftKeepEndMs = qSecondsToCaptionLocalMs(leftProjected!.end);
+        final rightKeepStartMs = qSecondsToCaptionLocalMs(rightProjected!.start);
+        final leftW = cropLeftWords(oldWords, leftKeepEndMs);
+        final rightW = cropRightWords(oldWords, rightKeepStartMs);
+        if (leftW.isEmpty) {
+          wordsMap.remove(captionId);
+        } else {
+          wordsMap[captionId] = leftW;
+        }
+        if (rightW.isNotEmpty && rightId != null) {
+          wordsMap[rightId] = rightW;
+        }
+      case ExplicitSourceCaptionCropShape.trimmedStart:
+        final rightKeepStartMs = qSecondsToCaptionLocalMs(rightProjected!.start);
+        final trimmedW = cropRightWords(oldWords, rightKeepStartMs);
+        if (trimmedW.isEmpty) {
+          wordsMap.remove(captionId);
+        } else {
+          wordsMap[captionId] = trimmedW;
+        }
+      case ExplicitSourceCaptionCropShape.trimmedEnd:
+        final leftKeepEndMs = qSecondsToCaptionLocalMs(leftProjected!.end);
+        final trimmedW = cropLeftWords(oldWords, leftKeepEndMs);
+        if (trimmedW.isEmpty) {
+          wordsMap.remove(captionId);
+        } else {
+          wordsMap[captionId] = trimmedW;
+        }
+    }
+    updated = writeProjectCaptionWords(updated, wordsMap);
   }
 
   // Validate the whole result before handing it back; failure leaves the
   // caller's document untouched because we only ever edited the detached copy.
-  final after = ProjectDocument.fromJson(d);
+  final after = ProjectDocument.fromJson(updated);
   return ExplicitSourceCaptionCropResult._(
     document: after,
     applied: true,

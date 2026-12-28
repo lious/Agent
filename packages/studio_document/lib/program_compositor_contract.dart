@@ -22,6 +22,10 @@ final class NormalizedTimelineSnapshot {
     Map<String, Map<String, dynamic>>? clipMotionMasksByClipId,
     Map<String, dynamic>? programAudioMixerConfig,
     Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId,
+    this.burnCaptions = true,
+    Map<String, Map<String, dynamic>>? captionMotionByCaptionId,
+    Map<String, Map<String, dynamic>>? captionStylesByCaptionId,
+    Map<String, List<Map<String, dynamic>>>? captionWordsByCaptionId,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -61,6 +65,26 @@ final class NormalizedTimelineSnapshot {
             : Map<String, Map<String, dynamic>>.unmodifiable({
                 for (final entry in clipAudioGainCurvesByClipId.entries)
                   entry.key: _freezeJsonMap(entry.value),
+              }),
+        captionMotionByCaptionId = captionMotionByCaptionId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in captionMotionByCaptionId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              }),
+        captionStylesByCaptionId = captionStylesByCaptionId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in captionStylesByCaptionId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              }),
+        captionWordsByCaptionId = captionWordsByCaptionId == null
+            ? null
+            : Map<String, List<Map<String, dynamic>>>.unmodifiable({
+                for (final entry in captionWordsByCaptionId.entries)
+                  entry.key: List<Map<String, dynamic>>.unmodifiable([
+                    for (final item in entry.value) _freezeJsonMap(item),
+                  ]),
               });
 
   final Map<String, String> mediaVersionsByClipId;
@@ -104,6 +128,10 @@ final class NormalizedTimelineSnapshot {
   final Map<String, Map<String, dynamic>>? clipMotionMasksByClipId;
   final Map<String, dynamic>? programAudioMixerConfig;
   final Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId;
+  final bool burnCaptions;
+  final Map<String, Map<String, dynamic>>? captionMotionByCaptionId;
+  final Map<String, Map<String, dynamic>>? captionStylesByCaptionId;
+  final Map<String, List<Map<String, dynamic>>>? captionWordsByCaptionId;
 }
 
 Map<String, dynamic> _freezeJsonMap(Map<String, dynamic> source) =>
