@@ -5,6 +5,7 @@ import 'package:studio_media_cache/studio_media_cache_io.dart';
 
 import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
+import 'workspace_layouts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
 import 'demo_caption_font.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
@@ -323,6 +324,9 @@ Future<void> main(List<String> args) async {
             projectRootForDraft: (draftId) => '$root/projects/$draftId',
             renderQueueStorage: _FileRenderQueueStoragePort(
               unsavedQueuesDir: '$root/unsaved-queues',
+            ),
+            workspaceLayoutStorage: FileWorkspaceLayoutStoragePort(
+              resolveWorkspaceLayoutsFilePath(fallbackRoot: root),
             ),
             interchangeFileSaver: ({
               required String suggestedFileName,
