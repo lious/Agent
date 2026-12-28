@@ -20,6 +20,8 @@ final class NormalizedTimelineSnapshot {
     List<Map<String, dynamic>>? programEffects,
     Map<String, Map<String, dynamic>>? clipColorGradesByClipId,
     Map<String, Map<String, dynamic>>? clipMotionMasksByClipId,
+    Map<String, dynamic>? programAudioMixerConfig,
+    Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -49,6 +51,15 @@ final class NormalizedTimelineSnapshot {
             ? null
             : Map<String, Map<String, dynamic>>.unmodifiable({
                 for (final entry in clipMotionMasksByClipId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              }),
+        programAudioMixerConfig = programAudioMixerConfig == null
+            ? null
+            : _freezeJsonMap(programAudioMixerConfig),
+        clipAudioGainCurvesByClipId = clipAudioGainCurvesByClipId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in clipAudioGainCurvesByClipId.entries)
                   entry.key: _freezeJsonMap(entry.value),
               });
 
@@ -91,6 +102,8 @@ final class NormalizedTimelineSnapshot {
   /// Per-clip professional motion curves and shape mask configurations.
   /// Null or empty when no clip carries whitelisted motion/mask parameters.
   final Map<String, Map<String, dynamic>>? clipMotionMasksByClipId;
+  final Map<String, dynamic>? programAudioMixerConfig;
+  final Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId;
 }
 
 Map<String, dynamic> _freezeJsonMap(Map<String, dynamic> source) =>

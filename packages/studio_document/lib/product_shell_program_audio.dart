@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'program_audio_contributions.dart';
@@ -83,6 +85,11 @@ final class ProductShellProgramAudioEvaluation {
     required this.sampleCount,
     required this.appliedLimiter,
     required this.peak,
+    this.appliedTwoPassLufs = false,
+    this.measuredLufs,
+    this.appliedLufsGainDb,
+    this.outputLufs,
+    this.truePeakDbTp,
   });
 
   /// Path to interleaved stereo f32 PCM from prepareAudio (mix.f32).
@@ -90,6 +97,11 @@ final class ProductShellProgramAudioEvaluation {
   final int sampleCount;
   final bool appliedLimiter;
   final double peak;
+  final bool appliedTwoPassLufs;
+  final double? measuredLufs;
+  final double? appliedLufsGainDb;
+  final double? outputLufs;
+  final double? truePeakDbTp;
 }
 
 /// Read-only snapshot of native program-audio playback status from existing
@@ -453,4 +465,43 @@ Map<String, double> combinedClipAndTrackStaticDbByClipId({
     }
   }
   return out;
+}
+
+/// Attach a serialized [ProgramAudioMixerSpec] onto a **prepare-only** project
+/// copy under the private key `_programAudioMixerConfig`.
+///
+/// Not part of the persisted ProjectDocument schema — callers must not
+/// round-trip this copy through [ProjectDocument.fromJson].
+void patchProductShellProgramAudioMixerConfig(
+  Map<String, dynamic> projectDocument, {
+  required Map<String, dynamic>? mixerConfig,
+}) {
+  if (mixerConfig == null) {
+    projectDocument.remove('_programAudioMixerConfig');
+    return;
+  }
+  projectDocument['_programAudioMixerConfig'] = Map<String, dynamic>.from(
+    jsonDecode(jsonEncode(mixerConfig)) as Map,
+  );
+}
+
+/// Attach already-extracted, mapped `audio.gainDb` curves onto a
+/// **prepare-only** project copy under `_clipAudioGainCurvesByClipId`.
+///
+/// Does not parse curves or reference `studio_motion_fx`; callers pass
+/// already-validated curve JSON maps.
+void patchProductShellClipAudioGainCurves(
+  Map<String, dynamic> projectDocument, {
+  required Map<String, Map<String, dynamic>>? audioGainCurvesByClipId,
+}) {
+  if (audioGainCurvesByClipId == null || audioGainCurvesByClipId.isEmpty) {
+    projectDocument.remove('_clipAudioGainCurvesByClipId');
+    return;
+  }
+  projectDocument['_clipAudioGainCurvesByClipId'] = {
+    for (final entry in audioGainCurvesByClipId.entries)
+      entry.key: Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(entry.value)) as Map,
+      ),
+  };
 }

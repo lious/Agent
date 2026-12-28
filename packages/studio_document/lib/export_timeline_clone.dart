@@ -69,6 +69,26 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
       clipMotionMasks = copy;
     }
   }
+  final mixerConfigRaw = timeline['programAudioMixerConfig'];
+  final Map<String, dynamic>? programAudioMixerConfig =
+      mixerConfigRaw is Map && mixerConfigRaw.isNotEmpty
+          ? _deepCopyMap(Map<String, dynamic>.from(mixerConfigRaw))
+          : null;
+  final audioGainCurvesRaw = timeline['clipAudioGainCurvesByClipId'];
+  Map<String, Map<String, dynamic>>? clipAudioGainCurves;
+  if (audioGainCurvesRaw is Map && audioGainCurvesRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in audioGainCurvesRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) {
+      clipAudioGainCurves = copy;
+    }
+  }
   return NormalizedTimelineSnapshot(
     mediaVersionsByClipId: Map<String, String>.from(
       (timeline['mediaVersionsByClipId'] as Map).map(
@@ -87,6 +107,8 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
         timeline['includeEmbeddedAudioInProgramAudio'] == true,
     clipColorGradesByClipId: clipColorGrades,
     clipMotionMasksByClipId: clipMotionMasks,
+    programAudioMixerConfig: programAudioMixerConfig,
+    clipAudioGainCurvesByClipId: clipAudioGainCurves,
   );
 }
 
