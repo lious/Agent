@@ -630,7 +630,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出（audio.gainDb 曲线、调节图层、倒放/定格/保调未接入；单轨/底轨转场与 Web 导出含非恒等动效/蒙版时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，audio.gainDb 曲线已接入节目音频（调节图层、倒放/定格/保调未接入；单轨/底轨转场与 Web 导出含非恒等动效/蒙版时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -802,6 +802,168 @@ class ProfessionalInspector extends StatelessWidget {
           ),
         );
       }
+      final buses = c.audioBuses;
+      final currentBus = c.trackBusId(track.id);
+      if (buses.isNotEmpty) {
+        widgets.add(
+          Row(
+            children: [
+              Text('${track.id} 路由总线：'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButton<String>(
+                isExpanded: true,
+                key: Key('d5-track-bus-${track.id}'),
+                value: buses.any((b) => b['id'] == currentBus)
+                    ? currentBus
+                    : c.masterAudioBusId,
+                items: [
+                  for (final b in buses)
+                    DropdownMenuItem<String>(
+                      value: b['id'] as String,
+                      child: Text((b['name'] as String?) ?? (b['id'] as String)),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) c.setTrackAudioBus(track.id, v);
+                },
+              ),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+    // Bus routing section (in-panel, no modal dialogs)
+    final allBuses = c.audioBuses;
+    final masterBusId = c.masterAudioBusId;
+    widgets.add(const Divider());
+    widgets.add(const Text('总线路由（多级子总线 → 主总线）', key: Key('d5-bus-routing-header')));
+    widgets.add(
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          OutlinedButton(
+            key: const Key('d5-bus-add-dialogue'),
+            onPressed: () => c.createAudioSubBus(name: '对白'),
+            child: const Text('+ 对白总线'),
+          ),
+          OutlinedButton(
+            key: const Key('d5-bus-add-music'),
+            onPressed: () => c.createAudioSubBus(name: '音乐'),
+            child: const Text('+ 音乐总线'),
+          ),
+          OutlinedButton(
+            key: const Key('d5-bus-add-sfx'),
+            onPressed: () => c.createAudioSubBus(name: '音效'),
+            child: const Text('+ 音效总线'),
+          ),
+          OutlinedButton(
+            key: const Key('d5-bus-add-custom'),
+            onPressed: () => c.createAudioSubBus(),
+            child: const Text('+ 子总线'),
+          ),
+        ],
+      ),
+    );
+    for (final bus in allBuses) {
+      final busId = bus['id'] as String;
+      final busName = (bus['name'] as String?) ?? busId;
+      final isMaster = busId == masterBusId;
+      final gainDb = ((bus['gainDb'] as num?)?.toDouble() ?? 0.0).clamp(-60.0, 12.0);
+      final pan = ((bus['pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+      final muted = bus['muted'] == true;
+      final solo = bus['solo'] == true;
+      final outputBusId = bus['outputBusId'] as String?;
+      final parentCandidates = [
+        for (final other in allBuses)
+          if (other['id'] != busId) other,
+      ];
+      widgets.add(
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                isMaster ? '$busName（主总线）' : '$busName（$busId）',
+                key: Key('d5-bus-title-$busId'),
+              ),
+            ),
+            if (!isMaster && parentCandidates.isNotEmpty)
+              Expanded(
+                child: DropdownButton<String>(
+                isExpanded: true,
+                key: Key('d5-bus-parent-$busId'),
+                value: parentCandidates.any((b) => b['id'] == outputBusId)
+                    ? outputBusId
+                    : masterBusId,
+                items: [
+                  for (final other in parentCandidates)
+                    DropdownMenuItem<String>(
+                      value: other['id'] as String,
+                      child: Text(
+                        '→ ${(other['name'] as String?) ?? (other['id'] as String)}',
+                      ),
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v != null) c.setAudioBusRouting(busId, v);
+                },
+              ),
+              ),
+            if (!isMaster)
+              IconButton(
+                key: Key('d5-bus-delete-$busId'),
+                tooltip: '删除子总线',
+                icon: const Icon(Icons.delete_outline, size: 18),
+                onPressed: () => c.deleteAudioSubBus(busId),
+              ),
+          ],
+        ),
+      );
+      widgets.add(Text('$busName 推子 dB'));
+      widgets.add(
+        Slider(
+          key: Key('d5-bus-gain-$busId'),
+          min: -60,
+          max: 12,
+          value: gainDb,
+          onChangeStart: (_) => c.beginSliderGesture('bus-$busId-gain'),
+          onChanged: (v) => c.setAudioBusParams(busId, gainDb: v),
+          onChangeEnd: (_) => c.endSliderGesture(),
+        ),
+      );
+      widgets.add(Text('$busName 声像'));
+      widgets.add(
+        Slider(
+          key: Key('d5-bus-pan-$busId'),
+          min: -1,
+          max: 1,
+          value: pan,
+          onChangeStart: (_) => c.beginSliderGesture('bus-$busId-pan'),
+          onChanged: (v) => c.setAudioBusParams(busId, pan: v),
+          onChangeEnd: (_) => c.endSliderGesture(),
+        ),
+      );
+      widgets.add(
+        Wrap(
+          spacing: 8,
+          children: [
+            FilterChip(
+              key: Key('d5-bus-mute-$busId'),
+              label: const Text('静音'),
+              selected: muted,
+              onSelected: (v) => c.setAudioBusParams(busId, muted: v),
+            ),
+            FilterChip(
+              key: Key('d5-bus-solo-$busId'),
+              label: const Text('独奏'),
+              selected: solo,
+              onSelected: (v) => c.setAudioBusParams(busId, solo: v),
+            ),
+          ],
+        ),
+      );
     }
     widgets.add(
       SwitchListTile(
@@ -830,7 +992,7 @@ class ProfessionalInspector extends StatelessWidget {
     );
     widgets.add(
       const Text(
-        '试听：现有单片段试听求值保持不变。mixer 设置（推子、声像及效果参数）仅作用于混音页求值，不改写节目音频文档的轨道/片段增益，也不改写会话片段 gainDb。',
+        '试听：单片段通道求值（不进入节目）。节目混音配置（推子、声像、动态处理、总线路由、两遍 LUFS 与 audio.gainDb 曲线已接入桌面监视器与桌面离线导出；混音页离线求值按钮仍仅做页内分析，不连接设备播放）。',
         key: Key('d5-mixer-scope-note'),
       ),
     );
@@ -994,7 +1156,7 @@ class ProfessionalInspector extends StatelessWidget {
     );
     widgets.add(
       const Text(
-        '该两遍测量尚未接入节目声音导出路径，接入前不宣称 P-020 或响度交付完成。',
+        '两遍 LUFS 配置已接入桌面监视器与桌面离线导出（默认关闭，保留手工增益）；页内分析按钮不连接设备播放，不宣称 V-024/I-060 或响度资格验收完成。',
         key: Key('d5-two-pass-scope'),
       ),
     );

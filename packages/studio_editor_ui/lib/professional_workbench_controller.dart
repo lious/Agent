@@ -18,11 +18,87 @@ import 'package:studio_audio_dsp/studio_audio_dsp.dart' as audio;
 import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
+import 'professional_nle_adapter.dart';
 import 'workbench_session.dart';
 
 typedef ProfessionalPcmLoader = Future<audio.AudioBuffer?> Function(
   MediaCacheSource source,
 );
+
+/// Shared web-safe wrapper: parse `audio.gainDb` curve and map
+/// [motion.ClipMotionMaskException] to [StudioException]
+/// (`CLIP_MOTION_CURVE_INVALID`).
+motion.KeyframeTrack? parseMappedClipAudioGainCurve(Object? rawConfig) {
+  try {
+    return motion.parseClipAudioGainCurve(rawConfig);
+  } on motion.ClipMotionMaskException catch (e) {
+    throw StudioException(e.code, e.detail ?? '');
+  }
+}
+
+/// Shared web-safe wrapper: extract non-identity `audio.gainDb` curves from
+/// `professionalData['clips']` and map [motion.ClipMotionMaskException] to
+/// [StudioException] (`CLIP_MOTION_CURVE_INVALID`).
+Map<String, Map<String, dynamic>>? extractMappedClipAudioGainCurvesByClipId(
+  Object? rawClips, {
+  Set<String>? clipIds,
+}) {
+  try {
+    return motion.extractClipAudioGainCurvesByClipId(
+      rawClips,
+      clipIds: clipIds,
+    );
+  } on motion.ClipMotionMaskException catch (e) {
+    throw StudioException(e.code, e.detail ?? '');
+  }
+}
+
+/// Canonical fingerprint of audio bus topology + audio track busIds from a
+/// ProjectDocument JSON map (used by monitor play re-prepare fingerprinting).
+String programAudioBusGraphFingerprint(Map<String, dynamic> projectJson) {
+  final rawBuses = projectJson['audioBuses'];
+  final buses = <String>[];
+  if (rawBuses is List) {
+    final sorted = [
+      for (final b in rawBuses)
+        if (b is Map && b['id'] is String) Map<String, dynamic>.from(b),
+    ]..sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+    for (final b in sorted) {
+      final ins = [
+        for (final i in (b['inputBusIds'] as List? ?? const [])) i.toString(),
+      ]..sort();
+      buses.add(
+        '${b['id']}:${b['outputBusId'] ?? ''}:[${ins.join(',')}]:'
+        'g=${b['gainDb']}:p=${b['pan']}:m=${b['muted']}:s=${b['solo']}',
+      );
+    }
+  }
+  final tracks = <String>[];
+  final seqs = projectJson['sequences'];
+  if (seqs is List && seqs.isNotEmpty && seqs.first is Map) {
+    final rawTracks = (seqs.first as Map)['tracks'];
+    if (rawTracks is List) {
+      for (final t in rawTracks) {
+        if (t is Map && t['kind'] == 'audio' && t['id'] is String) {
+          tracks.add('${t['id']}=${t['busId'] ?? ''}');
+        }
+      }
+      tracks.sort();
+    }
+  }
+  return 'b=[${buses.join(';')}]|tb=[${tracks.join(',')}]';
+}
+
+/// Canonical fingerprint of extracted `audio.gainDb` curves map.
+String programClipAudioGainCurvesFingerprint(
+  Map<String, Map<String, dynamic>>? curvesByClipId,
+) {
+  if (curvesByClipId == null || curvesByClipId.isEmpty) return '';
+  final keys = curvesByClipId.keys.toList()..sort();
+  return [
+    for (final k in keys) '$k=${jsonEncode(curvesByClipId[k])}',
+  ].join('|');
+}
 
 enum ProfessionalEditMode { select, ripple, roll, slip, slide }
 
@@ -1220,6 +1296,13 @@ class ProfessionalWorkbenchController {
             clipIds: {for (final c in clips) c.id},
           ) ??
           <String, Map<String, dynamic>>{},
+      'programAudioMixerConfig': buildProgramAudioMixerSpec().toJson(),
+      'clipAudioGainCurvesByClipId':
+          extractMappedClipAudioGainCurvesByClipId(
+            session.professionalData['clips'],
+            clipIds: {for (final c in clips) c.id},
+          ) ??
+          <String, Map<String, dynamic>>{},
       'includeEmbeddedAudioInProgramAudio': includeEmbeddedAudioInProgramAudio,
       'limiterChoice': {'enabled': limiterChoice.enabled},
       // Sequence delivery grid at export start. Execution must not read a
@@ -1361,15 +1444,67 @@ class ProfessionalWorkbenchController {
     return {for (final t in session.tracks) t.id: t.gainDb};
   }
 
-  /// Clip+track staticDb map for program-audio prepare on [project].
-  Map<String, double> _combinedGainsForExportJob(
+  /// Build [audio.ProgramAudioMixerSpec] from live (or supplied) professional
+  /// data and session/pinned track `gainDb` fallbacks.
+  audio.ProgramAudioMixerSpec buildProgramAudioMixerSpec({
+    Map<String, dynamic>? professionalData,
+    Map<String, double>? trackGainDbByTrackId,
+  }) {
+    final prof = professionalData ?? data;
+    final trackGains = trackGainDbByTrackId ??
+        {
+          for (final t in session.tracks)
+            if (isAudioTrack(t.id)) t.id: t.gainDb,
+        };
+    return audio.ProgramAudioMixerSpec.fromWorkbenchData(
+      professionalData: prof,
+      trackGainDbByTrackId: trackGains,
+    );
+  }
+
+  Map<String, dynamic> _programAudioMixerConfigForExportJob(
     exchange.RenderJob job,
-    Map<String, dynamic> project,
   ) {
-    return doc.combinedClipAndTrackStaticDbByClipId(
-      projectDocument: project,
-      staticDbByClipId: _clipStaticGainsForExportJob(job),
-      gainDbByTrackId: _trackGainsForExportJob(job),
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      final raw = pinned['programAudioMixerConfig'];
+      if (raw is Map && raw.isNotEmpty) {
+        return Map<String, dynamic>.from(
+          jsonDecode(jsonEncode(raw)) as Map,
+        );
+      }
+      // Fallback for pinned clones created before mixerConfig was added:
+      // build from pinned trackGainsByTrackId only.
+      return buildProgramAudioMixerSpec(
+        professionalData: const {},
+        trackGainDbByTrackId: _trackGainsForExportJob(job),
+      ).toJson();
+    }
+    return buildProgramAudioMixerSpec().toJson();
+  }
+
+  Map<String, Map<String, dynamic>>? _clipAudioGainCurvesForExportJob(
+    exchange.RenderJob job,
+  ) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      final raw = pinned['clipAudioGainCurvesByClipId'];
+      if (raw is Map && raw.isNotEmpty) {
+        final out = <String, Map<String, dynamic>>{};
+        for (final entry in raw.entries) {
+          if (entry.key is String && entry.value is Map) {
+            out[entry.key as String] = Map<String, dynamic>.from(
+              jsonDecode(jsonEncode(entry.value)) as Map,
+            );
+          }
+        }
+        return out.isEmpty ? null : out;
+      }
+      return null;
+    }
+    return extractMappedClipAudioGainCurvesByClipId(
+      session.professionalData['clips'],
+      clipIds: {for (final c in session.clips) c.id},
     );
   }
 
@@ -1399,6 +1534,8 @@ class ProfessionalWorkbenchController {
       mediaBinUriByAssetId: mediaBinUriByAssetId,
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
+      programAudioMixerConfig: base.programAudioMixerConfig,
+      clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
     );
   }
 
@@ -1494,6 +1631,8 @@ class ProfessionalWorkbenchController {
       mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
+      programAudioMixerConfig: base.programAudioMixerConfig,
+      clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
     );
   }
 
@@ -2241,7 +2380,7 @@ class ProfessionalWorkbenchController {
       return '文档通道已接入；本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
     }
     if (id == 'audio.gainDb') {
-      return '文档增益关键帧已接入；本页曲线仅参数，未进入节目音频';
+      return '文档增益关键帧与本页 audio.gainDb 曲线均已接入节目监视器与桌面导出（本页曲线默认 0 dB，作为增量叠加于片段基础增益）';
     }
     return '本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
   }
@@ -2628,8 +2767,22 @@ class ProfessionalWorkbenchController {
   String? timelineMixNote;
   List<String> timelineMixAudibleTracks = [];
   final List<Map<String, Object>> beatCandidates = [];
-  bool mixerTwoPassEnabled = false;
-  double mixerTwoPassTargetLufs = -14;
+  bool get mixerTwoPassEnabled {
+    final raw = data['mixerTwoPass'];
+    return raw is Map && raw['enabled'] == true;
+  }
+
+  double get mixerTwoPassTargetLufs {
+    final raw = data['mixerTwoPass'];
+    final v = raw is Map ? raw['targetLufs'] : null;
+    return v is num && v.isFinite ? v.toDouble() : -14.0;
+  }
+
+  double get mixerTwoPassCeilingDbTp {
+    final raw = data['mixerTwoPass'];
+    final v = raw is Map ? raw['ceilingDbTp'] : null;
+    return v is num && v.isFinite ? v.toDouble() : -1.0;
+  }
   String? mixerTwoPassNote;
   audio.AudioBuffer? mixerTwoPassBuffer;
 
@@ -2735,11 +2888,6 @@ class ProfessionalWorkbenchController {
     return '$time';
   }
 
-  double _mixerNumber(Map m, String key, double fallback) {
-    final v = m[key];
-    return v is num && v.isFinite ? v.toDouble() : fallback;
-  }
-
   audio.AudioBuffer? evaluateTimelineMix() {
     timelineMixBuffer = null;
     timelineMixAudibleTracks = [];
@@ -2778,6 +2926,19 @@ class ProfessionalWorkbenchController {
       status(timelineMixNote!);
       return null;
     }
+    final mixerSpec = buildProgramAudioMixerSpec();
+    final audioGainCurvesJson = extractMappedClipAudioGainCurvesByClipId(
+      data['clips'],
+      clipIds: {for (final c in loaded) c.id},
+    );
+    final audioGainCurves = <String, motion.KeyframeTrack>{
+      if (audioGainCurvesJson != null)
+        for (final entry in audioGainCurvesJson.entries)
+          if (parseMappedClipAudioGainCurve(entry.value) != null)
+            entry.key: parseMappedClipAudioGainCurve(entry.value)!,
+    };
+    const curveEvaluator = motion.KeyframeEvaluator();
+
     var endUs = 0;
     for (final clip in loaded) {
       if (clip.endUs > endUs) endUs = clip.endUs;
@@ -2791,15 +2952,16 @@ class ProfessionalWorkbenchController {
     final trackBuffers = <String, List<List<double>>>{};
     for (final track in audioTracks) {
       if (!session.trackAudible(track.id)) continue;
-      final stored = data['mixer'] is Map ? (data['mixer'] as Map)[track.id] : null;
-      final m = stored is Map ? stored : const {};
-      final faderDb = _mixerNumber(m, 'gain', track.gainDb);
-      final pan = _mixerNumber(m, 'pan', 0).clamp(-1.0, 1.0);
+      final stripSpec =
+          mixerSpec.tracksById[track.id] ??
+          audio.ProgramAudioTrackStripSpec(faderDb: track.gainDb);
+      final faderLinear = math.pow(10.0, stripSpec.faderDb / 20.0).toDouble();
+      final panGains = audio.programTrackCosinePanGains(stripSpec.pan);
       final trackPlanes = [
         for (var ch = 0; ch < channels; ch++) List<double>.filled(frames, 0),
       ];
       var any = false;
-      for (final clip in loaded.where((c) => c.trackId == track.id)) {
+      for (final clip in loaded.where((c) => c.trackId == track.id && !c.muted)) {
         final buffer = pcm[clip.id]!;
         final startFrame = (clip.startUs * sampleRate / 1e6).round();
         final clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
@@ -2834,53 +2996,63 @@ class ProfessionalWorkbenchController {
             holds.add(point.$2['interpolation'] == 'hold');
           }
         }
-        final staticGain = math.pow(10, (faderDb + clip.gainDb) / 20).toDouble();
+        final audioCurve = audioGainCurves[clip.id];
+        final staticClipGain =
+            math.pow(10.0, clip.gainDb.clamp(-96.0, 12.0) / 20.0).toDouble();
         var segment = 1;
         double? previousDb;
-        var previousGain = staticGain;
+        var previousGain = staticClipGain;
         for (var i = 0; i < clipFrames; i++) {
           final dest = startFrame + i;
           if (dest < 0 || dest >= frames) continue;
           final sourceIndex = (sourceStart + i * clip.rate).round();
           if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
-          var gain = staticGain;
-          if (useKeys) {
-            final localSeconds =
-                ((i / sampleRate) * 1000000).round() / 1000000;
-            double clipDb;
-            if (localSeconds <= times.first) {
-              clipDb = values.first;
-            } else {
-              while (segment < times.length &&
-                  localSeconds >= times[segment]) {
-                segment++;
-              }
-              if (segment == times.length) {
-                clipDb = values.last;
-              } else if (holds[segment - 1]) {
-                clipDb = values[segment - 1];
+          double clipGain;
+          if (!useKeys && audioCurve == null) {
+            clipGain = staticClipGain;
+          } else {
+            double baseDb;
+            if (useKeys) {
+              final localSeconds =
+                  ((i / sampleRate) * 1000000).round() / 1000000;
+              if (localSeconds <= times.first) {
+                baseDb = values.first;
               } else {
-                final left = segment - 1;
-                final alpha = (localSeconds - times[left]) /
-                    (times[segment] - times[left]);
-                clipDb = values[left] +
-                    (values[segment] - values[left]) * alpha;
+                while (segment < times.length &&
+                    localSeconds >= times[segment]) {
+                  segment++;
+                }
+                if (segment == times.length) {
+                  baseDb = values.last;
+                } else if (holds[segment - 1]) {
+                  baseDb = values[segment - 1];
+                } else {
+                  final left = segment - 1;
+                  final alpha = (localSeconds - times[left]) /
+                      (times[segment] - times[left]);
+                  baseDb = values[left] +
+                      (values[segment] - values[left]) * alpha;
+                }
               }
+            } else {
+              baseDb = clip.gainDb;
             }
-            if (previousDb != clipDb) {
-              previousGain = math.pow(10, (faderDb + clipDb) / 20).toDouble();
-              previousDb = clipDb;
+            final curveDb = audioCurve == null
+                ? 0.0
+                : curveEvaluator.evaluate(audioCurve, i / sampleRate);
+            final totalDb = (baseDb + curveDb).clamp(-96.0, 12.0).toDouble();
+            if (previousDb != totalDb) {
+              previousGain = math.pow(10.0, totalDb / 20.0).toDouble();
+              previousDb = totalDb;
             }
-            gain = previousGain;
+            clipGain = previousGain;
           }
-          final leftGain = pan <= 0 ? 1.0 : math.cos(pan * math.pi / 2);
-          final rightGain = pan >= 0 ? 1.0 : math.cos(-pan * math.pi / 2);
           for (var ch = 0; ch < channels; ch++) {
             final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
-            var sample = buffer.planes[srcCh][sourceIndex] * gain;
+            var sample = buffer.planes[srcCh][sourceIndex] * clipGain * faderLinear;
             if (channels >= 2) {
-              if (ch == 0) sample *= leftGain;
-              if (ch == 1) sample *= rightGain;
+              if (ch == 0) sample *= panGains.left;
+              if (ch == 1) sample *= panGains.right;
             }
             trackPlanes[ch][dest] += sample;
           }
@@ -2889,48 +3061,48 @@ class ProfessionalWorkbenchController {
       }
       if (!any) continue;
       var processed = audio.AudioBuffer(sampleRate: sampleRate, planes: trackPlanes);
-      if (m['eq'] == true) {
+      if (stripSpec.eqEnabled) {
         processed = audio.ThreeBandParametricEq(
           sampleRate: sampleRate,
           low: audio.EqBandSettings(
             type: audio.EqBandType.lowShelf,
-            frequencyHz: _mixerNumber(m, 'eqLowFreq', 100),
-            gainDb: _mixerNumber(m, 'eqLowGain', 0),
-            q: _mixerNumber(m, 'eqLowQ', 0.707),
+            frequencyHz: stripSpec.eqLowFreq,
+            gainDb: stripSpec.eqLowGain,
+            q: stripSpec.eqLowQ,
           ),
           mid: audio.EqBandSettings(
             type: audio.EqBandType.midPeak,
-            frequencyHz: _mixerNumber(m, 'eqMidFreq', 1000),
-            gainDb: _mixerNumber(m, 'eqMidGain', 0),
-            q: _mixerNumber(m, 'eqMidQ', 1),
+            frequencyHz: stripSpec.eqMidFreq,
+            gainDb: stripSpec.eqMidGain,
+            q: stripSpec.eqMidQ,
           ),
           high: audio.EqBandSettings(
             type: audio.EqBandType.highShelf,
-            frequencyHz: _mixerNumber(m, 'eqHighFreq', 8000),
-            gainDb: _mixerNumber(m, 'eqHighGain', 0),
-            q: _mixerNumber(m, 'eqHighQ', 0.707),
+            frequencyHz: stripSpec.eqHighFreq,
+            gainDb: stripSpec.eqHighGain,
+            q: stripSpec.eqHighQ,
           ),
         ).processBuffer(processed);
       }
-      if (m['compressor'] == true) {
+      if (stripSpec.compressorEnabled) {
         processed = audio.DynamicsCompressor(
           sampleRate: sampleRate,
-          thresholdDb: _mixerNumber(m, 'compThreshold', -20),
-          ratio: _mixerNumber(m, 'compRatio', 4),
-          attackMs: _mixerNumber(m, 'compAttack', 10),
-          releaseMs: _mixerNumber(m, 'compRelease', 100),
+          thresholdDb: stripSpec.compThreshold,
+          ratio: stripSpec.compRatio,
+          attackMs: stripSpec.compAttack,
+          releaseMs: stripSpec.compRelease,
         ).processBuffer(processed);
       }
-      if (m['gate'] == true) {
+      if (stripSpec.gateEnabled) {
         processed = audio.NoiseGate(
           sampleRate: sampleRate,
-          thresholdDb: _mixerNumber(m, 'gateThreshold', -50),
+          thresholdDb: stripSpec.gateThreshold,
         ).processBuffer(processed);
       }
       trackBuffers[track.id] = processed.planes;
       audible.add(track.id);
     }
-    if (data['ducking'] == true && trackBuffers.length >= 2) {
+    if (mixerSpec.duckingEnabled && trackBuffers.length >= 2) {
       final keys = trackBuffers.keys.toList();
       final bed = audio.AudioBuffer(sampleRate: sampleRate, planes: trackBuffers[keys.first]!);
       final voice = audio.AudioBuffer(sampleRate: sampleRate, planes: trackBuffers[keys[1]]!);
@@ -2938,11 +3110,54 @@ class ProfessionalWorkbenchController {
         sampleRate: sampleRate,
       ).process(program: bed, sidechain: voice).$1.planes;
     }
-    for (final planesOfTrack in trackBuffers.values) {
-      for (var ch = 0; ch < channels; ch++) {
-        final src = planesOfTrack[ch < planesOfTrack.length ? ch : planesOfTrack.length - 1];
-        for (var i = 0; i < frames && i < src.length; i++) {
-          planes[ch][i] += src[i];
+
+    // Apply AudioBusGraph routing via mix48k when sub-buses or non-identity
+    // master bus parameters are present; otherwise sum directly in double.
+    final rawDoc = document ?? nleDocument.toJson();
+    final rawBuses = rawDoc['audioBuses'] as List? ?? const [];
+    final busList = [
+      for (final b in rawBuses)
+        if (b is Map) doc.AudioBus.fromJson(Map<String, dynamic>.from(b)),
+    ];
+    final masterId = masterAudioBusId;
+    final hasNonIdentityBusGraph =
+        busList.length > 1 ||
+        busList.any(
+          (b) => b.gainDb != 0 || b.pan != 0 || b.muted || b.solo,
+        );
+    if (hasNonIdentityBusGraph && busList.isNotEmpty && trackBuffers.isNotEmpty && channels == 2) {
+      final graph = doc.AudioBusGraph(busList, masterId);
+      final inputs = <doc.PcmInput>[];
+      for (final entry in trackBuffers.entries) {
+        final interleaved = Float32List(frames * 2);
+        final p0 = entry.value[0];
+        final p1 = entry.value.length > 1 ? entry.value[1] : p0;
+        for (var i = 0; i < frames; i++) {
+          interleaved[i * 2] = p0[i];
+          interleaved[i * 2 + 1] = p1[i];
+        }
+        inputs.add(
+          doc.PcmInput(
+            busId: trackBusId(entry.key),
+            samples: interleaved,
+            channels: 2,
+            gainDb: 0,
+            pan: 0,
+          ),
+        );
+      }
+      final mixedBus = doc.mix48k(graph, inputs);
+      for (var i = 0; i < frames; i++) {
+        planes[0][i] = mixedBus.interleavedStereo[i * 2];
+        planes[1][i] = mixedBus.interleavedStereo[i * 2 + 1];
+      }
+    } else {
+      for (final planesOfTrack in trackBuffers.values) {
+        for (var ch = 0; ch < channels; ch++) {
+          final src = planesOfTrack[ch < planesOfTrack.length ? ch : planesOfTrack.length - 1];
+          for (var i = 0; i < frames && i < src.length; i++) {
+            planes[ch][i] += src[i];
+          }
         }
       }
     }
@@ -3029,17 +3244,34 @@ class ProfessionalWorkbenchController {
   }
 
   void setMixerTwoPassEnabled(bool enabled) {
-    mixerTwoPassEnabled = enabled;
+    final next = Map<String, dynamic>.from(data);
+    next['mixerTwoPass'] = {
+      'enabled': enabled,
+      'targetLufs': mixerTwoPassTargetLufs,
+      'ceilingDbTp': mixerTwoPassCeilingDbTp,
+    };
     if (!enabled) {
       mixerTwoPassNote = '混音页两遍 LUFS 已关闭，保留手工增益';
       mixerTwoPassBuffer = null;
     }
-    session.bumpClosedItems();
+    session.commitProfessional(
+      next,
+      message: enabled ? '已开启两遍 LUFS 节目响度标准化' : '已关闭两遍 LUFS，保留手工增益',
+    );
   }
 
   void setMixerTwoPassTarget(double target) {
-    mixerTwoPassTargetLufs = target;
-    session.bumpClosedItems();
+    final clamped = target.clamp(-36.0, -5.0).toDouble();
+    final next = Map<String, dynamic>.from(data);
+    next['mixerTwoPass'] = {
+      'enabled': mixerTwoPassEnabled,
+      'targetLufs': clamped,
+      'ceilingDbTp': mixerTwoPassCeilingDbTp,
+    };
+    session.commitProfessional(
+      next,
+      message: '已设置两遍 LUFS 目标：${clamped.toStringAsFixed(1)} LUFS',
+    );
   }
 
   void runMixerTwoPassLufs() {
@@ -3054,35 +3286,335 @@ class ProfessionalWorkbenchController {
       mixerTwoPassNote = timelineMixNote;
       return;
     }
-    final meter = audio.LoudnessMeter();
-    final pass1 = meter.analyze(mixed);
-    final measured = pass1.integratedLufs;
-    if (measured == null || !measured.isFinite) {
+    final spec = buildProgramAudioMixerSpec().twoPassLufs;
+    final frames = mixed.frames;
+    final interleaved = Float32List(frames * 2);
+    final p0 = mixed.planes[0];
+    final p1 = mixed.planes.length > 1 ? mixed.planes[1] : p0;
+    for (var i = 0; i < frames; i++) {
+      interleaved[i * 2] = p0[i];
+      interleaved[i * 2 + 1] = p1[i];
+    }
+    final result = audio.applyProgramTwoPassLufsAfterBusMix(
+      interleavedStereo: interleaved,
+      spec: spec,
+      sampleRate: mixed.sampleRate,
+    );
+    if (result.isSilence || !result.appliedTwoPassLufs) {
+      mixerTwoPassBuffer = null;
       mixerTwoPassNote = '离线混音积分响度不可测，未施加标准化';
       status(mixerTwoPassNote!);
       return;
     }
-    final gainDb = mixerTwoPassTargetLufs - measured;
-    final gain = math.pow(10, gainDb / 20).toDouble();
-    final gained = audio.AudioBuffer(
+    final outLeft = List<double>.filled(frames, 0.0);
+    final outRight = List<double>.filled(frames, 0.0);
+    for (var i = 0; i < frames; i++) {
+      outLeft[i] = result.interleavedStereo[i * 2];
+      outRight[i] = result.interleavedStereo[i * 2 + 1];
+    }
+    mixerTwoPassBuffer = audio.AudioBuffer.stereo(
+      outLeft,
+      outRight,
       sampleRate: mixed.sampleRate,
-      planes: [
-        for (final plane in mixed.planes)
-          [for (final sample in plane) sample * gain],
-      ],
     );
-    const ceiling = -1.0;
-    final limited = audio.TruePeakLimiterNode(ceilingDbTp: ceiling).process(gained).$1;
-    final pass2 = meter.analyze(limited);
-    mixerTwoPassBuffer = limited;
     mixerTwoPassNote =
-        '混音页两遍 LUFS：第一遍=${measured.toStringAsFixed(2)} LUFS · '
-        '目标=${mixerTwoPassTargetLufs.toStringAsFixed(1)} · '
-        '施加增益=${gainDb.toStringAsFixed(2)} dB · '
-        '第二遍=${pass2.integratedLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
-        'true-peak=${pass2.truePeakDbTp?.toStringAsFixed(2) ?? '无'} dBTP · '
-        '上限=$ceiling dBTP · 尚未接入节目声音导出路径';
+        '混音页两遍 LUFS：第一遍=${result.measuredLufs!.toStringAsFixed(2)} LUFS · '
+        '目标=${spec.targetLufs.toStringAsFixed(1)} · '
+        '施加增益=${result.appliedLufsGainDb!.toStringAsFixed(2)} dB · '
+        '第二遍=${result.outputLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
+        'true-peak=${result.truePeakDbTp?.toStringAsFixed(2) ?? '无'} dBTP · '
+        '上限=${spec.ceilingDbTp} dBTP · 已接入桌面监视器与桌面导出（页内分析不连接设备播放）';
     status(mixerTwoPassNote!);
+  }
+
+  // --- Audio Bus Routing Commands (via doc.SetAudioBusRoutes, undoable) ---
+
+  List<Map<String, dynamic>> get audioBuses {
+    final raw = nleDocument.toJson();
+    final buses = raw['audioBuses'] as List? ?? const [];
+    return [
+      for (final b in buses)
+        if (b is Map)
+          Map<String, dynamic>.from(jsonDecode(jsonEncode(b)) as Map),
+    ];
+  }
+
+  String get masterAudioBusId {
+    final raw = nleDocument.toJson();
+    final seqs = raw['sequences'] as List? ?? const [];
+    if (seqs.isNotEmpty && seqs.first is Map) {
+      final id = (seqs.first as Map)['masterBusId'];
+      if (id is String && id.isNotEmpty) return id;
+    }
+    return 'bus-master';
+  }
+
+  String trackBusId(String trackId) {
+    final raw = nleDocument.toJson();
+    final seqs = raw['sequences'] as List? ?? const [];
+    if (seqs.isNotEmpty && seqs.first is Map) {
+      final tracks = (seqs.first as Map)['tracks'] as List? ?? const [];
+      for (final t in tracks) {
+        if (t is Map && t['id'] == trackId && t['busId'] is String) {
+          return t['busId'] as String;
+        }
+      }
+    }
+    return masterAudioBusId;
+  }
+
+  InspectorEditOutcome _commitAudioBusRoutes({
+    required List<Map<String, dynamic>> buses,
+    required String masterId,
+    Map<String, String> trackBusIds = const {},
+    required String okMessage,
+  }) {
+    try {
+      final op = doc.SetAudioBusRoutes(
+        buses: buses,
+        masterId: masterId,
+        trackBusIds: trackBusIds,
+      );
+      return applyDocumentEditOperation(
+        op,
+        okMessage: okMessage,
+        idPrefix: 'pro-bus',
+      );
+    } on StudioException catch (e) {
+      final msg = '总线路由被拒绝（${e.code}）；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused(e.code, msg);
+    }
+  }
+
+  /// Create a sub-bus under [outputBusId] (defaults to sequence masterBusId),
+  /// maintaining reciprocal `outputBusId` <-> parent `inputBusIds`.
+  InspectorEditOutcome createAudioSubBus({
+    String? id,
+    String? name,
+    String? outputBusId,
+  }) {
+    final buses = audioBuses;
+    final masterId = masterAudioBusId;
+    if (buses.length >= 64) {
+      const msg = '总线数量已达上限 64 条；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_LIMIT', msg);
+    }
+    final targetParent =
+        (outputBusId == null || outputBusId.isEmpty) ? masterId : outputBusId;
+    final parent = buses.where((b) => b['id'] == targetParent).firstOrNull;
+    if (parent == null) {
+      const msg = '上级总线不存在（AUDIO_BUS_MISSING）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_MISSING', msg);
+    }
+    final existingIds = {for (final b in buses) b['id'] as String};
+    var busId = id?.trim() ?? '';
+    if (busId.isEmpty) {
+      var n = 1;
+      while (existingIds.contains('bus-sub-$n')) {
+        n++;
+      }
+      busId = 'bus-sub-$n';
+    }
+    if (existingIds.contains(busId)) {
+      const msg = '子总线 ID 重复（DUPLICATE_AUDIO_ROUTE）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('DUPLICATE_AUDIO_ROUTE', msg);
+    }
+    final busName = (name == null || name.trim().isEmpty) ? busId : name.trim();
+    final parentInputs = List<String>.from(
+      (parent['inputBusIds'] as List? ?? const []).map((e) => e.toString()),
+    );
+    if (!parentInputs.contains(busId)) {
+      parentInputs.add(busId);
+    }
+    parent['inputBusIds'] = parentInputs;
+    buses.add({
+      'id': busId,
+      'name': busName,
+      'inputBusIds': <String>[],
+      'gainDb': 0.0,
+      'pan': 0.0,
+      'effectIds': <String>[],
+      'muted': false,
+      'solo': false,
+      'outputBusId': targetParent,
+    });
+    return _commitAudioBusRoutes(
+      buses: buses,
+      masterId: masterId,
+      okMessage: '已新建子总线「$busName」',
+    );
+  }
+
+  /// Delete a sub-bus (master bus forbidden), re-routing its child sub-buses
+  /// and assigned audio tracks to `outputBusId ?? masterBusId` and maintaining
+  /// reciprocal parent `inputBusIds` <-> child `outputBusId` atomically.
+  InspectorEditOutcome deleteAudioSubBus(String busId) {
+    final masterId = masterAudioBusId;
+    if (busId == masterId) {
+      const msg = '禁止删除主总线（AUDIO_MASTER_INVALID）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_MASTER_INVALID', msg);
+    }
+    final buses = audioBuses;
+    final idx = buses.indexWhere((b) => b['id'] == busId);
+    if (idx < 0) {
+      const msg = '目标子总线不存在（AUDIO_BUS_MISSING）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_MISSING', msg);
+    }
+    final removed = buses.removeAt(idx);
+    final newParentId = (removed['outputBusId'] as String?) ?? masterId;
+
+    // Remove deleted busId from every remaining bus's inputBusIds.
+    for (final b in buses) {
+      final ins = List<String>.from(
+        (b['inputBusIds'] as List? ?? const []).map((e) => e.toString()),
+      )..removeWhere((id) => id == busId);
+      b['inputBusIds'] = ins;
+    }
+
+    // Re-parent child sub-buses of the deleted bus to newParentId and update
+    // newParent's inputBusIds reciprocally.
+    final newParent = buses.where((b) => b['id'] == newParentId).firstOrNull;
+    final newParentInputs = newParent == null
+        ? <String>[]
+        : List<String>.from(
+            (newParent['inputBusIds'] as List? ?? const [])
+                .map((e) => e.toString()),
+          );
+    for (final b in buses) {
+      if (b['outputBusId'] == busId) {
+        b['outputBusId'] = newParentId;
+        final childId = b['id'] as String;
+        if (!newParentInputs.contains(childId)) {
+          newParentInputs.add(childId);
+        }
+      }
+    }
+    if (newParent != null) {
+      newParent['inputBusIds'] = newParentInputs;
+    }
+
+    // Re-route any audio track currently assigned to busId to newParentId.
+    final raw = nleDocument.toJson();
+    final seqs = raw['sequences'] as List? ?? const [];
+    final trackBusIds = <String, String>{};
+    if (seqs.isNotEmpty && seqs.first is Map) {
+      for (final t in ((seqs.first as Map)['tracks'] as List? ?? const [])) {
+        if (t is Map &&
+            t['kind'] == 'audio' &&
+            t['id'] is String &&
+            t['busId'] == busId) {
+          trackBusIds[t['id'] as String] = newParentId;
+        }
+      }
+    }
+    return _commitAudioBusRoutes(
+      buses: buses,
+      masterId: masterId,
+      trackBusIds: trackBusIds,
+      okMessage: '已删除子总线 $busId 并改接下级至 $newParentId',
+    );
+  }
+
+  /// Assign an audio track to [busId] via SetAudioBusRoutes.
+  InspectorEditOutcome setTrackAudioBus(String trackId, String busId) {
+    return _commitAudioBusRoutes(
+      buses: audioBuses,
+      masterId: masterAudioBusId,
+      trackBusIds: {trackId: busId},
+      okMessage: '已将轨道 $trackId 路由至总线 $busId',
+    );
+  }
+
+  /// Re-parent sub-bus [busId] to [outputBusId], updating old parent's
+  /// `inputBusIds`, new parent's `inputBusIds`, and `busId`'s `outputBusId`
+  /// in the same atomic SetAudioBusRoutes commit.
+  InspectorEditOutcome setAudioBusRouting(String busId, String outputBusId) {
+    final masterId = masterAudioBusId;
+    if (busId == masterId) {
+      const msg = '主总线不可更改上级目标（AUDIO_MASTER_INVALID）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_MASTER_INVALID', msg);
+    }
+    final buses = audioBuses;
+    final target = buses.where((b) => b['id'] == busId).firstOrNull;
+    if (target == null) {
+      const msg = '目标子总线不存在（AUDIO_BUS_MISSING）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_MISSING', msg);
+    }
+    final newParent = buses.where((b) => b['id'] == outputBusId).firstOrNull;
+    if (newParent == null) {
+      const msg = '目标上级总线不存在（AUDIO_BUS_MISSING）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_MISSING', msg);
+    }
+    final oldParentId = target['outputBusId'] as String?;
+    if (oldParentId != null) {
+      final oldParent = buses.where((b) => b['id'] == oldParentId).firstOrNull;
+      if (oldParent != null) {
+        final oldInputs = List<String>.from(
+          (oldParent['inputBusIds'] as List? ?? const [])
+              .map((e) => e.toString()),
+        )..removeWhere((id) => id == busId);
+        oldParent['inputBusIds'] = oldInputs;
+      }
+    }
+    final newInputs = List<String>.from(
+      (newParent['inputBusIds'] as List? ?? const []).map((e) => e.toString()),
+    );
+    if (!newInputs.contains(busId)) {
+      newInputs.add(busId);
+    }
+    newParent['inputBusIds'] = newInputs;
+    target['outputBusId'] = outputBusId;
+    return _commitAudioBusRoutes(
+      buses: buses,
+      masterId: masterId,
+      okMessage: '已将总线 $busId 改接至 $outputBusId',
+    );
+  }
+
+  /// Update audio bus parameters (gainDb [-96, 12], pan [-1, 1], muted, solo)
+  /// via SetAudioBusRoutes.
+  InspectorEditOutcome setAudioBusParams(
+    String busId, {
+    double? gainDb,
+    double? pan,
+    bool? muted,
+    bool? solo,
+  }) {
+    if (gainDb != null && (!gainDb.isFinite || gainDb < -96.0 || gainDb > 12.0)) {
+      const msg = '总线增益超出范围 [-96, 12]（AUDIO_PARAMETER_RANGE）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_PARAMETER_RANGE', msg);
+    }
+    if (pan != null && (!pan.isFinite || pan < -1.0 || pan > 1.0)) {
+      const msg = '总线声像超出范围 [-1, 1]（AUDIO_PARAMETER_RANGE）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_PARAMETER_RANGE', msg);
+    }
+    final buses = audioBuses;
+    final target = buses.where((b) => b['id'] == busId).firstOrNull;
+    if (target == null) {
+      const msg = '目标总线不存在（AUDIO_BUS_MISSING）；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('AUDIO_BUS_MISSING', msg);
+    }
+    if (gainDb != null) target['gainDb'] = gainDb;
+    if (pan != null) target['pan'] = pan;
+    if (muted != null) target['muted'] = muted;
+    if (solo != null) target['solo'] = solo;
+    return _commitAudioBusRoutes(
+      buses: buses,
+      masterId: masterAudioBusId,
+      okMessage: '已更新总线 $busId 参数',
+    );
   }
 
   void setMixer(String track, String key, Object value) {
@@ -3911,11 +4443,19 @@ class ProfessionalWorkbenchController {
           );
           doc.patchProductShellClipStaticGains(
             project,
-            staticDbByClipId: _combinedGainsForExportJob(started, project),
+            staticDbByClipId: _clipStaticGainsForExportJob(started),
           );
           doc.patchProductShellClipProgramAudioMutes(
             project,
             mutedClipIds: _clipMutesForExportJob(started),
+          );
+          doc.patchProductShellProgramAudioMixerConfig(
+            project,
+            mixerConfig: _programAudioMixerConfigForExportJob(started),
+          );
+          doc.patchProductShellClipAudioGainCurves(
+            project,
+            audioGainCurvesByClipId: _clipAudioGainCurvesForExportJob(started),
           );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
@@ -3956,6 +4496,8 @@ class ProfessionalWorkbenchController {
             mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
             clipColorGradesByClipId: snapshot.clipColorGradesByClipId,
             clipMotionMasksByClipId: snapshot.clipMotionMasksByClipId,
+            programAudioMixerConfig: snapshot.programAudioMixerConfig,
+            clipAudioGainCurvesByClipId: snapshot.clipAudioGainCurvesByClipId,
           ),
           frameCount: frameCount.clamp(1, 120000),
           outputPath: outputPath,
@@ -4036,11 +4578,19 @@ class ProfessionalWorkbenchController {
         );
         doc.patchProductShellClipStaticGains(
           project,
-          staticDbByClipId: _combinedGainsForExportJob(started, project),
+          staticDbByClipId: _clipStaticGainsForExportJob(started),
         );
         doc.patchProductShellClipProgramAudioMutes(
           project,
           mutedClipIds: _clipMutesForExportJob(started),
+        );
+        doc.patchProductShellProgramAudioMixerConfig(
+          project,
+          mixerConfig: _programAudioMixerConfigForExportJob(started),
+        );
+        doc.patchProductShellClipAudioGainCurves(
+          project,
+          audioGainCurvesByClipId: _clipAudioGainCurvesForExportJob(started),
         );
         final doc.ProductShellProgramAudioEvaluation evaluation;
         try {

@@ -87,6 +87,16 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       for (final t in seq['tracks'] as List)
         if (t is Map && t['id'] is String) t['id'] as String: t['kind'],
     };
+    final storedTrackBusIds = {
+      for (final t in seq['tracks'] as List)
+        if (t is Map && t['id'] is String && t['busId'] is String)
+          t['id'] as String: t['busId'] as String,
+    };
+    final validBusIds = {
+      for (final b in (raw['audioBuses'] as List? ?? const []))
+        if (b is Map && b['id'] is String) b['id'] as String,
+    };
+    final defaultMasterBusId = (seq['masterBusId'] as String?) ?? 'bus-master';
     final tracks = <Map<String, dynamic>>[];
     for (var index = 0; index < session.tracks.length; index++) {
       final t = session.tracks[index], audio = isAudioTrack(t.id);
@@ -348,7 +358,11 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         'solo': t.solo,
         'syncLock': true,
         'targeted': true,
-        'busId': audio ? 'bus-master' : null,
+        'busId': audio
+            ? (validBusIds.contains(storedTrackBusIds[t.id])
+                ? storedTrackBusIds[t.id]
+                : defaultMasterBusId)
+            : null,
         'items': contiguous,
       });
     }

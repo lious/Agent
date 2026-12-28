@@ -25,6 +25,7 @@ import 'package:studio_document/s5_video_track_stack.dart';
 import 'package:studio_document/time.dart';
 
 import 'professional_nle_adapter.dart';
+import 'professional_workbench_controller.dart';
 import 'workbench_session.dart';
 import 'workbench_playback_clock.dart';
 
@@ -162,6 +163,9 @@ String programAudioPrepareFingerprint({
   required Map<String, bool> trackMutedById,
   required Map<String, bool> trackSoloById,
   required Map<String, double> trackGainsById,
+  String mixerConfigFingerprint = '',
+  String audioBusGraphFingerprint = '',
+  String clipAudioGainCurvesFingerprint = '',
 }) {
   final clipGainKeys = clipGainsByClipId.keys.toList()..sort();
   final muted = mutedClipIds.toList()..sort();
@@ -174,6 +178,10 @@ String programAudioPrepareFingerprint({
     for (final k in trackMuteKeys) 'tm:$k=${trackMutedById[k]}',
     for (final k in trackSoloKeys) 'ts:$k=${trackSoloById[k]}',
     for (final k in trackGainKeys) 'tg:$k=${trackGainsById[k]}',
+    if (mixerConfigFingerprint.isNotEmpty) 'mx:$mixerConfigFingerprint',
+    if (audioBusGraphFingerprint.isNotEmpty) 'bg:$audioBusGraphFingerprint',
+    if (clipAudioGainCurvesFingerprint.isNotEmpty)
+      'ac:$clipAudioGainCurvesFingerprint',
   ].join('|');
 }
 
@@ -635,17 +643,37 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final trackGains = {
       for (final t in widget.session.tracks) t.id: t.gainDb,
     };
+    final project = Map<String, dynamic>.from(
+      widget.session.professional.nleDocument.toJson(),
+    );
+    final profPreview = widget.session.professionalPanelPreview;
+    final audioTrackGains = {
+      for (final t in widget.session.tracks)
+        if (widget.session.professional.isAudioTrack(t.id)) t.id: t.gainDb,
+    };
+    final mixerSpec = widget.session.professional.buildProgramAudioMixerSpec(
+      professionalData: profPreview,
+      trackGainDbByTrackId: audioTrackGains,
+    );
+    final clipAudioGainCurves = extractMappedClipAudioGainCurvesByClipId(
+      profPreview['clips'],
+      clipIds: {for (final c in widget.session.clips) c.id},
+    );
     final fingerprint = programAudioPrepareFingerprint(
       clipGainsByClipId: clipGains,
       mutedClipIds: mutedClipIds,
       trackMutedById: trackMuted,
       trackSoloById: trackSolo,
       trackGainsById: trackGains,
+      mixerConfigFingerprint: mixerSpec.canonicalFingerprint(),
+      audioBusGraphFingerprint: programAudioBusGraphFingerprint(project),
+      clipAudioGainCurvesFingerprint:
+          programClipAudioGainCurvesFingerprint(clipAudioGainCurves),
     );
 
-    // Design 3.11 item 7: while playing, clip gain/mute or track mute/solo/
-    // gainDb changes require re-prepare from the current playhead. Seek rules
-    // stay: playing scrub still pause-then-seek, not stop.
+    // Design 3.11 item 7 + Group B audio PEC: while playing, clip gain/mute,
+    // track mute/solo/gainDb, mixer DSP/two-pass LUFS, bus topology, or
+    // audio.gainDb curve changes require re-prepare from the current playhead.
     final needsReprepare = _programAudioTransportActive &&
         _lastProgramAudioPrepareFingerprint != null &&
         _lastProgramAudioPrepareFingerprint != fingerprint;
@@ -660,30 +688,31 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       _lastProgramAudioSeekSample = null;
     }
 
-    final project = Map<String, dynamic>.from(
-      widget.session.professional.nleDocument.toJson(),
-    );
     patchProductShellAssetExternalLocators(
       project,
       uriByAssetId: {
         ...widget.session.originalMediaBinUriByAssetId,
       },
     );
-    // Live session clip + track gainDb → officialClipGain on the prepare copy
-    // (design 3.11 item 8). Mixer/ducking audition values are not inputs.
+    // Clip static gains only — track fader/gainDb is applied once at the track
+    // strip via _programAudioMixerConfig (no double application).
     patchProductShellClipStaticGains(
       project,
-      staticDbByClipId: combinedClipAndTrackStaticDbByClipId(
-        projectDocument: project,
-        staticDbByClipId: clipGains,
-        gainDbByTrackId: trackGains,
-      ),
+      staticDbByClipId: clipGains,
     );
     // Live session clip mutes → prepare-copy marker (not enabled=false).
     // Track mute/solo already come from nleDocument rebuilt from session.
     patchProductShellClipProgramAudioMutes(
       project,
       mutedClipIds: mutedClipIds,
+    );
+    patchProductShellProgramAudioMixerConfig(
+      project,
+      mixerConfig: mixerSpec.toJson(),
+    );
+    patchProductShellClipAudioGainCurves(
+      project,
+      audioGainCurvesByClipId: clipAudioGainCurves,
     );
     final startPlayheadUs = widget.session.playheadUs;
     final evaluation = await evaluator.prepareProgramAudio(
