@@ -277,11 +277,12 @@ void main() {
         expect(find.byKey(AudioMixerKeyframesStrip.muteKey(_audioTrackId1)), findsNothing);
         expect(find.byKey(AudioMixerKeyframesStrip.muteKey(_captionTrackId)), findsOneWidget);
 
-        // Caption track mute still refuses with FEATURE_NOT_IMPLEMENTED.
+        // Caption track mute uses the same setTrackMuteSolo command as the track header.
         await tester.ensureVisible(find.byKey(AudioMixerKeyframesStrip.muteKey(_captionTrackId)));
         await tester.tap(find.byKey(AudioMixerKeyframesStrip.muteKey(_captionTrackId)));
         await tester.pumpAndSettle();
-        expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsOneWidget);
+        expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsNothing);
+        expect(session.tracks.firstWhere((track) => track.id == _captionTrackId).muted, isTrue);
       },
     );
 

@@ -172,7 +172,11 @@ void main() {
           expect(feedbackSem.flagsCollection.isLiveRegion, isTrue);
           expect(
             find.textContaining('FEATURE_NOT_IMPLEMENTED'),
-            findsAtLeastNWidgets(1),
+            findsNothing,
+          );
+          expect(
+            session.tracks.firstWhere((track) => track.id == _captionTrackId).muted,
+            isTrue,
           );
         } finally {
           semanticsHandle.dispose();

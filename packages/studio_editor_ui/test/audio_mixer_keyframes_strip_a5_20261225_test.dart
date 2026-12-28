@@ -185,14 +185,13 @@ void main() {
   );
 
   testWidgets(
-    'A5-T2: video and caption track Mute/Solo honestly refuse FEATURE_NOT_IMPLEMENTED inline with zero mutation and zero dialog',
+    'A5-T2: video and caption track Mute/Solo use setTrackMuteSolo inline with zero dialog',
     (tester) async {
       final session = _createSession();
       addTearDown(session.dispose);
       final controller = session.professional;
       final videoTrackId =
           _trackByKind(controller.nleDocument, 'video')['id'] as String;
-      final beforeJson = controller.nleDocument.toJson().toString();
 
       await tester.pumpWidget(_wrapHost(controller));
       await tester.pumpAndSettle();
@@ -202,8 +201,8 @@ void main() {
       await tester.tap(vMute);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsWidgets);
-      expect(controller.nleDocument.toJson().toString(), beforeJson);
+      expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsNothing);
+      expect(session.tracks.firstWhere((track) => track.id == videoTrackId).muted, isTrue);
       expect(find.byType(AlertDialog), findsNothing);
 
       final cSolo =
@@ -212,8 +211,8 @@ void main() {
       await tester.tap(cSolo);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsWidgets);
-      expect(controller.nleDocument.toJson().toString(), beforeJson);
+      expect(find.textContaining('FEATURE_NOT_IMPLEMENTED'), findsNothing);
+      expect(session.tracks.firstWhere((track) => track.id == _captionTrackId).solo, isTrue);
       expect(find.byType(AlertDialog), findsNothing);
     },
   );
@@ -374,7 +373,7 @@ void main() {
     expect(source, isNot(contains('DateTime.now')));
     expect(source, isNot(contains('Timer.')));
     expect(source, contains('EditingBayTokens'));
-    expect(source, contains('FEATURE_NOT_IMPLEMENTED'));
+    expect(source, contains('widget.controller.setTrackMuteSolo('));
     expect(source, contains('SetAudioTrackState'));
     expect(source, contains('SetGainKeyframe'));
     expect(source, contains('RemoveGainKeyframe'));
