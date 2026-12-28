@@ -16,6 +16,9 @@
     "ffi": "^2.2.0",
     "studio_audio_dsp": {
       "path": "../studio_audio_dsp"
+    },
+    "studio_motion_fx": {
+      "path": "../studio_motion_fx"
     }
   },
   "dev_dependencies": {
