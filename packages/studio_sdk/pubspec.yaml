@@ -7,6 +7,9 @@
   },
   "resolution": "workspace",
   "dependencies": {
+    "studio_color_hdr": {
+      "path": "../studio_color_hdr"
+    },
     "studio_contracts": {
       "path": "../studio_contracts"
     },
