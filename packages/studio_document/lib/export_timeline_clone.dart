@@ -39,6 +39,21 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
     for (final e in gainsRaw.entries)
       e.key as String: _parseOfficialClipGain(e.value as Map),
   };
+  final gradesRaw = timeline['clipColorGradesByClipId'];
+  Map<String, Map<String, dynamic>>? clipColorGrades;
+  if (gradesRaw is Map && gradesRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in gradesRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) {
+      clipColorGrades = copy;
+    }
+  }
   return NormalizedTimelineSnapshot(
     mediaVersionsByClipId: Map<String, String>.from(
       (timeline['mediaVersionsByClipId'] as Map).map(
@@ -55,6 +70,7 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
     clipGainsByClipId: gains,
     includeEmbeddedAudioInProgramAudio:
         timeline['includeEmbeddedAudioInProgramAudio'] == true,
+    clipColorGradesByClipId: clipColorGrades,
   );
 }
 

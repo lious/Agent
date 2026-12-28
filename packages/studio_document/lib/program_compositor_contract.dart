@@ -18,6 +18,7 @@ final class NormalizedTimelineSnapshot {
     Map<String, String>? mediaBinUriByAssetId,
     this.captionSequenceFps,
     List<Map<String, dynamic>>? programEffects,
+    Map<String, Map<String, dynamic>>? clipColorGradesByClipId,
   })  : mediaVersionsByClipId = Map.unmodifiable(mediaVersionsByClipId),
         captionEntries = List.unmodifiable(
           captionEntries.map((e) => Map<String, dynamic>.unmodifiable(e)),
@@ -36,7 +37,13 @@ final class NormalizedTimelineSnapshot {
             ? null
             : List.unmodifiable(
                 programEffects.map((e) => Map<String, dynamic>.unmodifiable(e)),
-              );
+              ),
+        clipColorGradesByClipId = clipColorGradesByClipId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in clipColorGradesByClipId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              });
 
   final Map<String, String> mediaVersionsByClipId;
   final List<Map<String, dynamic>> captionEntries;
@@ -69,6 +76,31 @@ final class NormalizedTimelineSnapshot {
   /// Timeline-bound effects for compositor stages (file LUT, …) when
   /// [fixedProjectJson] is null (monitor). Export uses [fixedProjectJson].
   final List<Map<String, dynamic>>? programEffects;
+
+  /// Per-clip whitelisted color grading configs (LUTs, color wheels, HSL,
+  /// curves) frozen at snapshot creation. Null when no clip has grading data.
+  final Map<String, Map<String, dynamic>>? clipColorGradesByClipId;
+}
+
+Map<String, dynamic> _freezeJsonMap(Map<String, dynamic> source) =>
+    Map<String, dynamic>.unmodifiable({
+      for (final entry in source.entries)
+        entry.key: _freezeJsonValue(entry.value),
+    });
+
+Object? _freezeJsonValue(Object? value) {
+  if (value is Map) {
+    return Map<String, dynamic>.unmodifiable({
+      for (final entry in value.entries)
+        entry.key.toString(): _freezeJsonValue(entry.value),
+    });
+  }
+  if (value is List) {
+    return List<Object?>.unmodifiable([
+      for (final item in value) _freezeJsonValue(item),
+    ]);
+  }
+  return value;
 }
 
 /// Same user limiter choice for preview and export. Not a UI control name.
