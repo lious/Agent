@@ -1693,16 +1693,100 @@ final class ProjectSandboxMediaStore {
     'renders',
   };
 
+  static final RegExp _sha256HexPattern = RegExp(r'^[0-9a-fA-F]{64}$');
+
+  static String? _normalizeExpectedSha256(String raw) {
+    final trimmed = raw.trim();
+    final hex = trimmed.startsWith('sha256:') ? trimmed.substring(7) : trimmed;
+    return _sha256HexPattern.hasMatch(hex) ? hex.toLowerCase() : null;
+  }
+
+  static String _validateSafeHashSegment(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty ||
+        trimmed.contains('/') ||
+        trimmed.contains(r'\') ||
+        trimmed.contains('..') ||
+        trimmed.contains('\u0000')) {
+      throw MediaCacheException('MEDIA_PATH_TRAVERSAL: $raw');
+    }
+    return trimmed;
+  }
+
+  Future<String> _resolveVerifiedRoot() async {
+    final rootDir = Directory(projectRoot);
+    await rootDir.create(recursive: true);
+    return rootDir.resolveSymbolicLinks();
+  }
+
+  Future<void> _guardNoSymlinkEscape(String resolvedRoot, String relativePath) async {
+    if (relativePath.isEmpty ||
+        relativePath.startsWith('/') ||
+        relativePath.contains(r'\') ||
+        relativePath.split('/').any((seg) => seg.isEmpty || seg == '.' || seg == '..')) {
+      throw MediaCacheException('MEDIA_PATH_TRAVERSAL: $relativePath');
+    }
+    final rootPrefix = resolvedRoot.endsWith('/') ? resolvedRoot : '$resolvedRoot/';
+    var current = projectRoot;
+    for (final segment in relativePath.split('/')) {
+      current = '$current/$segment';
+      final type = await FileSystemEntity.type(current, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        String resolvedLink;
+        try {
+          resolvedLink = await File(current).resolveSymbolicLinks();
+        } catch (_) {
+          try {
+            resolvedLink = await Directory(current).resolveSymbolicLinks();
+          } catch (_) {
+            throw MediaCacheException('MEDIA_SYMLINK_ESCAPE: $relativePath');
+          }
+        }
+        if (resolvedLink != resolvedRoot && !resolvedLink.startsWith(rootPrefix)) {
+          throw MediaCacheException('MEDIA_SYMLINK_ESCAPE: $relativePath');
+        }
+      }
+    }
+  }
+
+  Future<String> _computeSha256(File file, {bool Function()? isCancelled}) async {
+    final sink = _MediaDigestSink();
+    final input = sha256.startChunkedConversion(sink);
+    await for (final chunk in file.openRead()) {
+      if (isCancelled?.call() == true) {
+        input.close();
+        throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+      }
+      input.add(chunk);
+    }
+    input.close();
+    return sink.digest.toString();
+  }
+
   /// Streams [entry.source.uri] into `projectRoot/originals/<sourceHash><ext>`
-  /// and returns an updated [MediaBinEntry] pointing to the sandboxed file.
-  Future<MediaBinEntry> importMediaEntry(MediaBinEntry entry) async {
+  /// while verifying SHA-256 and guarding against symlink escape, then returns
+  /// an updated [MediaBinEntry] pointing to the sandboxed file.
+  Future<MediaBinEntry> importMediaEntry(
+    MediaBinEntry entry, {
+    bool Function()? isCancelled,
+  }) async {
+    if (isCancelled?.call() == true) {
+      throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+    }
     final sourceFile = File(entry.source.uri);
     if (!await sourceFile.exists()) {
       throw MediaCacheException('MEDIA_SOURCE_MISSING: ${entry.source.uri}');
     }
+    final safeHash = _validateSafeHashSegment(entry.source.sourceHash);
+    final expectedSha256 = _normalizeExpectedSha256(safeHash);
     final ext = _safeExtension(entry.source.uri);
-    final relPath = 'originals/${entry.source.sourceHash}$ext';
-    final targetPath = await _streamCopyIfNeeded(sourceFile, relPath);
+    final relPath = 'originals/$safeHash$ext';
+    final targetPath = await _streamCopyIfNeeded(
+      sourceFile,
+      relPath,
+      expectedSha256: expectedSha256,
+      isCancelled: isCancelled,
+    );
     return entry.copyWith(
       source: MediaCacheSource(
         assetId: entry.source.assetId,
@@ -1722,6 +1806,7 @@ final class ProjectSandboxMediaStore {
   Future<String> importAuxiliaryFile(
     String sourcePath, {
     required String directory,
+    bool Function()? isCancelled,
   }) async {
     if (!_allowedDirs.contains(directory)) {
       throw MediaCacheException('ASSET_DIRECTORY_INVALID: $directory');
@@ -1730,10 +1815,15 @@ final class ProjectSandboxMediaStore {
     if (!await sourceFile.exists()) {
       throw MediaCacheException('ASSET_SOURCE_MISSING: $sourcePath');
     }
-    final hash = (await sha256.bind(sourceFile.openRead()).first).toString();
+    final hash = await _computeSha256(sourceFile, isCancelled: isCancelled);
     final ext = _safeExtension(sourcePath);
     final relPath = '$directory/$hash$ext';
-    await _streamCopyIfNeeded(sourceFile, relPath);
+    await _streamCopyIfNeeded(
+      sourceFile,
+      relPath,
+      expectedSha256: hash,
+      isCancelled: isCancelled,
+    );
     return relPath;
   }
 
@@ -1753,32 +1843,104 @@ final class ProjectSandboxMediaStore {
     return null;
   }
 
-  Future<String> _streamCopyIfNeeded(File source, String relativePath) async {
+  Future<String> _streamCopyIfNeeded(
+    File source,
+    String relativePath, {
+    String? expectedSha256,
+    bool Function()? isCancelled,
+  }) async {
+    if (isCancelled?.call() == true) {
+      throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+    }
+    final resolvedRoot = await _resolveVerifiedRoot();
+    await _guardNoSymlinkEscape(resolvedRoot, relativePath);
+
     final target = File('$projectRoot/$relativePath');
     await target.parent.create(recursive: true);
+    // Re-verify parent resolved path stays inside resolvedRoot.
+    final resolvedParent = await target.parent.resolveSymbolicLinks();
+    final rootPrefix = resolvedRoot.endsWith('/') ? resolvedRoot : '$resolvedRoot/';
+    if (resolvedParent != resolvedRoot && !resolvedParent.startsWith(rootPrefix)) {
+      throw MediaCacheException('MEDIA_SYMLINK_ESCAPE: $relativePath');
+    }
+
     if (source.absolute.path == target.absolute.path) {
+      if (expectedSha256 != null) {
+        final actual = await _computeSha256(target, isCancelled: isCancelled);
+        if (actual != expectedSha256) {
+          throw MediaCacheException(
+            'MEDIA_HASH_MISMATCH: expected=$expectedSha256 actual=$actual',
+          );
+        }
+      }
       return target.path;
     }
-    if (await target.exists() && await target.length() == await source.length()) {
-      return target.path;
+
+    if (await target.exists()) {
+      final targetHash = await _computeSha256(target, isCancelled: isCancelled);
+      final sourceHash = await _computeSha256(source, isCancelled: isCancelled);
+      if (expectedSha256 != null && sourceHash != expectedSha256) {
+        throw MediaCacheException(
+          'MEDIA_HASH_MISMATCH: expected=$expectedSha256 actual=$sourceHash',
+        );
+      }
+      if (targetHash == sourceHash) {
+        return target.path;
+      }
+      // Existing target has different content (even if same length): refuse without overwriting.
+      throw MediaCacheException(
+        'MEDIA_TARGET_HASH_MISMATCH: existing target hash=$targetHash does not match source=$sourceHash',
+      );
     }
+
     final stage = File('${target.path}.staging.${DateTime.now().microsecondsSinceEpoch}');
     final sink = stage.openWrite();
+    final digestSink = _MediaDigestSink();
+    final hashInput = sha256.startChunkedConversion(digestSink);
+    var closed = false;
     try {
-      await sink.addStream(source.openRead());
+      await for (final chunk in source.openRead()) {
+        if (isCancelled?.call() == true) {
+          throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+        }
+        hashInput.add(chunk);
+        sink.add(chunk);
+      }
+      hashInput.close();
       await sink.flush();
       await sink.close();
+      closed = true;
+      final actualHash = digestSink.digest.toString();
+      if (expectedSha256 != null && actualHash != expectedSha256) {
+        if (await stage.exists()) {
+          await stage.delete();
+        }
+        throw MediaCacheException(
+          'MEDIA_HASH_MISMATCH: expected=$expectedSha256 actual=$actualHash',
+        );
+      }
+      if (isCancelled?.call() == true) {
+        if (await stage.exists()) {
+          await stage.delete();
+        }
+        throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+      }
       await stage.rename(target.path);
     } catch (_) {
-      await sink.close();
+      if (!closed) {
+        try {
+          await sink.close();
+        } catch (_) {}
+      }
       if (await stage.exists()) {
-        await stage.delete();
+        try {
+          await stage.delete();
+        } catch (_) {}
       }
       rethrow;
     }
     return target.path;
   }
-
   static String _safeExtension(String path) {
     final slash = path.lastIndexOf('/');
     final back = path.lastIndexOf(r'\');
@@ -2080,3 +2242,14 @@ final class MediaCacheQuotaManager implements MediaCacheQuotaPort {
       _evict(onlyIfOver: false, clearUnpinned: true);
 }
 
+
+final class _MediaDigestSink implements Sink<Digest> {
+  late Digest digest;
+  @override
+  void add(Digest data) {
+    digest = data;
+  }
+
+  @override
+  void close() {}
+}
