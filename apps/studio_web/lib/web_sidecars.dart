@@ -3,6 +3,7 @@
 library;
 
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/studio_workbench_models.dart';
 
 import 'dart:convert';
 
@@ -113,4 +114,31 @@ final class WebLocalStorageRenderQueuePort implements RenderQueueStoragePort {
     required String draftId,
     required String projectRoot,
   }) async => false;
+}
+
+/// Web named workspace layout persistence over browser `localStorage`
+/// (default key `studio.workspaceLayouts.v1`).
+final class WebLocalStorageWorkspaceLayoutStoragePort
+    implements WorkspaceLayoutStoragePort {
+  WebLocalStorageWorkspaceLayoutStoragePort({
+    required this.getItem,
+    required this.setItem,
+    this.key = kWebWorkspaceLayoutsStorageKey,
+  });
+
+  final WebStorageGet getItem;
+  final WebStorageSet setItem;
+  final String key;
+
+  @override
+  WorkspaceLayoutStorageMode get storageMode =>
+      WorkspaceLayoutStorageMode.webLocalStorage;
+
+  @override
+  String? readRawJson() => getItem(key);
+
+  @override
+  void writeRawJson(String jsonText) {
+    setItem(key, jsonText);
+  }
 }
