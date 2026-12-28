@@ -10,7 +10,7 @@ import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
-    show S1NativeCpuFrameSource;
+    show ClipColorGradeSpec, S1NativeCpuFrameSource;
 import 'package:studio_web_media/studio_web_media.dart';
 
 import 'export_media_snapshot_web.dart';
@@ -188,6 +188,14 @@ void registerWasmEncodeS1Override({
     final fixed = snapshot.fixedProjectJson;
     if (fixed == null) {
       throw const StudioException('EXPORT_CLONE_REQUIRED');
+    }
+    final clipColorGrades = snapshot.clipColorGradesByClipId;
+    if (clipColorGrades != null) {
+      for (final raw in clipColorGrades.values) {
+        if (!ClipColorGradeSpec.fromProfessionalClipConfig(raw).isIdentity) {
+          throw const StudioException('CLIP_COLOR_GRADE_WEB_EXPORT_UNSUPPORTED');
+        }
+      }
     }
     final doc = ProjectDocument.fromJson(Map<String, dynamic>.from(fixed));
     final json = Map<String, dynamic>.from(doc.toJson());
