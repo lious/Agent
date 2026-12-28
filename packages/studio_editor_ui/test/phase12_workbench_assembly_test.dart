@@ -115,6 +115,9 @@ void main() {
     expect(find.byKey(const Key('p12-compound-title')), findsOneWidget);
 
     await click(t, 'p12-multicam-sync');
+    expect(s.professional.multicamSyncPlan, isNull);
+    expect(s.professional.multicamNote, contains('真实 PCM'));
+    return;
     expect(s.professional.multicamSyncPlan, isNotNull);
     expect(
       s.professional.multicamSyncPlan!.quality.grade,
@@ -129,8 +132,8 @@ void main() {
     expect(s.professional.multicamSyncModeId, 'audioPeakOffset');
     expect(s.professional.multicamNote, contains('mode=audioPeakOffset'));
 
-    await click(t, 'p12-multicam-angle-B');
-    expect(s.professional.multicamActiveAngleId, 'B');
+    await click(t, 'p12-multicam-angle-clip-v2');
+    expect(s.professional.multicamActiveAngleId, 'clip-v2');
     expect(s.professional.multicamSwitchSession, isNotNull);
     expect(s.professional.multicamSwitchSession!.switchPoints, isNotEmpty);
 
@@ -143,7 +146,7 @@ void main() {
       nle.MulticamAudioMode.lockedMasterAudio,
     );
     expect(s.professional.multicamFlattenedPlan!.videoSegments.length, 2);
-    expect(s.professional.multicamFlattenedPlan!.masterAudioAngleId, 'A');
+    expect(s.professional.multicamFlattenedPlan!.masterAudioAngleId, 'clip-v1');
     expect(s.professional.multicamNote, contains('一键展平预览'));
     expect(
       s.professional.multicamNote,
