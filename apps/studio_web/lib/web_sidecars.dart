@@ -98,6 +98,7 @@ final class WebLocalStorageRenderQueuePort implements RenderQueueStoragePort {
   Future<String?> readQueueJson({
     required String draftId,
     String? projectRoot,
+    bool savedProjectOnly = false,
   }) async => getItem(storageKeyFor(draftId));
 
   @override
