@@ -150,6 +150,10 @@ Future<void> main() async {
         getItem: (key) => web.window.localStorage.getItem(key),
         setItem: (key, value) => web.window.localStorage.setItem(key, value),
       ),
+      renderQueueStorage: WebLocalStorageRenderQueuePort(
+        getItem: (key) => web.window.localStorage.getItem(key),
+        setItem: (key, value) => web.window.localStorage.setItem(key, value),
+      ),
       renderExecutor: createStudioWebRenderExecutor(),
       // Virtual root for S1 wasm sm_export stash keys (no dart:io paths).
       renderOutputDirectory: 'web-export:/studio-renders',

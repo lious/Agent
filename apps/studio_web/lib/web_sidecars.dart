@@ -2,6 +2,8 @@
 /// Host wires localStorage (or a test map). Honest: eviction possible; not SQLite.
 library;
 
+import 'package:studio_editor_ui/professional_workbench_controller.dart';
+
 import 'dart:convert';
 
 import 'package:studio_collab_edit/studio_collab_edit.dart';
@@ -72,4 +74,43 @@ final class WebPlaySessionStore {
     if (json is! Map) return null;
     return Map<String, Object?>.from(json);
   }
+}
+
+/// Web render queue persistence over browser `localStorage` (key
+/// `studio.renderQueue.<draftId>`; never `indexedDB`).
+final class WebLocalStorageRenderQueuePort implements RenderQueueStoragePort {
+  WebLocalStorageRenderQueuePort({
+    required this.getItem,
+    required this.setItem,
+  });
+
+  final WebStorageGet getItem;
+  final WebStorageSet setItem;
+
+  static String storageKeyFor(String draftId) => 'studio.renderQueue.$draftId';
+
+  @override
+  RenderQueueStorageMode storageModeFor({String? projectRoot}) =>
+      RenderQueueStorageMode.webLocalStorage;
+
+  @override
+  Future<String?> readQueueJson({
+    required String draftId,
+    String? projectRoot,
+  }) async => getItem(storageKeyFor(draftId));
+
+  @override
+  Future<void> writeQueueJson({
+    required String draftId,
+    String? projectRoot,
+    required String jsonText,
+  }) async {
+    setItem(storageKeyFor(draftId), jsonText);
+  }
+
+  @override
+  Future<bool> migrateUnsavedToProject({
+    required String draftId,
+    required String projectRoot,
+  }) async => false;
 }
