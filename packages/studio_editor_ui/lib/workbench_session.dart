@@ -16,6 +16,7 @@ import 'dart:convert';
 
 import 'professional_workbench_controller.dart';
 import 'closed_items_entry_shell.dart';
+import 'os_clipboard.dart';
 import 'professional_nle_adapter.dart';
 import 'live_preview_math.dart';
 
@@ -517,10 +518,14 @@ abstract interface class AutosaveRecoveryStorePort {
 }
 
 final class DesktopWorkbenchSession extends ChangeNotifier {
-  DesktopWorkbenchSession({int Function()? playbackMonotonicClockUs})
-      : playbackClock = WorkbenchPlaybackClock(
-          monotonicNowUs: playbackMonotonicClockUs,
-        ) {
+  DesktopWorkbenchSession({
+    int Function()? playbackMonotonicClockUs,
+    StudioOsClipboardAdapter? osClipboardAdapter,
+  }) : osClipboardAdapter =
+           osClipboardAdapter ?? const FlutterOsClipboardAdapter(),
+       playbackClock = WorkbenchPlaybackClock(
+         monotonicNowUs: playbackMonotonicClockUs,
+       ) {
     _clips = [
       const WorkbenchClip(
         id: 'clip-v1',
@@ -2580,6 +2585,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   int playheadUs = 0;
 
+  StudioOsClipboardAdapter osClipboardAdapter;
+  String? _osClipboardStatus;
+  String? _osClipboardErrorCode;
+  bool _osClipboardBusy = false;
+  int _clipboardClearEpoch = 0;
+
+  String? get osClipboardStatus => _osClipboardStatus;
+  String? get osClipboardErrorCode => _osClipboardErrorCode;
+  bool get isOsClipboardBusy => _osClipboardBusy;
+  int get clipboardClearEpoch => _clipboardClearEpoch;
+
   WorkbenchSessionClipboard? _clipboard;
   int _clipboardCopySeq = 0;
 
@@ -2635,8 +2651,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   /// Clears the in-memory session clipboard without touching undo history.
   void clearClipboard() {
-    if (_clipboard == null) return;
+    _osClipboardStatus = null;
+    _osClipboardErrorCode = null;
     _clipboard = null;
+    _clipboardClearEpoch += 1;
     notifyListeners();
   }
 
@@ -2655,6 +2673,215 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       idPrefix: 'pro-paste',
     );
     return outcome.ok;
+  }
+
+  Set<String> _existingNleClipIds() {
+    final ids = <String>{};
+    final raw = professional.nleDocument.toJson();
+    final sequences = raw['sequences'];
+    if (sequences is! List || sequences.isEmpty) return ids;
+    final rootSeq = sequences.first;
+    if (rootSeq is! Map) return ids;
+    final tracks = rootSeq['tracks'];
+    if (tracks is! List) return ids;
+    for (final track in tracks) {
+      if (track is! Map) continue;
+      final items = track['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map) {
+          final id = item['id'];
+          if (id is String && id.isNotEmpty) {
+            ids.add(id);
+          }
+        }
+      }
+    }
+    return ids;
+  }
+
+  String _osClipboardErrorMessage(String? code, String? fallback) {
+    switch (code) {
+      case 'GESTURE_IN_PROGRESS':
+        return '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
+      case 'OS_CLIPBOARD_BUSY':
+        return '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
+      case 'OS_CLIPBOARD_PERMISSION_DENIED':
+        return '系统剪贴板读取被拒绝（OS_CLIPBOARD_PERMISSION_DENIED）';
+      case 'OS_CLIPBOARD_PAYLOAD_INVALID':
+        return '系统剪贴板内容无效或与当前会话不匹配（OS_CLIPBOARD_PAYLOAD_INVALID）';
+      case 'CROSS_PROJECT_CLIPBOARD_UNSUPPORTED':
+        return '不支持跨工程粘贴系统剪贴板片段（CROSS_PROJECT_CLIPBOARD_UNSUPPORTED）';
+      case 'CLIP_NOT_FOUND':
+        return '系统剪贴板引用的源片段已不存在（CLIP_NOT_FOUND）';
+      default:
+        return fallback ?? '系统剪贴板操作失败（${code ?? 'UNKNOWN'}）';
+    }
+  }
+
+  /// Copies selected clips into the session clipboard and writes a same-project
+  /// `studio.clip.v1` envelope to the OS clipboard.
+  Future<bool> copySelectedClipsToOsClipboard({bool gestureActive = false}) async {
+    if (gestureActive) {
+      _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
+      _osClipboardStatus =
+          'Cannot access OS clipboard while a timeline gesture is active.';
+      editMessage = '时间线手势进行中，无法写入系统剪贴板（GESTURE_IN_PROGRESS）';
+      notifyListeners();
+      return false;
+    }
+    if (_osClipboardBusy) {
+      _osClipboardErrorCode = 'OS_CLIPBOARD_BUSY';
+      editMessage = '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
+      notifyListeners();
+      return false;
+    }
+    final startDraftId = boundDraftId;
+    final startGeneration = projectGeneration;
+    final startClearEpoch = _clipboardClearEpoch;
+    if (!copySelectedClipsToClipboard()) {
+      _osClipboardErrorCode = null;
+      notifyListeners();
+      return false;
+    }
+    final snap = _clipboard!;
+    _osClipboardBusy = true;
+    final StudioOsClipboardResult result;
+    try {
+      result = await StudioOsClipboardController(
+        adapter: osClipboardAdapter,
+      ).copyClips(
+        projectId: snap.payload.projectId,
+        clipIds: snap.payload.clipIds,
+        payloadHash: snap.payload.hash,
+        gestureActive: false,
+      );
+    } finally {
+      _osClipboardBusy = false;
+    }
+    final currentSnap = _clipboard;
+    final isSameSnap =
+        identical(currentSnap, snap) ||
+        (currentSnap != null &&
+            currentSnap.copySequence == snap.copySequence &&
+            currentSnap.draftId == snap.draftId);
+    if (boundDraftId != startDraftId ||
+        projectGeneration != startGeneration ||
+        _clipboardClearEpoch != startClearEpoch ||
+        !isSameSnap) {
+      return false;
+    }
+    if (result.isOk) {
+      _osClipboardErrorCode = null;
+      _osClipboardStatus = result.message;
+      editMessage = '已复制 ${snap.payload.clipIds.length} 个片段到会话与系统剪贴板';
+      notifyListeners();
+      return true;
+    }
+    _osClipboardErrorCode = result.errorCode;
+    _osClipboardStatus = result.message;
+    editMessage = '已复制到会话剪贴板，但系统剪贴板写入被拒绝（${result.errorCode}）';
+    notifyListeners();
+    return false;
+  }
+
+  /// Reads and validates a `studio.clip.v1` envelope from the OS clipboard,
+  /// then pastes the matching in-memory session clip package at [playheadUs].
+  Future<bool> pasteClipsFromOsClipboard({
+    String mode = 'reject',
+    bool gestureActive = false,
+    bool Function()? isGestureActive,
+  }) async {
+    if (gestureActive || (isGestureActive?.call() ?? false)) {
+      _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
+      _osClipboardStatus =
+          'Cannot access OS clipboard while a timeline gesture is active.';
+      editMessage = '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
+      notifyListeners();
+      return false;
+    }
+    if (_osClipboardBusy) {
+      _osClipboardErrorCode = 'OS_CLIPBOARD_BUSY';
+      editMessage = '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
+      notifyListeners();
+      return false;
+    }
+    final startDraftId = boundDraftId;
+    final startGeneration = projectGeneration;
+    final startClearEpoch = _clipboardClearEpoch;
+    final startProjectId = professional.nleDocument.projectId;
+    final startExistingIds = _existingNleClipIds();
+    final startSnap = _clipboard;
+    final expectedHash =
+        (startSnap != null && startSnap.draftId == startDraftId)
+            ? startSnap.payload.hash
+            : null;
+    _osClipboardBusy = true;
+    final StudioOsClipboardResult result;
+    try {
+      result = await StudioOsClipboardController(
+        adapter: osClipboardAdapter,
+      ).readClipsForPaste(
+        currentProjectId: startProjectId,
+        existingClipIds: startExistingIds,
+        expectedPayloadHash: expectedHash,
+        gestureActive: false,
+      );
+    } finally {
+      _osClipboardBusy = false;
+    }
+    if (boundDraftId != startDraftId ||
+        projectGeneration != startGeneration ||
+        _clipboardClearEpoch != startClearEpoch) {
+      return false;
+    }
+    if (startSnap != null) {
+      final currentSnap = _clipboard;
+      final isSameSnap =
+          identical(currentSnap, startSnap) ||
+          (currentSnap != null &&
+              currentSnap.copySequence == startSnap.copySequence &&
+              currentSnap.draftId == startSnap.draftId);
+      if (!isSameSnap) {
+        return false;
+      }
+    }
+    if (isGestureActive?.call() ?? false) {
+      _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
+      _osClipboardStatus =
+          'Cannot access OS clipboard while a timeline gesture is active.';
+      editMessage = '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
+      notifyListeners();
+      return false;
+    }
+    if (!result.isOk) {
+      _osClipboardErrorCode = result.errorCode;
+      _osClipboardStatus = result.message;
+      editMessage = _osClipboardErrorMessage(result.errorCode, result.message);
+      notifyListeners();
+      return false;
+    }
+    final currentSnap = _clipboard;
+    final envelopeHash = result.envelope?.payloadHash;
+    if (currentSnap == null ||
+        currentSnap.draftId != startDraftId ||
+        envelopeHash == null ||
+        currentSnap.payload.hash != envelopeHash) {
+      _osClipboardErrorCode = 'OS_CLIPBOARD_PAYLOAD_INVALID';
+      _osClipboardStatus =
+          'OS clipboard payloadHash does not match the session clip package.';
+      editMessage = '系统剪贴板内容无效或与当前会话不匹配（OS_CLIPBOARD_PAYLOAD_INVALID）';
+      notifyListeners();
+      return false;
+    }
+    final pasted = pasteClipboardAtPlayhead(mode: mode);
+    if (pasted) {
+      _osClipboardErrorCode = null;
+      _osClipboardStatus = result.message;
+      notifyListeners();
+      return true;
+    }
+    return false;
   }
   List<int> markers = [];
   bool snapping = true;
@@ -4372,7 +4599,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       } else {
         _panelSession = null;
         _cachedPanelHasChangesVersion = -1;
+        _osClipboardStatus = null;
+        _osClipboardErrorCode = null;
         _clipboard = null;
+        _clipboardClearEpoch += 1;
         _undo.clear();
         _redo.clear();
         _editVersion++;
@@ -4660,7 +4890,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     inPointUs = null;
     outPointUs = null;
     boundDraftId = draftId;
+    _osClipboardStatus = null;
+    _osClipboardErrorCode = null;
     _clipboard = null;
+    _clipboardClearEpoch += 1;
     _cancelOldProjectTasksAndAdvanceGeneration(draftId);
     _skipNextSyncRestoreCancel = true;
     scheduleMicrotask(() {

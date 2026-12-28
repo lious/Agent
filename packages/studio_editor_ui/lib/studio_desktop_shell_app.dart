@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
+import 'os_clipboard.dart';
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_keymaps.dart';
@@ -129,6 +130,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.findAssetByHash,
     this.proxyTranscoder,
     this.preRenderExecutor,
+    this.osClipboardAdapter,
     this.packTransferDelegate,
     this.nativePeerPanel,
     this.pairingIsWeb = false,
@@ -224,6 +226,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final bool useBackgroundJsonEncode;
   final ProxyTranscoderPort? proxyTranscoder;
   final PreRenderExecutorPort? preRenderExecutor;
+  final StudioOsClipboardAdapter? osClipboardAdapter;
   final ModelPackTransferDelegate? packTransferDelegate;
   /// Native builds inject existing PeerPanel; Web leaves null and sets pairingIsWeb.
   final Widget? nativePeerPanel;
@@ -485,6 +488,9 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     });
     if (widget.proxyTranscoder != null) {
       session.proxyTranscoder = widget.proxyTranscoder!;
+    }
+    if (widget.osClipboardAdapter != null) {
+      session.osClipboardAdapter = widget.osClipboardAdapter!;
     }
     session.professional.renderQueueStorage = widget.renderQueueStorage;
     session.professional.isWebHost = widget.pairingIsWeb;

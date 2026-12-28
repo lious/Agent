@@ -183,6 +183,12 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
 
   bool get isPinchZooming => _pinchActive;
 
+  bool get _isTimelineGestureActive =>
+      active != null ||
+      _pinchActive ||
+      _pinchLockedUntilAllUp ||
+      _canvasPointers.isNotEmpty;
+
   bool _isTwoFingerSameClipEdge() {
     if (_canvasPointers.length != 2) return false;
     final ids = _canvasPointers.keys.toList(growable: false);
@@ -275,7 +281,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: s.copySelectedClipsToClipboard,
+                  onPressed: () {
+                    unawaited(
+                      s.copySelectedClipsToOsClipboard(
+                        gestureActive: _isTimelineGestureActive,
+                      ),
+                    );
+                  },
                   child: const Text('复制'),
                 ),
                 TextButton(
@@ -283,7 +295,15 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: s.hasClipboard ? s.pasteClipboardAtPlayhead : null,
+                  onPressed: () {
+                    unawaited(
+                      s.pasteClipsFromOsClipboard(
+                        gestureActive: _isTimelineGestureActive,
+                        isGestureActive: () =>
+                            mounted && _isTimelineGestureActive,
+                      ),
+                    );
+                  },
                   child: const Text('粘贴'),
                 ),
                 for (final rate in [0.5, 1.0, 1.5, 2.0])
