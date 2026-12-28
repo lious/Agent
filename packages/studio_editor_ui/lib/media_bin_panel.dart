@@ -393,11 +393,46 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     final path = await _path('导入媒体');
     if (path == null || widget.probe == null) return;
     final draft = widget.session.boundDraftId;
+    final startGeneration = widget.session.projectGeneration;
+    widget.session.ensureBackgroundSchedulerReady();
     await _run(() async {
-      final probed = await widget.probe!(path);
-      if (!mounted || widget.session.boundDraftId != draft) return;
-      final collected = await _collectIfConfigured(probed, draft: draft);
-      if (!mounted || widget.session.boundDraftId != draft) return;
+      final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
+      MediaBinEntry? collected;
+      try {
+        collected = await widget.session.professional.backgroundCoordinator
+            .runScheduled<MediaBinEntry>(
+              BackgroundMediaJobRequest(
+                fingerprint:
+                    'source-probe:import:$path:${nowUtc.microsecondsSinceEpoch}',
+                priority: MediaJobPriority.playheadDirtyPrerender,
+                kind: BackgroundTaskKind.sourceProbe,
+                estimatedBytes: 256 * 1024,
+                createdAt: nowUtc,
+                metadata: {'operation': 'import', 'path': path},
+              ),
+              (context) async {
+                context.reportIndeterminateProgress(stage: 'probing_media');
+                final probed = await widget.probe!(path);
+                if (!mounted ||
+                    widget.session.boundDraftId != draft ||
+                    widget.session.projectGeneration != startGeneration ||
+                    context.cancellationToken.isCanceled) {
+                  return probed;
+                }
+                context.reportProgress(0.6, stage: 'collecting_media');
+                final c = await _collectIfConfigured(probed, draft: draft);
+                context.reportProgress(1.0, stage: 'completed');
+                return c;
+              },
+            );
+      } on ScheduledTaskCanceledException {
+        return;
+      }
+      if (!mounted ||
+          widget.session.boundDraftId != draft ||
+          widget.session.projectGeneration != startGeneration) {
+        return;
+      }
       widget.session.putMedia(collected);
     });
   }
@@ -406,13 +441,53 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     final path = await _path('Relink ${old.name}');
     if (path == null || widget.probe == null) return;
     final draft = widget.session.boundDraftId;
+    final startGeneration = widget.session.projectGeneration;
+    widget.session.ensureBackgroundSchedulerReady();
     await _run(() async {
-      final candidate = await widget.probe!(path);
-      if (!mounted || widget.session.boundDraftId != draft) return;
-      // Validate identity before copying bytes into projectRoot.
-      const OfflineRelinkService().relink(old, candidate);
-      final collected = await _collectIfConfigured(candidate, draft: draft);
-      if (!mounted || widget.session.boundDraftId != draft) return;
+      final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
+      MediaBinEntry? collected;
+      try {
+        collected = await widget.session.professional.backgroundCoordinator
+            .runScheduled<MediaBinEntry>(
+              BackgroundMediaJobRequest(
+                fingerprint:
+                    'source-probe:relink:${old.id}:$path:${nowUtc.microsecondsSinceEpoch}',
+                priority: MediaJobPriority.playheadDirtyPrerender,
+                kind: BackgroundTaskKind.sourceProbe,
+                sourceId: old.id,
+                estimatedBytes: 256 * 1024,
+                createdAt: nowUtc,
+                metadata: {
+                  'operation': 'relink',
+                  'assetId': old.id,
+                  'path': path,
+                },
+              ),
+              (context) async {
+                context.reportIndeterminateProgress(stage: 'probing_relink');
+                final candidate = await widget.probe!(path);
+                if (!mounted ||
+                    widget.session.boundDraftId != draft ||
+                    widget.session.projectGeneration != startGeneration ||
+                    context.cancellationToken.isCanceled) {
+                  return candidate;
+                }
+                // Validate identity before copying bytes into projectRoot.
+                const OfflineRelinkService().relink(old, candidate);
+                context.reportProgress(0.6, stage: 'collecting_media');
+                final c = await _collectIfConfigured(candidate, draft: draft);
+                context.reportProgress(1.0, stage: 'completed');
+                return c;
+              },
+            );
+      } on ScheduledTaskCanceledException {
+        return;
+      }
+      if (!mounted ||
+          widget.session.boundDraftId != draft ||
+          widget.session.projectGeneration != startGeneration) {
+        return;
+      }
       widget.session.relinkMedia(old.id, collected);
     });
   }
@@ -431,11 +506,46 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
 
   Future<void> _proxy(MediaBinEntry entry) async {
     final draft = widget.session.boundDraftId;
+    final startGeneration = widget.session.projectGeneration;
+    widget.session.ensureBackgroundSchedulerReady();
     await _run(() async {
       final requested = entry.proxyOverride ?? widget.session.proxyMode;
       final mode = requested == ProxyMode.original ? ProxyMode.half : requested;
-      final result = await manager.generate(entry, mode);
-      if (!mounted || widget.session.boundDraftId != draft) return;
+      final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
+      ProxyArtifact? result;
+      try {
+        result = await widget.session.professional.backgroundCoordinator
+            .runScheduled<ProxyArtifact>(
+              BackgroundMediaJobRequest(
+                fingerprint:
+                    'media-bin-proxy:${entry.source.sourceHash}:${mode.name}',
+                priority: MediaJobPriority.selectedHighResProxy,
+                kind: BackgroundTaskKind.highResProxy,
+                writeLocks: {'proxy:${entry.source.sourceHash}:${mode.name}'},
+                sourceId: entry.id,
+                estimatedBytes: 1024 * 1024,
+                createdAt: nowUtc,
+                metadata: {
+                  'assetId': entry.id,
+                  'sourceHash': entry.source.sourceHash,
+                  'mode': mode.name,
+                },
+              ),
+              (context) async {
+                context.reportIndeterminateProgress(stage: 'generating_proxy');
+                final artifact = await manager.generate(entry, mode);
+                context.reportProgress(1.0, stage: 'completed');
+                return artifact;
+              },
+            );
+      } on ScheduledTaskCanceledException {
+        return;
+      }
+      if (!mounted ||
+          widget.session.boundDraftId != draft ||
+          widget.session.projectGeneration != startGeneration) {
+        return;
+      }
       final matches = widget.session.media.where(
         (e) =>
             e.id == entry.id && e.source.sourceHash == entry.source.sourceHash,

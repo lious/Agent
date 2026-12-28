@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_media_cache/studio_media_cache_io.dart';
 
 import 'skill_import_host.dart';
@@ -231,6 +232,16 @@ Future<void> main(List<String> args) async {
       peersProvider: () => const [],
     );
 
+  final nativeMediaProbe = FfmpegMediaProbe();
+  final nativeProxyGenerator = FfmpegProxyGenerator(
+    cacheDirectory: '$root/media-cache/proxies',
+  );
+  final nativeProxyTranscoder = FfmpegProxyTranscoder();
+  final nativePreRenderExecutor = FfmpegPreRenderExecutor();
+  final nativeMediaPorts = createNativeSchedulerManagedMediaPorts(
+    dataRoot: root,
+  );
+
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
@@ -293,7 +304,7 @@ Future<void> main(List<String> args) async {
               final store = PlaySessionFileStore(Directory('$root/play_sessions'));
               return store.write(sessionId, document);
             },
-            mediaProbe: FfmpegMediaProbe().inspect,
+            mediaProbe: nativeMediaProbe.inspect,
             collectMedia: (
               entry, {
               required String projectRoot,
@@ -342,15 +353,9 @@ Future<void> main(List<String> args) async {
               candidates.sort((a, b) => b.path.compareTo(a.path));
               return candidates.first.readAsString();
             },
-            proxyGenerator: FfmpegProxyGenerator(
-              cacheDirectory: '$root/media-cache/proxies',
-            ),
-            filmstripCache: FfmpegFilmstripExtractor(
-              cacheDirectory: '$root/media-cache/frames',
-            ),
-            waveformCache: FfmpegWaveformPeakExtractor(
-              cacheDirectory: '$root/media-cache/peaks',
-            ),
+            proxyGenerator: nativeProxyGenerator,
+            filmstripCache: nativeMediaPorts.filmstripPort,
+            waveformCache: nativeMediaPorts.waveformPort,
             renderExecutor: FfmpegRenderExecutor(
               outputDirectory: '$root/media-cache/renders',
             ),
@@ -366,8 +371,8 @@ Future<void> main(List<String> args) async {
             voiceEnhancer: LocalProcessVoiceEnhancer(
               defaultModelDir: '/workspace/models/audio',
             ),
-            proxyTranscoder: FfmpegProxyTranscoder(),
-            preRenderExecutor: FfmpegPreRenderExecutor(),
+            proxyTranscoder: nativeProxyTranscoder,
+            preRenderExecutor: nativePreRenderExecutor,
             sceneCutDetector: LocalProcessSceneCutDetector(),
             captionTranslator: LocalProcessCaptionTranslator(),
             renderOutputDirectory: '$root/media-cache/renders',
@@ -386,6 +391,28 @@ Future<void> main(List<String> args) async {
               workspace.previewAssetUriResolver = resolver;
             },
             onWorkbenchSessionBound: (session) {
+              // R4 §3.1, §3.3 & §4: route timeline filmstrip/waveform cache
+              // misses through the shared workbench scheduler (single permit,
+              // no nested scheduler in FfmpegWaveformPeakExtractor) and
+              // register real native BackgroundTaskRunners for all 6 kinds.
+              nativeMediaPorts.filmstripPort.bindCoordinator(
+                session.professional.backgroundCoordinator,
+                ensureSignals: session.ensureBackgroundSchedulerReady,
+              );
+              nativeMediaPorts.waveformPort.bindCoordinator(
+                session.professional.backgroundCoordinator,
+                ensureSignals: session.ensureBackgroundSchedulerReady,
+              );
+              registerNativeBackgroundRunners(
+                session: session,
+                dataRoot: root,
+                mediaProbe: nativeMediaProbe,
+                filmstripExtractor: nativeMediaPorts.filmstripExtractor,
+                waveformExtractor: nativeMediaPorts.waveformExtractor,
+                proxyGenerator: nativeProxyGenerator,
+                proxyTranscoder: nativeProxyTranscoder,
+                preRenderExecutor: nativePreRenderExecutor,
+              );
               // Design 3.9 item 2 (row 241): copy local media-bin files into a
               // job-owned snapshot directory at enqueue, so an in-place
               // overwrite of the source file does not change this export.
@@ -556,6 +583,364 @@ final class _NativeAutosaveRecoveryStoreAdapter
     );
     return AutosaveRecoveryLoadResult(
       records: [for (final m in raw) WorkbenchAutosaveRecord.fromJson(m)],
+    );
+  }
+}
+
+final class _SchedulerManagedFilmstripRunner implements BackgroundTaskRunner {
+  _SchedulerManagedFilmstripRunner({
+    required this.session,
+    required this.extractor,
+  });
+
+  final DesktopWorkbenchSession session;
+  final FfmpegFilmstripExtractor extractor;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final source = _resolveSource(session, context.job);
+    if (source == null) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    context.cancellationToken.addListener(
+      () => extractor.cancelFilmstrip(context.job.jobId),
+    );
+    context.reportIndeterminateProgress(stage: 'extracting_filmstrip');
+    final frameCount =
+        int.tryParse(context.job.metadata['frameCount'] ?? '') ?? 6;
+    await extractor.read(
+      FilmstripRequest(
+        source,
+        frameCount: frameCount.clamp(1, 64),
+        requestId: context.job.jobId,
+      ),
+    );
+    context.reportProgress(1.0, stage: 'completed');
+    return BackgroundTaskRunResult(outputFingerprint: context.job.fingerprint);
+  }
+}
+
+final class _SchedulerManagedWaveformRunner implements BackgroundTaskRunner {
+  _SchedulerManagedWaveformRunner({
+    required this.session,
+    required this.extractor,
+  });
+
+  final DesktopWorkbenchSession session;
+  final FfmpegWaveformPeakExtractor extractor;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final source = _resolveSource(session, context.job);
+    if (source == null) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    context.cancellationToken.addListener(
+      () => extractor.cancelSource(source.sourceHash),
+    );
+    context.reportIndeterminateProgress(stage: 'extracting_waveform');
+    await extractor.read(source);
+    context.reportProgress(1.0, stage: 'completed');
+    return BackgroundTaskRunResult(outputFingerprint: context.job.fingerprint);
+  }
+}
+
+MediaCacheSource? _resolveSource(
+  DesktopWorkbenchSession session,
+  BackgroundMediaJob job,
+) {
+  final sources = session.mediaSources;
+  final sourceId = job.metadata['sourceId'] ?? job.metadata['assetId'];
+  if (sourceId != null && sources.containsKey(sourceId)) {
+    return sources[sourceId];
+  }
+  final hash = job.metadata['sourceHash'];
+  if (hash != null) {
+    for (final s in sources.values) {
+      if (s.sourceHash == hash) return s;
+    }
+  }
+  return null;
+}
+
+
+/// Creates the native timeline filmstrip & waveform cache ports wired with
+/// `managedByScheduler: true` (and without injecting a nested shared scheduler
+/// into [FfmpegWaveformPeakExtractor]) so cache hits return immediately and
+/// misses route through the shared workbench scheduler with a single permit.
+({
+  FfmpegFilmstripExtractor filmstripExtractor,
+  FfmpegWaveformPeakExtractor waveformExtractor,
+  SchedulerManagedFilmstripCachePort filmstripPort,
+  SchedulerManagedWaveformCachePort waveformPort,
+}) createNativeSchedulerManagedMediaPorts({required String dataRoot}) {
+  final filmstripExtractor = FfmpegFilmstripExtractor(
+    cacheDirectory: '$dataRoot/media-cache/frames',
+    managedByScheduler: true,
+  );
+  final waveformExtractor = FfmpegWaveformPeakExtractor(
+    cacheDirectory: '$dataRoot/media-cache/peaks',
+    managedByScheduler: true,
+  );
+  return (
+    filmstripExtractor: filmstripExtractor,
+    waveformExtractor: waveformExtractor,
+    filmstripPort: SchedulerManagedFilmstripCachePort(
+      extractor: filmstripExtractor,
+    ),
+    waveformPort: SchedulerManagedWaveformCachePort(
+      extractor: waveformExtractor,
+    ),
+  );
+}
+
+/// Registers real native [BackgroundTaskRunner] implementations for all 6
+/// native background task kinds required by R4 §3.1 & §4:
+/// `sourceProbe`, `filmstrip`, `waveform`, `highResProxy`, `smartPreRender`,
+/// and `captionDelivery` (archive is registered via StreamingArchivePanel).
+void registerNativeBackgroundRunners({
+  required DesktopWorkbenchSession session,
+  required String dataRoot,
+  FfmpegMediaProbe? mediaProbe,
+  FfmpegFilmstripExtractor? filmstripExtractor,
+  FfmpegWaveformPeakExtractor? waveformExtractor,
+  FfmpegProxyGenerator? proxyGenerator,
+  FfmpegProxyTranscoder? proxyTranscoder,
+  FfmpegPreRenderExecutor? preRenderExecutor,
+}) {
+  final probe = mediaProbe ?? FfmpegMediaProbe();
+  final frames =
+      filmstripExtractor ??
+      FfmpegFilmstripExtractor(
+        cacheDirectory: '$dataRoot/media-cache/frames',
+        managedByScheduler: true,
+      );
+  final peaks =
+      waveformExtractor ??
+      FfmpegWaveformPeakExtractor(
+        cacheDirectory: '$dataRoot/media-cache/peaks',
+        managedByScheduler: true,
+      );
+  final proxyGen =
+      proxyGenerator ??
+      FfmpegProxyGenerator(cacheDirectory: '$dataRoot/media-cache/proxies');
+  final proxyTx = proxyTranscoder ?? FfmpegProxyTranscoder();
+  final preRender = preRenderExecutor ?? FfmpegPreRenderExecutor();
+
+  session.professional.registerProductionRunners(
+    sourceProbeRunner: _SchedulerManagedSourceProbeRunner(mediaProbe: probe),
+    filmstripRunner: _SchedulerManagedFilmstripRunner(
+      session: session,
+      extractor: frames,
+    ),
+    waveformRunner: _SchedulerManagedWaveformRunner(
+      session: session,
+      extractor: peaks,
+    ),
+    highResProxyRunner: _SchedulerManagedHighResProxyRunner(
+      session: session,
+      proxyTranscoder: proxyTx,
+      proxyGenerator: proxyGen,
+      proxyOutputDir: '$dataRoot/media-cache/proxies',
+    ),
+    smartPreRenderRunner: _SchedulerManagedSmartPreRenderRunner(
+      session: session,
+      preRenderExecutor: preRender,
+      preRenderOutputDir: '$dataRoot/media-cache/prerenders',
+    ),
+    captionDeliveryRunner: _SchedulerManagedCaptionDeliveryRunner(
+      session: session,
+    ),
+  );
+}
+
+final class _SchedulerManagedSourceProbeRunner implements BackgroundTaskRunner {
+  _SchedulerManagedSourceProbeRunner({required this.mediaProbe});
+
+  final FfmpegMediaProbe mediaProbe;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final path = context.job.metadata['path'];
+    if (path == null || path.isEmpty) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    context.reportIndeterminateProgress(stage: 'probing_media');
+    final entry = await mediaProbe.inspect(path);
+    context.reportProgress(1.0, stage: 'completed');
+    return BackgroundTaskRunResult(
+      outputFingerprint: context.job.fingerprint,
+      metadata: {
+        'assetId': entry.id,
+        'sourceHash': entry.source.sourceHash,
+      },
+    );
+  }
+}
+
+final class _SchedulerManagedHighResProxyRunner
+    implements BackgroundTaskRunner {
+  _SchedulerManagedHighResProxyRunner({
+    required this.session,
+    required this.proxyTranscoder,
+    required this.proxyGenerator,
+    required this.proxyOutputDir,
+  });
+
+  final DesktopWorkbenchSession session;
+  final FfmpegProxyTranscoder proxyTranscoder;
+  final FfmpegProxyGenerator proxyGenerator;
+  final String proxyOutputDir;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final assetId = context.job.metadata['assetId'];
+    final modeName = context.job.metadata['mode'];
+    if (assetId != null && modeName != null) {
+      final matches = session.media.where((e) => e.id == assetId);
+      if (matches.isEmpty) {
+        throw const MediaCacheException('MEDIA_OFFLINE');
+      }
+      final mode = ProxyMode.values.firstWhere(
+        (m) => m.name == modeName,
+        orElse: () => ProxyMode.half,
+      );
+      context.reportIndeterminateProgress(stage: 'generating_proxy');
+      final artifact = await proxyGenerator.generate(matches.first, mode);
+      context.reportProgress(1.0, stage: 'completed');
+      return BackgroundTaskRunResult(
+        outputFingerprint: context.job.fingerprint,
+        metadata: {'outputPath': artifact.uri},
+      );
+    }
+
+    final sourcePath =
+        context.job.metadata['sourcePath'] ?? session.demoProxySourcePath;
+    if (sourcePath == null || sourcePath.isEmpty) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    final width =
+        int.tryParse(context.job.metadata['outputWidth'] ?? '') ??
+        session.demoProxySourceWidth;
+    final height =
+        int.tryParse(context.job.metadata['outputHeight'] ?? '') ??
+        session.demoProxySourceHeight;
+    final plan =
+        session.lastHighResProxyPlan ??
+        const HighResProxyPolicy().plan(
+          sourceHash:
+              context.job.metadata['sourceHash'] ??
+              '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+          width: width,
+          height: height,
+          preferredTier: HighResProxyTier.proxy720p,
+        );
+    if (plan == null) {
+      return BackgroundTaskRunResult(outputFingerprint: context.job.fingerprint);
+    }
+    final outPath =
+        context.job.metadata['outputPath'] ??
+        '$proxyOutputDir/proxy_${plan.cacheKey}.mp4';
+    context.reportIndeterminateProgress(stage: 'transcoding_proxy');
+    final result = await proxyTranscoder.transcode(
+      sourcePath: sourcePath,
+      outputPath: outPath,
+      plan: plan,
+      onProgress: (p) => context.reportProgress(p, stage: 'transcoding_proxy'),
+      shouldCancel: () => context.cancellationToken.isCanceled,
+    );
+    if (!result.cancelled) {
+      context.reportProgress(1.0, stage: 'completed');
+    }
+    return BackgroundTaskRunResult(
+      outputFingerprint: context.job.fingerprint,
+      metadata: {'outputPath': result.outputPath},
+    );
+  }
+}
+
+final class _SchedulerManagedSmartPreRenderRunner
+    implements BackgroundTaskRunner {
+  _SchedulerManagedSmartPreRenderRunner({
+    required this.session,
+    required this.preRenderExecutor,
+    required this.preRenderOutputDir,
+  });
+
+  final DesktopWorkbenchSession session;
+  final FfmpegPreRenderExecutor preRenderExecutor;
+  final String preRenderOutputDir;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final segId = context.job.metadata['segmentId'];
+    final sourcePath =
+        context.job.metadata['sourcePath'] ?? session.demoPreRenderSourcePath;
+    if (sourcePath == null || sourcePath.isEmpty || segId == null) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    final matches = session.preRenderSegments.where((s) => s.id == segId);
+    if (matches.isEmpty) {
+      throw const MediaCacheException('MEDIA_OFFLINE');
+    }
+    final seg = matches.first;
+    final outPath =
+        context.job.metadata['outputPath'] ??
+        '$preRenderOutputDir/prerender_${seg.id}.mp4';
+    context.reportIndeterminateProgress(stage: 'prerendering_segment');
+    final result = await preRenderExecutor.renderSegment(
+      sourcePath: sourcePath,
+      segment: seg,
+      outputPath: outPath,
+      onProgress: (p) =>
+          context.reportProgress(p, stage: 'prerendering_segment'),
+      shouldCancel: () => context.cancellationToken.isCanceled,
+    );
+    if (!result.cancelled) {
+      context.reportProgress(1.0, stage: 'completed');
+    }
+    return BackgroundTaskRunResult(
+      outputFingerprint: context.job.fingerprint,
+      metadata: {'outputPath': result.outputPath},
+    );
+  }
+}
+
+final class _SchedulerManagedCaptionDeliveryRunner
+    implements BackgroundTaskRunner {
+  _SchedulerManagedCaptionDeliveryRunner({required this.session});
+
+  final DesktopWorkbenchSession session;
+
+  @override
+  bool get supportsCooperativePause => false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    final format = context.job.metadata['format'] ?? 'srt';
+    context.reportProgress(0.5, stage: 'building_caption_bundle');
+    // Sidecar delivery only; captionBurnExecutionWired remains false.
+    // Execute directly without re-enqueuing a nested captionDelivery job.
+    session.professional.executeScheduledSubtitleBundleExport(format);
+    context.reportProgress(1.0, stage: 'completed');
+    return BackgroundTaskRunResult(
+      outputFingerprint: context.job.fingerprint,
+      metadata: {'format': format},
     );
   }
 }

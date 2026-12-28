@@ -11,8 +11,9 @@ import 'workbench_editing_bay_theme.dart';
 
 /// Builds a pure-Dart [TaskCenterSummary] from the live workbench controller.
 TaskCenterSummary buildTaskCenterSummary(
-  ProfessionalWorkbenchController controller,
-) {
+  ProfessionalWorkbenchController controller, {
+  bool showDemoJobs = false,
+}) {
   final schedulerSnapshot = controller.session.backgroundScheduler.snapshot();
   final exportEntries = <TaskCenterExportEntry>[
     for (final job in controller.queue.jobs)
@@ -31,6 +32,7 @@ TaskCenterSummary buildTaskCenterSummary(
     schedulerSnapshot: schedulerSnapshot,
     isManuallyPaused: controller.backgroundCoordinator.isManuallyPaused,
     exportJobs: exportEntries,
+    showDemoJobs: showDemoJobs,
   );
 }
 
@@ -76,6 +78,7 @@ class BackgroundTaskCenterPanel extends StatefulWidget {
   static const Key statusBadgeKey = Key('task-center-status-badge');
   static const Key copySummaryKey = Key('task-center-copy-summary');
   static const Key copiedNoticeKey = Key('task-center-copied-notice');
+  static const Key demoModeToggleKey = Key('task-center-demo-mode-toggle');
 
   static const List<String> permanentHonestyLocks = <String>[
     'nonBlockingBackgroundQueue=true',
@@ -114,6 +117,7 @@ class BackgroundTaskCenterPanel extends StatefulWidget {
 class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
   TaskCenterFilter _filter = TaskCenterFilter.all;
   bool _copiedNoticeVisible = false;
+  bool _showDemoJobs = false;
 
   @override
   void initState() {
@@ -265,7 +269,7 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     return AnimatedBuilder(
       animation: c.session,
       builder: (context, _) {
-        final summary = buildTaskCenterSummary(c);
+        final summary = buildTaskCenterSummary(c, showDemoJobs: _showDemoJobs);
         final visibleItems = summary.filteredItems(_filter);
 
         return LayoutBuilder(
@@ -460,6 +464,19 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
             spacing: 4,
             runSpacing: 4,
             children: [
+              _touchButton(
+                key: BackgroundTaskCenterPanel.demoModeToggleKey,
+                label: _showDemoJobs ? '隐藏示例' : '演示模式',
+                tooltip: _showDemoJobs ? '仅显示真实后台任务' : '显示演示模式示例作业',
+                icon: Icons.science_outlined,
+                selected: _showDemoJobs,
+                foregroundColor: _showDemoJobs
+                    ? const Color(EditingBayTokens.statusWarn)
+                    : const Color(EditingBayTokens.textSecondary),
+                onPressed: () {
+                  setState(() => _showDemoJobs = !_showDemoJobs);
+                },
+              ),
               if (summary.totalCount > 0)
                 _touchButton(
                   key: BackgroundTaskCenterPanel.copySummaryKey,
@@ -591,6 +608,32 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                       ),
                     ),
                   ),
+                  if (item.isDemo) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      key: Key('task-center-demo-badge-${item.id}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(EditingBayTokens.statusWarn)
+                            .withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: const Color(EditingBayTokens.statusWarn),
+                        ),
+                      ),
+                      child: const Text(
+                        '示例',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.statusWarn),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 6),
                   ConstrainedBox(
                     constraints: BoxConstraints(
@@ -621,7 +664,9 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${item.progressPercent}%',
+                    item.isProgressIndeterminate
+                        ? '处理中'
+                        : '${item.progressPercent}%',
                     style: const TextStyle(
                       color: Color(EditingBayTokens.textSecondary),
                       fontSize: 12,
@@ -633,7 +678,7 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
           ),
           const SizedBox(height: 6),
           LinearProgressIndicator(
-            value: item.progress,
+            value: item.isProgressIndeterminate ? null : item.progress,
             minHeight: 4,
             backgroundColor: const Color(EditingBayTokens.surface),
             color: badgeColor,
@@ -657,6 +702,28 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
             spacing: 4,
             runSpacing: 4,
             children: [
+              if (item.canPauseExport)
+                _touchButton(
+                  key: Key('task-center-pause-export-${item.id}'),
+                  label: '暂停导出',
+                  tooltip: '暂停导出任务 ${item.targetLabel}',
+                  icon: Icons.pause,
+                  foregroundColor: const Color(EditingBayTokens.statusWarn),
+                  onPressed: () {
+                    c.pauseRenderJob(item.id);
+                  },
+                ),
+              if (item.canResumeExport)
+                _touchButton(
+                  key: Key('task-center-resume-export-${item.id}'),
+                  label: '恢复导出',
+                  tooltip: '恢复导出任务 ${item.targetLabel}',
+                  icon: Icons.play_arrow,
+                  foregroundColor: const Color(EditingBayTokens.statusOk),
+                  onPressed: () {
+                    c.resumeRenderJob(item.id);
+                  },
+                ),
               if (item.canReenqueueStale)
                 _touchButton(
                   key: Key('task-center-reenqueue-${item.id}'),

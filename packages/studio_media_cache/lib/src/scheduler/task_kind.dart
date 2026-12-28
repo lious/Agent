@@ -182,6 +182,22 @@ enum BackgroundTaskKind {
 
   String get wireName => name;
 
+  /// Priority tier when this task is explicitly initiated by the user.
+  MediaJobPriority get userInitiatedPriority => switch (this) {
+    BackgroundTaskKind.exportRender => MediaJobPriority.playheadDirtyPrerender,
+    BackgroundTaskKind.projectArchive => MediaJobPriority.playheadDirtyPrerender,
+    _ => defaultPriority,
+  };
+
+  /// Effective priority weight when explicitly initiated by the user.
+  /// - exportRender: 110 (display mirror & priority above archive/derived tasks)
+  /// - projectArchive: 105 (above sourceProbe 100, below user export 110)
+  int get userInitiatedPriorityWeight => switch (this) {
+    BackgroundTaskKind.exportRender => 110,
+    BackgroundTaskKind.projectArchive => 105,
+    _ => priorityWeight,
+  };
+
   static BackgroundTaskKind fromWire(String raw) {
     for (final value in BackgroundTaskKind.values) {
       if (value.wireName == raw) {

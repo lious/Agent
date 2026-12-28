@@ -52,18 +52,31 @@ final class BackgroundTaskContext {
   BackgroundTaskContext({
     required this.job,
     required this.cancellationToken,
-    required void Function(double progress, {String? stage}) progressCallback,
+    required void Function(
+      double progress, {
+      String? stage,
+      bool indeterminate,
+    })
+    progressCallback,
   }) : _onProgress = progressCallback;
 
   final BackgroundMediaJob job;
   final BackgroundTaskCancellationToken cancellationToken;
-  final void Function(double progress, {String? stage}) _onProgress;
+  final void Function(double progress, {String? stage, bool indeterminate})
+      _onProgress;
 
   void reportProgress(double progress, {String? stage}) {
     if (cancellationToken.isCanceled) {
       return;
     }
-    _onProgress(progress, stage: stage);
+    _onProgress(progress, stage: stage, indeterminate: false);
+  }
+
+  void reportIndeterminateProgress({String? stage}) {
+    if (cancellationToken.isCanceled) {
+      return;
+    }
+    _onProgress(0.0, stage: stage, indeterminate: true);
   }
 }
 
@@ -85,6 +98,42 @@ abstract interface class BackgroundTaskRunner {
   bool get supportsCooperativePause;
 
   Future<BackgroundTaskRunResult> run(BackgroundTaskContext context);
+}
+
+/// Thrown by [BackgroundTaskCoordinator.runScheduled] when the scheduled job
+/// is canceled (or invalidated by a project switch) before finishing.
+final class ScheduledTaskCanceledException implements Exception {
+  const ScheduledTaskCanceledException(this.jobId, [this.reason]);
+
+  final String jobId;
+  final String? reason;
+
+  @override
+  String toString() =>
+      'ScheduledTaskCanceledException($jobId${reason == null ? '' : ': $reason'})';
+}
+
+final class _ScheduledClosureRunner<T> implements BackgroundTaskRunner {
+  _ScheduledClosureRunner({
+    required this.execute,
+    required this.supportsCooperativePause,
+  });
+
+  final Future<T> Function(BackgroundTaskContext context) execute;
+  @override
+  final bool supportsCooperativePause;
+
+  T? lastValue;
+  bool hasValue = false;
+
+  @override
+  Future<BackgroundTaskRunResult> run(BackgroundTaskContext context) async {
+    hasValue = false;
+    final value = await execute(context);
+    lastValue = value;
+    hasValue = true;
+    return BackgroundTaskRunResult(outputFingerprint: context.job.fingerprint);
+  }
 }
 
 final class _InFlightTask {
@@ -123,6 +172,9 @@ final class BackgroundTaskCoordinator {
 
   final Map<String, _InFlightTask> _inFlight = {};
   final Set<Future<void>> _pendingFutures = {};
+  final Map<String, BackgroundTaskRunner> _jobRunners = {};
+  final Map<String, Completer<Object?>> _jobCompleters = {};
+  final Set<String> _noRetryJobIds = {};
   final List<void Function(BackgroundMediaJob job, BackgroundTaskRunResult result)>
       _completionListeners = [];
 
@@ -145,10 +197,42 @@ final class BackgroundTaskCoordinator {
     _syncWithScheduler();
   }
 
+  bool hasRunnerFor(BackgroundTaskKind kind) =>
+      _runners.containsKey(kind) || defaultRunner != null;
+
   EnqueueResult enqueue(BackgroundMediaJobRequest request) {
     final result = scheduler.enqueue(request);
     _syncWithScheduler();
     return result;
+  }
+
+  /// Enqueue [request] on the unified scheduler and run [execute] only once the
+  /// scheduler admits the job to `running` (respecting dependencies, resource
+  /// pools, playback throttle, and queued/running user-export blocking).
+  Future<T> runScheduled<T>(
+    BackgroundMediaJobRequest request,
+    Future<T> Function(BackgroundTaskContext context) execute, {
+    bool supportsCooperativePause = false,
+    bool retryOnFailure = false,
+    void Function(String jobId)? onJobEnqueued,
+  }) {
+    final result = scheduler.enqueue(request);
+    final jobId = result.job.jobId;
+    onJobEnqueued?.call(jobId);
+    if (result.deduplicated && _jobCompleters.containsKey(jobId)) {
+      return _jobCompleters[jobId]!.future.then((v) => v as T);
+    }
+    final completer = Completer<Object?>();
+    _jobCompleters[jobId] = completer;
+    _jobRunners[jobId] = _ScheduledClosureRunner<T>(
+      execute: execute,
+      supportsCooperativePause: supportsCooperativePause,
+    );
+    if (!retryOnFailure) {
+      _noRetryJobIds.add(jobId);
+    }
+    _syncWithScheduler();
+    return completer.future.then((v) => v as T);
   }
 
   ThrottleDecision applySignals(SchedulerRuntimeSignals signals) {
@@ -242,6 +326,10 @@ final class BackgroundTaskCoordinator {
   }
 
   BackgroundTaskRunner? _runnerFor(BackgroundMediaJob job) {
+    final perJob = _jobRunners[job.jobId];
+    if (perJob != null) {
+      return perJob;
+    }
     if (job.kind != null && _runners.containsKey(job.kind)) {
       return _runners[job.kind];
     }
@@ -267,7 +355,24 @@ final class BackgroundTaskCoordinator {
       }
     }
 
-    // 2. Launch runners for newly-running jobs.
+    // 1b. Clean up scheduled completers for jobs canceled or invalidated while queued/paused.
+    for (final jobId in _jobCompleters.keys.toList()) {
+      final current = scheduler.job(jobId);
+      if (current == null ||
+          current.status == BackgroundMediaJobStatus.canceled ||
+          !scheduler.isJobCurrent(current)) {
+        _jobRunners.remove(jobId);
+        _noRetryJobIds.remove(jobId);
+        final completer = _jobCompleters.remove(jobId);
+        if (completer != null && !completer.isCompleted) {
+          completer.completeError(
+            ScheduledTaskCanceledException(jobId, 'CANCELED'),
+          );
+        }
+      }
+    }
+
+        // 2. Launch runners for newly-running jobs.
     final snap = scheduler.snapshot();
     for (final job in snap.jobs) {
       if (job.status != BackgroundMediaJobStatus.running) {
@@ -296,12 +401,17 @@ final class BackgroundTaskCoordinator {
     final context = BackgroundTaskContext(
       job: job,
       cancellationToken: token,
-      progressCallback: (progress, {String? stage}) {
+      progressCallback: (progress, {String? stage, bool indeterminate = false}) {
         final current = scheduler.job(job.jobId);
         if (current != null &&
             current.status == BackgroundMediaJobStatus.running &&
+            scheduler.isJobCurrent(current) &&
             !token.isCanceled) {
-          scheduler.updateProgress(job.jobId, progress);
+          scheduler.updateProgress(
+            job.jobId,
+            progress,
+            indeterminate: indeterminate,
+          );
         }
       },
     );
@@ -311,18 +421,66 @@ final class BackgroundTaskCoordinator {
       try {
         final runResult = await runner.run(context);
         if (token.isCanceled) {
+          final after = scheduler.job(job.jobId);
+          if (after == null ||
+              after.status == BackgroundMediaJobStatus.canceled ||
+              !scheduler.isJobCurrent(after)) {
+            _jobRunners.remove(job.jobId);
+            _noRetryJobIds.remove(job.jobId);
+            final completer = _jobCompleters.remove(job.jobId);
+            if (completer != null && !completer.isCompleted) {
+              completer.completeError(
+                ScheduledTaskCanceledException(job.jobId, token.reason),
+              );
+            }
+          }
           return;
         }
         final current = scheduler.job(job.jobId);
         if (current != null &&
-            current.status == BackgroundMediaJobStatus.running) {
+            current.status == BackgroundMediaJobStatus.running &&
+            scheduler.isJobCurrent(current)) {
           final completed = scheduler.complete(job.jobId);
           for (final listener in List.of(_completionListeners)) {
             listener(completed, runResult);
           }
+          _jobRunners.remove(job.jobId);
+          _noRetryJobIds.remove(job.jobId);
+          final completer = _jobCompleters.remove(job.jobId);
+          if (completer != null && !completer.isCompleted) {
+            if (runner is _ScheduledClosureRunner && runner.hasValue) {
+              completer.complete(runner.lastValue);
+            } else {
+              completer.complete(null);
+            }
+          }
+        } else if (current == null ||
+            current.status == BackgroundMediaJobStatus.canceled ||
+            !scheduler.isJobCurrent(current)) {
+          _jobRunners.remove(job.jobId);
+          _noRetryJobIds.remove(job.jobId);
+          final completer = _jobCompleters.remove(job.jobId);
+          if (completer != null && !completer.isCompleted) {
+            completer.completeError(
+              ScheduledTaskCanceledException(job.jobId, 'STALE_OR_CANCELED'),
+            );
+          }
         }
-      } catch (error) {
+      } catch (error, stackTrace) {
         if (token.isCanceled) {
+          final after = scheduler.job(job.jobId);
+          if (after == null ||
+              after.status == BackgroundMediaJobStatus.canceled ||
+              !scheduler.isJobCurrent(after)) {
+            _jobRunners.remove(job.jobId);
+            _noRetryJobIds.remove(job.jobId);
+            final completer = _jobCompleters.remove(job.jobId);
+            if (completer != null && !completer.isCompleted) {
+              completer.completeError(
+                ScheduledTaskCanceledException(job.jobId, token.reason),
+              );
+            }
+          }
           return;
         }
         final current = scheduler.job(job.jobId);
@@ -331,7 +489,8 @@ final class BackgroundTaskCoordinator {
           return;
         }
         final failedAttempts = current.attempt + 1;
-        if (retryPolicy.canRetry(failedAttempts)) {
+        final allowRetry = !_noRetryJobIds.contains(job.jobId);
+        if (allowRetry && retryPolicy.canRetry(failedAttempts)) {
           final delay = retryPolicy.delayForAttempt(failedAttempts);
           final now = (scheduler.signals?.now ?? _clock()).toUtc();
           scheduler.scheduleRetry(
@@ -341,6 +500,12 @@ final class BackgroundTaskCoordinator {
           );
         } else {
           scheduler.fail(job.jobId, '$error');
+          _jobRunners.remove(job.jobId);
+          _noRetryJobIds.remove(job.jobId);
+          final completer = _jobCompleters.remove(job.jobId);
+          if (completer != null && !completer.isCompleted) {
+            completer.completeError(error, stackTrace);
+          }
         }
       } finally {
         if (identical(_inFlight[job.jobId], handle)) {

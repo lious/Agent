@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
 import 'workbench_session.dart';
 
 /// Archive export mode (mirrors store ArchiveExportMode without depending on
@@ -224,6 +225,27 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       return;
     }
     final signal = WorkbenchArchiveCancelSignal();
+    final scheduler = widget.session.backgroundScheduler;
+    if (scheduler.signals == null) {
+      widget.session.refreshBackgroundSchedulerStatus(notify: false);
+    }
+    final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
+    final archiveJobId = scheduler
+        .enqueue(
+          BackgroundMediaJobRequest(
+            fingerprint:
+                'archive:${unpack ? 'unpack' : 'pack'}:${nowUtc.microsecondsSinceEpoch}',
+            priority: MediaJobPriority.playheadDirtyPrerender,
+            kind: BackgroundTaskKind.projectArchive,
+            userInitiated: true,
+            writeLocks: const {'archive:write'},
+            estimatedBytes: 1024 * 1024,
+            createdAt: nowUtc,
+            metadata: {'operation': unpack ? 'unpack' : 'pack'},
+          ),
+        )
+        .job
+        .jobId;
     setState(() {
       _signal = signal;
       _unpacking = unpack;
@@ -233,6 +255,17 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       _copied = false;
     });
     void onProgress(WorkbenchArchiveUiProgress p) {
+      final job = scheduler.job(archiveJobId);
+      if (job != null && job.status == BackgroundMediaJobStatus.running) {
+        final ratio = p.entriesTotal > 0
+            ? (p.entriesCompleted / p.entriesTotal).clamp(0.0, 1.0)
+            : 0.0;
+        scheduler.updateProgress(
+          archiveJobId,
+          ratio,
+          indeterminate: p.entriesTotal <= 0,
+        );
+      }
       if (!mounted || !identical(_signal, signal)) return;
       setState(() => _progress = p);
     }
@@ -260,6 +293,23 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         errorCode: 'ARCHIVE_FAILED',
         errorDetail: '$e',
       );
+    }
+    final finishedJob = scheduler.job(archiveJobId);
+    if (finishedJob != null && finishedJob.status.isActive) {
+      if (signal.isCancelled || outcome.errorCode == 'ARCHIVE_CANCELLED') {
+        scheduler.cancel(archiveJobId);
+      } else if (outcome.ok &&
+          finishedJob.status == BackgroundMediaJobStatus.running) {
+        scheduler.complete(archiveJobId);
+      } else if (!outcome.ok &&
+          finishedJob.status == BackgroundMediaJobStatus.running) {
+        scheduler.fail(
+          archiveJobId,
+          outcome.errorDetail ?? outcome.errorCode ?? 'ARCHIVE_FAILED',
+        );
+      } else {
+        scheduler.cancel(archiveJobId);
+      }
     }
     if (!mounted) return;
     setState(() {

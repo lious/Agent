@@ -134,8 +134,83 @@ final class BackgroundMediaJobScheduler {
   ThrottleDecision? _lastDecision;
   var _budgetBlocked = false;
   var _manuallyPaused = false;
+  var _externalUserExportActive = false;
+  String? _currentProjectId;
+  int _currentGeneration = 0;
 
   bool get isManuallyPaused => _manuallyPaused;
+  bool get isUserExportActive => _externalUserExportActive;
+  String? get currentProjectId => _currentProjectId;
+  int get currentGeneration => _currentGeneration;
+
+  void setUserExportActive(bool active) {
+    if (_externalUserExportActive == active) {
+      return;
+    }
+    _externalUserExportActive = active;
+    _rebalance();
+  }
+
+  List<BackgroundMediaJob> advanceProjectGeneration({
+    String? projectId,
+    bool cancelPrevious = true,
+  }) {
+    _currentGeneration += 1;
+    _currentProjectId = projectId;
+    if (!cancelPrevious) {
+      return const [];
+    }
+    return cancelAll();
+  }
+
+  bool isJobCurrent(BackgroundMediaJob job) {
+    if (_currentProjectId != null &&
+        job.projectId != null &&
+        job.projectId != _currentProjectId) {
+      return false;
+    }
+    if (job.generation != null && job.generation != _currentGeneration) {
+      return false;
+    }
+    return true;
+  }
+
+  List<String> rewireDependents(
+    String oldUpstreamJobId,
+    String newUpstreamJobId,
+  ) {
+    if (oldUpstreamJobId == newUpstreamJobId) return const [];
+    _require(newUpstreamJobId);
+    final rewired = <String>[];
+    for (final entry in _jobs.entries.toList()) {
+      final job = entry.value;
+      if (!job.dependsOn.contains(oldUpstreamJobId)) continue;
+      final nextDeps = <String>[
+        for (final dep in job.dependsOn)
+          if (dep == oldUpstreamJobId) newUpstreamJobId else dep,
+      ];
+      final dedupedDeps = <String>[];
+      for (final d in nextDeps) {
+        if (!dedupedDeps.contains(d)) dedupedDeps.add(d);
+      }
+      var nextJob = job.copyWith(dependsOn: dedupedDeps);
+      if (job.status == BackgroundMediaJobStatus.blockedByDependency) {
+        nextJob = nextJob.copyWith(
+          status: BackgroundMediaJobStatus.queued,
+          clearWaitReason: true,
+          clearError: true,
+          pauseReasons: const [],
+        );
+        _activeByFingerprint.putIfAbsent(nextJob.fingerprint, () => nextJob.jobId);
+      }
+      _jobs[job.jobId] = nextJob;
+      rewired.add(job.jobId);
+    }
+    if (rewired.isNotEmpty) {
+      _rebalance();
+    }
+    return List<String>.unmodifiable(rewired);
+  }
 
   IdleThrottlePolicy get policy => _policy;
   ResourcePool get resourcePool => _resourcePool;
@@ -243,10 +318,20 @@ final class BackgroundMediaJobScheduler {
     final origins = <String>[
       if (request.sourceId != null) request.sourceId!,
     ];
+    final effectivePriority =
+        (request.userInitiated && request.kind != null)
+            ? (request.kind!.userInitiatedPriority.isHigherThan(request.priority)
+                ? request.kind!.userInitiatedPriority
+                : request.priority)
+            : request.priority;
+    final effectiveWriteLocks = <String>{
+      ...request.writeLocks,
+      if (request.kind == BackgroundTaskKind.projectArchive) 'archive:write',
+    };
     final job = BackgroundMediaJob(
       jobId: jobId,
       fingerprint: request.fingerprint,
-      priority: request.priority,
+      priority: effectivePriority,
       estimatedBytes: request.estimatedBytes,
       distanceToPlayheadMs: request.distanceToPlayheadMs,
       createdAt: createdAt.toUtc(),
@@ -258,9 +343,13 @@ final class BackgroundMediaJobScheduler {
       kind: request.kind,
       dependsOn: request.dependsOn,
       requiredResources: request.requiredResources,
-      writeLocks: request.writeLocks,
+      writeLocks: effectiveWriteLocks,
       targetClipId: request.targetClipId,
       userConfirmedWriteback: request.userConfirmedWriteback,
+      projectId: request.projectId ?? _currentProjectId,
+      generation: request.generation ?? _currentGeneration,
+      progressIndeterminate: request.progressIndeterminate,
+      userInitiated: request.userInitiated,
     );
     _nextEnqueueSeq += 1;
     _jobs[jobId] = job;
@@ -275,7 +364,11 @@ final class BackgroundMediaJobScheduler {
 
   /// Update progress for a running job. Values outside `[0, 1]` are
   /// clamped; non-finite values throw.
-  BackgroundMediaJob updateProgress(String jobId, double progress) {
+  BackgroundMediaJob updateProgress(
+    String jobId,
+    double progress, {
+    bool? indeterminate,
+  }) {
     final current = _require(jobId);
     if (current.status != BackgroundMediaJobStatus.running) {
       throw BackgroundSchedulerException(
@@ -283,7 +376,10 @@ final class BackgroundMediaJobScheduler {
         'progress can only be updated on a running job',
       );
     }
-    final updated = current.copyWith(progress: clampProgress(progress));
+    final updated = current.copyWith(
+      progress: clampProgress(progress),
+      progressIndeterminate: indeterminate ?? false,
+    );
     _jobs[jobId] = updated;
     return updated;
   }
@@ -491,7 +587,7 @@ final class BackgroundMediaJobScheduler {
       if (kind == null) {
         continue;
       }
-      if (!InvalidationPolicy.doesDomainAffectKind(event.domain, kind)) {
+      if (!InvalidationPolicy.doesDomainAffectJob(event.domain, job)) {
         continue;
       }
       if (event.affectedClipIds.isNotEmpty &&
@@ -582,7 +678,7 @@ final class BackgroundMediaJobScheduler {
 
     final rerunFp =
         newFingerprint ?? '${original.fingerprint}#rerun-${_nextJobNumber + 1}';
-    return enqueue(
+    final res = enqueue(
       BackgroundMediaJobRequest(
         fingerprint: rerunFp,
         priority: original.priority,
@@ -596,8 +692,13 @@ final class BackgroundMediaJobScheduler {
         writeLocks: original.writeLocks,
         targetClipId: original.targetClipId,
         userConfirmedWriteback: original.userConfirmedWriteback,
+        projectId: original.projectId,
+        generation: original.generation,
+        userInitiated: original.userInitiated,
       ),
     );
+    rewireDependents(jobId, res.job.jobId);
+    return res;
   }
 
   /// Immutable queue snapshot, including throttle state and counts.
@@ -875,8 +976,64 @@ final class BackgroundMediaJobScheduler {
     final decision = _policy.evaluate(signals);
     _lastDecision = decision;
 
-    final active = _jobs.values.where((job) => job.status.isActive).toList()
-      ..sort(compareBackgroundMediaJobs);
+    // Determine runnable state for each active job (excludes dependency-blocked,
+    // retry-backoff, manually paused, playback/throttle-paused, and export-degraded).
+    final rawActive = _jobs.values.where((job) => job.status.isActive).toList();
+    final runnableById = <String, bool>{};
+    final preBlockedReasons = <String, String>{};
+    final active = <BackgroundMediaJob>[];
+
+    for (var job in rawActive) {
+      String? preBlock;
+      if (_manuallyPaused || decision.allowedConcurrency <= 0) {
+        preBlock = _manuallyPaused ? 'MANUALLY_PAUSED' : 'THROTTLED';
+      } else if (job.nextRetryAt != null && signals.now.isBefore(job.nextRetryAt!)) {
+        preBlock = 'RETRY_BACKOFF';
+      } else {
+        for (final depId in job.dependsOn) {
+          final upstream = _jobs[depId];
+          if (upstream == null ||
+              upstream.status != BackgroundMediaJobStatus.completed) {
+            preBlock = 'WAITING_DEPENDENCY:$depId';
+            break;
+          }
+        }
+        if (preBlock == null &&
+            _externalUserExportActive &&
+            job.kind != BackgroundTaskKind.exportRender) {
+          preBlock = 'EXPORT_ACTIVE_DEGRADED';
+        }
+      }
+
+      final isRunnable = preBlock == null;
+      runnableById[job.jobId] = isRunnable;
+      if (preBlock != null) {
+        preBlockedReasons[job.jobId] = preBlock;
+      }
+
+      if (isRunnable) {
+        if (job.runnableSince == null) {
+          job = job.copyWith(runnableSince: signals.now.toUtc());
+          _jobs[job.jobId] = job;
+        }
+      } else {
+        if (job.runnableSince != null) {
+          job = job.copyWith(clearRunnableSince: true);
+          _jobs[job.jobId] = job;
+        }
+      }
+      active.add(job);
+    }
+
+    active.sort(
+      (a, b) => compareBackgroundMediaJobsAt(
+        a,
+        b,
+        now: signals.now,
+        aRunnable: runnableById[a.jobId] ?? false,
+        bRunnable: runnableById[b.jobId] ?? false,
+      ),
+    );
 
     final selected = <String>{};
     final waitReasons = <String, String>{};
@@ -884,24 +1041,11 @@ final class BackgroundMediaJobScheduler {
 
     if (!_manuallyPaused && decision.allowedConcurrency > 0) {
       for (final job in active) {
-        // 1. Check retry backoff window
-        if (job.nextRetryAt != null && signals.now.isBefore(job.nextRetryAt!)) {
-          waitReasons[job.jobId] = 'RETRY_BACKOFF';
-          continue;
-        }
-
-        // 2. Check DAG dependencies
-        String? unmetDep;
-        for (final depId in job.dependsOn) {
-          final upstream = _jobs[depId];
-          if (upstream == null ||
-              upstream.status != BackgroundMediaJobStatus.completed) {
-            unmetDep = depId;
-            break;
+        final preBlock = preBlockedReasons[job.jobId];
+        if (preBlock != null) {
+          if (preBlock != 'THROTTLED' && preBlock != 'MANUALLY_PAUSED') {
+            waitReasons[job.jobId] = preBlock;
           }
-        }
-        if (unmetDep != null) {
-          waitReasons[job.jobId] = 'WAITING_DEPENDENCY:$unmetDep';
           continue;
         }
 

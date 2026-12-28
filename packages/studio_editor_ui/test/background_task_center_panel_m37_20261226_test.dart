@@ -108,6 +108,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('告警'), findsWidgets);
 
+        // Pause queued export so new derived task can start under R4 §3.3
+        c.pauseRenderJob(exportId);
         // State 1: failed -> 异常 (highest priority)
         _enqueueJob(s, c, t0, id: 'job-fail-1', kind: BackgroundTaskKind.highResProxy);
         s.backgroundScheduler.fail('job-fail-1', 'CODEC_INIT_FAILED');

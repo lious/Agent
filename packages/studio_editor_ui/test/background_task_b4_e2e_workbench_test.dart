@@ -334,13 +334,19 @@ void main() {
         final exportId = c.enqueue(exchange.ExportPreset.h264);
         await _settle();
 
-        // Edit clip effect (video prefab changes rendered output).
+        // Edit clip effect (video prefab marks export stale; highResProxy only invalidates on sourceMedia per R4 §3.4.2 #2).
         s.applyPrefab(
           assetId: 'look.warm',
           label: 'warm',
           type: 'look',
           clipId: clip,
         );
+        s.notifyProjectChanged(
+          domain: ChangeDomain.sourceMedia,
+          affectedClipIds: {clip},
+          reason: 'source_relinked',
+        );
+        c.pauseRenderJob(exportId);
         await _settle();
         expect(s.backgroundScheduler.job('e-proxy')!.stale, isTrue);
         expect(s.staleExportJobIds, contains(exportId));
@@ -382,13 +388,13 @@ void main() {
       final c = ProfessionalWorkbenchController(s);
       final runner = _GateRunner(autoRelease: true);
       c.backgroundCoordinator.registerRunner(
-        BackgroundTaskKind.highResProxy,
+        BackgroundTaskKind.smartPreRender,
         runner,
       );
       s.refreshBackgroundSchedulerStatus();
       final clip = s.clips.first.id;
       c.backgroundCoordinator.enqueue(
-        _req('u-proxy', BackgroundTaskKind.highResProxy, clip: clip),
+        _req('u-proxy', BackgroundTaskKind.smartPreRender, clip: clip),
       );
       await c.backgroundCoordinator.waitForIdle();
       await _settle();

@@ -538,8 +538,8 @@ void main() {
           isTrue,
         );
 
-        // Affected clip-1 jobs stale; unaffected clip-2 untouched.
-        expect(scheduler.job('proxy-1')!.stale, isTrue);
+        // R4 §3.4.2 #2: videoEffect invalidates pre-1, NOT highResProxy (proxy-1/proxy-2).
+        expect(scheduler.job('proxy-1')!.stale, isFalse);
         expect(scheduler.job('pre-1')!.stale, isTrue);
         expect(scheduler.job('proxy-2')!.stale, isFalse);
         // Video effect does not re-extract waveform or invalidate AI cutout.
@@ -563,6 +563,13 @@ void main() {
         expect(staleExports, contains(exportQueueId));
         expect(queue.jobs, hasLength(1));
 
+        // Mark proxy-1 stale via sourceMedia (R4 §3.4.2 #2: videoEffect does not invalidate highResProxy).
+        scheduler.invalidateByDomain(
+          const ChangeEvent(
+            domain: ChangeDomain.sourceMedia,
+            affectedClipIds: {'clip-1'},
+          ),
+        );
         // One-click rerun of stale medium proxy re-runs only that job.
         final proxy2StartsBeforeRerun =
             runner.started.where((id) => id == 'proxy-2').length;
@@ -801,10 +808,10 @@ void main() {
       expect(bridge.cachedArtifact(fpA)!.outputFingerprint, 'out:$fpA');
       expect(bridge.hasCachedArtifact(pxA), isTrue);
 
-      // Edit A -> B: lightweight pre-render auto re-queued as fpB; proxy stale.
+      // Edit A -> B: sourceMedia invalidates both lightweight pre-render and medium proxy.
       final edit = bridge.propagateChange(
         ProjectChangeInput(
-          domain: ChangeDomain.videoEffect,
+          domain: ChangeDomain.sourceMedia,
           affectedClipIds: const {'clip-1'},
           projectRevision: 2,
           newFingerprintForJob: (job) => fpB,

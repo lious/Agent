@@ -2,6 +2,7 @@
 /// Web-safe: this library does not import the dart IO library.
 library;
 
+import 'background_job.dart';
 import 'task_kind.dart';
 
 /// Semantic project edit domains used to decide which cached task outputs become stale.
@@ -20,6 +21,22 @@ enum ChangeDomain {
 
   /// Source audio or upstream stem-split output changed.
   audioSourceOrStem,
+
+  /// Clip mute toggled: skips audio only, never video.
+  /// Invalidates audio-bearing prerender and export; preserves video-only prerender, video cache, and raw waveform.
+  clipMute,
+
+  /// Audio track mute/solo toggled.
+  /// Invalidates audio-bearing prerender and export; preserves video-only prerender, video cache, and raw waveform.
+  audioTrackMuteSolo,
+
+  /// Video track mute/solo toggled.
+  /// Invalidates video prerender/cache AND audio-bearing prerender/export; preserves raw waveform and highResProxy.
+  videoTrackMuteSolo,
+
+  /// Caption track mute/solo toggled.
+  /// Invalidates caption overlay preview AND audio-bearing prerender/export; preserves video-only prerender, raw waveform, and highResProxy.
+  captionTrackMuteSolo,
 
   /// Caption text or caption styling changed.
   /// Under zero-burn-in, NEVER invalidates video prerender, proxy, waveform, filmstrip, or video export caches.
@@ -73,6 +90,10 @@ final class InvalidationPolicy {
   final bool lightweightAutoCancelAndRequeue;
 
   /// Whether a task of [kind] is affected by [domain].
+  /// Aligns with R7 4.4 invalidation matrix:
+  /// - [ChangeDomain.videoEffect] does NOT invalidate [BackgroundTaskKind.highResProxy].
+  /// - [ChangeDomain.clipRange] invalidates clip-range [BackgroundTaskKind.filmstrip], not waveform/highResProxy.
+  /// - Mute/solo domains follow exact audio/video/caption scopes.
   static bool doesDomainAffectKind(
     ChangeDomain domain,
     BackgroundTaskKind kind,
@@ -83,6 +104,20 @@ final class InvalidationPolicy {
       ChangeDomain.audioGain =>
         kind == BackgroundTaskKind.smartPreRender ||
             kind == BackgroundTaskKind.exportRender,
+      ChangeDomain.clipMute =>
+        kind == BackgroundTaskKind.smartPreRender ||
+            kind == BackgroundTaskKind.exportRender,
+      ChangeDomain.audioTrackMuteSolo =>
+        kind == BackgroundTaskKind.smartPreRender ||
+            kind == BackgroundTaskKind.exportRender,
+      ChangeDomain.videoTrackMuteSolo =>
+        kind == BackgroundTaskKind.smartPreRender ||
+            kind == BackgroundTaskKind.exportRender ||
+            kind == BackgroundTaskKind.remotePrerender,
+      ChangeDomain.captionTrackMuteSolo =>
+        kind == BackgroundTaskKind.captionDelivery ||
+            kind == BackgroundTaskKind.smartPreRender ||
+            kind == BackgroundTaskKind.exportRender,
       ChangeDomain.audioSourceOrStem =>
         kind == BackgroundTaskKind.waveform ||
             kind == BackgroundTaskKind.localAsr ||
@@ -91,10 +126,10 @@ final class InvalidationPolicy {
             kind == BackgroundTaskKind.exportRender,
       ChangeDomain.clipRange =>
         kind == BackgroundTaskKind.smartPreRender ||
+            kind == BackgroundTaskKind.filmstrip ||
             kind == BackgroundTaskKind.exportRender,
       ChangeDomain.videoEffect =>
         kind == BackgroundTaskKind.smartPreRender ||
-            kind == BackgroundTaskKind.highResProxy ||
             kind == BackgroundTaskKind.exportRender ||
             kind == BackgroundTaskKind.remotePrerender,
       ChangeDomain.upstreamAiOutput =>
@@ -104,6 +139,36 @@ final class InvalidationPolicy {
             kind == BackgroundTaskKind.remotePrerender,
       ChangeDomain.sourceMedia => kind != BackgroundTaskKind.captionDelivery,
     };
+  }
+
+  /// Fine-grained invalidation check that distinguishes video-only vs audio-bearing
+  /// smartPreRender jobs via `metadata['prerenderScope']` (`'videoOnly'` vs `'withAudio'`).
+  static bool doesDomainAffectJob(
+    ChangeDomain domain,
+    BackgroundMediaJob job,
+  ) {
+    final kind = job.kind;
+    if (kind == null) {
+      return false;
+    }
+    if (!doesDomainAffectKind(domain, kind)) {
+      return false;
+    }
+    if (kind == BackgroundTaskKind.smartPreRender &&
+        job.metadata['prerenderScope'] == 'videoOnly') {
+      if (domain == ChangeDomain.audioGain ||
+          domain == ChangeDomain.clipMute ||
+          domain == ChangeDomain.audioTrackMuteSolo ||
+          domain == ChangeDomain.captionTrackMuteSolo) {
+        return false;
+      }
+    }
+    if (kind == BackgroundTaskKind.filmstrip &&
+        job.metadata['samplingScope'] == 'source' &&
+        domain == ChangeDomain.clipRange) {
+      return false;
+    }
+    return true;
   }
 }
 

@@ -83,6 +83,10 @@ final class TaskCenterItem {
     required this.canRetry,
     required this.canReenqueueStale,
     required this.canRerunStaleBackground,
+    this.canPauseExport = false,
+    this.canResumeExport = false,
+    this.isProgressIndeterminate = false,
+    this.isDemo = false,
   });
 
   final String id;
@@ -97,6 +101,10 @@ final class TaskCenterItem {
   final bool canRetry;
   final bool canReenqueueStale;
   final bool canRerunStaleBackground;
+  final bool canPauseExport;
+  final bool canResumeExport;
+  final bool isProgressIndeterminate;
+  final bool isDemo;
 
   int get progressPercent => (progress.clamp(0.0, 1.0) * 100).round();
 }
@@ -166,6 +174,7 @@ final class TaskCenterSummary {
     required BackgroundSchedulerSnapshot schedulerSnapshot,
     required bool isManuallyPaused,
     List<TaskCenterExportEntry> exportJobs = const [],
+    bool showDemoJobs = false,
   }) {
     final items = <TaskCenterItem>[];
     final jobKindById = <String, String>{
@@ -187,6 +196,11 @@ final class TaskCenterSummary {
     var progressCount = 0;
 
     for (final job in schedulerSnapshot.jobs) {
+      final isDemoJob = job.metadata['demo'] == 'true' ||
+          job.mergeOrigins.contains('workbench-demo');
+      if (isDemoJob && !showDemoJobs) {
+        continue;
+      }
       final kindLabel = _kindLabelForJob(job);
       final targetLabel = job.targetClipId ?? job.metadata['target'] ?? job.jobId;
       final state = _stateForBackgroundJob(job);
@@ -237,6 +251,8 @@ final class TaskCenterSummary {
               job.status == BackgroundMediaJobStatus.blockedByDependency,
           canReenqueueStale: false,
           canRerunStaleBackground: job.stale && !job.status.isActive,
+          isProgressIndeterminate: job.progressIndeterminate,
+          isDemo: isDemoJob,
         ),
       );
     }
@@ -279,8 +295,12 @@ final class TaskCenterSummary {
           pausedCount++;
       }
 
-      final isActiveExport =
+      final isActiveExport = exp.statusWire == 'queued' ||
+          exp.statusWire == 'running' ||
+          exp.statusWire == 'paused';
+      final canPauseExp =
           exp.statusWire == 'queued' || exp.statusWire == 'running';
+      final canResumeExp = exp.statusWire == 'paused';
       items.add(
         TaskCenterItem(
           id: exp.id,
@@ -295,6 +315,8 @@ final class TaskCenterSummary {
           canRetry: exp.statusWire == 'failed',
           canReenqueueStale: exp.isStale,
           canRerunStaleBackground: false,
+          canPauseExport: canPauseExp,
+          canResumeExport: canResumeExp,
         ),
       );
     }
@@ -368,9 +390,10 @@ final class TaskCenterSummary {
     return switch (exp.statusWire) {
       'running' => TaskCenterRowState.running,
       'queued' => TaskCenterRowState.queued,
+      'paused' => TaskCenterRowState.manuallyPaused,
       'completed' => TaskCenterRowState.completed,
       'failed' => TaskCenterRowState.failed,
-      'canceled' => TaskCenterRowState.canceled,
+      'canceled' || 'cancelled' => TaskCenterRowState.canceled,
       _ => TaskCenterRowState.queued,
     };
   }
@@ -416,6 +439,18 @@ final class TaskCenterSummary {
       }
       if (wait == 'INSUFFICIENT_DISK_BUDGET') {
         return SchedulerThrottleReason.insufficientDiskBudget.messageZh;
+      }
+      if (wait == 'EXPORT_ACTIVE_DEGRADED') {
+        return '导出降级暂停：用户导出进行中';
+      }
+      if (wait.startsWith('BLOCKED_BY_DEPENDENCY:')) {
+        final depId = wait.substring('BLOCKED_BY_DEPENDENCY:'.length);
+        final depLabel = jobKindById[depId] ?? depId;
+        return '等待依赖失败：$depLabel（$depId）';
+      }
+      if (wait.startsWith('RUNNER_UNAVAILABLE:')) {
+        final detail = wait.substring('RUNNER_UNAVAILABLE:'.length);
+        return '执行器不可用：$detail';
       }
       return wait;
     }

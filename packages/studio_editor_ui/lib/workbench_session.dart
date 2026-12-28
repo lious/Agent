@@ -10,6 +10,7 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_motion_language.dart';
 
+import 'dart:async' show scheduleMicrotask;
 import 'dart:convert';
 
 import 'professional_workbench_controller.dart';
@@ -646,6 +647,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       }
       return;
     }
+    final prevTracks = List<WorkbenchTrack>.of(_tracks);
+    final prevProf = _deepCopyJsonMap(_professional);
     _pushUndo();
     _professional = copy;
     if (clips != null) _clips = List.of(clips);
@@ -656,7 +659,83 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     _editVersion++;
     editMessage = message;
+    if (_panelSession == null) {
+      _notifyDomainsForCommitDiff(
+        oldTracks: prevTracks,
+        newTracks: _tracks,
+        oldProfessional: prevProf,
+        newProfessional: _professional,
+        clipsChanged: clipsChanged,
+      );
+    }
     notifyListeners();
+  }
+
+  void _notifyDomainsForCommitDiff({
+    required List<WorkbenchTrack> oldTracks,
+    required List<WorkbenchTrack> newTracks,
+    required Map<String, dynamic> oldProfessional,
+    required Map<String, dynamic> newProfessional,
+    required bool clipsChanged,
+  }) {
+    final oldById = {for (final t in oldTracks) t.id: t};
+    final newById = {for (final t in newTracks) t.id: t};
+    final allTrackIds = {...oldById.keys, ...newById.keys};
+    final emitted = <ChangeDomain>{};
+
+    for (final id in allTrackIds) {
+      final o = oldById[id];
+      final n = newById[id];
+      final muteSoloChanged =
+          o == null || n == null || o.muted != n.muted || o.solo != n.solo;
+      final gainChanged = o != null && n != null && o.gainDb != n.gainDb;
+      final ref = n ?? o!;
+      if (muteSoloChanged) {
+        final kind = _trackKindFor(ref);
+        if (kind == 'video') {
+          emitted.add(ChangeDomain.videoTrackMuteSolo);
+        } else if (kind == 'caption') {
+          emitted.add(ChangeDomain.captionTrackMuteSolo);
+        } else {
+          emitted.add(ChangeDomain.audioTrackMuteSolo);
+        }
+      } else if (gainChanged) {
+        emitted.add(ChangeDomain.audioGain);
+      }
+    }
+
+    final captionChanged =
+        !_jsonValueEquals(oldProfessional['captions'], newProfessional['captions']) ||
+        !_jsonValueEquals(oldProfessional['captionStyle'], newProfessional['captionStyle']);
+    if (captionChanged) {
+      emitted.add(ChangeDomain.captionTextOrStyle);
+    }
+
+    final oldVisual = Map<String, dynamic>.from(oldProfessional)
+      ..remove('captions')
+      ..remove('captionStyle')
+      ..remove('mixer')
+      ..remove('audioMixer')
+      ..remove('gainDb');
+    final newVisual = Map<String, dynamic>.from(newProfessional)
+      ..remove('captions')
+      ..remove('captionStyle')
+      ..remove('mixer')
+      ..remove('audioMixer')
+      ..remove('gainDb');
+    if (!_jsonValueEquals(oldVisual, newVisual)) {
+      emitted.add(ChangeDomain.videoEffect);
+    }
+    if (!_jsonValueEquals(oldProfessional['gainDb'], newProfessional['gainDb'])) {
+      emitted.add(ChangeDomain.audioGain);
+    }
+    if (clipsChanged && emitted.isEmpty) {
+      emitted.add(ChangeDomain.clipRange);
+    }
+
+    for (final domain in emitted) {
+      notifyProjectChanged(domain: domain, reason: 'commit_professional');
+    }
   }
 
   void professionalStatus(String message) {
@@ -679,6 +758,24 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   List<AppliedPrefab> _appliedPrefabs = const [];
   int _prefabSeq = 0;
   String? boundDraftId;
+  bool _skipNextSyncRestoreCancel = false;
+
+  /// Monotonically increasing project/session generation counter (R4 §3.4.2 #6 & §7 #3-6).
+  int get projectGeneration => backgroundScheduler.currentGeneration;
+
+  void _cancelOldProjectTasksAndAdvanceGeneration(String? nextProjectId) {
+    backgroundScheduler.advanceProjectGeneration(
+      projectId: nextProjectId,
+      cancelPrevious: true,
+    );
+    for (final reconciler in List.of(_backgroundSchedulerReconcilers)) {
+      reconciler();
+    }
+    preRenderSegments = const [];
+    staleExportJobIds.clear();
+    proxyBusy = false;
+    prerenderBusy = false;
+  }
   final List<WorkbenchAutosaveRecord> _autosaveRecords = [];
   int _autosaveSeq = 0;
 
@@ -798,6 +895,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool highResProxyReady = false;
   bool proxyBusy = false;
   bool prerenderBusy = false;
+  int _proxyRunToken = 0;
+  int _prerenderRunToken = 0;
   String? proxyPrerenderNote;
   List<TimelinePreRenderSegment> preRenderSegments = const [];
   int preRenderValidCount = 0;
@@ -861,8 +960,56 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Deterministic fingerprint of the current timeline content that affects
   /// rendered background artifacts (clips, prefabs, keyframes, preview
   /// strength). Independent of playhead, selection and panel state.
-  String backgroundContentFingerprint() {
+  String _keyframeValuesFingerprint() {
+    final sorted = keyframes.toList()
+      ..sort((a, b) {
+        final byCh = a.channel.name.compareTo(b.channel.name);
+        if (byCh != 0) return byCh;
+        final byTime = a.timeSeconds.compareTo(b.timeSeconds);
+        if (byTime != 0) return byTime;
+        return a.interpolation.name.compareTo(b.interpolation.name);
+      });
+    return [
+      for (final k in sorted)
+        '${k.channel.name}@${k.timeSeconds.toStringAsFixed(6)}=${k.value.toStringAsFixed(6)}:${k.interpolation.name}',
+    ].join(',');
+  }
+
+  String _trackKindFor(WorkbenchTrack t) {
+    final id = t.id.toLowerCase();
+    if (id.startsWith('v') || id.contains('video')) return 'video';
+    if (id.startsWith('c') || id.contains('caption') || id.contains('sub')) {
+      return 'caption';
+    }
+    return 'audio';
+  }
+
+  Map<String, dynamic> _visualProfessionalPayload() {
+    final out = <String, dynamic>{};
+    for (final e in _professional.entries) {
+      if (e.key == 'captions' ||
+          e.key == 'captionStyle' ||
+          e.key == 'mixer' ||
+          e.key == 'audioMixer') {
+        continue;
+      }
+      out[e.key] = e.value;
+    }
+    return out;
+  }
+
+  String videoPreRenderFingerprint() {
+    final sources = [
+      for (final e in _media)
+        '${e.id}:${e.source.sourceHash}',
+    ]..sort();
+    final videoTracks = [
+      for (final t in _tracks)
+        if (_trackKindFor(t) == 'video')
+          '${t.id}:m=${t.muted}:s=${t.solo}:v=${t.visible}',
+    ]..sort();
     final parts = <String>[
+      'sources:${sources.join(',')}',
       for (final c in _clips)
         [
           c.id,
@@ -871,16 +1018,78 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           c.startUs,
           c.endUs,
           c.rate,
-          c.gainDb,
-          c.muted,
           c.sourceInUs,
         ].join('|'),
+      'videoTracks:${videoTracks.join(',')}',
       'prefabs:${([for (final p in _appliedPrefabs) '${p.assetId}@${p.clipId}']..sort()).join(',')}',
-      'keyframes:${keyframes.length}',
+      'keyframes:${_keyframeValuesFingerprint()}',
+      'visualPro:${jsonEncode(_visualProfessionalPayload())}',
+      'lut:${jsonEncode(_extractSequenceFileLutFingerprint())}',
       'previewStrength:$previewStrength',
     ];
     return parts.join(';');
   }
+
+  String captionOverlayFingerprint() {
+    final capTracks = [
+      for (final t in _tracks)
+        if (_trackKindFor(t) == 'caption')
+          '${t.id}:m=${t.muted}:s=${t.solo}:v=${t.visible}',
+    ]..sort();
+    final sidecars = [
+      for (final c in _captionSidecars) '${c.id}:${c.hash}:${c.uri}',
+    ]..sort();
+    final fonts = [
+      for (final e in _fontRefUris.entries) '${e.key}=${e.value}',
+    ]..sort();
+    return [
+      'capTracks:${capTracks.join(',')}',
+      'captions:${jsonEncode(_professional['captions'])}',
+      'captionStyle:${jsonEncode(_professional['captionStyle'])}',
+      'sidecars:${sidecars.join(',')}',
+      'fonts:${fonts.join(',')}',
+    ].join(';');
+  }
+
+  String audioAndExportFingerprint() {
+    final allTracks = [
+      for (final t in _tracks)
+        '${t.id}:m=${t.muted}:s=${t.solo}:g=${t.gainDb}',
+    ]..sort();
+    final clipAudio = [
+      for (final c in _clips)
+        '${c.id}:m=${c.muted}:g=${c.gainDb}',
+    ];
+    return [
+      videoPreRenderFingerprint(),
+      'allTracks:${allTracks.join(',')}',
+      'clipAudio:${clipAudio.join(',')}',
+    ].join(';');
+  }
+
+  String backgroundContentFingerprintForKind(
+    BackgroundTaskKind? kind, {
+    String? prerenderScope,
+  }) {
+    if (kind == BackgroundTaskKind.captionDelivery) {
+      return captionOverlayFingerprint();
+    }
+    if (kind == BackgroundTaskKind.smartPreRender &&
+        prerenderScope == 'videoOnly') {
+      return videoPreRenderFingerprint();
+    }
+    if (kind == BackgroundTaskKind.highResProxy ||
+        kind == BackgroundTaskKind.sourceProbe ||
+        kind == BackgroundTaskKind.waveform) {
+      final sources = [
+        for (final e in _media) '${e.id}:${e.source.sourceHash}',
+      ]..sort();
+      return 'sources:${sources.join(',')}';
+    }
+    return audioAndExportFingerprint();
+  }
+
+  String backgroundContentFingerprint() => audioAndExportFingerprint();
   int projectRevision = 0;
   final Map<String, TimelinePreRenderSegment> _validPreRenderByFingerprint = {};
   final List<void Function(ProjectChangeInput change)>
@@ -1623,6 +1832,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           estimatedBytes: 12 * 1024 * 1024,
           distanceToPlayheadMs: 120,
           sourceId: 'workbench-demo',
+          metadata: const {'demo': 'true'},
         ),
       );
       backgroundScheduler.enqueue(
@@ -1632,6 +1842,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           estimatedBytes: 40 * 1024 * 1024,
           distanceToPlayheadMs: 0,
           sourceId: 'workbench-demo',
+          metadata: const {'demo': 'true'},
         ),
       );
       backgroundScheduler.enqueue(
@@ -1641,11 +1852,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           estimatedBytes: 120 * 1024 * 1024,
           distanceToPlayheadMs: 5000,
           sourceId: 'workbench-demo',
+          metadata: const {'demo': 'true'},
         ),
       );
       backgroundSchedulerSeeded = true;
     }
     refreshBackgroundSchedulerStatus();
+  }
+
+  /// Ensures [backgroundScheduler] has runtime signals initialized so newly
+  /// enqueued tasks can be admitted when not blocked by playback or export.
+  void ensureBackgroundSchedulerReady() {
+    if (backgroundScheduler.signals == null) {
+      refreshBackgroundSchedulerStatus(notify: false);
+    }
   }
 
   void refreshBackgroundSchedulerStatus({bool notify = true}) {
@@ -2007,16 +2227,79 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final startGeneration = projectGeneration;
+    final startDraftId = boundDraftId;
+    final startPlanCacheKey = plan.cacheKey;
+    final startProxyFingerprint = backgroundContentFingerprintForKind(
+      BackgroundTaskKind.highResProxy,
+    );
+    final startSourcePath = demoProxySourcePath;
+    final runToken = ++_proxyRunToken;
+    bool isSameProjectAndRun() =>
+        projectGeneration == startGeneration &&
+        boundDraftId == startDraftId &&
+        _proxyRunToken == runToken;
+    bool isCurrentProxyTarget() {
+      if (!isSameProjectAndRun()) return false;
+      if (lastHighResProxyPlan?.cacheKey != startPlanCacheKey) return false;
+      if (demoProxySourcePath != startSourcePath) return false;
+      if (backgroundContentFingerprintForKind(BackgroundTaskKind.highResProxy) !=
+          startProxyFingerprint) {
+        return false;
+      }
+      final currentPlan = policy.plan(
+        sourceHash:
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        width: demoProxySourceWidth,
+        height: demoProxySourceHeight,
+        preferredTier: HighResProxyTier.proxy720p,
+      );
+      return currentPlan?.cacheKey == startPlanCacheKey;
+    }
+    ensureBackgroundSchedulerReady();
     proxyBusy = true;
     proxyPrerenderNote = '正在生成高分代理 ${plan.outputWidth}x${plan.outputHeight}…';
     notifyListeners();
     try {
       final out = '$demoProxyOutputDir/proxy_${plan.cacheKey}.mp4';
-      final result = await proxyTranscoder.transcode(
-        sourcePath: source,
-        outputPath: out,
-        plan: plan,
-      );
+      final nowUtc = backgroundSchedulerClock().toUtc();
+      final result = await professional.backgroundCoordinator
+          .runScheduled<ProxyTranscodeResult>(
+            BackgroundMediaJobRequest(
+              fingerprint: 'highres-proxy:${plan.cacheKey}',
+              priority: MediaJobPriority.projectBackgroundProxy,
+              kind: BackgroundTaskKind.highResProxy,
+              writeLocks: {'proxy:${plan.cacheKey}'},
+              estimatedBytes: 1024 * 1024,
+              createdAt: nowUtc,
+              metadata: {
+                'sourcePath': source,
+                'outputPath': out,
+                'tier': plan.tier.name,
+                'outputWidth': '${plan.outputWidth}',
+                'outputHeight': '${plan.outputHeight}',
+              },
+            ),
+            (context) async {
+              context.reportIndeterminateProgress(stage: 'transcoding_proxy');
+              final r = await proxyTranscoder.transcode(
+                sourcePath: source!,
+                outputPath: out,
+                plan: plan,
+                onProgress: (p) =>
+                    context.reportProgress(p, stage: 'transcoding_proxy'),
+                shouldCancel: () => context.cancellationToken.isCanceled,
+              );
+              if (!r.cancelled) {
+                context.reportProgress(1.0, stage: 'completed');
+              }
+              return r;
+            },
+          );
+      // R4 §3.4.2 #6: guard late completion against project switch & proxy plan/fingerprint drift.
+      if (!isCurrentProxyTarget()) {
+        return;
+      }
       if (result.cancelled) {
         highResProxyReady = false;
         proxyPrerenderNote = '高分代理已取消';
@@ -2027,12 +2310,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             '高分代理就绪 ${result.outputWidth}x${result.outputHeight}'
             '${result.cacheHit ? "（缓存命中）" : ""} · 导出仍用母版';
       }
+    } on ScheduledTaskCanceledException {
+      if (!isCurrentProxyTarget()) {
+        return;
+      }
+      highResProxyReady = false;
+      proxyPrerenderNote = '高分代理已取消';
     } catch (e) {
+      if (!isCurrentProxyTarget()) {
+        return;
+      }
       highResProxyReady = false;
       proxyPrerenderNote = '高分代理失败：$e';
     } finally {
-      proxyBusy = false;
-      notifyListeners();
+      if (isSameProjectAndRun()) {
+        proxyBusy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -2097,64 +2391,120 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final startGeneration = projectGeneration;
+    final startDraftId = boundDraftId;
+    final runToken = ++_prerenderRunToken;
+    bool isSameProjectAndRun() =>
+        projectGeneration == startGeneration &&
+        boundDraftId == startDraftId &&
+        _prerenderRunToken == runToken;
+    ensureBackgroundSchedulerReady();
     prerenderBusy = true;
     proxyPrerenderNote = '预渲染脏区 ${plan.renderOrderIds.length} 段…';
     notifyListeners();
     try {
-      final next = <TimelinePreRenderSegment>[];
-      for (final s in plan.segments) {
-        if (!plan.renderOrderIds.contains(s.id)) {
-          next.add(s);
-          continue;
+      final byId = {for (final s in plan.segments) s.id: s};
+      for (final segId in plan.renderOrderIds) {
+        if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
+          return;
         }
+        final s = byId[segId];
+        if (s == null) continue;
         final out = '$demoPreRenderOutputDir/prerender_${s.id}.mp4';
-        final result = await preRenderExecutor.renderSegment(
-          sourcePath: demoPreRenderSourcePath!,
-          segment: s,
-          outputPath: out,
-        );
-        if (result.cancelled) {
-          next.add(
-            s.copyWith(
-              status: TimelinePreRenderStatus.stale,
-              errorMessage: 'cancelled',
-            ),
-          );
-        } else {
-          next.add(
-            s.copyWith(
-              status: TimelinePreRenderStatus.valid,
-              cacheUri: result.outputPath,
-              sizeBytes: result.sizeBytes,
-              lastRenderedAt: DateTime.now().toUtc(),
-              errorMessage: '',
-            ),
-          );
+        final nowUtc = backgroundSchedulerClock().toUtc();
+        final result = await professional.backgroundCoordinator
+            .runScheduled<PreRenderExecuteResult>(
+              BackgroundMediaJobRequest(
+                fingerprint: 'prerender:${s.id}:${s.contentFingerprint}',
+                priority: MediaJobPriority.playheadDirtyPrerender,
+                kind: BackgroundTaskKind.smartPreRender,
+                writeLocks: {'prerender:${s.id}'},
+                distanceToPlayheadMs: (s.startMs - (playheadUs ~/ 1000)).abs(),
+                estimatedBytes: 2 * 1024 * 1024,
+                createdAt: nowUtc,
+                metadata: {
+                  'segmentId': s.id,
+                  'contentFingerprint': s.contentFingerprint,
+                  'prerenderScope': 'video',
+                  'sourcePath': demoPreRenderSourcePath!,
+                  'outputPath': out,
+                },
+              ),
+              (context) async {
+                context.reportIndeterminateProgress(stage: 'prerendering_segment');
+                final r = await preRenderExecutor.renderSegment(
+                  sourcePath: demoPreRenderSourcePath!,
+                  segment: s,
+                  outputPath: out,
+                  onProgress: (p) =>
+                      context.reportProgress(p, stage: 'prerendering_segment'),
+                  shouldCancel: () => context.cancellationToken.isCanceled,
+                );
+                if (!r.cancelled) {
+                  context.reportProgress(1.0, stage: 'completed');
+                }
+                return r;
+              },
+            );
+        // R4 §3.4.2 #6: guard late completion against project switch & fingerprint drift.
+        if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
+          return;
         }
-      }
-      preRenderSegments = next;
-      for (final seg in next) {
-        if (seg.status == TimelinePreRenderStatus.valid) {
-          _validPreRenderByFingerprint[seg.contentFingerprint] = seg;
+        final updatedSeg = result.cancelled
+            ? s.copyWith(
+                status: TimelinePreRenderStatus.stale,
+                errorMessage: 'cancelled',
+              )
+            : s.copyWith(
+                status: TimelinePreRenderStatus.valid,
+                cacheUri: result.outputPath,
+                sizeBytes: result.sizeBytes,
+                lastRenderedAt: DateTime.now().toUtc(),
+                errorMessage: '',
+              );
+        if (updatedSeg.status == TimelinePreRenderStatus.valid) {
+          _validPreRenderByFingerprint[updatedSeg.contentFingerprint] =
+              updatedSeg;
         }
+        preRenderSegments = [
+          for (final currentSeg in preRenderSegments)
+            if (currentSeg.id == s.id &&
+                currentSeg.contentFingerprint == s.contentFingerprint)
+              updatedSeg
+            else
+              currentSeg,
+        ];
+        preRenderValidCount = preRenderSegments
+            .where((seg) => seg.status == TimelinePreRenderStatus.valid)
+            .length;
+        preRenderStaleCount = preRenderSegments
+            .where(
+              (seg) =>
+                  seg.status == TimelinePreRenderStatus.stale ||
+                  seg.status == TimelinePreRenderStatus.failed,
+            )
+            .length;
       }
-      preRenderValidCount = next
-          .where((s) => s.status == TimelinePreRenderStatus.valid)
-          .length;
-      preRenderStaleCount = next
-          .where(
-            (s) =>
-                s.status == TimelinePreRenderStatus.stale ||
-                s.status == TimelinePreRenderStatus.failed,
-          )
-          .length;
+      if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
+        return;
+      }
       proxyPrerenderNote =
           '智能预渲染完成：绿 $preRenderValidCount · 红 $preRenderStaleCount';
+    } on ScheduledTaskCanceledException {
+      if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
+        return;
+      }
+      proxyPrerenderNote = '智能预渲染已取消';
     } catch (e) {
+      if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
+        return;
+      }
       proxyPrerenderNote = '预渲染失败：$e';
     } finally {
-      prerenderBusy = false;
-      notifyListeners();
+      if (isSameProjectAndRun()) {
+        prerenderBusy = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -2696,6 +3046,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _undo.add(active.base);
     _redo.clear();
     _editVersion++;
+    _notifyDomainsForCommitDiff(
+      oldTracks: active.base.tracks,
+      newTracks: _tracks,
+      oldProfessional: active.base.professional,
+      newProfessional: _professional,
+      clipsChanged: !_clipsContentEqual(active.base.clips, _clips),
+    );
     _notifyHistoryRestored();
     notifyListeners();
     return true;
@@ -3101,6 +3458,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       for (final clip in _clips)
         ids.contains(clip.id) ? clip.copyWith(muted: !clip.muted) : clip,
     ];
+    _editVersion++;
+    notifyProjectChanged(
+      domain: ChangeDomain.clipMute,
+      affectedClipIds: ids,
+      reason: 'clip_mute_toggled',
+    );
     notifyListeners();
   }
 
@@ -3863,6 +4226,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         _undo.clear();
         _redo.clear();
         _editVersion++;
+        if (_skipNextSyncRestoreCancel) {
+          _skipNextSyncRestoreCancel = false;
+        } else {
+          _cancelOldProjectTasksAndAdvanceGeneration(boundDraftId);
+        }
       }
       notifyListeners();
       return true;
@@ -4136,6 +4504,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     inPointUs = null;
     outPointUs = null;
     boundDraftId = draftId;
+    _cancelOldProjectTasksAndAdvanceGeneration(draftId);
+    _skipNextSyncRestoreCancel = true;
+    scheduleMicrotask(() {
+      _skipNextSyncRestoreCancel = false;
+    });
     clearAutosaveRecords();
     _appliedPrefabs = const [];
     _panelSession = null;

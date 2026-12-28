@@ -337,7 +337,10 @@ class ProfessionalWorkbenchController {
     BackgroundTaskRunResult result,
   ) {
     _backgroundJobContentAtCompletion[job.jobId] =
-        session.backgroundContentFingerprint();
+        session.backgroundContentFingerprintForKind(
+          job.kind,
+          prerenderScope: job.metadata['prerenderScope'],
+        );
   }
 
   /// B4: after Undo/Redo, reuse cached background artifacts whose completion
@@ -351,7 +354,11 @@ class ProfessionalWorkbenchController {
     for (final job in scheduler.snapshot().jobs) {
       final at = _backgroundJobContentAtCompletion[job.jobId];
       if (at == null) continue;
-      if (at == current) {
+      final currentForKind = session.backgroundContentFingerprintForKind(
+        job.kind,
+        prerenderScope: job.metadata['prerenderScope'],
+      );
+      if (at == currentForKind) {
         if (job.stale && invalidationBridge.hasCachedArtifact(job.fingerprint)) {
           restore[job.jobId] = job.fingerprint;
         }
@@ -380,6 +387,61 @@ class ProfessionalWorkbenchController {
 
   void _onSessionProjectChanged(ProjectChangeInput change) {
     invalidationBridge.propagateChange(change);
+  }
+
+  /// Register real production [BackgroundTaskRunner]s on [backgroundCoordinator]
+  /// for native hosts (R4 §3.1). Missing/Web runners remain explicitly unavailable.
+  void registerProductionRunners({
+    BackgroundTaskRunner? sourceProbeRunner,
+    BackgroundTaskRunner? filmstripRunner,
+    BackgroundTaskRunner? waveformRunner,
+    BackgroundTaskRunner? highResProxyRunner,
+    BackgroundTaskRunner? smartPreRenderRunner,
+    BackgroundTaskRunner? captionDeliveryRunner,
+    BackgroundTaskRunner? projectArchiveRunner,
+  }) {
+    if (sourceProbeRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.sourceProbe,
+        sourceProbeRunner,
+      );
+    }
+    if (filmstripRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.filmstrip,
+        filmstripRunner,
+      );
+    }
+    if (waveformRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.waveform,
+        waveformRunner,
+      );
+    }
+    if (highResProxyRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.highResProxy,
+        highResProxyRunner,
+      );
+    }
+    if (smartPreRenderRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.smartPreRender,
+        smartPreRenderRunner,
+      );
+    }
+    if (captionDeliveryRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.captionDelivery,
+        captionDeliveryRunner,
+      );
+    }
+    if (projectArchiveRunner != null) {
+      backgroundCoordinator.registerRunner(
+        BackgroundTaskKind.projectArchive,
+        projectArchiveRunner,
+      );
+    }
   }
 
   /// One-click re-enqueue for a stale export job: enqueues a fresh job with the
@@ -715,7 +777,18 @@ class ProfessionalWorkbenchController {
   final Set<String> _clearedJobIds = {};
   bool _restoringRenderQueue = false;
 
+  void _syncExportActiveToScheduler() {
+    final hasBlockingUserExport = queue.jobs.any(
+      (j) =>
+          j.status == exchange.RenderJobStatus.queued ||
+          j.status == exchange.RenderJobStatus.running,
+    );
+    session.backgroundScheduler.setUserExportActive(hasBlockingUserExport);
+    backgroundCoordinator.reconcileWithScheduler();
+  }
+
   void _onRenderQueueChanged(exchange.RenderJob _) {
+    _syncExportActiveToScheduler();
     if (_restoringRenderQueue) return;
     unawaited(persistRenderQueue());
   }
@@ -1006,12 +1079,16 @@ class ProfessionalWorkbenchController {
 
   void pauseRenderJob(String jobId) {
     queue.pause(jobId);
+    _syncExportActiveToScheduler();
     unawaited(persistRenderQueue());
+    session.refreshUi();
   }
 
   void resumeRenderJob(String jobId) {
     queue.resume(jobId);
+    _syncExportActiveToScheduler();
     unawaited(persistRenderQueue());
+    session.refreshUi();
   }
 
   /// Export-clone data for presentation on the existing render-queue surface.
@@ -3577,7 +3654,18 @@ class ProfessionalWorkbenchController {
               'durationUs': c.durationUs,
               'sourceInUs': c.sourceInUs,
               'rate': c.rate,
+              'gainDb': c.gainDb,
+              'muted': c.muted,
               'assetId': c.assetId,
+            },
+        ]),
+        'tracks': jsonEncode([
+          for (final t in session.tracks)
+            {
+              'id': t.id,
+              'muted': t.muted,
+              'solo': t.solo,
+              'gainDb': t.gainDb,
             },
         ]),
         // Phase 36: same codec preset + different bake must not hit old cache.
@@ -7329,14 +7417,14 @@ drm
     _publishSubtitleNote('audit');
   }
 
-  void exportSubtitleBundle(String kind) {
+  void _executeSubtitleBundleExport(String normalizedKind) {
     subtitleTracks ??= _demoSubtitleTracks();
-    final format = switch (kind) {
+    final format = switch (normalizedKind) {
       'vtt' => doc.SubtitleExportFormat.vtt,
       'ass' => doc.SubtitleExportFormat.ass,
       _ => doc.SubtitleExportFormat.srt,
     };
-    subtitleExportKind = kind == 'vtt' || kind == 'ass' ? kind : 'srt';
+    subtitleExportKind = normalizedKind;
     final bundle = const doc.LocaleTimingComplianceAuditor().exportBatch(
       subtitleTracks!,
       formats: {format},
@@ -7353,6 +7441,87 @@ drm
     preview.write(bundle.files[preferred]);
     subtitleExportPreview = preview.toString();
     _publishSubtitleNote('export');
+  }
+
+  /// Executes the sidecar subtitle bundle export directly without enqueuing a
+  /// new [BackgroundTaskKind.captionDelivery] job. Used by registered
+  /// [BackgroundTaskRunner] implementations already running under the unified
+  /// scheduler (R4 §3.1). Caption burn-in remains unwired
+  /// (`captionBurnExecutionWired = false`).
+  void executeScheduledSubtitleBundleExport(String kind) {
+    final normalizedKind = kind == 'vtt' || kind == 'ass' ? kind : 'srt';
+    _executeSubtitleBundleExport(normalizedKind);
+  }
+
+  /// R4 §3.1: sidecar caption delivery (SRT/VTT/ASS) is registered on the
+  /// unified scheduler as a user-initiated [BackgroundTaskKind.captionDelivery]
+  /// task. Caption burn-in remains unwired (`captionBurnExecutionWired = false`).
+  void exportSubtitleBundle(String kind) {
+    final normalizedKind = kind == 'vtt' || kind == 'ass' ? kind : 'srt';
+    session.ensureBackgroundSchedulerReady();
+    final scheduler = session.backgroundScheduler;
+    final nowUtc = session.backgroundSchedulerClock().toUtc();
+    final startGeneration = session.projectGeneration;
+    final startDraftId = session.boundDraftId;
+    final request = BackgroundMediaJobRequest(
+      fingerprint:
+          'caption-delivery:$normalizedKind:$subtitleLocaleId:${session.backgroundContentFingerprintForKind(BackgroundTaskKind.captionDelivery)}:${nowUtc.microsecondsSinceEpoch}',
+      priority: MediaJobPriority.playheadDirtyPrerender,
+      kind: BackgroundTaskKind.captionDelivery,
+      userInitiated: true,
+      estimatedBytes: 64 * 1024,
+      createdAt: nowUtc,
+      metadata: {
+        'format': normalizedKind,
+        'locale': subtitleLocaleId,
+      },
+    );
+
+    if (scheduler.isUserExportActive ||
+        scheduler.isManuallyPaused ||
+        session.isPlaying) {
+      unawaited(
+        backgroundCoordinator
+            .runScheduled<void>(request, (context) async {
+              if (session.projectGeneration != startGeneration ||
+                  session.boundDraftId != startDraftId) {
+                return;
+              }
+              context.reportProgress(0.5, stage: 'building_caption_bundle');
+              _executeSubtitleBundleExport(normalizedKind);
+              context.reportProgress(1.0, stage: 'completed');
+            })
+            .catchError((_) {}),
+      );
+      return;
+    }
+
+    final enqueued = scheduler.enqueue(request);
+    if (enqueued.job.status == BackgroundMediaJobStatus.running) {
+      _executeSubtitleBundleExport(normalizedKind);
+      final current = scheduler.job(enqueued.job.jobId);
+      if (current != null &&
+          current.status == BackgroundMediaJobStatus.running) {
+        scheduler.complete(enqueued.job.jobId);
+      }
+      return;
+    }
+
+    // Queued for another reason (e.g. resource contention): hand off to coordinator.
+    scheduler.cancel(enqueued.job.jobId);
+    unawaited(
+      backgroundCoordinator
+          .runScheduled<void>(request, (context) async {
+            if (session.projectGeneration != startGeneration ||
+                session.boundDraftId != startDraftId) {
+              return;
+            }
+            context.reportProgress(0.5, stage: 'building_caption_bundle');
+            _executeSubtitleBundleExport(normalizedKind);
+            context.reportProgress(1.0, stage: 'completed');
+          })
+          .catchError((_) {}),
+    );
   }
 
   void _publishSubtitleNote(String action) {

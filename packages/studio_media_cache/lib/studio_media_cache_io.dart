@@ -157,12 +157,18 @@ final class FfmpegFilmstripExtractor implements FilmstripCachePort, FilmstripCan
     required this.cacheDirectory,
     this.ffmpeg = 'ffmpeg',
     DerivedMediaLimiter? limiter,
+    this.managedByScheduler = false,
   }) : limiter = limiter ?? derivedMediaLimiter {
     MediaCacheDirectoryRegistry.framesDirectory = cacheDirectory;
     bindRegisteredMediaCacheQuota();
   }
   final String cacheDirectory, ffmpeg;
   final DerivedMediaLimiter limiter;
+
+  /// When true, skips acquiring [DerivedMediaLimiter] because the shared
+  /// [BackgroundMediaJobScheduler] / [BackgroundTaskCoordinator] already holds
+  /// the resource permit (R4 §3.3).
+  final bool managedByScheduler;
   final _cancelled = <String>{};
 
   void cancel(String requestId) {
@@ -172,8 +178,27 @@ final class FfmpegFilmstripExtractor implements FilmstripCachePort, FilmstripCan
   @override
   void cancelFilmstrip(String requestId) => cancel(requestId);
 
+  /// Fast-path disk cache lookup without acquiring [DerivedMediaLimiter] or
+  /// enqueuing work on the shared scheduler. Returns `null` on any cache miss.
+  Future<List<Uint8List>?> readCached(FilmstripRequest request) async {
+    final root = Directory(cacheDirectory);
+    if (!await root.exists()) return null;
+    final frames = <Uint8List>[];
+    for (var i = 0; i < request.frameCount; i++) {
+      final file = File('${root.path}/${request.key}-$i.png');
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      if (!isPng(bytes)) return null;
+      frames.add(bytes);
+    }
+    return frames;
+  }
+
   @override
   Future<List<Uint8List>> read(FilmstripRequest request) async {
+    if (managedByScheduler) {
+      return _read(request);
+    }
     await limiter.acquireFilmstrip();
     try {
       return await _read(request);
@@ -328,13 +353,23 @@ final class FfmpegWaveformPeakExtractor
     required this.cacheDirectory,
     this.ffmpeg = 'ffmpeg',
     DerivedMediaLimiter? limiter,
-  }) : limiter = limiter ?? derivedMediaLimiter {
+    BackgroundMediaJobScheduler? scheduler,
+    bool? managedByScheduler,
+  }) : limiter = limiter ?? derivedMediaLimiter,
+       scheduler =
+           scheduler ??
+           BackgroundMediaJobScheduler(clock: () => DateTime.now().toUtc()),
+       managedByScheduler = managedByScheduler ?? (scheduler != null) {
     MediaCacheDirectoryRegistry.peaksDirectory = cacheDirectory;
     bindRegisteredMediaCacheQuota();
   }
   final String cacheDirectory, ffmpeg;
   final DerivedMediaLimiter limiter;
-  final scheduler = BackgroundMediaJobScheduler(clock: () => DateTime.now().toUtc());
+  final BackgroundMediaJobScheduler scheduler;
+
+  /// When true (or when a shared [scheduler] is injected), skips acquiring
+  /// [DerivedMediaLimiter] a second time to avoid double-locking / deadlock (R4 §3.3).
+  final bool managedByScheduler;
   final _partial = <String, _PeakBuild>{};
   final _cancelled = <String>{};
   final _playhead = <String, int>{};
@@ -392,6 +427,23 @@ final class FfmpegWaveformPeakExtractor
     final build = _partial[waveformKey(source)];
     if (build == null || build.segmentCount == 0) return null;
     return build.completedSegments / build.segmentCount;
+  }
+
+  /// Fast-path disk cache lookup without acquiring [DerivedMediaLimiter] or
+  /// enqueuing work on the shared scheduler. Returns `null` on cache miss.
+  Future<WaveformPeaks?> readCached(MediaCacheSource source) async {
+    final file = File('$cacheDirectory/${waveformKey(source)}.wfpeak');
+    if (!await file.exists()) return null;
+    try {
+      final peaks = WaveformPeaks.decode(await file.readAsBytes());
+      if (peaks.isComplete) {
+        await _touch(file);
+        return peaks;
+      }
+    } on MediaCacheException {
+      return null;
+    }
+    return null;
   }
 
   @override
@@ -482,7 +534,9 @@ final class FfmpegWaveformPeakExtractor
     Future<void> runJob(String jobId) async {
       final segment = jobs[jobId]!;
       segmentStartOrder.add(segment.index);
-      await limiter.acquireWaveform();
+      if (!managedByScheduler) {
+        await limiter.acquireWaveform();
+      }
       try {
         if (build.cancelled || _cancelled.contains(source.sourceHash)) {
           final current = scheduler.job(jobId);
@@ -519,7 +573,9 @@ final class FfmpegWaveformPeakExtractor
         }
         failures[jobId] = error;
       } finally {
-        limiter.releaseWaveform();
+        if (!managedByScheduler) {
+          limiter.releaseWaveform();
+        }
         executing.remove(jobId);
       }
     }
@@ -2252,4 +2308,211 @@ final class _MediaDigestSink implements Sink<Digest> {
 
   @override
   void close() {}
+}
+
+
+/// Routes timeline [FilmstripCachePort] misses through a shared
+/// [BackgroundTaskCoordinator] so filmstrip generation is visible to the
+/// unified scheduler, respects queued/running user-export blocking, and takes
+/// only one permit (the wrapped [FfmpegFilmstripExtractor] has
+/// `managedByScheduler: true`). Disk cache hits return immediately without
+/// waiting on the scheduler (R4 §3.3 & §4).
+final class SchedulerManagedFilmstripCachePort
+    implements FilmstripCachePort, FilmstripCancelPort {
+  SchedulerManagedFilmstripCachePort({
+    required this.extractor,
+    BackgroundTaskCoordinator? coordinator,
+    void Function()? ensureSignals,
+  }) : _coordinator = coordinator,
+       _ensureSignals = ensureSignals;
+
+  final FfmpegFilmstripExtractor extractor;
+  BackgroundTaskCoordinator? _coordinator;
+  void Function()? _ensureSignals;
+  final Map<String, String> _jobIdByRequestId = {};
+
+  void bindCoordinator(
+    BackgroundTaskCoordinator coordinator, {
+    void Function()? ensureSignals,
+  }) {
+    _coordinator = coordinator;
+    _ensureSignals = ensureSignals;
+  }
+
+  @override
+  void cancelFilmstrip(String requestId) {
+    extractor.cancelFilmstrip(requestId);
+    final jobId = _jobIdByRequestId.remove(requestId);
+    final coordinator = _coordinator;
+    if (jobId != null && coordinator != null) {
+      final existing = coordinator.scheduler.job(jobId);
+      if (existing != null && existing.status.isActive) {
+        coordinator.cancel(jobId);
+      }
+    }
+  }
+
+  @override
+  Future<List<Uint8List>?> read(FilmstripRequest request) async {
+    final cached = await extractor.readCached(request);
+    if (cached != null) return cached;
+    final coordinator = _coordinator;
+    if (coordinator == null) {
+      return extractor.read(request);
+    }
+    _ensureSignals?.call();
+    final now = DateTime.now().toUtc();
+    try {
+      return await coordinator.runScheduled<List<Uint8List>>(
+        BackgroundMediaJobRequest(
+          fingerprint: 'filmstrip:${request.key}',
+          priority: MediaJobPriority.selectedHighResProxy,
+          kind: BackgroundTaskKind.filmstrip,
+          writeLocks: {'filmstrip:${request.key}'},
+          sourceId: request.source.assetId,
+          estimatedBytes: request.frameCount * 32 * 1024,
+          createdAt: now,
+          metadata: {
+            'sourceId': request.source.assetId,
+            'sourceHash': request.source.sourceHash,
+            'frameCount': '${request.frameCount}',
+            if (request.requestId.isNotEmpty) 'requestId': request.requestId,
+          },
+        ),
+        (context) async {
+          context.cancellationToken.addListener(
+            () => extractor.cancelFilmstrip(
+              request.requestId.isNotEmpty ? request.requestId : context.job.jobId,
+            ),
+          );
+          context.reportIndeterminateProgress(stage: 'extracting_filmstrip');
+          final frames = await extractor.read(request);
+          context.reportProgress(1.0, stage: 'completed');
+          return frames;
+        },
+        onJobEnqueued: (jobId) {
+          if (request.requestId.isNotEmpty) {
+            _jobIdByRequestId[request.requestId] = jobId;
+          }
+        },
+      );
+    } on ScheduledTaskCanceledException {
+      throw const MediaCacheException('FILMSTRIP_CANCELLED');
+    } finally {
+      if (request.requestId.isNotEmpty) {
+        _jobIdByRequestId.remove(request.requestId);
+      }
+    }
+  }
+}
+
+/// Routes timeline [WaveformPeakCachePort] misses through a shared
+/// [BackgroundTaskCoordinator] so waveform extraction is visible to the
+/// unified scheduler, respects queued/running user-export blocking, and takes
+/// only one permit (the wrapped [FfmpegWaveformPeakExtractor] uses
+/// `managedByScheduler: true` without injecting the shared scheduler into the
+/// extractor's internal segment queue). Disk cache hits return immediately
+/// without waiting on the scheduler (R4 §3.3 & §4).
+final class SchedulerManagedWaveformCachePort
+    implements WaveformPeakCachePort, WaveformPeakProgressPort {
+  SchedulerManagedWaveformCachePort({
+    required this.extractor,
+    BackgroundTaskCoordinator? coordinator,
+    void Function()? ensureSignals,
+  }) : _coordinator = coordinator,
+       _ensureSignals = ensureSignals;
+
+  final FfmpegWaveformPeakExtractor extractor;
+  BackgroundTaskCoordinator? _coordinator;
+  void Function()? _ensureSignals;
+  final Map<String, String> _jobIdBySourceHash = {};
+
+  void bindCoordinator(
+    BackgroundTaskCoordinator coordinator, {
+    void Function()? ensureSignals,
+  }) {
+    _coordinator = coordinator;
+    _ensureSignals = ensureSignals;
+  }
+
+  @override
+  void hintPlayhead({required String sourceHash, required int sourceTimeUs}) =>
+      extractor.hintPlayhead(sourceHash: sourceHash, sourceTimeUs: sourceTimeUs);
+
+  @override
+  void hintVisibleRange({
+    required String sourceHash,
+    required int startUs,
+    required int endUs,
+  }) => extractor.hintVisibleRange(
+    sourceHash: sourceHash,
+    startUs: startUs,
+    endUs: endUs,
+  );
+
+  @override
+  WaveformPeaks? peekPartial(MediaCacheSource source) =>
+      extractor.peekPartial(source);
+
+  @override
+  double? progressOf(MediaCacheSource source) => extractor.progressOf(source);
+
+  @override
+  void cancelSource(String sourceHash) {
+    extractor.cancelSource(sourceHash);
+    final jobId = _jobIdBySourceHash.remove(sourceHash);
+    final coordinator = _coordinator;
+    if (jobId != null && coordinator != null) {
+      final existing = coordinator.scheduler.job(jobId);
+      if (existing != null && existing.status.isActive) {
+        coordinator.cancel(jobId);
+      }
+    }
+  }
+
+  @override
+  Future<WaveformPeaks?> read(MediaCacheSource source) async {
+    final cached = await extractor.readCached(source);
+    if (cached != null) return cached;
+    final coordinator = _coordinator;
+    if (coordinator == null) {
+      return extractor.read(source);
+    }
+    _ensureSignals?.call();
+    final key = waveformKey(source);
+    final now = DateTime.now().toUtc();
+    try {
+      return await coordinator.runScheduled<WaveformPeaks>(
+        BackgroundMediaJobRequest(
+          fingerprint: 'waveform:$key',
+          priority: MediaJobPriority.selectedHighResProxy,
+          kind: BackgroundTaskKind.waveform,
+          writeLocks: {'waveform:$key'},
+          sourceId: source.assetId,
+          estimatedBytes: 128 * 1024,
+          createdAt: now,
+          metadata: {
+            'sourceId': source.assetId,
+            'sourceHash': source.sourceHash,
+          },
+        ),
+        (context) async {
+          context.cancellationToken.addListener(
+            () => extractor.cancelSource(source.sourceHash),
+          );
+          context.reportIndeterminateProgress(stage: 'extracting_waveform');
+          final peaks = await extractor.read(source);
+          context.reportProgress(1.0, stage: 'completed');
+          return peaks;
+        },
+        onJobEnqueued: (jobId) {
+          _jobIdBySourceHash[source.sourceHash] = jobId;
+        },
+      );
+    } on ScheduledTaskCanceledException {
+      return null;
+    } finally {
+      _jobIdBySourceHash.remove(source.sourceHash);
+    }
+  }
 }

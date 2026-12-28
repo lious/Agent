@@ -62,6 +62,10 @@ final class BackgroundMediaJobRequest {
     Set<String> writeLocks = const {},
     this.targetClipId,
     this.userConfirmedWriteback = false,
+    this.projectId,
+    this.generation,
+    this.progressIndeterminate = false,
+    this.userInitiated = false,
   }) : metadata = unmodifiableSortedStringMap(metadata),
        dependsOn = unmodifiableStrings(dependsOn),
        requiredResources = Set<TaskResourceSlot>.unmodifiable(
@@ -155,6 +159,18 @@ final class BackgroundMediaJobRequest {
   /// True when an AI task output has already been confirmed/written back by
   /// the user and must never be overwritten automatically on idle reschedule.
   final bool userConfirmedWriteback;
+
+  /// Optional owning project/draft id for project-switch isolation.
+  final String? projectId;
+
+  /// Optional project/session generation counter for stale-completion guard.
+  final int? generation;
+
+  /// Whether progress is currently indeterminate (e.g. probe/unknown duration).
+  final bool progressIndeterminate;
+
+  /// True when explicitly initiated by the user (e.g. user export / user archive).
+  final bool userInitiated;
 }
 
 /// Immutable snapshot of one scheduled job.
@@ -184,6 +200,11 @@ final class BackgroundMediaJob {
     this.userConfirmedWriteback = false,
     this.waitReason,
     this.nextRetryAt,
+    this.projectId,
+    this.generation,
+    this.progressIndeterminate = false,
+    this.runnableSince,
+    this.userInitiated = false,
   }) : pauseReasons = List<SchedulerThrottleReason>.unmodifiable(
          List<SchedulerThrottleReason>.from(pauseReasons),
        ),
@@ -277,6 +298,31 @@ final class BackgroundMediaJob {
   final bool userConfirmedWriteback;
   final String? waitReason;
   final DateTime? nextRetryAt;
+  final String? projectId;
+  final int? generation;
+  final bool progressIndeterminate;
+  final DateTime? runnableSince;
+  final bool userInitiated;
+
+  /// Effective priority weight for sorting & Task Center display.
+  /// - User-initiated exportRender: 110 (display mirror & priority above archive/derived tasks)
+  /// - User-initiated projectArchive: 105 (above sourceProbe 100, below user export 110)
+  /// - All other tasks: [BackgroundTaskKind.priorityWeight] (or 0 if null).
+  int get effectivePriorityWeight {
+    final k = kind;
+    if (k == null) return 0;
+    if (userInitiated) {
+      return k.userInitiatedPriorityWeight;
+    }
+    return k.priorityWeight;
+  }
+
+  /// True when this job is a user-initiated export or user-initiated archive
+  /// that must never be overtaken by anti-starvation of background derived tasks.
+  bool get isProtectedUserTask =>
+      userInitiated &&
+      (kind == BackgroundTaskKind.exportRender ||
+          kind == BackgroundTaskKind.projectArchive);
 
   BackgroundMediaJob copyWith({
     MediaJobPriority? priority,
@@ -304,6 +350,12 @@ final class BackgroundMediaJob {
     bool clearWaitReason = false,
     DateTime? nextRetryAt,
     bool clearNextRetryAt = false,
+    String? projectId,
+    int? generation,
+    bool? progressIndeterminate,
+    DateTime? runnableSince,
+    bool clearRunnableSince = false,
+    bool? userInitiated,
   }) {
     return BackgroundMediaJob(
       jobId: jobId,
@@ -334,6 +386,13 @@ final class BackgroundMediaJob {
       waitReason: clearWaitReason ? null : (waitReason ?? this.waitReason),
       nextRetryAt:
           clearNextRetryAt ? null : (nextRetryAt ?? this.nextRetryAt),
+      projectId: projectId ?? this.projectId,
+      generation: generation ?? this.generation,
+      progressIndeterminate:
+          progressIndeterminate ?? this.progressIndeterminate,
+      runnableSince:
+          clearRunnableSince ? null : (runnableSince ?? this.runnableSince),
+      userInitiated: userInitiated ?? this.userInitiated,
     );
   }
 
@@ -369,6 +428,12 @@ final class BackgroundMediaJob {
         'userConfirmedWriteback': userConfirmedWriteback,
         'waitReason': waitReason,
         'writeLocks': writeLocks.toList()..sort(),
+        if (projectId != null) 'projectId': projectId,
+        if (generation != null) 'generation': generation,
+        if (progressIndeterminate) 'progressIndeterminate': true,
+        if (runnableSince != null)
+          'runnableSince': runnableSince!.toUtc().toIso8601String(),
+        if (userInitiated) 'userInitiated': true,
       };
 
   factory BackgroundMediaJob.fromJson(Object? json) {
@@ -428,6 +493,17 @@ final class BackgroundMediaJob {
       waitReason: optionalString(map, 'waitReason'),
       nextRetryAt:
           nextRetryRaw == null ? null : DateTime.parse(nextRetryRaw).toUtc(),
+      projectId: optionalString(map, 'projectId'),
+      generation: optionalInt(map, 'generation'),
+      progressIndeterminate: map['progressIndeterminate'] is bool
+          ? map['progressIndeterminate']! as bool
+          : false,
+      runnableSince: optionalString(map, 'runnableSince') == null
+          ? null
+          : DateTime.parse(optionalString(map, 'runnableSince')!).toUtc(),
+      userInitiated: map['userInitiated'] is bool
+          ? map['userInitiated']! as bool
+          : false,
     );
   }
 
@@ -457,7 +533,12 @@ final class BackgroundMediaJob {
       other.staleReason == staleReason &&
       other.userConfirmedWriteback == userConfirmedWriteback &&
       other.waitReason == waitReason &&
-      other.nextRetryAt?.toUtc() == nextRetryAt?.toUtc();
+      other.nextRetryAt?.toUtc() == nextRetryAt?.toUtc() &&
+      other.projectId == projectId &&
+      other.generation == generation &&
+      other.progressIndeterminate == progressIndeterminate &&
+      other.runnableSince?.toUtc() == runnableSince?.toUtc() &&
+      other.userInitiated == userInitiated;
 
   @override
   int get hashCode => Object.hashAll([
@@ -487,6 +568,11 @@ final class BackgroundMediaJob {
         userConfirmedWriteback,
         waitReason,
         nextRetryAt?.toUtc(),
+        projectId,
+        generation,
+        progressIndeterminate,
+        runnableSince?.toUtc(),
+        userInitiated,
       ]);
 }
 
@@ -513,15 +599,76 @@ final class EnqueueResult {
 /// 3. Closer [BackgroundMediaJob.distanceToPlayheadMs]
 /// 4. Earlier [BackgroundMediaJob.enqueuedSeq]
 /// 5. Lexicographic [BackgroundMediaJob.jobId]
-int compareBackgroundMediaJobs(BackgroundMediaJob a, BackgroundMediaJob b) {
+/// Waiting duration in runnable state after which a task enters the
+/// anti-starvation band (R4 §3.3).
+const Duration kAntiStarvationThreshold = Duration(seconds: 120);
+
+/// Deterministic total order used by the scheduler (R4 §3.3):
+/// 1. Runnable waiting user-initiated export (110) and user-initiated archive (105)
+///    rank BEFORE the starvation band and all background derived tasks (export before archive).
+///    Background derived tasks NEVER overtake or tie them, even after waiting >= 120s.
+/// 2. Starvation band: runnable tasks that have waited >= 120s since [runnableSince]
+///    rank BEFORE all non-starving background tasks (crossing [MediaJobPriority] tiers).
+///    Within the starvation band: earlier [runnableSince], then [jobId].
+/// 3. Normal order: [MediaJobPriority] -> [effectivePriorityWeight] ->
+///    [distanceToPlayheadMs] -> [enqueuedSeq] -> [jobId].
+int compareBackgroundMediaJobsAt(
+  BackgroundMediaJob a,
+  BackgroundMediaJob b, {
+  DateTime? now,
+  bool aRunnable = true,
+  bool bRunnable = true,
+}) {
+  // 1. Protected runnable user tasks (user export 110 > user archive 105)
+  final aProtected = aRunnable && a.isProtectedUserTask;
+  final bProtected = bRunnable && b.isProtectedUserTask;
+  if (aProtected != bProtected) {
+    return aProtected ? -1 : 1;
+  }
+  if (aProtected && bProtected) {
+    final byUserWeight =
+        b.effectivePriorityWeight.compareTo(a.effectivePriorityWeight);
+    if (byUserWeight != 0) {
+      return byUserWeight;
+    }
+    final bySeq = a.enqueuedSeq.compareTo(b.enqueuedSeq);
+    if (bySeq != 0) {
+      return bySeq;
+    }
+    return a.jobId.compareTo(b.jobId);
+  }
+
+  // 2. Anti-starvation band (>= 120s waiting in runnable state)
+  if (now != null) {
+    final aStarving = aRunnable &&
+        a.runnableSince != null &&
+        now.difference(a.runnableSince!) >= kAntiStarvationThreshold;
+    final bStarving = bRunnable &&
+        b.runnableSince != null &&
+        now.difference(b.runnableSince!) >= kAntiStarvationThreshold;
+    if (aStarving != bStarving) {
+      return aStarving ? -1 : 1;
+    }
+    if (aStarving && bStarving) {
+      final byRunnableSince =
+          a.runnableSince!.toUtc().compareTo(b.runnableSince!.toUtc());
+      if (byRunnableSince != 0) {
+        return byRunnableSince;
+      }
+      return a.jobId.compareTo(b.jobId);
+    }
+  }
+
+  // 3. Normal deterministic order
   final byPriority = a.priority.compareTo(b.priority);
   if (byPriority != 0) {
     return byPriority;
   }
   final kindA = a.kind;
   final kindB = b.kind;
-  if (kindA != null && kindB != null && kindA != kindB) {
-    final byWeight = kindB.priorityWeight.compareTo(kindA.priorityWeight);
+  if (kindA != null && kindB != null && (kindA != kindB || a.userInitiated != b.userInitiated)) {
+    final byWeight =
+        b.effectivePriorityWeight.compareTo(a.effectivePriorityWeight);
     if (byWeight != 0) {
       return byWeight;
     }
@@ -544,6 +691,9 @@ int compareBackgroundMediaJobs(BackgroundMediaJob a, BackgroundMediaJob b) {
   }
   return a.jobId.compareTo(b.jobId);
 }
+
+int compareBackgroundMediaJobs(BackgroundMediaJob a, BackgroundMediaJob b) =>
+    compareBackgroundMediaJobsAt(a, b);
 
 bool _mapEquals(Map<String, String> a, Map<String, String> b) {
   if (a.length != b.length) {

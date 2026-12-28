@@ -589,7 +589,7 @@ void main() {
 
       final report = scheduler.invalidateByDomain(
         const ChangeEvent(
-          domain: ChangeDomain.videoEffect,
+          domain: ChangeDomain.sourceMedia,
           affectedClipIds: {'clip-1'},
         ),
       );
