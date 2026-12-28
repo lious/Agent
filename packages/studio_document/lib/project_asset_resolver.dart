@@ -9,6 +9,7 @@ abstract final class ProjectAssetPathErrorCode {
   static const String absolute = 'ASSET_PATH_ABSOLUTE';
   static const String traversal = 'ASSET_PATH_TRAVERSAL';
   static const String invalid = 'ASSET_PATH_INVALID';
+  static const String suspectAbsolute = 'ASSET_PATH_SUSPECT_ABSOLUTE';
 }
 
 /// Thrown when a stored or candidate project asset path violates relative-path
@@ -52,6 +53,30 @@ final class ProjectAssetPathViolation {
       'ProjectAssetPathViolation($fieldPath: $code - $message [$value])';
 }
 
+/// Known portable asset field kinds shared by save, load, scan, and archive.
+enum ProjectAssetFieldKind {
+  mediaOriginal,
+  mediaNestedSource,
+  mediaProxy,
+  captionSidecar,
+  fontRef,
+  professionalBlobPackagePath,
+}
+
+/// A single visited resource field inside serialized workbench project JSON.
+final class ProjectAssetFieldEntry {
+  const ProjectAssetFieldEntry({
+    required this.fieldPath,
+    required this.kind,
+    required this.value,
+    required this.writeValue,
+  });
+
+  final String fieldPath;
+  final ProjectAssetFieldKind kind;
+  final String value;
+  final void Function(String nextValue) writeValue;
+}
 /// Pure-Dart resolver mapping between sandbox-independent relative POSIX paths
 /// stored in drafts and host-injected runtime paths under `projectRoot`.
 final class ProjectAssetResolver {
@@ -248,30 +273,158 @@ final class ProjectAssetResolver {
     }
   }
 
+  /// Plain-text keys inside `professional` that must never be flagged as
+  /// suspected absolute paths.
+  static const Set<String> _plainTextKeys = <String>{
+    'text',
+    'label',
+    'title',
+    'name',
+    'cubeText',
+    'note',
+    'summary',
+    'description',
+    'script',
+    'transcript',
+    'lyrics',
+    'prompt',
+    'message',
+    'reason',
+    'expression',
+    'comment',
+  };
+
+  /// Visits every confirmed resource path field in [projectJson] in a
+  /// deterministic order. Shared by save, load, scanner, and archive.
+  ///
+  /// Never visits plain-text fields such as clip labels or caption text.
+  static void visitKnownAssetFields(
+    Map<String, dynamic> projectJson,
+    void Function(ProjectAssetFieldEntry entry) visitor,
+  ) {
+    final media = projectJson['media'];
+    if (media is List) {
+      for (var i = 0; i < media.length; i++) {
+        final item = media[i];
+        if (item is! Map) continue;
+        final topUri = item['uri'];
+        if (topUri is String) {
+          visitor(
+            ProjectAssetFieldEntry(
+              fieldPath: 'media[$i].uri',
+              kind: ProjectAssetFieldKind.mediaOriginal,
+              value: topUri,
+              writeValue: (next) => item['uri'] = next,
+            ),
+          );
+        }
+        final source = item['source'];
+        if (source is Map) {
+          final nestedUri = source['uri'];
+          if (nestedUri is String) {
+            visitor(
+              ProjectAssetFieldEntry(
+                fieldPath: 'media[$i].source.uri',
+                kind: ProjectAssetFieldKind.mediaNestedSource,
+                value: nestedUri,
+                writeValue: (next) => source['uri'] = next,
+              ),
+            );
+          }
+        }
+        final proxies = item['proxies'];
+        if (proxies is List) {
+          for (var j = 0; j < proxies.length; j++) {
+            final proxy = proxies[j];
+            if (proxy is! Map) continue;
+            final pUri = proxy['uri'];
+            if (pUri is String) {
+              visitor(
+                ProjectAssetFieldEntry(
+                  fieldPath: 'media[$i].proxies[$j].uri',
+                  kind: ProjectAssetFieldKind.mediaProxy,
+                  value: pUri,
+                  writeValue: (next) => proxy['uri'] = next,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+
+    final captionSidecars = projectJson['captionSidecars'];
+    if (captionSidecars is List) {
+      for (var i = 0; i < captionSidecars.length; i++) {
+        final item = captionSidecars[i];
+        if (item is! Map) continue;
+        final uri = item['uri'];
+        if (uri is String) {
+          visitor(
+            ProjectAssetFieldEntry(
+              fieldPath: 'captionSidecars[$i].uri',
+              kind: ProjectAssetFieldKind.captionSidecar,
+              value: uri,
+              writeValue: (next) => item['uri'] = next,
+            ),
+          );
+        }
+      }
+    }
+
+    final fontRefUris = projectJson['fontRefUris'];
+    if (fontRefUris is Map) {
+      for (final key in fontRefUris.keys.toList()) {
+        final val = fontRefUris[key];
+        if (val is String) {
+          visitor(
+            ProjectAssetFieldEntry(
+              fieldPath: 'fontRefUris.$key',
+              kind: ProjectAssetFieldKind.fontRef,
+              value: val,
+              writeValue: (next) => fontRefUris[key] = next,
+            ),
+          );
+        }
+      }
+    }
+
+    final professional = projectJson['professional'];
+    if (professional is Map) {
+      final nleDoc = professional['nleDocument'];
+      if (nleDoc is Map) {
+        final blobs = nleDoc['blobs'];
+        if (blobs is List) {
+          for (var i = 0; i < blobs.length; i++) {
+            final blob = blobs[i];
+            if (blob is! Map) continue;
+            final pkgPath = blob['packagePath'];
+            if (pkgPath is String) {
+              visitor(
+                ProjectAssetFieldEntry(
+                  fieldPath: 'professional.nleDocument.blobs[$i].packagePath',
+                  kind: ProjectAssetFieldKind.professionalBlobPackagePath,
+                  value: pkgPath,
+                  writeValue: (next) => blob['packagePath'] = next,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
   /// Guard scanner: verifies that serialized workbench project JSON contains
   /// zero absolute paths, drive letters, UNC paths, `file://` URIs, traversal
-  /// segments, backslashes, or leaked `projectRoot` keys.
+  /// segments, backslashes, or leaked `projectRoot` keys across all confirmed
+  /// resource fields, and reports suspected absolute paths inside `professional`.
   static List<ProjectAssetPathViolation> scanProjectJsonForAbsolutePaths(
     Map<String, dynamic> projectJson,
   ) {
     const resolver = ProjectAssetResolver();
     final violations = <ProjectAssetPathViolation>[];
-
-    void check(String fieldPath, Object? raw) {
-      if (raw is! String) return;
-      try {
-        resolver.normalizeRelative(raw);
-      } on ProjectAssetPathException catch (e) {
-        violations.add(
-          ProjectAssetPathViolation(
-            fieldPath: fieldPath,
-            value: raw,
-            code: e.code,
-            message: e.message,
-          ),
-        );
-      }
-    }
+    final confirmedFields = <String>{};
 
     if (projectJson.containsKey('projectRoot')) {
       violations.add(
@@ -284,42 +437,62 @@ final class ProjectAssetResolver {
       );
     }
 
-    final media = projectJson['media'];
-    if (media is List) {
-      for (var i = 0; i < media.length; i++) {
-        final item = media[i];
-        if (item is! Map) continue;
-        check('media[$i].uri', item['uri']);
-        final proxies = item['proxies'];
-        if (proxies is List) {
-          for (var j = 0; j < proxies.length; j++) {
-            final proxy = proxies[j];
-            if (proxy is! Map) continue;
-            check('media[$i].proxies[$j].uri', proxy['uri']);
-          }
+    visitKnownAssetFields(projectJson, (entry) {
+      confirmedFields.add(entry.fieldPath);
+      try {
+        resolver.normalizeRelative(entry.value);
+      } on ProjectAssetPathException catch (e) {
+        violations.add(
+          ProjectAssetPathViolation(
+            fieldPath: entry.fieldPath,
+            value: entry.value,
+            code: e.code,
+            message: e.message,
+          ),
+        );
+      }
+    });
+
+    void scanSuspectProfessional(String prefix, Object? node, {String? keyName}) {
+      if (confirmedFields.contains(prefix)) return;
+      if (keyName != null && _plainTextKeys.contains(keyName)) return;
+      if (node is String) {
+        final trimmed = node.trim();
+        if (trimmed.isEmpty) return;
+        final kind = resolver.classifyLegacy(trimmed);
+        if (kind == LegacyAssetPathKind.posixAbsolute ||
+            kind == LegacyAssetPathKind.windowsDrive ||
+            kind == LegacyAssetPathKind.windowsUnc ||
+            kind == LegacyAssetPathKind.fileUri) {
+          violations.add(
+            ProjectAssetPathViolation(
+              fieldPath: prefix,
+              value: node,
+              code: ProjectAssetPathErrorCode.suspectAbsolute,
+              message: 'Suspected absolute path inside professional payload',
+            ),
+          );
+        }
+        return;
+      }
+      if (node is Map) {
+        for (final entry in node.entries) {
+          final k = '${entry.key}';
+          scanSuspectProfessional('$prefix.$k', entry.value, keyName: k);
+        }
+      } else if (node is List) {
+        for (var i = 0; i < node.length; i++) {
+          scanSuspectProfessional('$prefix[$i]', node[i]);
         }
       }
     }
 
-    final captionSidecars = projectJson['captionSidecars'];
-    if (captionSidecars is List) {
-      for (var i = 0; i < captionSidecars.length; i++) {
-        final item = captionSidecars[i];
-        if (item is! Map) continue;
-        check('captionSidecars[$i].uri', item['uri']);
-      }
-    }
-
-    final fontRefUris = projectJson['fontRefUris'];
-    if (fontRefUris is Map) {
-      for (final entry in fontRefUris.entries) {
-        check('fontRefUris[${entry.key}]', entry.value);
-      }
+    if (projectJson['professional'] != null) {
+      scanSuspectProfessional('professional', projectJson['professional']);
     }
 
     return violations;
   }
-
   String _normalizeHostPath(String raw) {
     if (raw.isEmpty || raw.trim().isEmpty) {
       throw const ProjectAssetPathException(
