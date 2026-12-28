@@ -157,6 +157,33 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                   controller.status('工具栏步进作用边缘：出点');
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: FilterChip(
+                    key: const Key('pro-allow-desync-toggle'),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    selectedColor: const Color(EditingBayTokens.accent),
+                    backgroundColor:
+                        const Color(EditingBayTokens.surfaceRaised),
+                    side: const BorderSide(
+                      color: Color(EditingBayTokens.hairline),
+                    ),
+                    labelStyle: TextStyle(
+                      color: controller.allowDesyncForTrim
+                          ? const Color(EditingBayTokens.onAccent)
+                          : const Color(EditingBayTokens.textPrimary),
+                    ),
+                    label: const Text('允许不同步'),
+                    selected: controller.allowDesyncForTrim,
+                    onSelected: (v) => controller.setAllowDesyncForTrim(v),
+                  ),
+                ),
+              ),
               _toolbarDivider('pro-toolbar-divider-steps'),
               _actionButton(
                 keyName: 'pro-detach',

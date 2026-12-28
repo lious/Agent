@@ -2408,6 +2408,7 @@ class ProfessionalWorkbenchController {
 
 
   String? selectedTrimEdge;
+  bool allowDesyncForTrim = false;
   int? jlCutFrames;
   final List<NestedEntryFrame> nestedEntryStack = [];
   Map<String, dynamic>? nestedChildWorkingCopy;

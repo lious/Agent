@@ -399,6 +399,20 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                       ),
                                       keyName: 'workbench-track-lock-${track.id}',
                                     ),
+                                    Tooltip(
+                                      message: '同步锁',
+                                      child: _flag(
+                                        'SL',
+                                        track.syncLock,
+                                        () => s.professional.setTrackSyncLock(
+                                          track.id,
+                                          syncLock: !track.syncLock,
+                                        ),
+                                        keyName:
+                                            'workbench-track-synclock-${track.id}',
+                                        enabled: true,
+                                      ),
+                                    ),
                                     _flag(
                                       'Eye',
                                       track.visible,

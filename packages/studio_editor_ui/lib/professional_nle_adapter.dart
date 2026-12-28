@@ -68,7 +68,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       _publish(document, '已载入验证工程元数据');
   doc.ProjectDocument get nleDocument {
     final stored = data['nleDocument'];
-    final raw = stored is Map
+    final hasStoredDocument = stored is Map;
+    final storedProfessionalTrackKinds = data['trackKinds'];
+    final raw = hasStoredDocument
         ? Map<String, dynamic>.from(stored)
         : doc.ProjectDocument.empty(
             namespace: Namespace('studio', 'local', 'workbench'),
@@ -99,14 +101,33 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     final defaultMasterBusId = (seq['masterBusId'] as String?) ?? 'bus-master';
     final tracks = <Map<String, dynamic>>[];
     for (var index = 0; index < session.tracks.length; index++) {
-      final t = session.tracks[index], audio = isAudioTrack(t.id);
+      final t = session.tracks[index];
       // Caption tracks are not audio tracks. Rewriting them to video makes
       // ProjectDocument.fromJson fail CAPTION_TRACK_MISMATCH, so neither the
       // monitor nor export can read the project captions.
-      final storedKind = storedTrackKinds[t.id];
-      final kind = storedKind == 'caption'
-          ? 'caption'
-          : (audio ? 'audio' : 'video');
+      final String kind;
+      if (hasStoredDocument) {
+        final storedKind = storedTrackKinds[t.id];
+        kind = storedKind == 'caption'
+            ? 'caption'
+            : (isAudioTrack(t.id) ? 'audio' : 'video');
+      } else {
+        final savedKind = storedProfessionalTrackKinds is Map
+            ? storedProfessionalTrackKinds[t.id]
+            : null;
+        if (savedKind == 'caption' ||
+            savedKind == 'audio' ||
+            savedKind == 'video') {
+          kind = savedKind as String;
+        } else if (t.id.startsWith('C')) {
+          kind = 'caption';
+        } else if (t.id.startsWith('A')) {
+          kind = 'audio';
+        } else {
+          kind = 'video';
+        }
+      }
+      final audio = kind == 'audio';
       final items = <Map<String, dynamic>>[];
       for (final c in session.clips.where((c) => c.trackId == t.id)) {
         final old = previous[c.id];
@@ -356,7 +377,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         'locked': t.locked,
         'muted': t.muted,
         'solo': t.solo,
-        'syncLock': true,
+        'syncLock': t.syncLock,
         'targeted': true,
         'busId': audio
             ? (validBusIds.contains(storedTrackBusIds[t.id])
@@ -423,6 +444,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     String? operation,
     Map<String, ({double gainDb, bool muted, String? assetId})>?
     newClipOverrides,
+    doc.ProjectDocument? baselineDocument,
   }) {
     final raw = document.toJson(),
         seq = (raw['sequences'] as List).firstWhere(
@@ -492,11 +514,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         for (final t in seq['tracks'] as List)
           WorkbenchTrack(
             id: t['id'] as String,
-            // Track muted/solo/locked come from the NLE track, which
+            // Track muted/solo/locked/syncLock come from the NLE track, which
             // nleDocument builds from the current session track state.
             locked: t['locked'] as bool,
             muted: t['muted'] as bool,
             solo: t['solo'] as bool,
+            syncLock: t['syncLock'] as bool? ?? true,
             // Session-only track visible/gainDb are not stored in the NLE
             // track; keep them for a track id that still exists.
             visible: oldTracks[t['id']]?.visible ?? true,
@@ -504,6 +527,8 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           ),
       ],
       message: message,
+      baselineNleDocument:
+          data['nleDocument'] == null ? baselineDocument?.toJson() : null,
     );
   }
 
@@ -657,6 +682,66 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       status('Mute/Solo：$e；工程未改动');
     }
   }
+
+  /// Product write for timeline track-header Sync Lock (ADR 0128).
+  ///
+  /// Locked tracks remain allowed to toggle syncLock.
+  void setTrackSyncLock(String trackId, {required bool syncLock}) {
+    final current = session.tracks.where((t) => t.id == trackId).toList();
+    if (current.isEmpty) {
+      status('TRACK_NOT_FOUND');
+      return;
+    }
+    final track = current.single;
+    if (track.syncLock == syncLock) return;
+
+    try {
+      final before = nleDocument;
+      final allocations = <String, String>{};
+      String nextVersion(String id) => allocations.putIfAbsent(id, () {
+        final seqs = before.toJson()['sequences'] as List? ?? const [];
+        for (final s in seqs) {
+          if (s is Map && s['id'] == id) {
+            final cur = int.tryParse('${s['version']}') ?? 0;
+            return '${cur + 1}';
+          }
+        }
+        return '1';
+      });
+      final after = doc.applyEdit(
+        before,
+        doc.SetTrackState(trackId, syncLock: syncLock),
+        nextVersion: nextVersion,
+        newId: () =>
+            'pro-sl-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(
+        after,
+        syncLock ? '已开启轨道同步锁（可撤销）' : '已关闭轨道同步锁（可撤销）',
+        operation: 'SetTrackState',
+        baselineDocument: before,
+      );
+    } on StudioException catch (e) {
+      status(e.code);
+    } catch (e) {
+      status('同步锁：$e；工程未改动');
+    }
+  }
+
+  void setAllowDesyncForTrim(bool value) {
+    if (allowDesyncForTrim == value) return;
+    allowDesyncForTrim = value;
+    status(
+      value
+          ? '允许不同步（波纹修剪忽略音画链接）'
+          : '已恢复同步链接（默认）',
+    );
+  }
+
+  void resetTransientSyncEditOptions() {
+    allowDesyncForTrim = false;
+  }
+
   void applyNle(nle.NleOp operation) {
     try {
       final before = nleDocument,
@@ -677,7 +762,18 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         result.document,
         'NLE ${operation.runtimeType} 已执行，可撤销/重做',
         operation: operation.runtimeType.toString(),
+        baselineDocument: before,
       );
+    } on StudioException catch (e) {
+      if (e.code == nle.syncLockViolation || e.code == 'SYNC_LOCKED') {
+        status(
+          '同步锁冲突（${e.code}）：联动或链接轨道受保护；可关闭该轨同步锁（SL）、解锁或先音画分离后重试；工程未改动',
+        );
+      } else if (e.code == nle.trackLocked || e.code == 'FIELD_LOCKED') {
+        status('轨道已锁定（${e.code}）；工程未改动');
+      } else {
+        status('NLE 约束：$e；工程未改动（无素材元数据的参考片段不可编辑）');
+      }
     } catch (e) {
       status('NLE 约束：$e；工程未改动（无素材元数据的参考片段不可编辑）');
     }
@@ -704,7 +800,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       case ProfessionalEditMode.select:
         status('选择模式：切换到专业修剪模式后再应用一步');
       case ProfessionalEditMode.ripple:
-        applyNle(nle.RippleTrimOp(clipId: c.id, edge: toolbarTrimEdge, delta: delta));
+        applyNle(
+          nle.RippleTrimOp(
+            clipId: c.id,
+            edge: toolbarTrimEdge,
+            delta: delta,
+            includeLinks: !allowDesyncForTrim,
+          ),
+        );
       case ProfessionalEditMode.slip:
         applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
       case ProfessionalEditMode.roll:
@@ -810,7 +913,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       case ProfessionalEditMode.select:
         return false;
       case ProfessionalEditMode.ripple:
-        applyNle(nle.RippleTrimOp(clipId: c.id, edge: edge, delta: delta));
+        applyNle(
+          nle.RippleTrimOp(
+            clipId: c.id,
+            edge: edge,
+            delta: delta,
+            includeLinks: !allowDesyncForTrim,
+          ),
+        );
       case ProfessionalEditMode.slip:
         applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
       case ProfessionalEditMode.roll:
@@ -1968,7 +2078,12 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
           status('$okMessage（无变化）');
           return InspectorEditOutcome.ok('$okMessage（无变化）');
         }
-        _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
+        _publish(
+          after,
+          '$okMessage（可撤销）',
+          operation: op.runtimeType.toString(),
+          baselineDocument: before,
+        );
         return InspectorEditOutcome.ok('$okMessage（可撤销）');
       }
 
@@ -2066,6 +2181,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         '$okMessage（可撤销）',
         operation: op.runtimeType.toString(),
         newClipOverrides: overrides,
+        baselineDocument: before,
       );
       return InspectorEditOutcome.ok('$okMessage（可撤销）');
     } on StudioException catch (e) {

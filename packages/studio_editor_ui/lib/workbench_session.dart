@@ -186,6 +186,7 @@ final class WorkbenchTrack {
     this.solo = false,
     this.visible = true,
     this.gainDb = 0,
+    this.syncLock = true,
   });
 
   final String id;
@@ -194,6 +195,7 @@ final class WorkbenchTrack {
   final bool solo;
   final bool visible;
   final double gainDb;
+  final bool syncLock;
 
   WorkbenchTrack copyWith({
     bool? muted,
@@ -201,6 +203,7 @@ final class WorkbenchTrack {
     bool? solo,
     bool? visible,
     double? gainDb,
+    bool? syncLock,
   }) => WorkbenchTrack(
     id: id,
     muted: muted ?? this.muted,
@@ -208,6 +211,7 @@ final class WorkbenchTrack {
     solo: solo ?? this.solo,
     visible: visible ?? this.visible,
     gainDb: gainDb ?? this.gainDb,
+    syncLock: syncLock ?? this.syncLock,
   );
 }
 
@@ -628,7 +632,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           x.solo != y.solo ||
           x.visible != y.visible ||
           x.gainDb != y.gainDb ||
-          x.muted != y.muted) {
+          x.muted != y.muted ||
+          x.syncLock != y.syncLock) {
         return false;
       }
     }
@@ -649,6 +654,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     List<WorkbenchTrack>? tracks,
     List<int>? markers,
     String? message,
+    Map<String, dynamic>? baselineNleDocument,
   }) {
     debugProfessionalJsonRoundTrips++;
     final copy = _deepCopyJsonMap(next);
@@ -683,9 +689,43 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         oldProfessional: prevProf,
         newProfessional: _professional,
         clipsChanged: clipsChanged,
+        baselineNleDocument: baselineNleDocument,
       );
     }
     notifyListeners();
+  }
+
+  Map<String, dynamic> _normalizeVisualProfessional(
+    Map<String, dynamic> source,
+  ) {
+    final copy = _deepCopyJsonMap(source)
+      ..remove('captions')
+      ..remove('captionStyle')
+      ..remove('mixer')
+      ..remove('audioMixer')
+      ..remove('gainDb')
+      ..remove('lastNleOp');
+    final nleDoc = copy['nleDocument'];
+    if (nleDoc is Map) {
+      nleDoc.remove('revision');
+      final seqs = nleDoc['sequences'];
+      if (seqs is List) {
+        for (final seq in seqs) {
+          if (seq is Map) {
+            seq.remove('version');
+            final tracks = seq['tracks'];
+            if (tracks is List) {
+              for (final track in tracks) {
+                if (track is Map) {
+                  track.remove('syncLock');
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return copy;
   }
 
   void _notifyDomainsForCommitDiff({
@@ -694,6 +734,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     required Map<String, dynamic> oldProfessional,
     required Map<String, dynamic> newProfessional,
     required bool clipsChanged,
+    Map<String, dynamic>? baselineNleDocument,
   }) {
     final oldById = {for (final t in oldTracks) t.id: t};
     final newById = {for (final t in newTracks) t.id: t};
@@ -728,18 +769,30 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       emitted.add(ChangeDomain.captionTextOrStyle);
     }
 
-    final oldVisual = Map<String, dynamic>.from(oldProfessional)
-      ..remove('captions')
-      ..remove('captionStyle')
-      ..remove('mixer')
-      ..remove('audioMixer')
-      ..remove('gainDb');
-    final newVisual = Map<String, dynamic>.from(newProfessional)
-      ..remove('captions')
-      ..remove('captionStyle')
-      ..remove('mixer')
-      ..remove('audioMixer')
-      ..remove('gainDb');
+    final oldBaseline = _deepCopyJsonMap(oldProfessional);
+    if (oldBaseline['nleDocument'] == null &&
+        newProfessional['nleDocument'] is Map &&
+        baselineNleDocument != null) {
+      final baseDoc = _deepCopyJsonMap(baselineNleDocument);
+      oldBaseline['nleDocument'] = baseDoc;
+      final seqs = baseDoc['sequences'];
+      final rootId = baseDoc['rootSequenceId'];
+      if (seqs is List) {
+        final rootSeq = seqs
+            .whereType<Map>()
+            .where((s) => s['id'] == rootId)
+            .firstOrNull;
+        if (rootSeq != null && rootSeq['tracks'] is List) {
+          oldBaseline['trackKinds'] = <String, dynamic>{
+            for (final track in rootSeq['tracks'] as List)
+              if (track is Map && track['id'] is String)
+                track['id'] as String: track['kind'],
+          };
+        }
+      }
+    }
+    final oldVisual = _normalizeVisualProfessional(oldBaseline);
+    final newVisual = _normalizeVisualProfessional(newProfessional);
     if (!_jsonValueEquals(oldVisual, newVisual)) {
       emitted.add(ChangeDomain.videoEffect);
     }
@@ -3953,6 +4006,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           'visible': t.visible,
           'gainDb': t.gainDb,
           'muted': t.muted,
+          'syncLock': t.syncLock,
         },
     ],
     'prefabs': [
@@ -4024,6 +4078,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             visible: t['visible'] as bool? ?? true,
             gainDb: (t['gainDb'] as num? ?? 0).toDouble(),
             muted: t['muted'] as bool,
+            syncLock: t['syncLock'] as bool? ?? true,
           ),
       ];
       final prefabs = [
@@ -4380,6 +4435,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     bool? locked,
     bool? visible,
     double? gainDb,
+    bool? syncLock,
   }) {
     final existing = _tracks.where((t) => t.id == id).firstOrNull;
     if (existing == null) return;
@@ -4389,12 +4445,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       locked: locked,
       visible: visible,
       gainDb: gainDb,
+      syncLock: syncLock,
     );
     if (updated.muted == existing.muted &&
         updated.solo == existing.solo &&
         updated.locked == existing.locked &&
         updated.visible == existing.visible &&
-        updated.gainDb == existing.gainDb) {
+        updated.gainDb == existing.gainDb &&
+        updated.syncLock == existing.syncLock) {
       return;
     }
     _pushUndo();
@@ -4583,6 +4641,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (boundDraftId == draftId) return;
     _professional = {};
     professional.clearInputs();
+    professional.resetTransientSyncEditOptions();
     professional.resetRenderQueueForProjectSwitch();
     professional.setUnsavedQueueMigrationBlocked(false);
     _media = const [];
