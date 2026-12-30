@@ -16,6 +16,39 @@ ProjectDocument _av() {
   return ProjectDocument.fromJson(d);
 }
 
+Finder _buttonsIn(Finder parent) => find.descendant(
+  of: parent,
+  matching: _TopLevelButtonFinder(),
+);
+
+class _TopLevelButtonFinder extends MatchFinder {
+  _TopLevelButtonFinder() : super(skipOffstage: true);
+
+  @override
+  String get description => 'interactive buttons';
+
+  @override
+  bool matches(Element candidate) {
+    final w = candidate.widget;
+    if (!(w is ButtonStyleButton ||
+        w is IconButton ||
+        w is FloatingActionButton ||
+        w is PopupMenuButton)) {
+      return false;
+    }
+    var nested = false;
+    candidate.visitAncestorElements((ancestor) {
+      final a = ancestor.widget;
+      if (a is IconButton || a is ButtonStyleButton) {
+        nested = true;
+        return false;
+      }
+      return true;
+    });
+    return !nested;
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   required Widget child,
@@ -210,6 +243,17 @@ void main() {
     expect(find.byKey(const Key('closed-cut-no-conflict-note')), findsOneWidget);
     expect(find.textContaining('不预选'), findsOneWidget);
     expect(find.textContaining('边界冻结'), findsOneWidget);
+    final cutNote = tester.widget<Text>(
+      find.byKey(const Key('closed-cut-no-conflict-note')),
+    );
+    expect(cutNote.data, '本切点区不处理转场冲突，不预选「移除该转场」或「边界冻结」；专业工作台变速遇到转场冲突时默认整组拒绝，只有在专业时间线或检查器「变速曲线」中显式选择移除冲突转场才会继续。');
+    expect(find.textContaining('本切片不增加冲突处理'), findsNothing);
+    final cutButtons = _buttonsIn(find.byType(CutPointTransitionPanel));
+    expect(cutButtons, findsOneWidget);
+    expect(
+      tester.widget(cutButtons).key,
+      const Key('closed-cut-transition-close'),
+    );
     expect(find.byType(AlertDialog), findsNothing);
     final close = find.byKey(const Key('closed-cut-transition-close'));
     final box = tester.getSize(close);
@@ -229,5 +273,12 @@ void main() {
     expect(find.byKey(const Key('closed-keyframes-honesty')), findsOneWidget);
     expect(find.textContaining('workbench-keyframes-expand'), findsOneWidget);
     expect(find.textContaining('不定空行'), findsOneWidget);
+    final tile = tester.widget<ListTile>(
+      find.byKey(const Key('closed-keyframes-honesty')),
+    );
+    expect((tile.title as Text).data, '关键帧');
+    expect(tile.dense, isTrue);
+    expect((tile.subtitle as Text).data, '专业时间线「关键帧行」按已登记字段分行，只显示已有关键帧的字段，不定空行；点击关键帧会跳转到对应时间并选中所属片段。旧时间线仍保留 workbench-keyframes-expand；按 opacity / transform2d / gain 上色。');
+    expect(find.textContaining('不按已登记字段分行'), findsNothing);
   });
 }
