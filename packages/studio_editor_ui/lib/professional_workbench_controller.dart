@@ -862,6 +862,101 @@ class ProfessionalWorkbenchController {
   final Set<String> _clearedJobIds = {};
   bool _restoringRenderQueue = false;
   int _renderQueueGeneration = 0;
+
+  /// D7 restart collision: controller-level launch serial, allocated once per
+  /// controller and persisted under a global reserved key so that a later
+  /// process launch never reuses an earlier launch's output names or
+  /// program-audio scratch directories.
+  static const String _kRenderLaunchSerialDraftId =
+      'studio-render-launch-serial';
+  int? _renderLaunchSerial;
+  Future<int>? _renderLaunchSerialFuture;
+  final Set<int> _programAudioPreparedGenerations = <int>{};
+  int _programAudioPrepSeq = 0;
+
+  Future<int> _ensureRenderLaunchSerial() {
+    final cached = _renderLaunchSerial;
+    if (cached != null) return Future<int>.value(cached);
+    final pending = _renderLaunchSerialFuture;
+    if (pending != null) return pending;
+    return _renderLaunchSerialFuture = _allocateRenderLaunchSerial();
+  }
+
+  Future<int> _allocateRenderLaunchSerial() async {
+    final port = renderQueueStorage;
+    if (port == null) {
+      _renderLaunchSerial = 1;
+      return 1;
+    }
+    int nextSerial;
+    try {
+      final raw = await port.readQueueJson(
+        draftId: _kRenderLaunchSerialDraftId,
+        projectRoot: '',
+      );
+      if (raw == null || raw.trim().isEmpty) {
+        nextSerial = 1;
+      } else {
+        final decoded = jsonDecode(raw);
+        final value = decoded is Map ? decoded['serial'] : null;
+        if (decoded is Map &&
+            decoded['schema'] == 1 &&
+            decoded['kind'] == 'renderLaunchSerial' &&
+            value is int &&
+            value > 0) {
+          nextSerial = value + 1;
+        } else {
+          nextSerial = DateTime.now().microsecondsSinceEpoch;
+        }
+      }
+    } catch (_) {
+      nextSerial = DateTime.now().microsecondsSinceEpoch;
+    }
+    // Persist before using: never name outputs with an unpersisted
+    // sequential serial, or the next launch could read the old value again.
+    try {
+      await port.writeQueueJson(
+        draftId: _kRenderLaunchSerialDraftId,
+        projectRoot: '',
+        jsonText: jsonEncode({
+          'schema': 1,
+          'kind': 'renderLaunchSerial',
+          'serial': nextSerial,
+        }),
+      );
+    } catch (_) {
+      final fallback = DateTime.now().microsecondsSinceEpoch;
+      _renderLaunchSerial = fallback;
+      return fallback;
+    }
+    _renderLaunchSerial = nextSerial;
+    return nextSerial;
+  }
+
+  String _formatRenderOutputPath(
+    String root,
+    int gen,
+    int serial,
+    String jobId,
+    String outputName,
+  ) => serial == 1
+      ? '$root/g$gen-$jobId-$outputName'
+      : '$root/g$gen-s$serial-$jobId-$outputName';
+
+  /// Picks a fresh program-audio scratch subdirectory. [k] is incremented
+  /// synchronously here, before prepareProgramAudio is called, so overlapping
+  /// executions never share a directory.
+  String _nextProgramAudioScratchDir(String dir, int gen, int serial) {
+    final int k = ++_programAudioPrepSeq;
+    if (serial == 1 && _programAudioPreparedGenerations.add(gen)) {
+      return '$dir/g$gen';
+    }
+    if (serial == 1) {
+      return '$dir/g$gen-p$k';
+    }
+    return '$dir/g$gen-s$serial-p$k';
+  }
+
   bool _blockUnsavedQueueMigrationUntilDraftSwitch = false;
 
   int get renderQueueGeneration => _renderQueueGeneration;
@@ -4869,7 +4964,15 @@ class ProfessionalWorkbenchController {
             ? 1
             : (durationUs + frameUs - 1) ~/ frameUs;
       }
-      final outputPath = '$root/g$gen-${started.id}-${started.outputName}';
+      final launchSerial = await _ensureRenderLaunchSerial();
+      if (_isStaleRenderExecution(gen, started.id)) return;
+      final outputPath = _formatRenderOutputPath(
+        root,
+        gen,
+        launchSerial,
+        started.id,
+        started.outputName,
+      );
       try {
         if (_isStaleRenderExecution(gen, started.id)) return;
         queue.updateProgress(started.id, 0.05);
@@ -4931,7 +5034,7 @@ class ProfessionalWorkbenchController {
               includeEmbeddedAudioInProgramAudio:
                   programAudioPlan.includeEmbeddedAudioInProgramAudio,
               limiterChoice: programAudioPlan.limiterChoice,
-              directory: '$dir/g$gen',
+              directory: _nextProgramAudioScratchDir(dir, gen, launchSerial),
             );
             if (_isStaleRenderExecution(gen, started.id)) return;
             lastProgramAudioEvaluation = evaluation;
@@ -5014,7 +5117,15 @@ class ProfessionalWorkbenchController {
     // Audio-only: encode the same prepared program PCM the product monitor
     // plays (m4a/AAC). Do not trim/concat an arbitrary bound media file.
     if (started.preset.isAudioOnly) {
-      final outputPath = '$root/g$gen-${started.id}-${started.outputName}';
+      final launchSerial = await _ensureRenderLaunchSerial();
+      if (_isStaleRenderExecution(gen, started.id)) return;
+      final outputPath = _formatRenderOutputPath(
+        root,
+        gen,
+        launchSerial,
+        started.id,
+        started.outputName,
+      );
       try {
         if (_isStaleRenderExecution(gen, started.id)) return;
         queue.updateProgress(started.id, 0.05);
@@ -5080,7 +5191,7 @@ class ProfessionalWorkbenchController {
             includeEmbeddedAudioInProgramAudio:
                 programAudioPlan.includeEmbeddedAudioInProgramAudio,
             limiterChoice: programAudioPlan.limiterChoice,
-            directory: '$dir/g$gen',
+            directory: _nextProgramAudioScratchDir(dir, gen, launchSerial),
           );
         } on StudioException catch (e) {
           if (_isStaleRenderExecution(gen, started.id)) return;
