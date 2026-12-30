@@ -1657,10 +1657,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final out = <MediaBinEntry>[];
     for (final entry in _media) {
       final uri = entry.source.uri;
-      if (uri.isEmpty) continue;
-      final kind = assetResolver.classifyLegacy(uri);
-      if (kind == LegacyAssetPathKind.relative) continue;
-      if (!_isUriUnderProjectRoot(uri)) {
+      final originalNeedsCollect =
+          uri.isNotEmpty &&
+          assetResolver.classifyLegacy(uri) != LegacyAssetPathKind.relative &&
+          !_isUriUnderProjectRoot(uri);
+      final proxyNeedsCollect = entry.proxies.any((p) {
+        final pUri = p.uri.trim();
+        return pUri.isNotEmpty &&
+            assetResolver.classifyLegacy(pUri) != LegacyAssetPathKind.relative &&
+            !_isUriUnderProjectRoot(pUri);
+      });
+      if (originalNeedsCollect || proxyNeedsCollect) {
         out.add(entry);
       }
     }
