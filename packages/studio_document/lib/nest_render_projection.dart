@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:studio_contracts/studio_contracts.dart';
 
@@ -100,6 +101,7 @@ final class ResolvedNestedAudioContribution {
     required this.isNested,
     required this.rawLeafClip,
     this.sourceDocumentJson,
+    this.automation,
   });
 
   final String rootTrackId;
@@ -117,6 +119,10 @@ final class ResolvedNestedAudioContribution {
   final bool isNested;
   final Map<String, dynamic> rawLeafClip;
   final Map<String, dynamic>? sourceDocumentJson;
+
+  /// Composed cross-layer gain envelope in segment-relative seconds
+  /// (`{'points': [...]}`), or null for a purely static gain chain.
+  final Map<String, dynamic>? automation;
 }
 
 final class ResolvedNestedExportLeaf {
@@ -169,6 +175,7 @@ Map<String, dynamic> nestedAudioSegmentFields(
   }
   return {
     'gainDb': contribution.composedGainDb,
+    if (contribution.automation != null) 'automation': contribution.automation,
     'timeMap': {'kind': 'linear', 'rate': contribution.effectiveRate.toJson()},
     'clipStart': contribution.rootStart.toJson(),
     'sourceStart': contribution.leafSourceStart.toJson(),
@@ -503,6 +510,7 @@ void _validateAudioNestEffects(
   Map clip,
   Map<String, Map<String, dynamic>> effectsById, {
   required bool embeddedFromVideo,
+  bool allowGainAutomation = false,
 }) {
   for (final rawId in (clip['effectIds'] as List?) ?? const []) {
     final e = effectsById[rawId];
@@ -522,10 +530,13 @@ void _validateAudioNestEffects(
     if (type == 'gain') {
       final kfs = (e['keyframes'] as List?) ?? const [];
       if (e['enabled'] != false && kfs.isNotEmpty) {
-        throw const StudioException(
-          'UNSUPPORTED_EDIT_TECHNIQUE',
-          'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
-        );
+        if (!allowGainAutomation) {
+          throw const StudioException(
+            'UNSUPPORTED_EDIT_TECHNIQUE',
+            'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
+          );
+        }
+        validatedGainPoints(e, clip);
       }
       continue;
     }
@@ -544,8 +555,9 @@ void _validateAudioNestEffects(
 double _readStaticGainDbDirect(
   Map<String, dynamic> d,
   Map clip,
-  Map<String, Map<String, dynamic>> effectsById,
-) {
+  Map<String, Map<String, dynamic>> effectsById, {
+  bool allowGainAutomation = false,
+}) {
   final rawCurves = d['_clipAudioGainCurvesByClipId'];
   if (rawCurves is Map && rawCurves[clip['id']] != null) {
     throw const StudioException(
@@ -560,6 +572,7 @@ double _readStaticGainDbDirect(
     if (e['enabled'] == false) continue;
     final kfs = (e['keyframes'] as List?) ?? const [];
     if (kfs.isNotEmpty) {
+      if (allowGainAutomation) continue;
       throw const StudioException(
         'UNSUPPORTED_EDIT_TECHNIQUE',
         'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
@@ -572,6 +585,353 @@ double _readStaticGainDbDirect(
     gainDb += rawVal.toDouble();
   }
   return gainDb;
+}
+
+final class _NestedGainLayer {
+  _NestedGainLayer({
+    required this.clipStart,
+    required this.srcStart,
+    required this.clipRate,
+    required this.ancestorRate,
+    required this.staticDb,
+    required this.envelopes,
+  });
+
+  final Q clipStart;
+  final Q srcStart;
+  final Q clipRate;
+
+  /// Product of the linear rates of all ancestor nest clips (not this layer).
+  final Q ancestorRate;
+  final double staticDb;
+  final List<List<Map>> envelopes;
+}
+
+/// Reads one layer's gain effects. Mirrors [_readStaticGainDbDirect] (additive
+/// static gains, disabled gains contribute 0 dB) but, when
+/// [allowGainAutomation] is true, collects enabled keyframed gain envelopes
+/// (sorted by [validatedGainPoints]; 'parameters.gainDb' is ignored for them).
+_NestedGainLayer _readGainLayer(
+  Map<String, dynamic> d,
+  Map clip,
+  Map<String, Map<String, dynamic>> effectsById, {
+  required bool allowGainAutomation,
+  required Q clipStart,
+  required Q srcStart,
+  required Q clipRate,
+  required Q ancestorRate,
+}) {
+  final rawCurves = d['_clipAudioGainCurvesByClipId'];
+  if (rawCurves is Map && rawCurves[clip['id']] != null) {
+    throw const StudioException(
+      'UNSUPPORTED_EDIT_TECHNIQUE',
+      'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
+    );
+  }
+  var staticDb = 0.0;
+  final envelopes = <List<Map>>[];
+  for (final rawId in (clip['effectIds'] as List?) ?? const []) {
+    final e = effectsById[rawId];
+    if (e == null || e['type'] != 'gain') continue;
+    if (e['enabled'] == false) continue;
+    final kfs = (e['keyframes'] as List?) ?? const [];
+    if (kfs.isNotEmpty) {
+      if (!allowGainAutomation) {
+        throw const StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
+        );
+      }
+      envelopes.add(validatedGainPoints(e, clip));
+      continue;
+    }
+    final rawVal = e['parameters'] is Map ? e['parameters']['gainDb'] : null;
+    if (rawVal is! num || !rawVal.isFinite) {
+      throw const StudioException('AUDIO_PARAMETER_RANGE');
+    }
+    staticDb += rawVal.toDouble();
+  }
+  return _NestedGainLayer(
+    clipStart: clipStart,
+    srcStart: srcStart,
+    clipRate: clipRate,
+    ancestorRate: ancestorRate,
+    staticDb: staticDb,
+    envelopes: envelopes,
+  );
+}
+
+/// side: -1 = left limit, 0 = value at t, +1 = right limit.
+double _envelopeAtSide(List<Map> keys, Q t, int side) {
+  if (side < 0) {
+    for (var i = 1; i < keys.length; i++) {
+      if (Q.fromJson(keys[i]['localTime']) == t) {
+        if (keys[i - 1]['interpolation'] == 'hold') {
+          return (keys[i - 1]['value'] as num).toDouble();
+        }
+        return (keys[i]['value'] as num).toDouble();
+      }
+    }
+  }
+  return gainDbAt(const {}, t, points: keys);
+}
+
+/// Outgoing interpolation of an envelope on the half-open interval starting
+/// at local time t (true when the value stays constant until the next key).
+bool _envelopeHoldFrom(List<Map> keys, Q t) {
+  if (keys.length < 2) return true;
+  if (t < Q.fromJson(keys.first['localTime'])) return true;
+  if (t >= Q.fromJson(keys.last['localTime'])) return true;
+  for (var i = keys.length - 1; i >= 0; i--) {
+    if (Q.fromJson(keys[i]['localTime']) <= t) {
+      return keys[i]['interpolation'] == 'hold';
+    }
+  }
+  return true;
+}
+
+final class _LayerEval {
+  _LayerEval(this.layer, this.segStartInLayerSeq);
+  final _NestedGainLayer layer;
+  final Q segStartInLayerSeq;
+
+  Q localAt(Q tSeg) =>
+      segStartInLayerSeq + tSeg * layer.ancestorRate - layer.clipStart;
+
+  double at(Q tSeg, int side) {
+    var v = layer.staticDb;
+    final local = localAt(tSeg);
+    for (final env in layer.envelopes) {
+      v += _envelopeAtSide(env, local, side);
+    }
+    return v;
+  }
+
+  bool holdFrom(Q tSeg) {
+    final local = localAt(tSeg);
+    for (final env in layer.envelopes) {
+      if (!_envelopeHoldFrom(env, local)) return false;
+    }
+    return true;
+  }
+}
+
+double _clampGainDb(double v) => v.clamp(-96.0, 12.0).toDouble();
+
+/// Exact IEEE-754 binary rationalization of a finite double.
+({BigInt n, BigInt d}) _exactDoubleRational(double x) {
+  if (x == 0) return (n: BigInt.zero, d: BigInt.one);
+  final data = ByteData(8)..setFloat64(0, x);
+  final bits = data.getUint64(0);
+  final negative = (bits >> 63) != 0;
+  final exp = (bits >> 52) & 0x7ff;
+  var mant = bits & 0xfffffffffffff;
+  int e;
+  if (exp == 0) {
+    e = -1074;
+  } else {
+    mant |= 1 << 52;
+    e = exp - 1075;
+  }
+  var n = BigInt.from(mant);
+  var d = BigInt.one;
+  if (e >= 0) {
+    n <<= e;
+  } else {
+    d <<= -e;
+  }
+  final g = n.gcd(d);
+  n ~/= g;
+  d ~/= g;
+  return (n: negative ? -n : n, d: d);
+}
+
+/// Returns a Q strictly inside (lo, hi) equal to [exactN]/[exactD] when
+/// representable, otherwise the closest representable rational (denominator
+/// <= 1e9) that is still strictly inside.
+Q _rationalTimeInside(BigInt exactN, BigInt exactD, Q lo, Q hi) {
+  if (exactD.isNegative) {
+    exactN = -exactN;
+    exactD = -exactD;
+  }
+  final maxDen = BigInt.from(1000000000);
+  final minN = -(BigInt.one << 63);
+  final maxN = (BigInt.one << 63) - BigInt.one;
+  bool inside(BigInt n, BigInt d) => n * lo.d > lo.n * d && n * hi.d < hi.n * d;
+  if (exactD <= maxDen &&
+      exactN >= minN &&
+      exactN <= maxN &&
+      inside(exactN, exactD)) {
+    return Q(exactN, exactD);
+  }
+  // Continued-fraction convergents, then semi-convergents.
+  final cands = <(BigInt, BigInt)>[];
+  var a0n = exactN, a0d = exactD;
+  var pm2n = BigInt.zero, pm2d = BigInt.one;
+  var pm1n = BigInt.one, pm1d = BigInt.zero;
+  while (a0d != BigInt.zero) {
+    final a = a0n ~/ a0d;
+    final rn = a0n - a * a0d;
+    final cn = a * pm1n + pm2n;
+    final cd = a * pm1d + pm2d;
+    for (var k = 1; k <= a.toInt().clamp(1, 1 << 20); k++) {
+      final sn = BigInt.from(k) * pm1n + pm2n;
+      final sd = BigInt.from(k) * pm1d + pm2d;
+      if (sd > maxDen) break;
+      cands.add((sn, sd));
+    }
+    if (cd <= maxDen) cands.add((cn, cd));
+    pm2n = pm1n;
+    pm2d = pm1d;
+    pm1n = cn;
+    pm1d = cd;
+    a0n = a0d;
+    a0d = rn;
+    if (cd > maxDen) break;
+  }
+  (BigInt, BigInt)? best;
+  double bestErr = double.infinity;
+  final target = exactN.toDouble() / exactD.toDouble();
+  for (final (n, d) in cands) {
+    if (d <= BigInt.zero || d > maxDen || n < minN || n > maxN) continue;
+    if (!inside(n, d)) continue;
+    final err = (n.toDouble() / d.toDouble() - target).abs();
+    if (err < bestErr) {
+      bestErr = err;
+      best = (n, d);
+    }
+  }
+  if (best != null) return Q(best.$1, best.$2);
+  // Last resort: midpoint of (lo, hi).
+  final mid = Q(lo.n * hi.d + hi.n * lo.d, BigInt.two * lo.d * hi.d);
+  return mid;
+}
+
+({double gainDb, Map<String, dynamic>? automation})
+_composeNestedGainAutomation(
+  List<_NestedGainLayer> layers,
+  Q leafRootStart,
+  Q rootDur,
+) {
+  var totalStatic = 0.0;
+  var automated = false;
+  for (final l in layers) {
+    totalStatic += l.staticDb;
+    if (l.envelopes.isNotEmpty) automated = true;
+  }
+  if (!automated) {
+    return (gainDb: _clampGainDb(totalStatic), automation: null);
+  }
+
+  // Per-layer segment origin, forward from the root.
+  final evals = <_LayerEval>[];
+  var segStart = leafRootStart;
+  for (final l in layers) {
+    evals.add(_LayerEval(l, segStart));
+    segStart = l.srcStart + (segStart - l.clipStart) * l.clipRate;
+  }
+
+  double s(Q t, int side) {
+    var v = 0.0;
+    for (final e in evals) {
+      v += e.at(t, side);
+    }
+    return v;
+  }
+
+  bool allHold(Q t) => evals.every((e) => e.holdFrom(t));
+
+  final zero = Q.of(0);
+  final breaks = <Q>{zero, rootDur};
+  for (final e in evals) {
+    for (final env in e.layer.envelopes) {
+      for (final k in env) {
+        final local = Q.fromJson(k['localTime']);
+        final tSeg =
+            (e.layer.clipStart + local - e.segStartInLayerSeq) /
+            e.layer.ancestorRate;
+        if (tSeg > zero && tSeg < rootDur) breaks.add(tSeg);
+      }
+    }
+  }
+  final ts = breaks.toList()..sort();
+
+  final out = <(Q, double, String)>[];
+  final rate48 = BigInt.from(48000);
+
+  for (var i = 0; i + 1 < ts.length; i++) {
+    final ti = ts[i], tj = ts[i + 1];
+    final y0 = s(ti, 1);
+    final y1 = s(tj, -1);
+    final hold = allHold(ti);
+
+    final cuts = <Q>[ti];
+    if (!hold && y0 != y1) {
+      final crosses = <Q>[];
+      for (final limit in const [-96.0, 12.0]) {
+        final between =
+            (limit > y0 && limit < y1) || (limit < y0 && limit > y1);
+        if (!between) continue;
+        final a = _exactDoubleRational(limit - y0);
+        final b = _exactDoubleRational(y1 - y0);
+        // rQ = a/b
+        final rn = a.n * b.d;
+        final rd = a.d * b.n;
+        // tCross = ti + (tj - ti) * rQ
+        final span = tj - ti;
+        final cn = ti.n * span.d * rd + ti.d * span.n * rn;
+        final cd = ti.d * span.d * rd;
+        crosses.add(_rationalTimeInside(cn, cd, ti, tj));
+      }
+      crosses.sort();
+      for (final c in crosses) {
+        if (c > cuts.last && c < tj) cuts.add(c);
+      }
+    }
+    cuts.add(tj);
+
+    for (var j = 0; j + 1 < cuts.length; j++) {
+      final a = cuts[j], b = cuts[j + 1];
+      final va = _clampGainDb(s(a, 1));
+      final vb = _clampGainDb(s(b, -1));
+      final vRight = _clampGainDb(s(b, 0));
+      if (va == vb || hold) {
+        out.add((a, va, 'hold'));
+      } else if (vb == vRight) {
+        out.add((a, va, 'linear'));
+      } else {
+        final absB = leafRootStart + b;
+        final ceilSample = sampleIndex(absB, 48000, Rounding.ceil);
+        final tLast = Q(ceilSample - BigInt.one, rate48) - leafRootStart;
+        if (a < tLast && tLast < b) {
+          out.add((a, va, 'linear'));
+          out.add((tLast, _clampGainDb(s(tLast, 0)), 'hold'));
+        } else {
+          out.add((a, va, 'hold'));
+        }
+      }
+    }
+  }
+  out.add((rootDur, _clampGainDb(s(rootDur, 0)), 'hold'));
+
+  for (var i = 0; i < out.length; i++) {
+    if (i > 0 && out[i].$1 <= out[i - 1].$1) {
+      throw const StudioException('GAIN_TIME_ORDER');
+    }
+    final db = out[i].$2;
+    if (!db.isFinite || db < -96.0 || db > 12.0) {
+      throw const StudioException('AUDIO_PARAMETER_RANGE');
+    }
+  }
+  return (
+    gainDb: 0.0,
+    automation: {
+      'points': [
+        for (final p in out)
+          {'time': p.$1.toJson(), 'db': p.$2, 'interpolation': p.$3},
+      ],
+    },
+  );
 }
 
 Q _requireLinearAudioRate(Map<String, dynamic> d, Map clip) {
@@ -1080,6 +1440,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
   Map<String, dynamic> d, {
   required bool includeEmbeddedAudioInProgramAudio,
   Map<String, List<int>>? snapshotBytes,
+  bool allowGainAutomation = false,
 }) {
   final sequences = d['sequences'] as List?;
   if (sequences == null || sequences.isEmpty) {
@@ -1112,6 +1473,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
     required Q windowEndInSeq,
     required Q parentRate,
     required double parentGainSum,
+    required List<_NestedGainLayer> parentLayers,
     required int depth,
     required Set<String> visiting,
   }) {
@@ -1135,7 +1497,12 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
       if (ovEnd <= ovStart) continue;
 
       final cRate = _requireLinearAudioRate(curDoc, clip);
-      final cGain = _readStaticGainDbDirect(curDoc, clip, curEffectsById);
+      final cGain = _readStaticGainDbDirect(
+        curDoc,
+        clip,
+        curEffectsById,
+        allowGainAutomation: allowGainAutomation,
+      );
       final newRootStart =
           parentRootStart + (ovStart - windowStartInSeq) / parentRate;
       final newRootDuration = (ovEnd - ovStart) / parentRate;
@@ -1145,6 +1512,17 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
       final cSrcDur = Q.fromJson(
         Map<String, dynamic>.from(clip['sourceRange']['duration'] as Map),
       );
+      final cLayer = _readGainLayer(
+        curDoc,
+        clip,
+        curEffectsById,
+        allowGainAutomation: allowGainAutomation,
+        clipStart: cStart,
+        srcStart: cSrcStart,
+        clipRate: cRate,
+        ancestorRate: parentRate,
+      );
+      final layers = [...parentLayers, cLayer];
 
       if (source['kind'] == 'sequence') {
         if (depth + 1 > NestResolver.maxDepth) {
@@ -1177,6 +1555,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           clip,
           curEffectsById,
           embeddedFromVideo: embeddedFromVideo,
+          allowGainAutomation: allowGainAutomation,
         );
         final nextSeqDur = Q.fromJson(
           Map<String, dynamic>.from(nextSeq['duration'] as Map),
@@ -1201,13 +1580,21 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           windowEndInSeq: nextWinEnd,
           parentRate: parentRate * cRate,
           parentGainSum: parentGainSum + cGain,
+          parentLayers: layers,
           depth: depth + 1,
           visiting: {...visiting, nextSeqId},
         );
       } else {
         final leafSrcStart = cSrcStart + (ovStart - cStart) * cRate;
         final leafSrcDur = (ovEnd - ovStart) * cRate;
-        final totalGain = (parentGainSum + cGain).clamp(-96.0, 12.0).toDouble();
+        final composed = _composeNestedGainAutomation(
+          layers,
+          newRootStart,
+          newRootDuration,
+        );
+        final totalGain = composed.automation == null
+            ? (parentGainSum + cGain).clamp(-96.0, 12.0).toDouble()
+            : composed.gainDb;
         out.add(
           ResolvedNestedAudioContribution(
             rootTrackId: rootTrackId,
@@ -1225,6 +1612,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
             isNested: true,
             rawLeafClip: clip,
             sourceDocumentJson: activeSnapshotDoc,
+            automation: composed.automation,
           ),
         );
       }
@@ -1303,9 +1691,25 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
       clip,
       rootEffectsById,
       embeddedFromVideo: c.embeddedFromVideo,
+      allowGainAutomation: allowGainAutomation,
     );
     final parentRate = _requireLinearAudioRate(d, clip);
-    final parentGain = _readStaticGainDbDirect(d, clip, rootEffectsById);
+    final parentGain = _readStaticGainDbDirect(
+      d,
+      clip,
+      rootEffectsById,
+      allowGainAutomation: allowGainAutomation,
+    );
+    final rootLayer = _readGainLayer(
+      d,
+      clip,
+      rootEffectsById,
+      allowGainAutomation: allowGainAutomation,
+      clipStart: clipStart,
+      srcStart: srcStart,
+      clipRate: parentRate,
+      ancestorRate: Q.of(1),
+    );
     final childSeqDur = Q.fromJson(
       Map<String, dynamic>.from(childSeq['duration'] as Map),
     );
@@ -1328,6 +1732,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
       windowEndInSeq: winEnd,
       parentRate: parentRate,
       parentGainSum: parentGain,
+      parentLayers: [rootLayer],
       depth: 2,
       visiting: {rootId, childSeqId},
     );
@@ -1340,6 +1745,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
   Map<String, dynamic> d, {
   String? onlyNestClipId,
   Map<String, List<int>>? snapshotBytes,
+  bool allowGainAutomation = false,
 }) {
   final sequences = d['sequences'] as List?;
   if (sequences == null || sequences.isEmpty) return const [];
@@ -1423,6 +1829,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
         clip,
         curEffectsById,
         embeddedFromVideo: false,
+        allowGainAutomation: allowGainAutomation,
       );
     }
 
