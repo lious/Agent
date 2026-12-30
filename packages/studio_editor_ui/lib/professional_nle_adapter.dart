@@ -473,6 +473,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     for (final t in (raw['transitions'] as List? ?? const [])) {
       record(t);
     }
+    for (final r in (raw['retainedSources'] as List? ?? const [])) {
+      record(r);
+    }
     return (String entityId) {
       final next = (versions[entityId] ?? 0) + 1;
       versions[entityId] = next;
@@ -1719,6 +1722,35 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       return;
     }
     if ('${next.toJson()}' == '${duration.toJson()}') return;
+    final previewDoc = session.professionalPanelPreview['nleDocument'];
+    final projectJson =
+        previewDoc is Map && previewDoc.containsKey('effects')
+            ? Map<String, dynamic>.from(previewDoc)
+            : nleDocument.toJson();
+    if (doc.speedCurveMapForClip(projectJson, target) != null) {
+      status(
+        'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE：含变速曲线的子片段不能直接 ±1 帧裁切，请先移除曲线',
+      );
+      return;
+    }
+    final tm = target['timeMap'];
+    var rate = doc.Q.of(1);
+    if (tm is Map) {
+      if (tm['kind'] != 'linear') {
+        status(
+          'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE：非线性时间映射子片段不能直接 ±1 帧裁切',
+        );
+        return;
+      }
+      final rateRaw = tm['rate'];
+      if (rateRaw is Map) {
+        rate = doc.Q.fromJson(Map<String, dynamic>.from(rateRaw));
+        if (rate <= doc.Q.of(0)) {
+          status('子序列片段速率无效，工作副本未改');
+          return;
+        }
+      }
+    }
     final frame = nestedEntryStack.last;
     frame.localUndo.add(
       jsonDecode(jsonEncode(copy)) as Map<String, dynamic>,
@@ -1726,7 +1758,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     frame.localRedo.clear();
     target['timelineRange']['duration'] = next.toJson();
     if (target['sourceRange'] is Map) {
-      target['sourceRange']['duration'] = next.toJson();
+      target['sourceRange']['duration'] = (next * rate).toJson();
     }
     var covered = doc.Q.of(0);
     for (final track in copy['tracks'] as List? ?? const []) {
@@ -2033,7 +2065,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           ],
           rippleTrackIds: rippleTrackIds ?? const [],
         ),
-        nextVersion: (id) => _speedCurveNextVersion(before, id),
+        nextVersion: _makeVersionAllocator(before),
         newId: () =>
             'pro-nest-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
@@ -2073,7 +2105,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           e.code != 'NEST_CYCLE' &&
           e.code != 'NEST_CYCLE_DETECTED' &&
           e.code != 'PINNED_VERSION_STALE' &&
-          e.code != 'FIELD_LOCKED') {
+          e.code != 'FIELD_LOCKED' &&
+          e.code != doc.nestSpeedCurveLengthChangeUnsupported &&
+          e.code != 'OFF_FRAME_GRID' &&
+          e.code != 'OFF_SAMPLE_GRID') {
         final manual = _manualExtendWriteback(
           nestClipId: frame.nestClipId,
           child: nestedChildWorkingCopy!,
@@ -2082,7 +2117,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           if (!dryRun) {
             _publish(
               manual,
-              '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+              '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
               operation: 'CommitNestedWriteback',
             );
             _popNestedEntryStackAfterWriteback();
@@ -2090,7 +2125,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           return NestedWritebackOutcome(
             ok: true,
             message:
-                '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+                '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
             afterDocument: manual,
             usedAdapterExtend: true,
           );
@@ -2116,7 +2151,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           if (!dryRun) {
             _publish(
               manual,
-              '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+              '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
               operation: 'CommitNestedWriteback',
             );
             _popNestedEntryStackAfterWriteback();
@@ -2124,7 +2159,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           return NestedWritebackOutcome(
             ok: true,
             message:
-                '已写回父序列：extend 将复合片段时长设为子序列时长，速率 1，未推移后续片段（可撤销）',
+                '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
             afterDocument: manual,
             usedAdapterExtend: true,
           );
@@ -2169,21 +2204,59 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       final childDuration = doc.Q.fromJson(
         Map<String, dynamic>.from(child['duration'] as Map),
       );
+      var updatedNest = false;
       for (final sequence in sequences) {
         for (final track in (sequence as Map)['tracks'] as List) {
-          for (final item in (track as Map)['items'] as List) {
+          final items = (track as Map)['items'] as List;
+          for (final item in items) {
             if (item is! Map || item['id'] != nestClipId) continue;
-            item['timelineRange']['duration'] = childDuration.toJson();
-            if (item['sourceRange'] is Map) {
-              item['sourceRange']['duration'] = childDuration.toJson();
+            if (doc.speedCurveMapForClip(json, item) != null) return null;
+            final tm = item['timeMap'];
+            if (tm is! Map || tm['kind'] != 'linear') return null;
+            final rateRaw = tm['rate'];
+            if (rateRaw is! Map) return null;
+            final rate = doc.Q.fromJson(Map<String, dynamic>.from(rateRaw));
+            if (rate <= doc.Q.of(0)) return null;
+            final nextTimeline = childDuration / rate;
+            final itemStart = doc.Q.fromJson(
+              Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+            );
+            final itemNewEnd = itemStart + nextTimeline;
+            for (final other in items) {
+              if (other is! Map ||
+                  other['id'] == nestClipId ||
+                  other['source'] == null) {
+                continue;
+              }
+              final otherStart = doc.Q.fromJson(
+                Map<String, dynamic>.from(
+                  other['timelineRange']['start'] as Map,
+                ),
+              );
+              final otherEnd = otherStart +
+                  doc.Q.fromJson(
+                    Map<String, dynamic>.from(
+                      other['timelineRange']['duration'] as Map,
+                    ),
+                  );
+              if (itemStart < otherEnd && otherStart < itemNewEnd) {
+                return null;
+              }
             }
+            item['timelineRange']['duration'] = nextTimeline.toJson();
+            item['sourceRange'] = {
+              'start': doc.Q.of(0).toJson(),
+              'duration': childDuration.toJson(),
+            };
             item['timeMap'] = {
               'kind': 'linear',
-              'rate': doc.Q.of(1).toJson(),
+              'rate': rate.toJson(),
             };
+            updatedNest = true;
           }
         }
       }
+      if (!updatedNest) return null;
       for (final sequence in sequences) {
         for (final track in (sequence as Map)['tracks'] as List) {
           _rebuildGapsInTrack(
@@ -2192,7 +2265,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           );
         }
       }
-      return doc.ProjectDocument.fromJson(json);
+      final candidate = doc.ProjectDocument.fromJson(json);
+      doc.requireLocalEditingWritable(candidate);
+      return candidate;
     } catch (_) {
       return null;
     }
@@ -2291,27 +2366,6 @@ String _speedCurveRefusalText(String code) => switch (code) {
 };
 
 extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController {
-  String _speedCurveNextVersion(doc.ProjectDocument before, String id) {
-    final json = before.toJson();
-    final seq = (json['sequences'] as List).first as Map;
-    if (id == seq['id']) {
-      return '${(int.tryParse('${seq['version']}') ?? 0) + 1}';
-    }
-    for (final e in json['effects'] as List? ?? const []) {
-      if ((e as Map)['id'] == id) {
-        return '${(int.tryParse('${e['version']}') ?? 0) + 1}';
-      }
-    }
-    for (final t in seq['tracks'] as List) {
-      for (final c in (t as Map)['items'] as List) {
-        if ((c as Map)['id'] == id) {
-          return '${(int.tryParse('${c['version']}') ?? 0) + 1}';
-        }
-      }
-    }
-    return '1';
-  }
-
   InspectorEditOutcome _runSpeedCurveEdit(
     doc.EditOperation op,
     String okMessage, {
@@ -2322,7 +2376,7 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
       final after = doc.applyEdit(
         before,
         op,
-        nextVersion: (id) => _speedCurveNextVersion(before, id),
+        nextVersion: _makeVersionAllocator(before),
         newId: () =>
             'pro-speedcurve-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
