@@ -4356,11 +4356,73 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Group B desktop linked Slip/Slide: read-only link index built from the
+  /// stored professional nleDocument. Never writes session state.
+  ///
+  /// [partnersByClipId] maps each clip of a complete link group (every member
+  /// present in the current clips) to all members of that group.
+  /// [incompleteGroupClipIds] holds existing clips that belong to a link group
+  /// with at least one member missing from the current clips.
+  ({
+    Map<String, Set<String>> partnersByClipId,
+    Set<String> incompleteGroupClipIds,
+  })
+  _desktopLinkIndex() {
+    final partners = <String, Set<String>>{};
+    final incomplete = <String>{};
+    final empty = (
+      partnersByClipId: partners,
+      incompleteGroupClipIds: incomplete,
+    );
+    final nle = professionalPanelPreview['nleDocument'];
+    if (nle is! Map) return empty;
+    final groups = nle['linkGroups'];
+    if (groups == null) return empty;
+    if (groups is! List) return empty;
+    final present = {for (final c in _clips) c.id};
+    for (final raw in groups) {
+      if (raw is! Map) return empty;
+      final members = raw['members'];
+      if (members is! List) return empty;
+      final ids = <String>{};
+      for (final m in members) {
+        if (m is! Map || m['clipId'] is! String) return empty;
+        ids.add(m['clipId'] as String);
+      }
+      if (ids.isEmpty) continue;
+      final existing = ids.where(present.contains).toSet();
+      if (existing.length != ids.length) {
+        incomplete.addAll(existing);
+      } else {
+        for (final id in ids) {
+          partners[id] = ids;
+        }
+      }
+    }
+    return empty;
+  }
+
+  WorkbenchClip? _desktopClipById(String id) {
+    for (final c in _clips) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   /// Slip: keep timeline start/duration fixed; shift source window.
   /// Matches document [SlipClip] / NLE [SlipClipOp] semantics (session µs).
+  /// Linked A/V partners slip by the same source delta (Group B R2).
   void slipSelected({int sourceDeltaUs = 100000}) {
     if (sourceDeltaUs == 0) return;
-    final targets = selected
+    final selection = selected.toList();
+    if (selection.isNotEmpty &&
+        selection.every((c) => isTrackLocked(c.trackId))) {
+      editMessage = '滑移拒绝：选中片段所在轨道已锁定';
+      notifyListeners();
+      return;
+    }
+    final skippedLocked = selection.any((c) => isTrackLocked(c.trackId));
+    final targets = selection
         .where(
           (c) => !isTrackLocked(c.trackId) && c.sourceInUs + sourceDeltaUs >= 0,
         )
@@ -4371,23 +4433,61 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    final links = _desktopLinkIndex();
+    if (targets.any(links.incompleteGroupClipIds.contains)) {
+      editMessage = '滑移拒绝：链接伙伴缺失';
+      notifyListeners();
+      return;
+    }
+    final expanded = <String>{...targets};
+    for (final id in targets) {
+      final group = links.partnersByClipId[id];
+      if (group == null) continue;
+      for (final partnerId in group) {
+        if (targets.contains(partnerId)) continue;
+        final partner = _desktopClipById(partnerId);
+        if (partner == null) continue;
+        if (isTrackLocked(partner.trackId)) {
+          editMessage = '滑移拒绝：链接伙伴所在轨道已锁定';
+          notifyListeners();
+          return;
+        }
+        if (partner.sourceInUs + sourceDeltaUs < 0) {
+          editMessage = '滑移拒绝：链接伙伴源入点越界';
+          notifyListeners();
+          return;
+        }
+        expanded.add(partnerId);
+      }
+    }
     _pushUndo();
     _clips = [
       for (final c in _clips)
-        targets.contains(c.id)
+        expanded.contains(c.id)
             ? c.copyWith(sourceInUs: c.sourceInUs + sourceDeltaUs)
             : c,
     ];
-    editMessage = '滑移 Slip：源窗口偏移 $sourceDeltaUsµs（时间线位置不变）';
+    editMessage =
+        '滑移 Slip：源窗口偏移 $sourceDeltaUsµs（时间线位置不变）'
+        '${skippedLocked ? '（已跳过锁定轨道上的片段）' : ''}';
     notifyListeners();
   }
 
   /// Slide mid clip between adjacent neighbors on the same track.
   /// Positive [timelineDeltaUs] moves mid later (extend left out / shorten right in).
   /// Matches document [SlideClip] / NLE [SlideClipOp] adjacency rules.
+  /// Linked A/V partner triplets slide together (Group B R2).
   void slideSelected({int timelineDeltaUs = 100000}) {
     if (timelineDeltaUs == 0) return;
-    final unlocked = selected.where((c) => !isTrackLocked(c.trackId)).toList();
+    final selection = selected.toList();
+    if (selection.isNotEmpty &&
+        selection.every((c) => isTrackLocked(c.trackId))) {
+      editMessage = '滑动拒绝：选中片段所在轨道已锁定';
+      notifyListeners();
+      return;
+    }
+    final skippedLocked = selection.any((c) => isTrackLocked(c.trackId));
+    final unlocked = selection.where((c) => !isTrackLocked(c.trackId)).toList();
     if (unlocked.length != 1) {
       editMessage = '滑动拒绝：请单选一个未锁定片段';
       notifyListeners();
@@ -4429,24 +4529,110 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _pushUndo();
+    final links = _desktopLinkIndex();
+    if ([
+      left.id,
+      mid.id,
+      right.id,
+    ].any(links.incompleteGroupClipIds.contains)) {
+      editMessage = '滑动拒绝：链接伙伴缺失';
+      notifyListeners();
+      return;
+    }
+    List<WorkbenchClip> membersOf(WorkbenchClip c) {
+      final group = links.partnersByClipId[c.id];
+      if (group == null) return [c];
+      return [
+        for (final id in group)
+          if (_desktopClipById(id) != null) _desktopClipById(id)!,
+      ];
+    }
+
+    // Pair every mid member with same-track adjacent left/right members,
+    // exactly like NLE _slideClip.
+    final lefts = membersOf(left);
+    final mids = membersOf(mid);
+    final rights = membersOf(right);
+    final triples = <(WorkbenchClip, WorkbenchClip, WorkbenchClip)>[];
+    final usedLefts = <String>{};
+    final usedRights = <String>{};
+    var paired = true;
+    for (final m in mids) {
+      WorkbenchClip? leftPartner;
+      WorkbenchClip? rightPartner;
+      for (final a in lefts) {
+        if (a.trackId == m.trackId && a.endUs == m.startUs) {
+          leftPartner = a;
+          break;
+        }
+      }
+      for (final b in rights) {
+        if (b.trackId == m.trackId && m.endUs == b.startUs) {
+          rightPartner = b;
+          break;
+        }
+      }
+      if (leftPartner == null || rightPartner == null) {
+        paired = false;
+        break;
+      }
+      usedLefts.add(leftPartner.id);
+      usedRights.add(rightPartner.id);
+      triples.add((leftPartner, m, rightPartner));
+    }
+    if (!paired ||
+        usedLefts.length != lefts.map((c) => c.id).toSet().length ||
+        usedRights.length != rights.map((c) => c.id).toSet().length) {
+      editMessage = '滑动拒绝：链接伙伴左右片段必须与其紧邻';
+      notifyListeners();
+      return;
+    }
     final d = timelineDeltaUs;
+    for (final (a, m, b) in triples) {
+      if (m.id == mid.id) continue; // primary triplet already validated
+      if ([a, m, b].any((c) => isTrackLocked(c.trackId))) {
+        editMessage = '滑动拒绝：链接伙伴所在轨道已锁定';
+        notifyListeners();
+        return;
+      }
+      if (d > 0 && b.durationUs <= d) {
+        editMessage = '滑动拒绝：链接伙伴右侧片段不足以让出时间';
+        notifyListeners();
+        return;
+      }
+      if (d < 0 && a.durationUs <= -d) {
+        editMessage = '滑动拒绝：链接伙伴左侧片段不足以让出时间';
+        notifyListeners();
+        return;
+      }
+      if (b.sourceInUs + (d * b.rate).round() < 0) {
+        editMessage = '滑动拒绝：链接伙伴右侧源入点不足';
+        notifyListeners();
+        return;
+      }
+    }
+    final leftIds = {for (final (a, _, _) in triples) a.id};
+    final midIds = {for (final (_, m, _) in triples) m.id};
+    final rightIds = {for (final (_, _, b) in triples) b.id};
+    _pushUndo();
     _clips = [
       for (final c in _clips)
-        if (c.id == left.id)
+        if (leftIds.contains(c.id))
           c.copyWith(durationUs: c.durationUs + d)
-        else if (c.id == mid.id)
+        else if (midIds.contains(c.id))
           c.copyWith(startUs: c.startUs + d)
-        else if (c.id == right.id)
+        else if (rightIds.contains(c.id))
           c.copyWith(
             startUs: c.startUs + d,
             durationUs: c.durationUs - d,
-            sourceInUs: c.sourceInUs + rightSourceDeltaUs,
+            sourceInUs: c.sourceInUs + (d * c.rate).round(),
           )
         else
           c,
     ];
-    editMessage = '滑动 Slide：中段时间线偏移 $timelineDeltaUsµs（源窗口不变）';
+    editMessage =
+        '滑动 Slide：中段时间线偏移 $timelineDeltaUsµs（源窗口不变）'
+        '${skippedLocked ? '（已跳过锁定轨道上的片段）' : ''}';
     notifyListeners();
   }
 
