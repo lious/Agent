@@ -230,7 +230,35 @@ class ProgramCompositorMonitor extends StatefulWidget {
       ProgramCompositorMonitorState();
 }
 
+/// Formats an isolated scratch subdirectory under [rootDirectory] for a single
+/// monitor `prepareProgramAudio` call so leftover `mix.f32` files never trigger
+/// `PCM_OUTPUT_MUST_BE_NEW`.
+String formatMonitorProgramAudioScratchDirectory(
+  String rootDirectory, {
+  required int runEpochUs,
+  required int sequence,
+}) {
+  final name = 'monitor-r$runEpochUs-p$sequence';
+  var end = rootDirectory.length;
+  while (end > 0 &&
+      (rootDirectory[end - 1] == '/' ||
+          rootDirectory[end - 1] == '\\')) {
+    end--;
+  }
+  final trimmed = rootDirectory.substring(0, end);
+  if (trimmed.isEmpty && rootDirectory.isNotEmpty) {
+    if (rootDirectory.replaceAll('/', '').isEmpty) return '/$name';
+    return '${rootDirectory[0]}$name';
+  }
+  // Always joining one '/' keeps Windows drive roots absolute (C:/...).
+  return '$trimmed/$name';
+}
+
 class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
+  static final int _monitorProgramAudioRunEpochUs =
+      DateTime.now().microsecondsSinceEpoch;
+  static int _monitorProgramAudioPrepSeq = 0;
+
   ProgramFramePixels? _display;
   String? _status;
   ui.Image? _image;
@@ -723,12 +751,17 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       audioGainCurvesByClipId: clipAudioGainCurves,
     );
     final startPlayheadUs = widget.session.playheadUs;
+    final prepDir = formatMonitorProgramAudioScratchDirectory(
+      dir,
+      runEpochUs: _monitorProgramAudioRunEpochUs,
+      sequence: ++_monitorProgramAudioPrepSeq,
+    );
     final evaluation = await evaluator.prepareProgramAudio(
       projectDocument: project,
       includeEmbeddedAudioInProgramAudio:
           plan.includeEmbeddedAudioInProgramAudio,
       limiterChoice: plan.limiterChoice,
-      directory: dir,
+      directory: prepDir,
     );
     if (!mounted ||
         !_refreshCoalescer.isCurrent(requestId) ||
