@@ -2316,6 +2316,95 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     );
   }
 
+  /// Group B I-007 Step 6: decompose the selected single compound clip (or
+  /// canonical linked A/V compound pair) in-place on the root sequence.
+  void decomposeSelectedCompound() {
+    if (nestedEntryStack.isNotEmpty || session.closedItems.nested != null) {
+      status('请先返回根序列再分解复合片段；工程未改动');
+      return;
+    }
+    final ids = session.selected.map((c) => c.id).toList();
+    if (ids.isEmpty) {
+      status('请先选择复合片段；工程未改动');
+      return;
+    }
+    if (ids.length > 2) {
+      status('请仅选择单个复合片段或同一对音视频复合实例；工程未改动');
+      return;
+    }
+    final raw = nleDocument.toJson();
+    final rootSeq = (raw['sequences'] as List).firstWhere(
+      (s) => (s as Map)['id'] == raw['rootSequenceId'],
+    ) as Map;
+    ({Map track, Map clip})? findInRoot(String id) {
+      for (final track in rootSeq['tracks'] as List) {
+        for (final item in (track as Map)['items'] as List) {
+          if ((item as Map)['id'] == id && item['source'] != null) {
+            return (track: track, clip: item);
+          }
+        }
+      }
+      return null;
+    }
+
+    final first = findInRoot(ids.first);
+    if (first == null ||
+        first.clip['source'] is! Map ||
+        (first.clip['source'] as Map)['kind'] != 'sequence') {
+      status('当前选中片段不是复合片段；工程未改动');
+      return;
+    }
+    if (ids.length == 2) {
+      final second = findInRoot(ids[1]);
+      final src1 = first.clip['source'] as Map;
+      final src2 = second?.clip['source'];
+      final gid = first.clip['linkGroupId'];
+      final groups = raw['linkGroups'] as List;
+      Map? linkGroup;
+      if (gid != null) {
+        for (final g in groups) {
+          if ((g as Map)['id'] == gid) {
+            linkGroup = g;
+            break;
+          }
+        }
+      }
+      final kinds = second == null
+          ? const <Object?>{}
+          : {first.track['kind'], second.track['kind']};
+      final members = linkGroup == null
+          ? const <String>{}
+          : {
+              for (final m in linkGroup['members'] as List)
+                (m as Map)['clipId'] as String,
+            };
+      final isPairedCompound =
+          second != null &&
+          src2 is Map &&
+          src2['kind'] == 'sequence' &&
+          src2['id'] == src1['id'] &&
+          src2['version'] == src1['version'] &&
+          gid != null &&
+          second.clip['linkGroupId'] == gid &&
+          kinds.length == 2 &&
+          kinds.contains('video') &&
+          kinds.contains('audio') &&
+          members.length == 2 &&
+          members.contains(ids[0]) &&
+          members.contains(ids[1]);
+      if (!isPairedCompound) {
+        status('请仅选择单个复合片段或同一对音视频复合实例；工程未改动');
+        return;
+      }
+    }
+    applyNle(
+      nle.DecomposeCompoundClipOp(
+        clipId: ids.first,
+        onlySelected: true,
+      ),
+    );
+  }
+
   /// Group B explicit auto-close move (professional timeline, toggle ON).
   /// Moves [clipId] (with AV links) so its start lands on the quantized
   /// [targetStartUs], then closes the vacated source gap. Never falls back to

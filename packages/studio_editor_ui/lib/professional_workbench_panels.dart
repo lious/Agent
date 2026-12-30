@@ -224,6 +224,11 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 onPressed: controller.compound,
               ),
               _actionButton(
+                keyName: 'pro-decompose-compound',
+                label: '分解复合片段',
+                onPressed: controller.decomposeSelectedCompound,
+              ),
+              _actionButton(
                 keyName: 'pro-sync',
                 label: '多机位音频对齐',
                 onPressed: controller.syncAudio,
