@@ -431,6 +431,60 @@ typedef MediaCollector = Future<MediaBinEntry> Function(
   bool Function()? isCancelled,
 });
 
+/// Returns `true` only when a [BackgroundTaskCancellationToken] reason
+/// represents an explicit cancellation rather than export preemption
+/// (`STOPPED`) or idle-throttle pause (`PAUSED_BY_THROTTLE`).
+bool isTrueBackgroundTaskCancelReason(String? reason) =>
+    reason == 'CANCELED' || reason == 'CANCELED_ALL';
+
+/// Returns `true` when [jobId] is canceled, missing, or stale in
+/// [session.backgroundScheduler], or the active draft / project generation
+/// changed since [startDraftId] / [startGeneration].
+bool isBackgroundJobCanceledOrStale(
+  DesktopWorkbenchSession session,
+  String? jobId, {
+  required String? startDraftId,
+  required int startGeneration,
+}) {
+  if (session.boundDraftId != startDraftId ||
+      session.projectGeneration != startGeneration) {
+    return true;
+  }
+  if (jobId == null) return false;
+  final scheduler = session.backgroundScheduler;
+  final job = scheduler.job(jobId);
+  if (job == null) return true;
+  if (job.status == BackgroundMediaJobStatus.canceled) return true;
+  if (!scheduler.isJobCurrent(job)) return true;
+  return false;
+}
+
+/// Prepared payload for two-phase [DesktopWorkbenchSession.collectExternalMedia].
+final class PreparedExternalMediaCollection {
+  const PreparedExternalMediaCollection({
+    required this.draftId,
+    required this.updates,
+    required this.report,
+  });
+
+  final String? draftId;
+  final Map<String, MediaBinEntry> updates;
+  final ExternalMediaCollectionReport report;
+}
+
+/// Prepared payload for two-phase [DesktopWorkbenchSession.batchRelinkOfflineMedia].
+final class PreparedBatchRelinkOfflineMedia {
+  const PreparedBatchRelinkOfflineMedia({
+    required this.draftId,
+    required this.replacements,
+    required this.report,
+  });
+
+  final String? draftId;
+  final Map<String, MediaBinEntry> replacements;
+  final BatchRelinkReport report;
+}
+
 /// Result of [DesktopWorkbenchSession.collectExternalMedia].
 final class ExternalMediaCollectionReport {
   const ExternalMediaCollectionReport({
@@ -1524,21 +1578,25 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return out;
   }
 
-  /// Collects readable external media into `projectRoot` and marks missing
-  /// ones offline in a single undoable step.
-  Future<ExternalMediaCollectionReport> collectExternalMedia(
+  /// Async phase of [collectExternalMedia]: copies/probes external media
+  /// without mutating session state, pushing undo, or notifying project changes.
+  Future<PreparedExternalMediaCollection> prepareExternalMediaCollection(
     MediaCollector collector, {
     bool Function()? isCancelled,
   }) async {
+    final draft = boundDraftId;
     final root = projectRoot;
     if (root == null || root.trim().isEmpty) {
-      return const ExternalMediaCollectionReport(
-        collectedIds: [],
-        offlineIds: [],
-        failedIds: [],
+      return PreparedExternalMediaCollection(
+        draftId: draft,
+        updates: const {},
+        report: const ExternalMediaCollectionReport(
+          collectedIds: [],
+          offlineIds: [],
+          failedIds: [],
+        ),
       );
     }
-    final draft = boundDraftId;
     final candidates = uncollectedExternalMedia;
     final collectedIds = <String>[];
     final offlineIds = <String>[];
@@ -1547,10 +1605,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
     for (final entry in candidates) {
       if (isCancelled?.call() == true || boundDraftId != draft) {
-        return ExternalMediaCollectionReport(
-          collectedIds: const [],
-          offlineIds: const [],
-          failedIds: [for (final c in candidates) c.id],
+        return PreparedExternalMediaCollection(
+          draftId: draft,
+          updates: const {},
+          report: ExternalMediaCollectionReport(
+            collectedIds: const [],
+            offlineIds: const [],
+            failedIds: [for (final c in candidates) c.id],
+          ),
         );
       }
       try {
@@ -1559,11 +1621,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           projectRoot: root,
           isCancelled: () => (isCancelled?.call() == true) || boundDraftId != draft,
         );
-        if (boundDraftId != draft) {
-          return const ExternalMediaCollectionReport(
-            collectedIds: [],
-            offlineIds: [],
-            failedIds: [],
+        if (isCancelled?.call() == true || boundDraftId != draft) {
+          return PreparedExternalMediaCollection(
+            draftId: draft,
+            updates: const {},
+            report: const ExternalMediaCollectionReport(
+              collectedIds: [],
+              offlineIds: [],
+              failedIds: [],
+            ),
           );
         }
         updates[entry.id] = collected;
@@ -1579,23 +1645,47 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       }
     }
 
-    if (updates.isNotEmpty && boundDraftId == draft) {
+    return PreparedExternalMediaCollection(
+      draftId: draft,
+      updates: Map.unmodifiable(updates),
+      report: ExternalMediaCollectionReport(
+        collectedIds: List.unmodifiable(collectedIds),
+        offlineIds: List.unmodifiable(offlineIds),
+        failedIds: List.unmodifiable(failedIds),
+      ),
+    );
+  }
+
+  /// Sync commit phase of [collectExternalMedia] (one undoable step).
+  ExternalMediaCollectionReport commitExternalMediaCollection(
+    PreparedExternalMediaCollection prepared,
+  ) {
+    if (prepared.updates.isNotEmpty && boundDraftId == prepared.draftId) {
       _pushUndo();
-      _media = [for (final e in _media) updates[e.id] ?? e];
-      for (final id in collectedIds) {
+      _media = [for (final e in _media) prepared.updates[e.id] ?? e];
+      for (final id in prepared.report.collectedIds) {
         _privateExternalReconnectUris.remove(id);
       }
       notifyProjectChanged(
         domain: ChangeDomain.sourceMedia,
-        reason: 'media_collected_external:${collectedIds.length}',
+        reason: 'media_collected_external:${prepared.report.collectedIds.length}',
       );
       notifyListeners();
     }
-    return ExternalMediaCollectionReport(
-      collectedIds: List.unmodifiable(collectedIds),
-      offlineIds: List.unmodifiable(offlineIds),
-      failedIds: List.unmodifiable(failedIds),
+    return prepared.report;
+  }
+
+  /// Collects readable external media into `projectRoot` and marks missing
+  /// ones offline in a single undoable step.
+  Future<ExternalMediaCollectionReport> collectExternalMedia(
+    MediaCollector collector, {
+    bool Function()? isCancelled,
+  }) async {
+    final prepared = await prepareExternalMediaCollection(
+      collector,
+      isCancelled: isCancelled,
     );
+    return commitExternalMediaCollection(prepared);
   }
 
   /// Restores Web media, caption sidecar, and font bytes from IndexedDB into
@@ -1794,14 +1884,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     );
   }
 
-  /// Batch directory relink: for every offline entry, look for a same-named
-  /// file among [candidatePaths] (files found in the directory the user picked)
-  /// and relink only when identity matches (hash / type / duration).
-  /// One undo step. Unmatched entries stay offline and are reported.
-  Future<BatchRelinkReport> batchRelinkOfflineMedia({
+  /// Async phase of [batchRelinkOfflineMedia]: probes & collects matched
+  /// candidates without mutating session state, pushing undo, or notifying
+  /// project changes.
+  Future<PreparedBatchRelinkOfflineMedia> prepareBatchRelinkOfflineMedia({
     required List<String> candidatePaths,
     required MediaProbe probe,
     MediaCollector? collectMedia,
+    bool Function()? isCancelled,
   }) async {
     String baseName(String path) {
       final n = path.replaceAll(String.fromCharCode(92), '/');
@@ -1818,20 +1908,42 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final relinked = <String>[];
     final unresolved = <String>[];
     final replacements = <String, MediaBinEntry>{};
+    PreparedBatchRelinkOfflineMedia canceledResult() =>
+        PreparedBatchRelinkOfflineMedia(
+          draftId: draft,
+          replacements: const {},
+          report: BatchRelinkReport(
+            relinkedIds: const [],
+            unresolvedIds: [for (final e in offlineBefore) e.id],
+          ),
+        );
+
     for (final entry in offlineBefore) {
+      if (isCancelled?.call() == true || boundDraftId != draft) {
+        return canceledResult();
+      }
       final names = <String>{entry.name, baseName(entry.source.uri)};
       final paths = <String>[
         for (final n in names) ...?byName[n],
       ];
       MediaBinEntry? match;
       for (final path in paths) {
+        if (isCancelled?.call() == true || boundDraftId != draft) {
+          return canceledResult();
+        }
         try {
           final candidate = await probe(path);
+          if (isCancelled?.call() == true || boundDraftId != draft) {
+            return canceledResult();
+          }
           match = const OfflineRelinkService().relink(entry, candidate);
           break;
         } catch (_) {
           // Try the next same-named candidate; never relink on mismatch.
         }
+      }
+      if (isCancelled?.call() == true || boundDraftId != draft) {
+        return canceledResult();
       }
       if (match == null) {
         unresolved.add(entry.id);
@@ -1848,38 +1960,66 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             match = await collector(
               match,
               projectRoot: effectiveRoot,
-              isCancelled: () => boundDraftId != draft,
+              isCancelled: () =>
+                  (isCancelled?.call() == true) || boundDraftId != draft,
             );
           } catch (_) {
             unresolved.add(entry.id);
             continue;
           }
         }
-        if (boundDraftId != draft) {
-          return BatchRelinkReport(
-            relinkedIds: const [],
-            unresolvedIds: [for (final e in offlineBefore) e.id],
-          );
+        if (isCancelled?.call() == true || boundDraftId != draft) {
+          return canceledResult();
         }
         replacements[entry.id] = match;
         relinked.add(entry.id);
       }
     }
-    if (replacements.isNotEmpty && boundDraftId == draft) {
+    return PreparedBatchRelinkOfflineMedia(
+      draftId: draft,
+      replacements: Map.unmodifiable(replacements),
+      report: BatchRelinkReport(
+        relinkedIds: List.unmodifiable(relinked),
+        unresolvedIds: List.unmodifiable(unresolved),
+      ),
+    );
+  }
+
+  /// Sync commit phase of [batchRelinkOfflineMedia] (one undoable step).
+  BatchRelinkReport commitBatchRelinkOfflineMedia(
+    PreparedBatchRelinkOfflineMedia prepared,
+  ) {
+    if (prepared.replacements.isNotEmpty && boundDraftId == prepared.draftId) {
       _pushUndo();
       _media = [
-        for (final e in _media) replacements[e.id] ?? e,
+        for (final e in _media) prepared.replacements[e.id] ?? e,
       ];
       notifyProjectChanged(
         domain: ChangeDomain.sourceMedia,
-        reason: 'media_batch_relinked:${relinked.length}',
+        reason: 'media_batch_relinked:${prepared.report.relinkedIds.length}',
       );
       notifyListeners();
     }
-    return BatchRelinkReport(
-      relinkedIds: List.unmodifiable(relinked),
-      unresolvedIds: List.unmodifiable(unresolved),
+    return prepared.report;
+  }
+
+  /// Batch directory relink: for every offline entry, look for a same-named
+  /// file among [candidatePaths] (files found in the directory the user picked)
+  /// and relink only when identity matches (hash / type / duration).
+  /// One undo step. Unmatched entries stay offline and are reported.
+  Future<BatchRelinkReport> batchRelinkOfflineMedia({
+    required List<String> candidatePaths,
+    required MediaProbe probe,
+    MediaCollector? collectMedia,
+    bool Function()? isCancelled,
+  }) async {
+    final prepared = await prepareBatchRelinkOfflineMedia(
+      candidatePaths: candidatePaths,
+      probe: probe,
+      collectMedia: collectMedia,
+      isCancelled: isCancelled,
     );
+    return commitBatchRelinkOfflineMedia(prepared);
   }
 
   void refreshMediaStatus(List<MediaBinEntry> entries) {
@@ -1988,7 +2128,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// enqueued tasks can be admitted when not blocked by playback or export.
   void ensureBackgroundSchedulerReady() {
     if (backgroundScheduler.signals == null) {
-      refreshBackgroundSchedulerStatus(notify: false);
+      final now = backgroundSchedulerClock().toUtc();
+      final effectivePlaying = isPlaying;
+      backgroundSchedulerSimPlaying = effectivePlaying;
+      backgroundScheduler.applySignals(
+        SchedulerRuntimeSignals(
+          isPlaying: effectivePlaying,
+          lastActivityAt: effectivePlaying
+              ? now
+              : now.subtract(const Duration(seconds: 30)),
+          now: now,
+          batteryLevelPercent: 80,
+          isCharging: true,
+          thermalState: SchedulerThermalState.nominal,
+          availableDiskBudgetBytes: 8 * 1024 * 1024 * 1024,
+        ),
+      );
     }
   }
 

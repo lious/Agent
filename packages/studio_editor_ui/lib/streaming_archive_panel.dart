@@ -80,6 +80,11 @@ abstract interface class WorkbenchArchivePort {
 
 enum _ArchiveUiPhase { idle, running, cancelling, done, failed, cancelled }
 
+final class _ArchiveOutcomeFailureException implements Exception {
+  const _ArchiveOutcomeFailureException(this.outcome);
+  final WorkbenchArchiveUiOutcome outcome;
+}
+
 /// In-page streaming archive panel (CapCut / 剪映 style): real pack / unpack
 /// with inline progress, cancel, explicit missing / external asset list and a
 /// fail-closed checksum mismatch message. Never opens a dialog and never
@@ -187,6 +192,9 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
   WorkbenchArchiveUiProgress? _progress;
   WorkbenchArchiveUiOutcome? _outcome;
   WorkbenchArchiveCancelSignal? _signal;
+  String? _activeJobId;
+  Future<WorkbenchArchiveUiOutcome>? _inFlightPortFuture;
+  bool _waitingForSchedule = false;
   bool _unpacking = false;
   bool _expanded = false;
   bool _copied = false;
@@ -203,6 +211,13 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
   @override
   void dispose() {
     _signal?.cancel();
+    final activeJobId = _activeJobId;
+    if (activeJobId != null) {
+      final job = widget.session.backgroundScheduler.job(activeJobId);
+      if (job != null && job.status.isActive) {
+        widget.session.professional.backgroundCoordinator.cancel(activeJobId);
+      }
+    }
     _archivePath.dispose();
     _unpackDir.dispose();
     super.dispose();
@@ -210,10 +225,15 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
 
   Future<void> _run({required bool unpack}) async {
     final port = widget.port;
-    if (port == null || _phase == _ArchiveUiPhase.running) return;
+    if (port == null ||
+        _phase == _ArchiveUiPhase.running ||
+        _phase == _ArchiveUiPhase.cancelling) {
+      return;
+    }
+    final session = widget.session;
     if (!unpack &&
-        widget.session.hasActivePanelSession &&
-        widget.session.activePanelSessionHasChanges) {
+        session.hasActivePanelSession &&
+        session.activePanelSessionHasChanges) {
       setState(() {
         _phase = _ArchiveUiPhase.failed;
         _outcome = const WorkbenchArchiveUiOutcome(
@@ -224,104 +244,256 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       });
       return;
     }
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final archivePath = _archivePath.text.trim();
+    final unpackDir = _unpackDir.text.trim();
+    final mode = _mode;
     final signal = WorkbenchArchiveCancelSignal();
-    final scheduler = widget.session.backgroundScheduler;
-    if (scheduler.signals == null) {
-      widget.session.refreshBackgroundSchedulerStatus(notify: false);
+    session.ensureBackgroundSchedulerReady();
+    final scheduler = session.backgroundScheduler;
+    final coordinator = session.professional.backgroundCoordinator;
+    final nowUtc = session.backgroundSchedulerClock().toUtc();
+
+    String? archiveJobId;
+    Future<WorkbenchArchiveUiOutcome>? inFlightPortFuture;
+    var discardedDueToProjectSwitch = false;
+
+    bool isCanceledOrStale() => isBackgroundJobCanceledOrStale(
+      session,
+      archiveJobId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+    );
+
+    void cancelIfActive() {
+      final id = archiveJobId;
+      if (id == null) return;
+      final job = scheduler.job(id);
+      if (job != null && job.status.isActive) {
+        coordinator.cancel(id);
+      }
     }
-    final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
-    final archiveJobId = scheduler
-        .enqueue(
-          BackgroundMediaJobRequest(
-            fingerprint:
-                'archive:${unpack ? 'unpack' : 'pack'}:${nowUtc.microsecondsSinceEpoch}',
-            priority: MediaJobPriority.playheadDirtyPrerender,
-            kind: BackgroundTaskKind.projectArchive,
-            userInitiated: true,
-            writeLocks: const {'archive:write'},
-            estimatedBytes: 1024 * 1024,
-            createdAt: nowUtc,
-            metadata: {'operation': unpack ? 'unpack' : 'pack'},
-          ),
-        )
-        .job
-        .jobId;
+
     setState(() {
       _signal = signal;
+      _activeJobId = null;
+      _inFlightPortFuture = null;
+      _waitingForSchedule = true;
       _unpacking = unpack;
       _phase = _ArchiveUiPhase.running;
       _progress = null;
       _outcome = null;
       _copied = false;
     });
+
     void onProgress(WorkbenchArchiveUiProgress p) {
-      final job = scheduler.job(archiveJobId);
-      if (job != null && job.status == BackgroundMediaJobStatus.running) {
-        final ratio = p.entriesTotal > 0
-            ? (p.entriesCompleted / p.entriesTotal).clamp(0.0, 1.0)
-            : 0.0;
-        scheduler.updateProgress(
-          archiveJobId,
-          ratio,
-          indeterminate: p.entriesTotal <= 0,
-        );
+      if (isCanceledOrStale()) {
+        signal.cancel();
+      }
+      final id = archiveJobId;
+      if (id != null) {
+        final job = scheduler.job(id);
+        if (job != null && job.status == BackgroundMediaJobStatus.running) {
+          final ratio = p.entriesTotal > 0
+              ? (p.entriesCompleted / p.entriesTotal).clamp(0.0, 1.0)
+              : 0.0;
+          scheduler.updateProgress(
+            id,
+            ratio,
+            indeterminate: p.entriesTotal <= 0,
+          );
+        }
       }
       if (!mounted || !identical(_signal, signal)) return;
       setState(() => _progress = p);
     }
 
-    WorkbenchArchiveUiOutcome outcome;
     try {
-      outcome = unpack
-          ? await port.unpack(
-              archivePath: _archivePath.text.trim(),
-              destinationDirectory: _unpackDir.text.trim(),
-              cancelSignal: signal,
-              onProgress: onProgress,
-            )
-          : await port.pack(
-              projectJson: widget.session.toCommittedProjectJson(),
-              destinationPath: _archivePath.text.trim(),
-              mode: _mode,
-              cancelSignal: signal,
-              onProgress: onProgress,
-              runtimeSourcePaths: widget.session.runtimeSourcePathsForArchive(),
+      final outcome = await coordinator.runScheduled<WorkbenchArchiveUiOutcome>(
+        BackgroundMediaJobRequest(
+          fingerprint:
+              'archive:${unpack ? 'unpack' : 'pack'}:${nowUtc.microsecondsSinceEpoch}',
+          priority: MediaJobPriority.playheadDirtyPrerender,
+          kind: BackgroundTaskKind.projectArchive,
+          userInitiated: true,
+          writeLocks: const {'archive:write'},
+          estimatedBytes: 1024 * 1024,
+          createdAt: nowUtc,
+          metadata: {
+            'operation': unpack ? 'unpack' : 'pack',
+            'titleZh': unpack ? '解包工程归档' : '打包工程归档',
+          },
+        ),
+        (context) async {
+          archiveJobId = context.job.jobId;
+          _activeJobId = archiveJobId;
+
+          context.cancellationToken.addListener(() {
+            if (isTrueBackgroundTaskCancelReason(
+              context.cancellationToken.reason,
+            )) {
+              signal.cancel();
+              if (inFlightPortFuture != null &&
+                  mounted &&
+                  identical(_signal, signal) &&
+                  _phase == _ArchiveUiPhase.running) {
+                setState(() {
+                  _phase = _ArchiveUiPhase.cancelling;
+                  _copied = false;
+                });
+              }
+            }
+          });
+
+          if (inFlightPortFuture == null) {
+            if (signal.isCancelled ||
+                isTrueBackgroundTaskCancelReason(
+                  context.cancellationToken.reason,
+                ) ||
+                isCanceledOrStale()) {
+              signal.cancel();
+              cancelIfActive();
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                'ARCHIVE_CANCELLED',
+              );
+            }
+            if (mounted && identical(_signal, signal) && _waitingForSchedule) {
+              setState(() => _waitingForSchedule = false);
+            }
+            final future = () async {
+              try {
+                return unpack
+                    ? await port.unpack(
+                        archivePath: archivePath,
+                        destinationDirectory: unpackDir,
+                        cancelSignal: signal,
+                        onProgress: onProgress,
+                      )
+                    : await port.pack(
+                        projectJson: session.toCommittedProjectJson(),
+                        destinationPath: archivePath,
+                        mode: mode,
+                        cancelSignal: signal,
+                        onProgress: onProgress,
+                        runtimeSourcePaths: session
+                            .runtimeSourcePathsForArchive(),
+                      );
+              } catch (e) {
+                return WorkbenchArchiveUiOutcome(
+                  ok: false,
+                  errorCode: 'ARCHIVE_FAILED',
+                  errorDetail: '$e',
+                );
+              }
+            }();
+            inFlightPortFuture = future;
+            _inFlightPortFuture = future;
+          }
+
+          final outcome = await inFlightPortFuture!;
+          final switchedProject =
+              session.boundDraftId != startDraftId ||
+              session.projectGeneration != startGeneration;
+          if (signal.isCancelled ||
+              outcome.errorCode == 'ARCHIVE_CANCELLED' ||
+              isTrueBackgroundTaskCancelReason(
+                context.cancellationToken.reason,
+              ) ||
+              isCanceledOrStale()) {
+            if (unpack && outcome.ok && !signal.isCancelled && switchedProject) {
+              discardedDueToProjectSwitch = true;
+            }
+            signal.cancel();
+            cancelIfActive();
+            throw ScheduledTaskCanceledException(
+              context.job.jobId,
+              'ARCHIVE_CANCELLED',
             );
-    } catch (e) {
-      outcome = WorkbenchArchiveUiOutcome(
-        ok: false,
-        errorCode: 'ARCHIVE_FAILED',
-        errorDetail: '$e',
+          }
+          if (!outcome.ok) {
+            throw _ArchiveOutcomeFailureException(outcome);
+          }
+          return outcome;
+        },
+        supportsCooperativePause: true,
+        retryOnFailure: false,
+        onJobEnqueued: (id) {
+          archiveJobId = id;
+          _activeJobId = id;
+        },
       );
-    }
-    final finishedJob = scheduler.job(archiveJobId);
-    if (finishedJob != null && finishedJob.status.isActive) {
-      if (signal.isCancelled || outcome.errorCode == 'ARCHIVE_CANCELLED') {
-        scheduler.cancel(archiveJobId);
-      } else if (outcome.ok &&
-          finishedJob.status == BackgroundMediaJobStatus.running) {
-        scheduler.complete(archiveJobId);
-      } else if (!outcome.ok &&
-          finishedJob.status == BackgroundMediaJobStatus.running) {
-        scheduler.fail(
-          archiveJobId,
-          outcome.errorDetail ?? outcome.errorCode ?? 'ARCHIVE_FAILED',
-        );
-      } else {
-        scheduler.cancel(archiveJobId);
+
+      if (!mounted || !identical(_signal, signal)) return;
+      final switchedProject =
+          session.boundDraftId != startDraftId ||
+          session.projectGeneration != startGeneration;
+      if (unpack && (signal.isCancelled || switchedProject)) {
+        setState(() {
+          _waitingForSchedule = false;
+          _phase = _ArchiveUiPhase.cancelled;
+          _outcome = switchedProject
+              ? const WorkbenchArchiveUiOutcome(
+                  ok: false,
+                  errorCode: 'ARCHIVE_DISCARDED',
+                  errorDetail: '工程已切换，本次解包结果已丢弃',
+                )
+              : outcome;
+        });
+        return;
       }
-    }
-    if (!mounted) return;
-    setState(() {
-      _outcome = outcome;
-      if (signal.isCancelled || outcome.errorCode == 'ARCHIVE_CANCELLED') {
+      setState(() {
+        _waitingForSchedule = false;
+        _outcome = outcome;
+        _phase = _ArchiveUiPhase.done;
+      });
+      if (unpack) {
+        widget.onUnpacked?.call(outcome);
+      }
+    } on _ArchiveOutcomeFailureException catch (e) {
+      if (!mounted || !identical(_signal, signal)) return;
+      setState(() {
+        _waitingForSchedule = false;
+        _outcome = e.outcome;
+        _phase = _ArchiveUiPhase.failed;
+      });
+    } on ScheduledTaskCanceledException {
+      if (inFlightPortFuture != null) {
+        signal.cancel();
+        if (mounted &&
+            identical(_signal, signal) &&
+            _phase != _ArchiveUiPhase.cancelling) {
+          setState(() {
+            _waitingForSchedule = false;
+            _phase = _ArchiveUiPhase.cancelling;
+            _copied = false;
+          });
+        }
+        try {
+          await inFlightPortFuture;
+        } catch (_) {}
+      }
+      if (!mounted || !identical(_signal, signal)) return;
+      final switchedProject =
+          session.boundDraftId != startDraftId ||
+          session.projectGeneration != startGeneration;
+      setState(() {
+        _waitingForSchedule = false;
         _phase = _ArchiveUiPhase.cancelled;
-      } else {
-        _phase = outcome.ok ? _ArchiveUiPhase.done : _ArchiveUiPhase.failed;
+        if (discardedDueToProjectSwitch || (unpack && switchedProject)) {
+          _outcome = const WorkbenchArchiveUiOutcome(
+            ok: false,
+            errorCode: 'ARCHIVE_DISCARDED',
+            errorDetail: '工程已切换，本次解包结果已丢弃',
+          );
+        }
+      });
+    } finally {
+      if (identical(_signal, signal)) {
+        _activeJobId = null;
+        _inFlightPortFuture = null;
       }
-    });
-    if (unpack && outcome.ok && _phase == _ArchiveUiPhase.done) {
-      widget.onUnpacked?.call(outcome);
     }
   }
 
@@ -329,10 +501,19 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     final signal = _signal;
     if (signal == null || _phase != _ArchiveUiPhase.running) return;
     signal.cancel();
-    setState(() {
-      _phase = _ArchiveUiPhase.cancelling;
-      _copied = false;
-    });
+    final activeJobId = _activeJobId;
+    if (activeJobId != null) {
+      final job = widget.session.backgroundScheduler.job(activeJobId);
+      if (job != null && job.status.isActive) {
+        widget.session.professional.backgroundCoordinator.cancel(activeJobId);
+      }
+    }
+    if (_inFlightPortFuture != null) {
+      setState(() {
+        _phase = _ArchiveUiPhase.cancelling;
+        _copied = false;
+      });
+    }
   }
 
   Future<void> _copySummary(int offlineCount) async {
@@ -373,7 +554,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
               : offlineCount > 0
               ? '${_modeLabel(_mode)} · 离线 $offlineCount'
               : '${_modeLabel(_mode)} · 待命',
-        _ArchiveUiPhase.running => _unpacking ? '解包中' : '打包中',
+        _ArchiveUiPhase.running =>
+          _waitingForSchedule ? '等待调度' : (_unpacking ? '解包中' : '打包中'),
         _ArchiveUiPhase.cancelling => '正在取消',
         _ArchiveUiPhase.done => _unpacking ? '解包完成' : '归档完成',
         _ArchiveUiPhase.failed => '归档失败',
@@ -742,6 +924,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                   Text(
                     _phase == _ArchiveUiPhase.cancelling
                         ? '正在取消并清理暂存…'
+                        : _waitingForSchedule
+                        ? '等待调度…'
                         : '${_unpacking ? '解包中' : '打包中'}${progress == null ? '' : ' · ${progress.phase} ${progress.entriesCompleted}/${progress.entriesTotal}'}',
                     key: StreamingArchivePanel.progressTextKey,
                   ),
@@ -752,8 +936,11 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                     child: Semantics(
                       container: true,
                       liveRegion: true,
-                      child: const Text(
-                        '已取消归档；未生成半成品，暂存文件已清理。',
+                      child: Text(
+                        (outcome?.errorDetail != null &&
+                                outcome!.errorDetail!.isNotEmpty)
+                            ? outcome.errorDetail!
+                            : '已取消归档；未生成半成品，暂存文件已清理。',
                         key: StreamingArchivePanel.cancelledKey,
                       ),
                     ),

@@ -163,6 +163,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     MediaBinEntry entry, {
     required DesktopWorkbenchSession session,
     required String? draft,
+    bool Function()? isCancelled,
   }) async {
     final collector = session.mediaCollector;
     final effectiveRoot = _effectiveProjectRoot(session, draft: draft);
@@ -172,7 +173,10 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     final collectedEntry = await collector(
       entry,
       projectRoot: effectiveRoot,
-      isCancelled: () => !mounted || session.boundDraftId != draft,
+      isCancelled: () =>
+          !mounted ||
+          session.boundDraftId != draft ||
+          (isCancelled?.call() == true),
     );
     return (entry: collectedEntry, collected: true);
   }
@@ -204,7 +208,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     final probe = widget.probe;
     if (action == null || value.isEmpty || probe == null || _busy) return;
     final session = widget.session;
-    final draft = session.boundDraftId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
     setState(() {
       _busy = true;
       _copiedSummary = false;
@@ -212,26 +217,123 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     String message = '';
     bool isError = false;
     try {
+      session.ensureBackgroundSchedulerReady();
+      final coordinator = session.professional.backgroundCoordinator;
+      final scheduler = session.backgroundScheduler;
+      final nowUtc = session.backgroundSchedulerClock().toUtc();
+
       switch (action) {
         case _PathAction.relink:
           final old = session.media.firstWhere((e) => e.id == _targetId);
-          final candidate = await probe(value);
-          if (!mounted) return;
-          if (session.boundDraftId != draft) {
-            message = '草稿已切换，本次操作已取消';
-            isError = true;
-            return;
+          String? jobId;
+          Future<({MediaBinEntry entry, bool collected})>? inFlightFuture;
+
+          bool isCanceledOrStale() =>
+              !mounted ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              );
+
+          void cancelIfActive() {
+            final id = jobId;
+            if (id == null) return;
+            final job = scheduler.job(id);
+            if (job != null && job.status.isActive) {
+              coordinator.cancel(id);
+            }
           }
-          // Validate identity before copying bytes into the project.
-          const OfflineRelinkService().relink(old, candidate);
-          final collectResult = await _collectIfConfigured(
-            candidate,
-            session: session,
-            draft: draft,
-          );
+
+          final collectResult = await coordinator
+              .runScheduled<({MediaBinEntry entry, bool collected})>(
+                BackgroundMediaJobRequest(
+                  fingerprint:
+                      'source-probe:offline-relink:${old.id}:$value:${nowUtc.microsecondsSinceEpoch}',
+                  priority: MediaJobPriority.playheadDirtyPrerender,
+                  kind: BackgroundTaskKind.sourceProbe,
+                  sourceId: old.id,
+                  estimatedBytes: 256 * 1024,
+                  userInitiated: true,
+                  createdAt: nowUtc,
+                  metadata: {
+                    'operation': 'relink',
+                    'assetId': old.id,
+                    'path': value,
+                    'titleZh': '重新链接素材',
+                  },
+                ),
+                (context) async {
+                  jobId = context.job.jobId;
+                  bool checkCanceled() =>
+                      isTrueBackgroundTaskCancelReason(
+                        context.cancellationToken.reason,
+                      ) ||
+                      isCanceledOrStale();
+
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'RELINK_CANCELED',
+                    );
+                  }
+                  inFlightFuture ??= () async {
+                    context.reportIndeterminateProgress(stage: 'probing_relink');
+                    final candidate = await probe(value);
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'RELINK_CANCELED',
+                      );
+                    }
+                    // Validate identity before copying bytes into the project.
+                    const OfflineRelinkService().relink(old, candidate);
+                    context.reportProgress(0.6, stage: 'collecting_media');
+                    final result = await _collectIfConfigured(
+                      candidate,
+                      session: session,
+                      draft: startDraftId,
+                      isCancelled: checkCanceled,
+                    );
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'RELINK_CANCELED',
+                      );
+                    }
+                    return result;
+                  }();
+                  final result = await inFlightFuture!;
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'RELINK_CANCELED',
+                    );
+                  }
+                  context.reportProgress(1.0, stage: 'completed');
+                  return result;
+                },
+                supportsCooperativePause: true,
+                retryOnFailure: false,
+                onJobEnqueued: (id) => jobId = id,
+              );
           if (!mounted) return;
-          if (session.boundDraftId != draft) {
-            message = '草稿已切换，本次操作已取消';
+          if (session.boundDraftId != startDraftId ||
+              session.projectGeneration != startGeneration ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              )) {
+            message = session.boundDraftId != startDraftId
+                ? '草稿已切换，本次操作已取消'
+                : '本次操作已取消，结果已丢弃';
             isError = true;
             return;
           }
@@ -241,23 +343,115 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
               : '已重新链接 ${old.name}';
         case _PathAction.replace:
           final old = session.media.firstWhere((e) => e.id == _targetId);
-          final candidate = await probe(value);
-          if (!mounted) return;
-          if (session.boundDraftId != draft) {
-            message = '草稿已切换，本次操作已取消';
-            isError = true;
-            return;
+          String? jobId;
+          Future<({MediaBinEntry entry, bool collected})>? inFlightFuture;
+
+          bool isCanceledOrStale() =>
+              !mounted ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              );
+
+          void cancelIfActive() {
+            final id = jobId;
+            if (id == null) return;
+            final job = scheduler.job(id);
+            if (job != null && job.status.isActive) {
+              coordinator.cancel(id);
+            }
           }
-          // Validate offline/type/duration before copying bytes into the project.
-          _validateReplaceCandidate(session, old, candidate);
-          final collectResult = await _collectIfConfigured(
-            candidate,
-            session: session,
-            draft: draft,
-          );
+
+          final collectResult = await coordinator
+              .runScheduled<({MediaBinEntry entry, bool collected})>(
+                BackgroundMediaJobRequest(
+                  fingerprint:
+                      'source-probe:offline-replace:${old.id}:$value:${nowUtc.microsecondsSinceEpoch}',
+                  priority: MediaJobPriority.playheadDirtyPrerender,
+                  kind: BackgroundTaskKind.sourceProbe,
+                  sourceId: old.id,
+                  estimatedBytes: 256 * 1024,
+                  userInitiated: true,
+                  createdAt: nowUtc,
+                  metadata: {
+                    'operation': 'replace',
+                    'assetId': old.id,
+                    'path': value,
+                    'titleZh': '替换素材',
+                  },
+                ),
+                (context) async {
+                  jobId = context.job.jobId;
+                  bool checkCanceled() =>
+                      isTrueBackgroundTaskCancelReason(
+                        context.cancellationToken.reason,
+                      ) ||
+                      isCanceledOrStale();
+
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'REPLACE_CANCELED',
+                    );
+                  }
+                  inFlightFuture ??= () async {
+                    context.reportIndeterminateProgress(stage: 'probing_replace');
+                    final candidate = await probe(value);
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'REPLACE_CANCELED',
+                      );
+                    }
+                    // Validate offline/type/duration before copying bytes into the project.
+                    _validateReplaceCandidate(session, old, candidate);
+                    context.reportProgress(0.6, stage: 'collecting_media');
+                    final result = await _collectIfConfigured(
+                      candidate,
+                      session: session,
+                      draft: startDraftId,
+                      isCancelled: checkCanceled,
+                    );
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'REPLACE_CANCELED',
+                      );
+                    }
+                    return result;
+                  }();
+                  final result = await inFlightFuture!;
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'REPLACE_CANCELED',
+                    );
+                  }
+                  context.reportProgress(1.0, stage: 'completed');
+                  return result;
+                },
+                supportsCooperativePause: true,
+                retryOnFailure: false,
+                onJobEnqueued: (id) => jobId = id,
+              );
           if (!mounted) return;
-          if (session.boundDraftId != draft) {
-            message = '草稿已切换，本次操作已取消';
+          if (session.boundDraftId != startDraftId ||
+              session.projectGeneration != startGeneration ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              )) {
+            message = session.boundDraftId != startDraftId
+                ? '草稿已切换，本次操作已取消'
+                : '本次操作已取消，结果已丢弃';
             isError = true;
             return;
           }
@@ -272,23 +466,128 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
             isError = true;
             break;
           }
-          final files = await lister(value);
-          if (session.boundDraftId != draft) {
-            message = '草稿已切换，本次操作已取消';
+          String? jobId;
+          Future<PreparedBatchRelinkOfflineMedia>? inFlightFuture;
+
+          bool isCanceledOrStale() =>
+              !mounted ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              );
+
+          void cancelIfActive() {
+            final id = jobId;
+            if (id == null) return;
+            final job = scheduler.job(id);
+            if (job != null && job.status.isActive) {
+              coordinator.cancel(id);
+            }
+          }
+
+          final prepared = await coordinator
+              .runScheduled<PreparedBatchRelinkOfflineMedia>(
+                BackgroundMediaJobRequest(
+                  fingerprint:
+                      'source-probe:batch-relink:$value:${nowUtc.microsecondsSinceEpoch}',
+                  priority: MediaJobPriority.playheadDirtyPrerender,
+                  kind: BackgroundTaskKind.sourceProbe,
+                  estimatedBytes: 256 * 1024,
+                  userInitiated: true,
+                  createdAt: nowUtc,
+                  metadata: {
+                    'operation': 'batch_directory_relink',
+                    'path': value,
+                    'titleZh': '批量同目录重链',
+                  },
+                ),
+                (context) async {
+                  jobId = context.job.jobId;
+                  bool checkCanceled() =>
+                      isTrueBackgroundTaskCancelReason(
+                        context.cancellationToken.reason,
+                      ) ||
+                      isCanceledOrStale();
+
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'BATCH_RELINK_CANCELED',
+                    );
+                  }
+                  inFlightFuture ??= () async {
+                    context.reportIndeterminateProgress(
+                      stage: 'listing_directory',
+                    );
+                    final files = await lister(value);
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'BATCH_RELINK_CANCELED',
+                      );
+                    }
+                    context.reportProgress(0.4, stage: 'probing_batch_relink');
+                    final result = await session.prepareBatchRelinkOfflineMedia(
+                      candidatePaths: files,
+                      probe: probe,
+                      isCancelled: checkCanceled,
+                    );
+                    if (checkCanceled()) {
+                      cancelIfActive();
+                      throw ScheduledTaskCanceledException(
+                        context.job.jobId,
+                        'BATCH_RELINK_CANCELED',
+                      );
+                    }
+                    return result;
+                  }();
+                  final result = await inFlightFuture!;
+                  if (checkCanceled()) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'BATCH_RELINK_CANCELED',
+                    );
+                  }
+                  context.reportProgress(1.0, stage: 'completed');
+                  return result;
+                },
+                supportsCooperativePause: true,
+                retryOnFailure: false,
+                onJobEnqueued: (id) => jobId = id,
+              );
+          if (!mounted) return;
+          if (session.boundDraftId != startDraftId ||
+              session.projectGeneration != startGeneration ||
+              isBackgroundJobCanceledOrStale(
+                session,
+                jobId,
+                startDraftId: startDraftId,
+                startGeneration: startGeneration,
+              )) {
+            message = session.boundDraftId != startDraftId
+                ? '草稿已切换，本次操作已取消'
+                : '本次操作已取消，结果已丢弃';
             isError = true;
             return;
           }
-          final report = await session.batchRelinkOfflineMedia(
-            candidatePaths: files,
-            probe: probe,
-          );
+          final report = session.commitBatchRelinkOfflineMedia(prepared);
           message =
               '批量重链完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
       }
       _action = null;
       _targetId = null;
+    } on ScheduledTaskCanceledException {
+      message = session.boundDraftId != startDraftId
+          ? '草稿已切换，本次操作已取消'
+          : '本次操作已取消';
+      isError = true;
     } catch (e) {
-      message = session.boundDraftId != draft
+      message = session.boundDraftId != startDraftId
           ? '草稿已切换，本次操作已取消'
           : _describe(e);
       isError = true;

@@ -495,12 +495,102 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   Future<void> _collectExternalMedia() async {
     final collector = widget.collectMedia ?? widget.session.mediaCollector;
     if (collector == null) return;
-    final draft = widget.session.boundDraftId;
+    final session = widget.session;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    session.ensureBackgroundSchedulerReady();
     await _run(() async {
-      await widget.session.collectExternalMedia(
-        collector,
-        isCancelled: () => !mounted || widget.session.boundDraftId != draft,
-      );
+      final nowUtc = session.backgroundSchedulerClock().toUtc();
+      final coordinator = session.professional.backgroundCoordinator;
+      final scheduler = session.backgroundScheduler;
+      String? jobId;
+      Future<PreparedExternalMediaCollection>? inFlightFuture;
+
+      bool isCanceledOrStale() =>
+          !mounted ||
+          isBackgroundJobCanceledOrStale(
+            session,
+            jobId,
+            startDraftId: startDraftId,
+            startGeneration: startGeneration,
+          );
+
+      void cancelIfActive() {
+        final id = jobId;
+        if (id == null) return;
+        final job = scheduler.job(id);
+        if (job != null && job.status.isActive) {
+          coordinator.cancel(id);
+        }
+      }
+
+      PreparedExternalMediaCollection? prepared;
+      try {
+        prepared = await coordinator
+            .runScheduled<PreparedExternalMediaCollection>(
+              BackgroundMediaJobRequest(
+                fingerprint:
+                    'source-probe:collect-external:${nowUtc.microsecondsSinceEpoch}',
+                priority: MediaJobPriority.playheadDirtyPrerender,
+                kind: BackgroundTaskKind.sourceProbe,
+                estimatedBytes: 256 * 1024,
+                userInitiated: true,
+                createdAt: nowUtc,
+                metadata: const {
+                  'operation': 'collect_external_media',
+                  'titleZh': '收纳工程素材',
+                },
+              ),
+              (context) async {
+                jobId = context.job.jobId;
+                bool checkCanceled() =>
+                    isTrueBackgroundTaskCancelReason(
+                      context.cancellationToken.reason,
+                    ) ||
+                    isCanceledOrStale();
+
+                if (checkCanceled()) {
+                  cancelIfActive();
+                  throw ScheduledTaskCanceledException(
+                    context.job.jobId,
+                    'COLLECT_EXTERNAL_CANCELED',
+                  );
+                }
+                context.reportIndeterminateProgress(stage: 'collecting_media');
+                inFlightFuture ??= session.prepareExternalMediaCollection(
+                  collector,
+                  isCancelled: checkCanceled,
+                );
+                final result = await inFlightFuture!;
+                if (checkCanceled()) {
+                  cancelIfActive();
+                  throw ScheduledTaskCanceledException(
+                    context.job.jobId,
+                    'COLLECT_EXTERNAL_CANCELED',
+                  );
+                }
+                context.reportProgress(1.0, stage: 'completed');
+                return result;
+              },
+              supportsCooperativePause: true,
+              retryOnFailure: false,
+              onJobEnqueued: (id) => jobId = id,
+            );
+      } on ScheduledTaskCanceledException {
+        return;
+      }
+      if (!mounted ||
+          session.boundDraftId != startDraftId ||
+          session.projectGeneration != startGeneration ||
+          isBackgroundJobCanceledOrStale(
+            session,
+            jobId,
+            startDraftId: startDraftId,
+            startGeneration: startGeneration,
+          )) {
+        return;
+      }
+      session.commitExternalMediaCollection(prepared);
     });
   }
 

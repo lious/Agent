@@ -1,7 +1,7 @@
 /// Web-safe adapters for real engine calls and session-atomic history.
 library;
 
-import 'dart:async' show unawaited;
+import 'dart:async' show Completer, unawaited;
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -383,6 +383,11 @@ final class InMemoryRenderQueueStoragePort implements RenderQueueStoragePort {
     savedByProjectPath[savedPathFor(projectRoot)] = pending;
     return true;
   }
+}
+
+final class _LocalAiRunnerFailedException implements Exception {
+  const _LocalAiRunnerFailedException(this.result);
+  final Object result;
 }
 
 class ProfessionalWorkbenchController {
@@ -5306,6 +5311,285 @@ class ProfessionalWorkbenchController {
     return null;
   }
 
+  Future<void> _localAiMutexTail = Future<void>.value();
+
+  Future<void Function()> _acquireLocalAiMutex() async {
+    final prev = _localAiMutexTail;
+    final completer = Completer<void>();
+    _localAiMutexTail = completer.future;
+    await prev;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    };
+  }
+
+  bool _hasActiveLocalAiJob(String operation, String targetClipId) {
+    for (final job in session.backgroundScheduler.snapshot().jobs) {
+      if (!job.status.isActive) continue;
+      if (job.metadata['operation'] == operation &&
+          job.targetClipId == targetClipId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Map<String, dynamic> _previewClipConfig(String targetClipId) {
+    final clips = session.professionalPanelPreview['clips'];
+    if (clips is Map) {
+      final raw = clips[targetClipId];
+      if (raw is Map) {
+        return Map<String, dynamic>.from(raw);
+      }
+    }
+    return const <String, dynamic>{};
+  }
+
+  String _asrOwnFingerprint(String targetClipId) {
+    final cfg = _previewClipConfig(targetClipId);
+    return jsonEncode({
+      'primaryText': cfg['primaryText'],
+      'manualPrimaryEdited': cfg['manualPrimaryEdited'],
+      'asrWords': cfg['asrWords'],
+      'asrLanguage': cfg['asrLanguage'],
+      'asrModel': cfg['asrModel'],
+    });
+  }
+
+  String _visionOwnFingerprint(String targetClipId) {
+    final cfg = _previewClipConfig(targetClipId);
+    final keys = cfg.keys
+        .where((k) => k.startsWith('vision') || k == 'reframePlan')
+        .toList()
+      ..sort();
+    return jsonEncode({for (final k in keys) k: cfg[k]});
+  }
+
+  String _mattingOwnFingerprint(String targetClipId) {
+    final cfg = _previewClipConfig(targetClipId);
+    final keys = cfg.keys.where((k) => k.startsWith('matting')).toList()
+      ..sort();
+    return jsonEncode({
+      'controllerMattingBackgroundMode': mattingBackgroundMode,
+      for (final k in keys) k: cfg[k],
+    });
+  }
+
+  String _voiceEnhanceOwnFingerprint(String targetClipId) {
+    final cfg = _previewClipConfig(targetClipId);
+    final keys = cfg.keys.where((k) => k.startsWith('voiceEnhance')).toList()
+      ..sort();
+    return jsonEncode({
+      'controllerVoiceEnhancePresetId': voiceEnhancePresetId,
+      for (final k in keys) k: cfg[k],
+    });
+  }
+
+  String _sceneCutOwnFingerprint(String targetClipId) {
+    WorkbenchClip? target;
+    for (final c in session.clips) {
+      if (c.id == targetClipId) {
+        target = c;
+        break;
+      }
+    }
+    if (target == null) return 'missing';
+    return jsonEncode({
+      'assetId': target.assetId,
+      'sourceInUs': target.sourceInUs,
+      'durationUs': target.durationUs,
+    });
+  }
+
+  String _currentCaptionSourceText(String targetClipId) {
+    final cfg = _previewClipConfig(targetClipId);
+    final primaryRaw = '${cfg['primaryText'] ?? ''}'.trim();
+    if (primaryRaw.isNotEmpty) return primaryRaw;
+    return caption().text.trim();
+  }
+
+  Future<void> _runScheduledLocalAi<T>({
+    required BackgroundTaskKind kind,
+    required String operation,
+    required String titleZh,
+    required String startClipId,
+    required String? startDraftId,
+    required int startGeneration,
+    required String Function() captureBaseline,
+    required Future<T> Function() runRunner,
+    required bool Function(T result) isSuccess,
+    required void Function(
+      T result,
+      String baseline,
+      bool Function() isCanceledOrStale,
+    )
+    handleWriteback,
+    required void Function(T failedResult) onFailedResult,
+    required void Function() onCanceled,
+  }) async {
+    session.ensureBackgroundSchedulerReady();
+    final coordinator = session.professional.backgroundCoordinator;
+    final scheduler = session.backgroundScheduler;
+    final nowUtc = session.backgroundSchedulerClock().toUtc();
+    String? jobId;
+
+    bool isCanceledOrStale() => isBackgroundJobCanceledOrStale(
+      session,
+      jobId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+    );
+
+    void cancelIfActive() {
+      final id = jobId;
+      if (id == null) return;
+      final job = scheduler.job(id);
+      if (job != null && job.status.isActive) {
+        coordinator.cancel(id);
+      }
+    }
+
+    Future<void>? inFlightExecution;
+    BackgroundTaskCancellationToken? latestToken;
+    var runnerLaunched = false;
+    Object? inFlightError;
+    StackTrace? inFlightStackTrace;
+    var inFlightCanceled = false;
+    var writebackHandled = false;
+
+    Future<void> launchExecution() {
+      late final Future<void> ownExecution;
+      ownExecution = () async {
+        final release = await _acquireLocalAiMutex();
+        try {
+          final token = latestToken;
+          if (isTrueBackgroundTaskCancelReason(token?.reason) ||
+              isCanceledOrStale()) {
+            inFlightCanceled = true;
+            cancelIfActive();
+            if (identical(inFlightExecution, ownExecution)) {
+              inFlightExecution = null;
+            }
+            return;
+          }
+          if (token != null &&
+              token.isCanceled &&
+              !isTrueBackgroundTaskCancelReason(token.reason)) {
+            if (identical(inFlightExecution, ownExecution)) {
+              inFlightExecution = null;
+            }
+            return;
+          }
+          runnerLaunched = true;
+          final baseline = captureBaseline();
+          final result = await runRunner();
+          if (!isSuccess(result)) {
+            throw _LocalAiRunnerFailedException(result as Object);
+          }
+          if (!writebackHandled) {
+            writebackHandled = true;
+            handleWriteback(result, baseline, () {
+              final latest = latestToken;
+              return isTrueBackgroundTaskCancelReason(latest?.reason) ||
+                  isCanceledOrStale();
+            });
+          }
+        } on ScheduledTaskCanceledException {
+          inFlightCanceled = true;
+        } catch (error, stackTrace) {
+          inFlightError = error;
+          inFlightStackTrace = stackTrace;
+        } finally {
+          release();
+        }
+      }();
+      inFlightExecution = ownExecution;
+      return ownExecution;
+    }
+
+    try {
+      await coordinator.runScheduled<void>(
+        BackgroundMediaJobRequest(
+          fingerprint:
+              'local-ai:$operation:$startClipId:${nowUtc.microsecondsSinceEpoch}',
+          priority: MediaJobPriority.selectedHighResProxy,
+          kind: kind,
+          targetClipId: startClipId,
+          writeLocks: const {'professional:ai-write'},
+          estimatedBytes: 1024 * 1024,
+          userInitiated: true,
+          createdAt: nowUtc,
+          metadata: {
+            'operation': operation,
+            'titleZh': titleZh,
+          },
+        ),
+        (context) async {
+          jobId = context.job.jobId;
+          latestToken = context.cancellationToken;
+          while (true) {
+            if (isTrueBackgroundTaskCancelReason(
+                  context.cancellationToken.reason,
+                ) ||
+                isCanceledOrStale()) {
+              cancelIfActive();
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                'LOCAL_AI_CANCELED',
+              );
+            }
+            final current = inFlightExecution ?? launchExecution();
+            try {
+              await current;
+            } catch (_) {
+              // Errors are captured on inFlightError and rethrown below.
+            }
+            if (inFlightError != null) {
+              Error.throwWithStackTrace(
+                inFlightError!,
+                inFlightStackTrace ?? StackTrace.current,
+              );
+            }
+            if (isTrueBackgroundTaskCancelReason(
+                  context.cancellationToken.reason,
+                ) ||
+                isCanceledOrStale() ||
+                inFlightCanceled) {
+              cancelIfActive();
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                'LOCAL_AI_CANCELED',
+              );
+            }
+            if (runnerLaunched) {
+              return;
+            }
+            if (context.cancellationToken.isCanceled) {
+              return;
+            }
+            if (identical(inFlightExecution, current)) {
+              inFlightExecution = null;
+            }
+          }
+        },
+        supportsCooperativePause: true,
+        retryOnFailure: false,
+        onJobEnqueued: (id) {
+          jobId = id;
+        },
+      );
+    } on _LocalAiRunnerFailedException catch (e) {
+      onFailedResult(e.result as T);
+    } on ScheduledTaskCanceledException {
+      onCanceled();
+    }
+  }
+
   Future<void> runLocalWhisperAsr({String? mediaPath}) async {
     if (!asrTranscriber.supportsLocalInference) {
       asrNote = asrTranscriber.capabilityNote;
@@ -5318,126 +5602,186 @@ class ProfessionalWorkbenchController {
       status(asrNote!);
       return;
     }
-    asrNote = '本地 Whisper 识别中…';
-    status(asrNote!);
-    final result = await asrTranscriber.transcribe(
-      AsrTranscriptionRequest(mediaPath: path, captionId: 'asr-primary'),
-    );
-    asrResult = result;
-    if (!result.isOk) {
-      asrNote =
-          '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}（保留均分时间戳）';
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    if (_hasActiveLocalAiJob('local_whisper_asr', startClipId)) {
+      asrNote = '本地 Whisper 识别已在后台任务中，请等待或在任务中心取消';
       status(asrNote!);
       return;
     }
-    final binding = toWordLevelCaptionBinding(result, captionId: 'asr-primary');
-    final joined = binding.captions.first.words.map((w) => w.text).join(' ');
-    final incomingWords = <Map<String, dynamic>>[
-      for (final w in result.words)
-        <String, dynamic>{
-          'text': w.text,
-          'startMs': w.startMs,
-          'endMs': w.endMs,
-          'confidence': w.confidence,
-          'manualEdited': false,
-        },
-    ];
-    final rawExisting = config['asrWords'];
-    final existingWords = <Map<String, dynamic>>[
-      if (rawExisting is List)
-        for (final item in rawExisting)
-          if (item is Map) Map<String, dynamic>.from(item),
-    ];
-    final hasManualWords = existingWords.any((w) => w['manualEdited'] == true);
-    List<Map<String, dynamic>> nextWords;
-    var preservedManualWords = 0;
-    var wordConflictPending = false;
-    if (!hasManualWords) {
-      nextWords = incomingWords;
-      pendingAsrWords = null;
-      pendingAsrWordsClipId = null;
-    } else {
-      var allAligned = true;
-      for (var i = 0; i < existingWords.length; i++) {
-        if (existingWords[i]['manualEdited'] != true) continue;
-        if (i >= incomingWords.length ||
-            _normalizeWordToken(incomingWords[i]['text']) !=
-                _normalizeWordToken(existingWords[i]['text'])) {
-          allAligned = false;
-          break;
+    asrNote = '本地 Whisper 识别中…';
+    status(asrNote!);
+    await _runScheduledLocalAi<AsrTranscriptionResult>(
+      kind: BackgroundTaskKind.localAsr,
+      operation: 'local_whisper_asr',
+      titleZh: '本地 Whisper 识别',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => _asrOwnFingerprint(startClipId),
+      runRunner: () => asrTranscriber.transcribe(
+        AsrTranscriptionRequest(mediaPath: path, captionId: 'asr-primary'),
+      ),
+      isSuccess: (result) => result.isOk,
+      onFailedResult: (result) {
+        asrResult = result;
+        asrNote =
+            '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}（保留均分时间戳）';
+        status(asrNote!);
+      },
+      onCanceled: () {
+        asrNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，本地 Whisper 结果已丢弃'
+            : '本地 Whisper 识别已取消';
+        status(asrNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        asrResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          asrNote = '工程已切换，本地 Whisper 结果已丢弃';
+          status(asrNote!);
+          return;
         }
-      }
-      if (allAligned) {
-        nextWords = <Map<String, dynamic>>[];
-        for (var i = 0; i < incomingWords.length; i++) {
-          final incoming = incomingWords[i];
-          if (i < existingWords.length &&
-              existingWords[i]['manualEdited'] == true &&
-              _normalizeWordToken(incoming['text']) ==
-                  _normalizeWordToken(existingWords[i]['text'])) {
-            nextWords.add(<String, dynamic>{
-              ...incoming,
-              'startMs': (existingWords[i]['startMs'] as num?)?.round() ??
-                  incoming['startMs'],
-              'endMs': (existingWords[i]['endMs'] as num?)?.round() ??
-                  incoming['endMs'],
-              'manualEdited': true,
-            });
-            preservedManualWords++;
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          asrNote = '时间线无目标片段，结果未写入';
+          status(asrNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          asrNote = '已切换目标片段，本地 Whisper 结果已丢弃';
+          status(asrNote!);
+          return;
+        }
+        if (_asrOwnFingerprint(startClipId) != baseline) {
+          asrNote = '字幕字段在运行期间已变更，本地 Whisper 结果已丢弃';
+          status(asrNote!);
+          return;
+        }
+        final latestConfig = _previewClipConfig(startClipId);
+        final binding = toWordLevelCaptionBinding(
+          result,
+          captionId: 'asr-primary',
+        );
+        final joined = binding.captions.first.words
+            .map((w) => w.text)
+            .join(' ');
+        final incomingWords = <Map<String, dynamic>>[
+          for (final w in result.words)
+            <String, dynamic>{
+              'text': w.text,
+              'startMs': w.startMs,
+              'endMs': w.endMs,
+              'confidence': w.confidence,
+              'manualEdited': false,
+            },
+        ];
+        final rawExisting = latestConfig['asrWords'];
+        final existingWords = <Map<String, dynamic>>[
+          if (rawExisting is List)
+            for (final item in rawExisting)
+              if (item is Map) Map<String, dynamic>.from(item),
+        ];
+        final hasManualWords = existingWords.any(
+          (w) => w['manualEdited'] == true,
+        );
+        List<Map<String, dynamic>> nextWords;
+        var preservedManualWords = 0;
+        var wordConflictPending = false;
+        if (!hasManualWords) {
+          nextWords = incomingWords;
+          pendingAsrWords = null;
+          pendingAsrWordsClipId = null;
+        } else {
+          var allAligned = true;
+          for (var i = 0; i < existingWords.length; i++) {
+            if (existingWords[i]['manualEdited'] != true) continue;
+            if (i >= incomingWords.length ||
+                _normalizeWordToken(incomingWords[i]['text']) !=
+                    _normalizeWordToken(existingWords[i]['text'])) {
+              allAligned = false;
+              break;
+            }
+          }
+          if (allAligned) {
+            nextWords = <Map<String, dynamic>>[];
+            for (var i = 0; i < incomingWords.length; i++) {
+              final incoming = incomingWords[i];
+              if (i < existingWords.length &&
+                  existingWords[i]['manualEdited'] == true &&
+                  _normalizeWordToken(incoming['text']) ==
+                      _normalizeWordToken(existingWords[i]['text'])) {
+                nextWords.add(<String, dynamic>{
+                  ...incoming,
+                  'startMs':
+                      (existingWords[i]['startMs'] as num?)?.round() ??
+                      incoming['startMs'],
+                  'endMs':
+                      (existingWords[i]['endMs'] as num?)?.round() ??
+                      incoming['endMs'],
+                  'manualEdited': true,
+                });
+                preservedManualWords++;
+              } else {
+                nextWords.add(incoming);
+              }
+            }
+            pendingAsrWords = null;
+            pendingAsrWordsClipId = null;
           } else {
-            nextWords.add(incoming);
+            nextWords = existingWords;
+            pendingAsrWords = incomingWords;
+            pendingAsrWordsClipId = startClipId;
+            wordConflictPending = true;
           }
         }
-        pendingAsrWords = null;
-        pendingAsrWordsClipId = null;
-      } else {
-        nextWords = existingWords;
-        pendingAsrWords = incomingWords;
-        pendingAsrWordsClipId = clipId;
-        wordConflictPending = true;
-      }
-    }
-    final keepManualPrimary = manualPrimaryEdited;
-    final currentPrimary = text('primaryText', '');
-    final String nextPrimary;
-    if (keepManualPrimary) {
-      nextPrimary = currentPrimary;
-      if (joined != currentPrimary) {
-        pendingAsrPrimaryText = joined;
-        pendingAsrPrimaryClipId = clipId;
-      } else {
-        pendingAsrPrimaryText = null;
-        pendingAsrPrimaryClipId = null;
-      }
-    } else {
-      nextPrimary = joined;
-      pendingAsrPrimaryText = null;
-      pendingAsrPrimaryClipId = null;
-    }
-    session.commitProfessional({
-      ...data,
-      'clips': {
-        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
-        clipId: {
-          ...config,
-          'primaryText': nextPrimary,
-          'manualPrimaryEdited': keepManualPrimary,
-          'asrLanguage': result.language ?? 'en',
-          'asrMediaPath': path,
-          'asrModel': result.model,
-          'asrWords': nextWords,
-        },
+        final keepManualPrimary = latestConfig['manualPrimaryEdited'] == true;
+        final currentPrimary = '${latestConfig['primaryText'] ?? ''}';
+        final String nextPrimary;
+        if (keepManualPrimary) {
+          nextPrimary = currentPrimary;
+          if (joined != currentPrimary) {
+            pendingAsrPrimaryText = joined;
+            pendingAsrPrimaryClipId = startClipId;
+          } else {
+            pendingAsrPrimaryText = null;
+            pendingAsrPrimaryClipId = null;
+          }
+        } else {
+          nextPrimary = joined;
+          pendingAsrPrimaryText = null;
+          pendingAsrPrimaryClipId = null;
+        }
+        final preview = session.professionalPanelPreview;
+        session.commitProfessional({
+          ...preview,
+          'clips': {
+            ...Map<String, dynamic>.from(preview['clips'] as Map? ?? {}),
+            startClipId: {
+              ...latestConfig,
+              'primaryText': nextPrimary,
+              'manualPrimaryEdited': keepManualPrimary,
+              'asrLanguage': result.language ?? 'en',
+              'asrMediaPath': path,
+              'asrModel': result.model,
+              'asrWords': nextWords,
+            },
+          },
+        }, message: '本地 Whisper 词级字幕已写入（可撤销）');
+        selectedWordIndexes.clear();
+        final notes = <String>[
+          'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API',
+          if (preservedManualWords > 0) '已保留 $preservedManualWords 个人工修订词条',
+          if (wordConflictPending) '存在人工修订词条待页内确认',
+          if (keepManualPrimary) '已保留人工主字幕文字',
+        ];
+        asrNote = notes.join(' · ');
+        status(asrNote!);
       },
-    }, message: '本地 Whisper 词级字幕已写入（可撤销）');
-    selectedWordIndexes.clear();
-    final notes = <String>[
-      'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API',
-      if (preservedManualWords > 0) '已保留 $preservedManualWords 个人工修订词条',
-      if (wordConflictPending) '存在人工修订词条待页内确认',
-      if (keepManualPrimary) '已保留人工主字幕文字',
-    ];
-    asrNote = notes.join(' · ');
-    status(asrNote!);
+    );
   }
 
   void setAspectTarget(String key) {
@@ -5486,51 +5830,103 @@ class ProfessionalWorkbenchController {
       status(visionNote!);
       return;
     }
-    visionNote = '本地视觉主体追踪中…';
-    status(visionNote!);
-    final result = await visionTracker.track(
-      motion.VisionTrackRequest(mediaRef: path),
-    );
-    visionResult = result;
-    if (!result.available) {
-      visionNote =
-          '本地视觉追踪不可用：${result.unavailableReasonCode ?? "unavailable"} — ${result.honesty}';
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final startAspectTarget = aspectTarget;
+    if (_hasActiveLocalAiJob('vision_track', startClipId)) {
+      visionNote = '视觉主体追踪已在后台任务中，请等待或在任务中心取消';
       status(visionNote!);
       return;
     }
-    try {
-      final plan = const motion.AutoReframePlanner().planFromVisionTrack(
-        targetAspect: aspectTarget,
-        vision: result,
-      );
-      reframePlan = plan;
-      visionNote =
-          '视觉追踪 ${result.runnerId} · model=${result.modelId} · '
-          'frames=${result.usableFrameCount} · '
-          'performsModelInference=${plan.metadata.performsModelInference} · '
-          'driver=${plan.metadata.driver.name}';
-      reframeNote = visionNote;
-      session.commitProfessional({
-        ...data,
-        'clips': {
-          ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
-          clipId: {
-            ...config,
-            'visionMediaPath': path,
-            'visionRunnerId': result.runnerId,
-            'visionModelId': result.modelId,
-            'visionBackend': result.backend,
-            'visionPerformsModelInference': result.performsModelInference,
-            'visionUsableFrames': result.usableFrameCount,
-            'reframePlan': plan.toJson(),
-          },
-        },
-      }, message: '本地视觉主体追踪已驱动 AutoReframe（可撤销）');
-      status(visionNote!);
-    } catch (e) {
-      visionNote = '视觉追踪结果无法驱动重构图：$e';
-      status(visionNote!);
-    }
+    visionNote = '本地视觉主体追踪中…';
+    status(visionNote!);
+    await _runScheduledLocalAi<motion.VisionTrackResult>(
+      kind: BackgroundTaskKind.aiMaskTracking,
+      operation: 'vision_track',
+      titleZh: '视觉主体追踪',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => _visionOwnFingerprint(startClipId),
+      runRunner: () => visionTracker.track(
+        motion.VisionTrackRequest(mediaRef: path),
+      ),
+      isSuccess: (result) => result.available,
+      onFailedResult: (result) {
+        visionResult = result;
+        visionNote =
+            '本地视觉追踪不可用：${result.unavailableReasonCode ?? "unavailable"} — ${result.honesty}';
+        status(visionNote!);
+      },
+      onCanceled: () {
+        visionNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，视觉主体追踪结果已丢弃'
+            : '视觉主体追踪已取消';
+        status(visionNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        visionResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          visionNote = '工程已切换，视觉主体追踪结果已丢弃';
+          status(visionNote!);
+          return;
+        }
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          visionNote = '时间线无目标片段，结果未写入';
+          status(visionNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          visionNote = '已切换目标片段，视觉主体追踪结果已丢弃';
+          status(visionNote!);
+          return;
+        }
+        if (_visionOwnFingerprint(startClipId) != baseline) {
+          visionNote = '视觉追踪字段在运行期间已变更，结果已丢弃';
+          status(visionNote!);
+          return;
+        }
+        try {
+          final plan = const motion.AutoReframePlanner().planFromVisionTrack(
+            targetAspect: startAspectTarget,
+            vision: result,
+          );
+          reframePlan = plan;
+          visionNote =
+              '视觉追踪 ${result.runnerId} · model=${result.modelId} · '
+              'frames=${result.usableFrameCount} · '
+              'performsModelInference=${plan.metadata.performsModelInference} · '
+              'driver=${plan.metadata.driver.name}';
+          reframeNote = visionNote;
+          final latestConfig = _previewClipConfig(startClipId);
+          final preview = session.professionalPanelPreview;
+          session.commitProfessional({
+            ...preview,
+            'clips': {
+              ...Map<String, dynamic>.from(preview['clips'] as Map? ?? {}),
+              startClipId: {
+                ...latestConfig,
+                'visionMediaPath': path,
+                'visionRunnerId': result.runnerId,
+                'visionModelId': result.modelId,
+                'visionBackend': result.backend,
+                'visionPerformsModelInference': result.performsModelInference,
+                'visionUsableFrames': result.usableFrameCount,
+                'reframePlan': plan.toJson(),
+              },
+            },
+          }, message: '本地视觉主体追踪已驱动 AutoReframe（可撤销）');
+          status(visionNote!);
+        } catch (e) {
+          visionNote = '视觉追踪结果无法驱动重构图：$e';
+          status(visionNote!);
+        }
+      },
+    );
   }
 
   Future<void> runLocalPortraitMatte({String? mediaPath}) async {
@@ -5545,47 +5941,104 @@ class ProfessionalWorkbenchController {
       status(mattingNote!);
       return;
     }
-    final background = switch (mattingBackgroundMode) {
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final startMattingBackgroundMode = mattingBackgroundMode;
+    final customImgRaw =
+        '${_previewClipConfig(startClipId)['mattingCustomImageRef'] ?? ''}';
+    final customImageRef = customImgRaw.isNotEmpty
+        ? customImgRaw
+        : 'studio://placeholder-bg';
+    if (_hasActiveLocalAiJob('portrait_matte', startClipId)) {
+      mattingNote = '人像抠像已在后台任务中，请等待或在任务中心取消';
+      status(mattingNote!);
+      return;
+    }
+    final background = switch (startMattingBackgroundMode) {
       'gaussianBlur' => motion.BackgroundReplacementSpec.gaussianBlur(
         blurRadius: 21,
       ),
       'customImage' => motion.BackgroundReplacementSpec.customImage(
-        imageRef: text('mattingCustomImageRef', 'studio://placeholder-bg'),
+        imageRef: customImageRef,
       ),
       _ => motion.BackgroundReplacementSpec.solidColor('#00FF00'),
     };
     mattingNote = '本地人像抠像中…';
     status(mattingNote!);
-    final result = await portraitMatter.matte(
-      motion.PortraitMatteRequest(mediaRef: path, background: background),
-    );
-    mattingResult = result;
-    if (!result.available) {
-      mattingNote =
-          '本地人像抠像不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
-      status(mattingNote!);
-      return;
-    }
-    mattingNote =
-        '人像抠像 ${result.runnerId} · model=${result.modelId} · '
-        'frames=${result.frameCount} · meanFG=${result.meanForegroundRatio.toStringAsFixed(4)} · '
-        'performsModelInference=${result.performsModelInference} · mode=${result.backgroundReplacement.mode.name}';
-    session.commitProfessional({
-      ...data,
-      'clips': {
-        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
-        clipId: {
-          ...config,
-          'mattingMediaPath': path,
-          'mattingModelId': result.modelId,
-          'mattingRunnerId': result.runnerId,
-          'mattingPerformsModelInference': result.performsModelInference,
-          'mattingBackgroundMode': result.backgroundReplacement.mode.name,
-          'mattingMeanForegroundRatio': result.meanForegroundRatio,
-        },
+    await _runScheduledLocalAi<motion.PortraitMatteResult>(
+      kind: BackgroundTaskKind.aiCutout,
+      operation: 'portrait_matte',
+      titleZh: '人像抠像',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => _mattingOwnFingerprint(startClipId),
+      runRunner: () => portraitMatter.matte(
+        motion.PortraitMatteRequest(mediaRef: path, background: background),
+      ),
+      isSuccess: (result) => result.available,
+      onFailedResult: (result) {
+        mattingResult = result;
+        mattingNote =
+            '本地人像抠像不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
+        status(mattingNote!);
       },
-    }, message: '本地人像抠像与背景替换已写入（可撤销）');
-    status(mattingNote!);
+      onCanceled: () {
+        mattingNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，人像抠像结果已丢弃'
+            : '人像抠像已取消';
+        status(mattingNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        mattingResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          mattingNote = '工程已切换，人像抠像结果已丢弃';
+          status(mattingNote!);
+          return;
+        }
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          mattingNote = '时间线无目标片段，结果未写入';
+          status(mattingNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          mattingNote = '已切换目标片段，人像抠像结果已丢弃';
+          status(mattingNote!);
+          return;
+        }
+        if (_mattingOwnFingerprint(startClipId) != baseline) {
+          mattingNote = '人像抠像参数在运行期间已变更，结果已丢弃';
+          status(mattingNote!);
+          return;
+        }
+        mattingNote =
+            '人像抠像 ${result.runnerId} · model=${result.modelId} · '
+            'frames=${result.frameCount} · meanFG=${result.meanForegroundRatio.toStringAsFixed(4)} · '
+            'performsModelInference=${result.performsModelInference} · mode=${result.backgroundReplacement.mode.name}';
+        final latestConfig = _previewClipConfig(startClipId);
+        final preview = session.professionalPanelPreview;
+        session.commitProfessional({
+          ...preview,
+          'clips': {
+            ...Map<String, dynamic>.from(preview['clips'] as Map? ?? {}),
+            startClipId: {
+              ...latestConfig,
+              'mattingMediaPath': path,
+              'mattingModelId': result.modelId,
+              'mattingRunnerId': result.runnerId,
+              'mattingPerformsModelInference': result.performsModelInference,
+              'mattingBackgroundMode': result.backgroundReplacement.mode.name,
+              'mattingMeanForegroundRatio': result.meanForegroundRatio,
+            },
+          },
+        }, message: '本地人像抠像与背景替换已写入（可撤销）');
+        status(mattingNote!);
+      },
+    );
   }
 
   void setMattingBackgroundMode(String mode) {
@@ -5610,43 +6063,96 @@ class ProfessionalWorkbenchController {
       status(voiceEnhanceNote!);
       return;
     }
-    final preset =
-        audio.VoiceEnhancePreset.tryParse(voiceEnhancePresetId) ??
-        audio.VoiceEnhancePreset.podcast;
-    voiceEnhanceNote = '本地语音降噪中…';
-    status(voiceEnhanceNote!);
-    final result = await voiceEnhancer.enhance(
-      audio.VoiceEnhanceRequest(
-        inputPath: path,
-        outputPath: '/tmp/studio-voice-enhance-workbench.wav',
-        preset: preset,
-      ),
-    );
-    voiceEnhanceResult = result;
-    if (!result.ok) {
-      voiceEnhanceNote =
-          '本地语音降噪失败：${result.errorCode.isEmpty ? "FAILED" : result.errorCode} — ${result.message.isEmpty ? voiceEnhancer.capabilityNote : result.message}';
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final startVoiceEnhancePresetId = voiceEnhancePresetId;
+    if (_hasActiveLocalAiJob('voice_enhance', startClipId)) {
+      voiceEnhanceNote = '语音降噪已在后台任务中，请等待或在任务中心取消';
       status(voiceEnhanceNote!);
       return;
     }
-    voiceEnhanceNote =
-        '语音降噪 ${result.engineId} · preset=${result.preset.id} · '
-        'noiseFloorReductionDb=${result.noiseFloorReductionDb.toStringAsFixed(2)} · '
-        'performsModelInference=${result.performsModelInference}';
-    session.commitProfessional({
-      ...data,
-      'clips': {
-        ...Map<String, dynamic>.from(data['clips'] as Map? ?? {}),
-        clipId: {
-          ...config,
-          'voiceEnhancePresetId': result.preset.id,
-          'voiceEnhanceEngineId': result.engineId,
-          'voiceEnhanceNoiseFloorReductionDb': result.noiseFloorReductionDb,
-          'voiceEnhancePerformsModelInference': result.performsModelInference,
-        },
-      },
-    }, message: '本地语音降噪结果已写入（可撤销）');
+    final preset =
+        audio.VoiceEnhancePreset.tryParse(startVoiceEnhancePresetId) ??
+        audio.VoiceEnhancePreset.podcast;
+    voiceEnhanceNote = '本地语音降噪中…';
     status(voiceEnhanceNote!);
+    await _runScheduledLocalAi<audio.VoiceEnhanceResult>(
+      kind: BackgroundTaskKind.aiDenoise,
+      operation: 'voice_enhance',
+      titleZh: '语音降噪',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => _voiceEnhanceOwnFingerprint(startClipId),
+      runRunner: () => voiceEnhancer.enhance(
+        audio.VoiceEnhanceRequest(
+          inputPath: path,
+          outputPath: '/tmp/studio-voice-enhance-workbench.wav',
+          preset: preset,
+        ),
+      ),
+      isSuccess: (result) => result.ok,
+      onFailedResult: (result) {
+        voiceEnhanceResult = result;
+        voiceEnhanceNote =
+            '本地语音降噪失败：${result.errorCode.isEmpty ? "FAILED" : result.errorCode} — ${result.message.isEmpty ? voiceEnhancer.capabilityNote : result.message}';
+        status(voiceEnhanceNote!);
+      },
+      onCanceled: () {
+        voiceEnhanceNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，语音降噪结果已丢弃'
+            : '语音降噪已取消';
+        status(voiceEnhanceNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        voiceEnhanceResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          voiceEnhanceNote = '工程已切换，语音降噪结果已丢弃';
+          status(voiceEnhanceNote!);
+          return;
+        }
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          voiceEnhanceNote = '时间线无目标片段，结果未写入';
+          status(voiceEnhanceNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          voiceEnhanceNote = '已切换目标片段，语音降噪结果已丢弃';
+          status(voiceEnhanceNote!);
+          return;
+        }
+        if (_voiceEnhanceOwnFingerprint(startClipId) != baseline) {
+          voiceEnhanceNote = '语音降噪参数在运行期间已变更，结果已丢弃';
+          status(voiceEnhanceNote!);
+          return;
+        }
+        voiceEnhanceNote =
+            '语音降噪 ${result.engineId} · preset=${result.preset.id} · '
+            'noiseFloorReductionDb=${result.noiseFloorReductionDb.toStringAsFixed(2)} · '
+            'performsModelInference=${result.performsModelInference}';
+        final latestConfig = _previewClipConfig(startClipId);
+        final preview = session.professionalPanelPreview;
+        session.commitProfessional({
+          ...preview,
+          'clips': {
+            ...Map<String, dynamic>.from(preview['clips'] as Map? ?? {}),
+            startClipId: {
+              ...latestConfig,
+              'voiceEnhancePresetId': result.preset.id,
+              'voiceEnhanceEngineId': result.engineId,
+              'voiceEnhanceNoiseFloorReductionDb': result.noiseFloorReductionDb,
+              'voiceEnhancePerformsModelInference':
+                  result.performsModelInference,
+            },
+          },
+        }, message: '本地语音降噪结果已写入（可撤销）');
+        status(voiceEnhanceNote!);
+      },
+    );
   }
 
   void runCaptionAiPostProcess() {
@@ -5769,31 +6275,80 @@ class ProfessionalWorkbenchController {
       status(sceneCutNote!);
       return;
     }
-    sceneCutNote = '本地镜头切点检测中…';
-    status(sceneCutNote!);
-    final result = await sceneCutDetector.detect(
-      nle.SceneCutDetectRequest(mediaRef: resolved),
-    );
-    sceneCutResult = result;
-    if (!result.available) {
-      sceneCutSplitPlan = null;
-      sceneCutNote =
-          '镜头切点不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    if (_hasActiveLocalAiJob('scene_cut_detect', startClipId)) {
+      sceneCutNote = '镜头切点检测已在后台任务中，请等待或在任务中心取消';
       status(sceneCutNote!);
       return;
     }
-    sceneCutSplitPlan = const nle.SceneCutSplitPlanner().plan(
-      result: result,
-      clipId: clipId,
-      trackId: 'V1',
-      clipStartMs: 0,
-      durationMs: result.durationMs > 0 ? result.durationMs : 6000,
-    );
-    sceneCutNote =
-        '镜头切点：cuts=${result.cutTimestampsMs} · scenes=${result.sceneCount} · '
-        'segments=${sceneCutSplitPlan!.segments.length} · '
-        'engine=${result.engineId} · performsModelInference=${result.performsModelInference}';
+    sceneCutNote = '本地镜头切点检测中…';
     status(sceneCutNote!);
+    await _runScheduledLocalAi<nle.SceneCutDetectResult>(
+      kind: BackgroundTaskKind.aiMaskTracking,
+      operation: 'scene_cut_detect',
+      titleZh: '镜头切点检测',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => _sceneCutOwnFingerprint(startClipId),
+      runRunner: () => sceneCutDetector.detect(
+        nle.SceneCutDetectRequest(mediaRef: resolved),
+      ),
+      isSuccess: (result) => result.available,
+      onFailedResult: (result) {
+        sceneCutResult = result;
+        sceneCutSplitPlan = null;
+        sceneCutNote =
+            '镜头切点不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
+        status(sceneCutNote!);
+      },
+      onCanceled: () {
+        sceneCutNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，镜头切点检测结果已丢弃'
+            : '镜头切点检测已取消';
+        status(sceneCutNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        sceneCutResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          sceneCutNote = '工程已切换，镜头切点检测结果已丢弃';
+          status(sceneCutNote!);
+          return;
+        }
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          sceneCutNote = '时间线无目标片段，结果未写入';
+          status(sceneCutNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          sceneCutNote = '已切换目标片段，镜头切点检测结果已丢弃';
+          status(sceneCutNote!);
+          return;
+        }
+        if (_sceneCutOwnFingerprint(startClipId) != baseline) {
+          sceneCutNote = '目标片段范围在运行期间已变更，镜头切点结果已丢弃';
+          status(sceneCutNote!);
+          return;
+        }
+        sceneCutSplitPlan = const nle.SceneCutSplitPlanner().plan(
+          result: result,
+          clipId: startClipId,
+          trackId: 'V1',
+          clipStartMs: 0,
+          durationMs: result.durationMs > 0 ? result.durationMs : 6000,
+        );
+        sceneCutNote =
+            '镜头切点：cuts=${result.cutTimestampsMs} · scenes=${result.sceneCount} · '
+            'segments=${sceneCutSplitPlan!.segments.length} · '
+            'engine=${result.engineId} · performsModelInference=${result.performsModelInference}';
+        status(sceneCutNote!);
+      },
+    );
   }
 
   Future<void> runLocalCaptionTranslate() async {
@@ -5804,84 +6359,136 @@ class ProfessionalWorkbenchController {
       status(captionTranslateNote!);
       return;
     }
+    final startClipId = clipId;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final startConfig = _previewClipConfig(startClipId);
     final currentCue = caption();
-    final primaryRaw = text('primaryText', '').trim();
-    final sourceText =
+    final primaryRaw = '${startConfig['primaryText'] ?? ''}'.trim();
+    final sentSourceText =
         primaryRaw.isNotEmpty ? primaryRaw : currentCue.text.trim();
-    if (sourceText.isEmpty) {
+    if (sentSourceText.isEmpty) {
       captionTranslateNote = '当前片段无主字幕文本，请先输入主字幕文本后再翻译';
       pendingCaptionTranslation = null;
       pendingCaptionTranslationClipId = null;
       status(captionTranslateNote!);
       return;
     }
-    final srcLangRaw = text('primaryLanguage', 'zh').trim();
-    final dstLangRaw = text('secondaryLanguage', 'en').trim();
+    if (_hasActiveLocalAiJob('caption_translate', startClipId)) {
+      captionTranslateNote = '字幕翻译已在后台任务中，请等待或在任务中心取消';
+      status(captionTranslateNote!);
+      return;
+    }
+    final srcLangRaw = '${startConfig['primaryLanguage'] ?? 'zh'}'.trim();
+    final dstLangRaw = '${startConfig['secondaryLanguage'] ?? 'en'}'.trim();
     final srcLang = srcLangRaw.isEmpty ? 'zh' : srcLangRaw;
     final dstLang = dstLangRaw.isEmpty ? 'en' : dstLangRaw;
     final segments = <doc.CaptionTranslationSegment>[
       doc.CaptionTranslationSegment(
-        id: clipId,
+        id: startClipId,
         startMs: currentCue.startMs,
         endMs: math.max(currentCue.endMs, currentCue.startMs + 1),
-        sourceText: sourceText,
+        sourceText: sentSourceText,
       ),
     ];
-    captionTranslateNote = '本地离线字幕翻译中…';
-    status(captionTranslateNote!);
     final request = doc.CaptionTranslationRequest(
       sourceLang: srcLang,
       targetLang: dstLang,
       segments: segments,
     );
-    final result = await captionTranslator.translate(request);
-    captionTranslateResult = result;
-    if (!result.ok) {
-      captionTranslateNote =
-          '本地离线翻译失败：${result.errorCode} — ${result.message}';
-      pendingCaptionTranslation = null;
-      pendingCaptionTranslationClipId = null;
-      status(captionTranslateNote!);
-      return;
-    }
-    final track = doc.BilingualSubtitleTrack(
-      primaryLanguage: srcLang,
-      secondaryLanguage: dstLang,
-      cues: [
-        for (final s in segments)
-          doc.BilingualSubtitleCue(
-            id: s.id,
-            startMs: s.startMs,
-            endMs: s.endMs,
-            primaryText: s.sourceText,
-            secondaryText: text('secondaryText', ''),
-            primaryLanguage: srcLang,
-            secondaryLanguage: dstLang,
-          ),
-      ],
-    );
-    captionTranslateMerge = const doc.CaptionTranslationMerger().merge(
-      track: track,
-      translation: result,
-      protectedIds: const {},
-    );
-    final translatedText = result.segments
-        .map((s) => s.translatedText.trim())
-        .where((t) => t.isNotEmpty)
-        .join(' ');
-    if (translatedText.isNotEmpty) {
-      pendingCaptionTranslation = translatedText;
-      pendingCaptionTranslationClipId = clipId;
-    } else {
-      pendingCaptionTranslation = null;
-      pendingCaptionTranslationClipId = null;
-    }
-    captionTranslateNote =
-        '本地离线翻译候选已生成（待确认写入副字幕） · engine=${result.engine} · modelId=${result.modelId} · '
-        'performsModelInference=${result.performsModelInference} · '
-        'updated=${captionTranslateMerge!.updatedCount} · '
-        'protectedSkipped=${captionTranslateMerge!.skippedProtectedCount}';
+    captionTranslateNote = '本地离线字幕翻译中…';
     status(captionTranslateNote!);
+    await _runScheduledLocalAi<doc.CaptionTranslationResult>(
+      kind: BackgroundTaskKind.localAsr,
+      operation: 'caption_translate',
+      titleZh: '字幕翻译',
+      startClipId: startClipId,
+      startDraftId: startDraftId,
+      startGeneration: startGeneration,
+      captureBaseline: () => sentSourceText,
+      runRunner: () => captionTranslator.translate(request),
+      isSuccess: (result) => result.ok,
+      onFailedResult: (result) {
+        captionTranslateResult = result;
+        captionTranslateNote =
+            '本地离线翻译失败：${result.errorCode} — ${result.message}';
+        pendingCaptionTranslation = null;
+        pendingCaptionTranslationClipId = null;
+        status(captionTranslateNote!);
+      },
+      onCanceled: () {
+        captionTranslateNote = (session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration)
+            ? '工程已切换，字幕翻译结果已丢弃'
+            : '字幕翻译已取消';
+        status(captionTranslateNote!);
+      },
+      handleWriteback: (result, baseline, isCanceledOrStale) {
+        captionTranslateResult = result;
+        if (isCanceledOrStale()) return;
+        if (session.boundDraftId != startDraftId ||
+            session.projectGeneration != startGeneration) {
+          captionTranslateNote = '工程已切换，字幕翻译结果已丢弃';
+          status(captionTranslateNote!);
+          return;
+        }
+        if (!session.clips.any((c) => c.id == startClipId)) {
+          captionTranslateNote = '时间线无目标片段，结果未写入';
+          status(captionTranslateNote!);
+          return;
+        }
+        if (clipId != startClipId) {
+          captionTranslateNote = '已切换目标片段，字幕翻译结果已丢弃';
+          status(captionTranslateNote!);
+          return;
+        }
+        final currentSourceText = _currentCaptionSourceText(startClipId);
+        if (currentSourceText != sentSourceText) {
+          captionTranslateNote = '源字幕在运行期间已变更，旧原文译文已丢弃';
+          status(captionTranslateNote!);
+          return;
+        }
+        final latestConfig = _previewClipConfig(startClipId);
+        final track = doc.BilingualSubtitleTrack(
+          primaryLanguage: srcLang,
+          secondaryLanguage: dstLang,
+          cues: [
+            for (final s in segments)
+              doc.BilingualSubtitleCue(
+                id: s.id,
+                startMs: s.startMs,
+                endMs: s.endMs,
+                primaryText: s.sourceText,
+                secondaryText: '${latestConfig['secondaryText'] ?? ''}',
+                primaryLanguage: srcLang,
+                secondaryLanguage: dstLang,
+              ),
+          ],
+        );
+        captionTranslateMerge = const doc.CaptionTranslationMerger().merge(
+          track: track,
+          translation: result,
+          protectedIds: const {},
+        );
+        final translatedText = result.segments
+            .map((s) => s.translatedText.trim())
+            .where((t) => t.isNotEmpty)
+            .join(' ');
+        if (translatedText.isNotEmpty) {
+          pendingCaptionTranslation = translatedText;
+          pendingCaptionTranslationClipId = startClipId;
+        } else {
+          pendingCaptionTranslation = null;
+          pendingCaptionTranslationClipId = null;
+        }
+        captionTranslateNote =
+            '本地离线翻译候选已生成（待确认写入副字幕） · engine=${result.engine} · modelId=${result.modelId} · '
+            'performsModelInference=${result.performsModelInference} · '
+            'updated=${captionTranslateMerge!.updatedCount} · '
+            'protectedSkipped=${captionTranslateMerge!.skippedProtectedCount}';
+        status(captionTranslateNote!);
+      },
+    );
   }
 
   void compileAiPipelinePreview({
