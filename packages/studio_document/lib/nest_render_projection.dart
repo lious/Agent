@@ -133,6 +133,7 @@ final class ResolvedNestedExportLeaf {
     this.transform2d,
     this.rasterEffects,
     this.sourceDocumentJson,
+    this.hasAnimatedParentEffects = false,
   });
 
   final String assetId;
@@ -147,9 +148,13 @@ final class ResolvedNestedExportLeaf {
   final Map<String, double>? transform2d;
   final Map<String, Map<String, double>>? rasterEffects;
   final Map<String, dynamic>? sourceDocumentJson;
+  final bool hasAnimatedParentEffects;
 
   bool get hasEffects =>
-      opacityQ16 != 65536 || transform2d != null || rasterEffects != null;
+      opacityQ16 != 65536 ||
+      transform2d != null ||
+      rasterEffects != null ||
+      hasAnimatedParentEffects;
 }
 
 Map<String, dynamic> nestedAudioSegmentFields(
@@ -164,10 +169,7 @@ Map<String, dynamic> nestedAudioSegmentFields(
   }
   return {
     'gainDb': contribution.composedGainDb,
-    'timeMap': {
-      'kind': 'linear',
-      'rate': contribution.effectiveRate.toJson(),
-    },
+    'timeMap': {'kind': 'linear', 'rate': contribution.effectiveRate.toJson()},
     'clipStart': contribution.rootStart.toJson(),
     'sourceStart': contribution.leafSourceStart.toJson(),
     'rate': contribution.effectiveRate.toJson(),
@@ -398,6 +400,10 @@ void _validateVideoNestEffects(
   Map clip,
   Map<String, Map<String, dynamic>> effectsById,
 ) {
+  final rate = d['sequences'][0]['frameRate'];
+  final fps = FrameRate(rate['n'], rate['d']);
+  var opacityCount = 0;
+  var transformCount = 0;
   for (final rawId in (clip['effectIds'] as List?) ?? const []) {
     final e = effectsById[rawId];
     if (e == null) {
@@ -410,62 +416,86 @@ void _validateVideoNestEffects(
         'NEST_CLIP_EFFECT_UNSUPPORTED',
       );
     }
-    if (type == 'opacity' || type == 'transform2d') {
-      final kfs = (e['keyframes'] as List?) ?? const [];
-      if (kfs.isNotEmpty) {
-        throw const StudioException(
-          'UNSUPPORTED_EDIT_TECHNIQUE',
-          'NEST_CLIP_EFFECT_UNSUPPORTED',
-        );
-      }
-      if (type == 'transform2d' && e['enabled'] != false) {
-        validateTransform2d(Map<String, dynamic>.from(e['parameters'] as Map));
+    if (type == 'opacity') opacityCount++;
+    if (type == 'transform2d') transformCount++;
+    if (opacityCount > 1 || transformCount > 1) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'NEST_CLIP_EFFECT_UNSUPPORTED',
+      );
+    }
+    List<Map> points = const [];
+    if (type == 'opacity') {
+      points = validatedOpacityPoints(e, clip);
+    } else if (type == 'transform2d' && e['enabled'] != false) {
+      points = validatedTransformPoints(e, clip);
+    }
+    for (final k in points) {
+      final t = Q.fromJson(k['localTime']);
+      if (fps.quantize(t, Rounding.tiesToEven) != t) {
+        throw const StudioException('KEYFRAME_NOT_ON_FRAME');
       }
     }
   }
 }
 
-int _staticOpacityQ16ForNestClip(
-  Map<String, dynamic> d,
+int _opacityQ16ForNestClipAt(
   Map clip,
   Map<String, Map<String, dynamic>> effectsById,
+  Q localTime,
 ) {
   for (final rawId in (clip['effectIds'] as List?) ?? const []) {
     final e = effectsById[rawId];
     if (e != null && e['type'] == 'opacity') {
       if (e['enabled'] == false) return 65536;
-      final value = (e['parameters']['value'] as num).toDouble();
-      if (!value.isFinite || value < 0.0 || value > 1.0) {
-        throw const StudioException('OPACITY_RANGE');
-      }
+      final points = validatedOpacityPoints(e, clip);
+      final value = opacityValueAt(e, localTime, points: points);
       return (value * 65536.0).round().clamp(0, 65536);
     }
   }
   return 65536;
 }
 
-Map<String, double>? _staticTransform2dForNestClip(
-  Map<String, dynamic> d,
+Map<String, double>? _transform2dForNestClipAt(
   Map clip,
   Map<String, Map<String, dynamic>> effectsById,
+  Q localTime,
 ) {
   for (final rawId in (clip['effectIds'] as List?) ?? const []) {
     final e = effectsById[rawId];
     if (e != null && e['type'] == 'transform2d') {
       if (e['enabled'] == false) return null;
-      final rawParams = Map<String, dynamic>.from(e['parameters'] as Map);
-      validateTransform2d(rawParams);
+      final points = validatedTransformPoints(e, clip);
       final p = <String, double>{
         for (final k in identityTransform2d.keys)
-          k: (rawParams[k] as num).toDouble(),
+          k: transformValueAt(e, k, localTime, points: points),
       };
-      if (identityTransform2d.keys.every((k) => p[k] == identityTransform2d[k])) {
+      validateTransform2d(Map<String, dynamic>.from(p));
+      if (identityTransform2d.keys.every(
+        (k) => p[k] == identityTransform2d[k],
+      )) {
         return null;
       }
       return p;
     }
   }
   return null;
+}
+
+bool _clipHasAnimatedVideoNestEffect(
+  Map clip,
+  Map<String, Map<String, dynamic>> effectsById,
+) {
+  for (final rawId in (clip['effectIds'] as List?) ?? const []) {
+    final e = effectsById[rawId];
+    if (e != null &&
+        (e['type'] == 'opacity' || e['type'] == 'transform2d') &&
+        e['enabled'] != false &&
+        ((e['keyframes'] as List?) ?? const []).isNotEmpty) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void _validateAudioNestEffects(
@@ -768,20 +798,10 @@ void validateNestedClipForRender(
     }
   }
 
-  walkNestClip(
-    d,
-    rootSeqById,
-    rootEffectsById,
-    assetsById,
-    clip,
-    2,
-    {rootId},
-  );
+  walkNestClip(d, rootSeqById, rootEffectsById, assetsById, clip, 2, {rootId});
 }
 
-List<Map<String, dynamic>> _visibleVideoTracksSorted(
-  Map<String, dynamic> seq,
-) {
+List<Map<String, dynamic>> _visibleVideoTracksSorted(Map<String, dynamic> seq) {
   final visibleIds = visibleVideoTrackIds(seq);
   final tracks = <Map<String, dynamic>>[
     for (final raw in (seq['tracks'] as List?) ?? const [])
@@ -888,21 +908,22 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
     );
     _validateVideoNestEffects(curDoc, clip, curEffectsById);
 
-    final parentOpacityQ16 = _staticOpacityQ16ForNestClip(
-      curDoc,
+    final parentOpacityQ16 = _opacityQ16ForNestClipAt(
       clip,
       curEffectsById,
+      localTime,
     );
-    final parentTransform2d = _staticTransform2dForNestClip(
-      curDoc,
+    final parentTransform2d = _transform2dForNestClipAt(
       clip,
       curEffectsById,
+      localTime,
     );
 
     final childSnapshotDoc = fromSnapshot ? childDoc : activeSnapshotDoc;
     final nextSeqById = fromSnapshot ? _sequencesById(childDoc) : curSeqById;
-    final nextEffectsById =
-        fromSnapshot ? _effectsById(childDoc) : curEffectsById;
+    final nextEffectsById = fromSnapshot
+        ? _effectsById(childDoc)
+        : curEffectsById;
     final nextAssetsById = fromSnapshot ? _assetsById(childDoc) : curAssetsById;
 
     final subLayers = <ResolvedNestedVideoLayer>[];
@@ -1345,6 +1366,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
     required bool isVideoTrack,
     required int parentOpacityQ16,
     required Map<String, double>? parentTransform2d,
+    required bool parentHasAnimatedEffects,
     required int depth,
     required Set<String> visiting,
   }) {
@@ -1378,15 +1400,15 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
     Map<String, double>? composedTransform = parentTransform2d;
     if (isVideoTrack) {
       _validateVideoNestEffects(curDoc, clip, curEffectsById);
-      final clipOpacity = _staticOpacityQ16ForNestClip(
-        curDoc,
+      final clipOpacity = _opacityQ16ForNestClipAt(
         clip,
         curEffectsById,
+        Q.of(0),
       );
-      final clipTransform = _staticTransform2dForNestClip(
-        curDoc,
+      final clipTransform = _transform2dForNestClipAt(
         clip,
         curEffectsById,
+        Q.of(0),
       );
       composedOpacity = ((parentOpacityQ16 * clipOpacity) + 32768) >> 16;
       composedTransform = composeTransform2d(
@@ -1404,10 +1426,15 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
       );
     }
 
+    final nextHasAnimated =
+        parentHasAnimatedEffects ||
+        (isVideoTrack && _clipHasAnimatedVideoNestEffect(clip, curEffectsById));
+
     final childSnapshotDoc = fromSnapshot ? childDoc : activeSnapshotDoc;
     final nextSeqById = fromSnapshot ? _sequencesById(childDoc) : curSeqById;
-    final nextEffectsById =
-        fromSnapshot ? _effectsById(childDoc) : curEffectsById;
+    final nextEffectsById = fromSnapshot
+        ? _effectsById(childDoc)
+        : curEffectsById;
     final nextAssetsById = fromSnapshot ? _assetsById(childDoc) : curAssetsById;
     final nextVisiting = <String>{...visiting, childSeqId};
     for (final rawTrack in (childSeq['tracks'] as List?) ?? const []) {
@@ -1431,20 +1458,23 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
             isVideoTrack: isVideoTrack,
             parentOpacityQ16: composedOpacity,
             parentTransform2d: composedTransform,
+            parentHasAnimatedEffects: nextHasAnimated,
             depth: depth + 1,
             visiting: nextVisiting,
           );
         } else {
           final assetId = src['id'] as String;
           final asset = nextAssetsById[assetId];
-          final leafOpacity =
-              isVideoTrack ? clipOpacityQ16(childDoc, item) : 65536;
-          final leafTransform =
-              isVideoTrack ? clipTransform2d(childDoc, item) : null;
-          final leafRaster =
-              isVideoTrack ? clipRasterEffects(childDoc, item) : null;
-          final finalOpacity =
-              ((composedOpacity * leafOpacity) + 32768) >> 16;
+          final leafOpacity = isVideoTrack
+              ? clipOpacityQ16(childDoc, item)
+              : 65536;
+          final leafTransform = isVideoTrack
+              ? clipTransform2d(childDoc, item)
+              : null;
+          final leafRaster = isVideoTrack
+              ? clipRasterEffects(childDoc, item)
+              : null;
+          final finalOpacity = ((composedOpacity * leafOpacity) + 32768) >> 16;
           final finalTransform = isVideoTrack
               ? composeTransform2d(
                   composedTransform,
@@ -1467,6 +1497,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
             finalOpacity,
             finalTransform,
             leafRaster,
+            nextHasAnimated,
             childSnapshotDoc == null ? '' : identityHashCode(childSnapshotDoc),
           ].join('|');
           if (seen.add(key)) {
@@ -1484,6 +1515,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
                 transform2d: finalTransform,
                 rasterEffects: leafRaster,
                 sourceDocumentJson: childSnapshotDoc,
+                hasAnimatedParentEffects: nextHasAnimated,
               ),
             );
           }
@@ -1512,6 +1544,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
         isVideoTrack: kind == 'video',
         parentOpacityQ16: 65536,
         parentTransform2d: null,
+        parentHasAnimatedEffects: false,
         depth: 2,
         visiting: {rootId},
       );
