@@ -190,19 +190,30 @@ final class RollEditOp extends NleOp {
     required this.leftId,
     required this.rightId,
     required this.delta,
+    this.includeLinks = true,
   });
 
   final String leftId, rightId;
   final Q delta;
+
+  /// When true (default), linked audio/video partners roll together.
+  final bool includeLinks;
 }
 
 /// Keep [clipId]'s timeline position and duration, slide its source window
 /// by [sourceDelta] (positive = later source).
 final class SlipClipOp extends NleOp {
-  const SlipClipOp({required this.clipId, required this.sourceDelta});
+  const SlipClipOp({
+    required this.clipId,
+    required this.sourceDelta,
+    this.includeLinks = true,
+  });
 
   final String clipId;
   final Q sourceDelta;
+
+  /// When true (default), linked audio/video partners slip together.
+  final bool includeLinks;
 }
 
 /// Slide [clipId] between adjacent [leftId] and [rightId]. Positive [delta]
@@ -214,10 +225,14 @@ final class SlideClipOp extends NleOp {
     required this.clipId,
     required this.rightId,
     required this.delta,
+    this.includeLinks = true,
   });
 
   final String leftId, clipId, rightId;
   final Q delta;
+
+  /// When true (default), linked audio/video partners slide together.
+  final bool includeLinks;
 }
 
 /// Unlink a linked audio/video group. Clips remain on their tracks.

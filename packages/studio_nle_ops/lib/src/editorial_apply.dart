@@ -79,6 +79,37 @@ extension _EditorialApply on NleEngine {
     _recomputeDuration(d);
   }
 
+  /// Reject when any [lockedFields] entry locks one of [fields], matching the
+  /// document layer: wildcard `*`, exact match, or parent/child path prefix.
+  void _requireClipFieldsWritable(Map clip, List<String> fields) {
+    final locked = clip['lockedFields'];
+    if (locked is! List) return;
+    for (final raw in locked) {
+      if (raw is! String) continue;
+      final k = raw;
+      for (final f in fields) {
+        if (k == '*' || k == f || k.startsWith('$f.') || f.startsWith('$k.')) {
+          throw const StudioException('FIELD_LOCKED', 'editorial');
+        }
+      }
+    }
+  }
+
+  /// Roll / Slide need a constant linear rate on every trimmed member and
+  /// refuse `studio.fx/speedCurve` hosts.
+  void _requireLinearNoSpeedCurve(Map<String, dynamic> d, Map clip) {
+    if (clipHasSpeedCurveEffect(d, clip['id'] as String)) {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE', 'speed-curve');
+    }
+    final tm = clip['timeMap'];
+    if (tm is! Map || tm['kind'] != 'linear' || tm['rate'] is! Map) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'non-linear timeMap',
+      );
+    }
+  }
+
   void _rollEdit(Map<String, dynamic> d, RollEditOp op) {
     final leftLoc = _locateMedia(d, op.leftId);
     final rightLoc = _locateMedia(d, op.rightId);
@@ -86,44 +117,105 @@ extension _EditorialApply on NleEngine {
         _end(leftLoc.clip) != _start(rightLoc.clip)) {
       throw const StudioException(clipsNotAdjacent, 'roll');
     }
-    _requireWritable(leftLoc.track, moving: false);
+    final lefts = op.includeLinks
+        ? _linkMembers(d, leftLoc.clip)
+        : <Map>[leftLoc.clip];
+    final rights = op.includeLinks
+        ? _linkMembers(d, rightLoc.clip)
+        : <Map>[rightLoc.clip];
+    for (final c in [...lefts, ...rights]) {
+      final loc = _locateMedia(d, c['id'] as String);
+      _requireWritable(loc.track, moving: false);
+      _requireClipFieldsWritable(c, const [
+        'timelineRange',
+        'sourceRange',
+        'timeMap',
+      ]);
+      _requireLinearNoSpeedCurve(d, c);
+    }
     if (op.delta == Q.of(0)) return;
 
-    final left = leftLoc.clip;
-    final right = rightLoc.clip;
-    final newLeftDur = _duration(left) + op.delta;
-    final newRightDur = _duration(right) - op.delta;
-    if (newLeftDur <= Q.of(0) || newRightDur <= Q.of(0)) {
-      throw const StudioException(clipTooShort, 'roll');
+    // Pair every left member with a same-track adjacent right member.
+    final pairs = <(Map, Map)>[];
+    final usedRights = <String>{};
+    for (final a in lefts) {
+      Map? partner;
+      for (final b in rights) {
+        if (b['trackId'] == a['trackId'] && _end(a) == _start(b)) {
+          partner = b;
+          break;
+        }
+      }
+      if (partner == null) {
+        throw const StudioException(clipsNotAdjacent, 'roll');
+      }
+      usedRights.add(partner['id'] as String);
+      pairs.add((a, partner));
     }
-    final ra = _rate(left);
-    final rb = _rate(right);
-    left['timelineRange']['duration'] = newLeftDur.toJson();
-    left['sourceRange']['duration'] =
-        (_q(left['sourceRange']['duration']) + ra * op.delta).toJson();
-    right['timelineRange']['start'] = (_start(right) + op.delta).toJson();
-    right['timelineRange']['duration'] = newRightDur.toJson();
-    right['sourceRange']['start'] =
-        (_q(right['sourceRange']['start']) + rb * op.delta).toJson();
-    right['sourceRange']['duration'] =
-        (_q(right['sourceRange']['duration']) - rb * op.delta).toJson();
-    _requireGrid(leftLoc.sequence, leftLoc.track, _start(left));
-    _requireGrid(leftLoc.sequence, leftLoc.track, _end(left));
-    _requireGrid(rightLoc.sequence, rightLoc.track, _start(right));
-    _requireGrid(rightLoc.sequence, rightLoc.track, _end(right));
-    _requireClipBounds(d, left);
-    _requireClipBounds(d, right);
+    if (usedRights.length != rights.length) {
+      throw const StudioException(clipsNotAdjacent, 'roll');
+    }
+    for (final (a, b) in pairs) {
+      final newLeftDur = _duration(a) + op.delta;
+      final newRightDur = _duration(b) - op.delta;
+      if (newLeftDur <= Q.of(0) || newRightDur <= Q.of(0)) {
+        throw const StudioException(clipTooShort, 'roll');
+      }
+    }
+
+    final sourceAbs = snapshotSourceCaptionAbsolutes(d);
+    for (final (a, b) in pairs) {
+      final ra = _rate(a);
+      final rb = _rate(b);
+      a['timelineRange']['duration'] = (_duration(a) + op.delta).toJson();
+      a['sourceRange']['duration'] =
+          (_q(a['sourceRange']['duration']) + ra * op.delta).toJson();
+      b['timelineRange']['start'] = (_start(b) + op.delta).toJson();
+      b['timelineRange']['duration'] = (_duration(b) - op.delta).toJson();
+      b['sourceRange']['start'] =
+          (_q(b['sourceRange']['start']) + rb * op.delta).toJson();
+      b['sourceRange']['duration'] =
+          (_q(b['sourceRange']['duration']) - rb * op.delta).toJson();
+    }
+    for (final (a, b) in pairs) {
+      final la = _locateMedia(d, a['id'] as String);
+      final lb = _locateMedia(d, b['id'] as String);
+      _requireGrid(la.sequence, la.track, _start(a));
+      _requireGrid(la.sequence, la.track, _end(a));
+      _requireGrid(lb.sequence, lb.track, _start(b));
+      _requireGrid(lb.sequence, lb.track, _end(b));
+      _requireClipBounds(d, a);
+      _requireClipBounds(d, b);
+    }
     _recomputeDuration(d);
+    if (findTransitionConflictsInJson(d).isNotEmpty) {
+      throw const StudioException(
+        'TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL',
+        'roll',
+      );
+    }
+    applySourceCaptionAbsolutes(d, sourceAbs);
+    followClipLocalCaptions(d);
   }
 
   void _slipClip(Map<String, dynamic> d, SlipClipOp op) {
-    final loc = _locateMedia(d, op.clipId);
-    _requireWritable(loc.track, moving: false);
+    final primary = _locateMedia(d, op.clipId);
+    final members = op.includeLinks
+        ? _linkMembers(d, primary.clip)
+        : <Map>[primary.clip];
+    for (final c in members) {
+      final loc = _locateMedia(d, c['id'] as String);
+      _requireWritable(loc.track, moving: false);
+      _requireClipFieldsWritable(c, const ['sourceRange']);
+    }
     if (op.sourceDelta == Q.of(0)) return;
-    final clip = loc.clip;
-    final nextStart = _q(clip['sourceRange']['start']) + op.sourceDelta;
-    clip['sourceRange']['start'] = nextStart.toJson();
-    _requireClipBounds(d, clip);
+    final sourceAbs = snapshotSourceCaptionAbsolutes(d);
+    for (final c in members) {
+      c['sourceRange']['start'] =
+          (_q(c['sourceRange']['start']) + op.sourceDelta).toJson();
+      _requireClipBounds(d, c);
+    }
+    applySourceCaptionAbsolutes(d, sourceAbs);
   }
 
   void _slideClip(Map<String, dynamic> d, SlideClipOp op) {
@@ -136,38 +228,102 @@ extension _EditorialApply on NleEngine {
         _end(midLoc.clip) != _start(rightLoc.clip)) {
       throw const StudioException(clipsNotAdjacent, 'slide');
     }
-    _requireWritable(midLoc.track, moving: true);
+    final lefts = op.includeLinks
+        ? _linkMembers(d, leftLoc.clip)
+        : <Map>[leftLoc.clip];
+    final mids = op.includeLinks
+        ? _linkMembers(d, midLoc.clip)
+        : <Map>[midLoc.clip];
+    final rights = op.includeLinks
+        ? _linkMembers(d, rightLoc.clip)
+        : <Map>[rightLoc.clip];
+    for (final c in [...lefts, ...mids, ...rights]) {
+      final loc = _locateMedia(d, c['id'] as String);
+      _requireWritable(loc.track, moving: true);
+      _requireClipFieldsWritable(c, const [
+        'timelineRange',
+        'sourceRange',
+        'timeMap',
+      ]);
+    }
+    for (final c in [...lefts, ...rights]) {
+      _requireLinearNoSpeedCurve(d, c);
+    }
     if (op.delta == Q.of(0)) return;
 
-    final left = leftLoc.clip;
-    final mid = midLoc.clip;
-    final right = rightLoc.clip;
-    final newLeftDur = _duration(left) + op.delta;
-    final newRightDur = _duration(right) - op.delta;
-    if (newLeftDur <= Q.of(0) || newRightDur <= Q.of(0)) {
-      throw const StudioException(clipTooShort, 'slide');
+    // Pair every mid member with same-track adjacent left and right members.
+    final triples = <(Map, Map, Map)>[];
+    final usedLefts = <String>{};
+    final usedRights = <String>{};
+    for (final m in mids) {
+      Map? leftPartner;
+      Map? rightPartner;
+      for (final a in lefts) {
+        if (a['trackId'] == m['trackId'] && _end(a) == _start(m)) {
+          leftPartner = a;
+          break;
+        }
+      }
+      for (final b in rights) {
+        if (b['trackId'] == m['trackId'] && _end(m) == _start(b)) {
+          rightPartner = b;
+          break;
+        }
+      }
+      if (leftPartner == null || rightPartner == null) {
+        throw const StudioException(clipsNotAdjacent, 'slide');
+      }
+      usedLefts.add(leftPartner['id'] as String);
+      usedRights.add(rightPartner['id'] as String);
+      triples.add((leftPartner, m, rightPartner));
     }
-    final ra = _rate(left);
-    final rb = _rate(right);
-    left['timelineRange']['duration'] = newLeftDur.toJson();
-    left['sourceRange']['duration'] =
-        (_q(left['sourceRange']['duration']) + ra * op.delta).toJson();
-    mid['timelineRange']['start'] = (_start(mid) + op.delta).toJson();
-    right['timelineRange']['start'] = (_start(right) + op.delta).toJson();
-    right['timelineRange']['duration'] = newRightDur.toJson();
-    right['sourceRange']['start'] =
-        (_q(right['sourceRange']['start']) + rb * op.delta).toJson();
-    right['sourceRange']['duration'] =
-        (_q(right['sourceRange']['duration']) - rb * op.delta).toJson();
-    _requireGrid(midLoc.sequence, midLoc.track, _start(left));
-    _requireGrid(midLoc.sequence, midLoc.track, _end(left));
-    _requireGrid(midLoc.sequence, midLoc.track, _start(mid));
-    _requireGrid(midLoc.sequence, midLoc.track, _end(mid));
-    _requireGrid(midLoc.sequence, midLoc.track, _start(right));
-    _requireGrid(midLoc.sequence, midLoc.track, _end(right));
-    _requireClipBounds(d, left);
-    _requireClipBounds(d, right);
+    if (usedLefts.length != lefts.length ||
+        usedRights.length != rights.length) {
+      throw const StudioException(clipsNotAdjacent, 'slide');
+    }
+    for (final (a, _, b) in triples) {
+      final newLeftDur = _duration(a) + op.delta;
+      final newRightDur = _duration(b) - op.delta;
+      if (newLeftDur <= Q.of(0) || newRightDur <= Q.of(0)) {
+        throw const StudioException(clipTooShort, 'slide');
+      }
+    }
+
+    final sourceAbs = snapshotSourceCaptionAbsolutes(d);
+    for (final (a, m, b) in triples) {
+      final ra = _rate(a);
+      final rb = _rate(b);
+      a['timelineRange']['duration'] = (_duration(a) + op.delta).toJson();
+      a['sourceRange']['duration'] =
+          (_q(a['sourceRange']['duration']) + ra * op.delta).toJson();
+      m['timelineRange']['start'] = (_start(m) + op.delta).toJson();
+      b['timelineRange']['start'] = (_start(b) + op.delta).toJson();
+      b['timelineRange']['duration'] = (_duration(b) - op.delta).toJson();
+      b['sourceRange']['start'] =
+          (_q(b['sourceRange']['start']) + rb * op.delta).toJson();
+      b['sourceRange']['duration'] =
+          (_q(b['sourceRange']['duration']) - rb * op.delta).toJson();
+    }
+    for (final (a, m, b) in triples) {
+      final la = _locateMedia(d, a['id'] as String);
+      _requireGrid(la.sequence, la.track, _start(a));
+      _requireGrid(la.sequence, la.track, _end(a));
+      _requireGrid(la.sequence, la.track, _start(m));
+      _requireGrid(la.sequence, la.track, _end(m));
+      _requireGrid(la.sequence, la.track, _start(b));
+      _requireGrid(la.sequence, la.track, _end(b));
+      _requireClipBounds(d, a);
+      _requireClipBounds(d, b);
+    }
     _recomputeDuration(d);
+    if (findTransitionConflictsInJson(d).isNotEmpty) {
+      throw const StudioException(
+        'TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL',
+        'slide',
+      );
+    }
+    applySourceCaptionAbsolutes(d, sourceAbs);
+    followClipLocalCaptions(d);
   }
 
   void _detachAudio(Map<String, dynamic> d, DetachAudioOp op) {
@@ -692,7 +848,16 @@ extension _EditorialApply on NleEngine {
 
   Q _end(Map clip) => _start(clip) + _duration(clip);
 
-  Q _rate(Map clip) => _q(clip['timeMap']['rate']);
+  Q _rate(Map clip) {
+    final tm = clip['timeMap'];
+    if (tm is! Map || tm['kind'] != 'linear' || tm['rate'] is! Map) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'non-linear timeMap',
+      );
+    }
+    return _q(tm['rate']);
+  }
 
   bool _rangesOverlap(Map a, Map b) {
     return _start(a) < _end(b) && _start(b) < _end(a);
