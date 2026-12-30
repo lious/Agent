@@ -862,6 +862,10 @@ class ProfessionalWorkbenchController {
   final Set<String> _clearedJobIds = {};
   bool _restoringRenderQueue = false;
   int _renderQueueGeneration = 0;
+  /// Running render pause/cancel state safety: monotonically increasing
+  /// execution token and in-flight executions keyed by (generation, jobId).
+  int _renderExecutionSeq = 0;
+  final Map<(int, String), int> _activeRenderExecutionByKey = <(int, String), int>{};
 
   /// D7 restart collision: controller-level launch serial, allocated once per
   /// controller and persisted under a global reserved key so that a later
@@ -971,6 +975,15 @@ class ProfessionalWorkbenchController {
   bool _isStaleRenderExecution(int gen, String jobId) =>
       _renderQueueGeneration != gen || queue.job(jobId) == null;
 
+  /// True when this execution must not write queue state any more: the
+  /// generation changed or the job was removed, a newer execution of the
+  /// same (generation, jobId) is registered, or the job is no longer
+  /// running (paused, cancelled, or resumed back to queued).
+  bool _isAbandonedRenderExecution(int gen, String jobId, int token) =>
+      _isStaleRenderExecution(gen, jobId) ||
+      _activeRenderExecutionByKey[(gen, jobId)] != token ||
+      queue.job(jobId)?.status != exchange.RenderJobStatus.running;
+
   /// Clears in-memory render queue and companion state when switching projects
   /// or switching projectRoot (e.g. unpacked archive load). Does not emit queue
   /// change notifications or persist an empty queue to storage, and does not
@@ -983,6 +996,7 @@ class ProfessionalWorkbenchController {
       }
     }
     queue.clear();
+    _activeRenderExecutionByKey.clear();
     jobCache.clear();
     jobResults.clear();
     _cancelRequested.clear();
@@ -4830,16 +4844,27 @@ class ProfessionalWorkbenchController {
   }
 
   Future<void> runQueuedJob(String? preferredId) async {
-    final started = preferredId == null
-        ? queue.startNext()
-        : () {
-            final current = queue.job(preferredId);
-            if (current == null) return null;
-            if (current.status == exchange.RenderJobStatus.queued) {
-              return queue.startNext();
-            }
-            return null;
-          }();
+    if (preferredId != null) {
+      final current = queue.job(preferredId);
+      if (current == null ||
+          current.status != exchange.RenderJobStatus.queued) {
+        status('没有可执行的排队任务，或已有任务在运行');
+        return;
+      }
+    }
+    // Whatever preferredId is, startNext() pops peekNext().
+    final candidate = queue.peekNext();
+    if (candidate == null) {
+      status('没有可执行的排队任务，或已有任务在运行');
+      return;
+    }
+    if (_activeRenderExecutionByKey.containsKey(
+      (_renderQueueGeneration, candidate.id),
+    )) {
+      status('上一次执行尚未结束，请稍后再开始');
+      return;
+    }
+    final started = queue.startNext();
     if (started == null) {
       status('没有可执行的排队任务，或已有任务在运行');
       return;
@@ -4849,7 +4874,11 @@ class ProfessionalWorkbenchController {
 
   Future<void> _executeStarted(exchange.RenderJob started) async {
     final gen = _renderQueueGeneration;
-    if (_isStaleRenderExecution(gen, started.id)) return;
+    final execKey = (gen, started.id);
+    final token = ++_renderExecutionSeq;
+    _activeRenderExecutionByKey[execKey] = token;
+    try {
+    if (_isAbandonedRenderExecution(gen, started.id, token)) return;
     _cancelRequested.remove(started.id);
     // Non-audio-only product export requires the same S1 compositor + native
     // CPU source the monitor uses. Without it, fail honestly: do not reuse a
@@ -4864,7 +4893,7 @@ class ProfessionalWorkbenchController {
     final pinnedBakeAudio =
         started.pinnedParameters['finisherBakeAudio'] ?? '';
     if (pinnedBakeVideo.isNotEmpty || pinnedBakeAudio.isNotEmpty) {
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       const note =
           '成片精修烘焙已钉在这次导出任务上，节目合成器的监视器和导出都不施加这套 bake。'
           '不以导出专用滤镜冒充节目帧。';
@@ -4875,7 +4904,7 @@ class ProfessionalWorkbenchController {
     final s1Bound = programCompositor != null &&
         programCompositor!.nativeFrameSource != null;
     if (!started.preset.isAudioOnly && !s1Bound) {
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       const note =
           '节目合成器未接 native CPU 合成（真实媒体）。不以 trim/concat 或缓存冒充节目帧。';
       queue.fail(started.id, note);
@@ -4901,7 +4930,7 @@ class ProfessionalWorkbenchController {
         final exists = renderPayloadExists == null
             ? false
             : await renderPayloadExists!(ref);
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         if (exists) {
           queue.updateProgress(started.id, 1);
           queue.complete(started.id);
@@ -4918,14 +4947,14 @@ class ProfessionalWorkbenchController {
       }
     }
     if (!renderExecutor.supportsLocalEncode) {
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       queue.fail(started.id, renderExecutor.capabilityNote);
       status(renderExecutor.capabilityNote);
       return;
     }
     final root = renderOutputDirectory;
     if (root == null || root.isEmpty) {
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       queue.fail(started.id, '未配置本地渲染输出目录');
       status('未配置本地渲染输出目录');
       return;
@@ -4965,7 +4994,7 @@ class ProfessionalWorkbenchController {
             : (durationUs + frameUs - 1) ~/ frameUs;
       }
       final launchSerial = await _ensureRenderLaunchSerial();
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       final outputPath = _formatRenderOutputPath(
         root,
         gen,
@@ -4974,7 +5003,7 @@ class ProfessionalWorkbenchController {
         started.outputName,
       );
       try {
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.updateProgress(started.id, 0.05);
         final evaluator = programAudioEvaluator;
         final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
@@ -4993,7 +5022,7 @@ class ProfessionalWorkbenchController {
         if (canPlay && evaluator != null) {
           final dir = programAudioScratchDirectory;
           if (dir == null || dir.isEmpty) {
-            if (_isStaleRenderExecution(gen, started.id)) return;
+            if (_isAbandonedRenderExecution(gen, started.id, token)) return;
             queue.fail(started.id, '节目声音求值目录未配置');
             status('节目声音求值目录未配置');
             return;
@@ -5002,7 +5031,7 @@ class ProfessionalWorkbenchController {
               _exportProjectDocumentForJob(started) ??
               workbenchProgramDocument?.call().toJson();
           if (projectRaw == null) {
-            if (_isStaleRenderExecution(gen, started.id)) return;
+            if (_isAbandonedRenderExecution(gen, started.id, token)) return;
             queue.fail(started.id, '节目声音求值缺少工程文档');
             status('节目声音求值缺少工程文档');
             return;
@@ -5036,12 +5065,12 @@ class ProfessionalWorkbenchController {
               limiterChoice: programAudioPlan.limiterChoice,
               directory: _nextProgramAudioScratchDir(dir, gen, launchSerial),
             );
-            if (_isStaleRenderExecution(gen, started.id)) return;
+            if (_isAbandonedRenderExecution(gen, started.id, token)) return;
             lastProgramAudioEvaluation = evaluation;
             programAudioPcmPath = evaluation.path;
             programAudioSampleCount = evaluation.sampleCount;
           } on StudioException catch (e) {
-            if (_isStaleRenderExecution(gen, started.id)) return;
+            if (_isAbandonedRenderExecution(gen, started.id, token)) return;
             // No contributions / missing media: silent program-frame video
             // (same as monitor showing a frame without play). Do not fail the
             // encode; do not invent export-only sound.
@@ -5056,7 +5085,7 @@ class ProfessionalWorkbenchController {
             }
           }
         }
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         final encoded = await doc.encodeS1ProgramFrameSequence(
           compositor: s1,
           snapshot: doc.NormalizedTimelineSnapshot(
@@ -5091,7 +5120,7 @@ class ProfessionalWorkbenchController {
           // Queued ExportPreset (h264/prores/webm); audioOnly uses program PCM path.
           preset: started.preset,
         );
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);
         programCompositorExportNote =
@@ -5107,7 +5136,7 @@ class ProfessionalWorkbenchController {
         status(programCompositorExportNote!);
         return;
       } catch (e) {
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.fail(started.id, 'S1 合成器节目帧导出失败：$e');
         status('S1 合成器节目帧导出失败：$e');
         return;
@@ -5118,7 +5147,7 @@ class ProfessionalWorkbenchController {
     // plays (m4a/AAC). Do not trim/concat an arbitrary bound media file.
     if (started.preset.isAudioOnly) {
       final launchSerial = await _ensureRenderLaunchSerial();
-      if (_isStaleRenderExecution(gen, started.id)) return;
+      if (_isAbandonedRenderExecution(gen, started.id, token)) return;
       final outputPath = _formatRenderOutputPath(
         root,
         gen,
@@ -5127,12 +5156,12 @@ class ProfessionalWorkbenchController {
         started.outputName,
       );
       try {
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.updateProgress(started.id, 0.05);
         final evaluator = programAudioEvaluator;
         final canPlay = doc.previewCanPlayProgramAudioFromEvaluator(evaluator);
         if (!canPlay || evaluator == null) {
-          if (_isStaleRenderExecution(gen, started.id)) return;
+          if (_isAbandonedRenderExecution(gen, started.id, token)) return;
           queue.fail(started.id, '纯音频导出需要监视器可播的节目声音（prepareAudio/mix48k）');
           status('纯音频导出需要监视器可播的节目声音');
           return;
@@ -5149,7 +5178,7 @@ class ProfessionalWorkbenchController {
         );
         final dir = programAudioScratchDirectory;
         if (dir == null || dir.isEmpty) {
-          if (_isStaleRenderExecution(gen, started.id)) return;
+          if (_isAbandonedRenderExecution(gen, started.id, token)) return;
           queue.fail(started.id, '节目声音求值目录未配置');
           status('节目声音求值目录未配置');
           return;
@@ -5158,7 +5187,7 @@ class ProfessionalWorkbenchController {
             _exportProjectDocumentForJob(started) ??
             workbenchProgramDocument?.call().toJson();
         if (projectRaw == null) {
-          if (_isStaleRenderExecution(gen, started.id)) return;
+          if (_isAbandonedRenderExecution(gen, started.id, token)) return;
           queue.fail(started.id, '节目声音求值缺少工程文档');
           status('节目声音求值缺少工程文档');
           return;
@@ -5194,7 +5223,7 @@ class ProfessionalWorkbenchController {
             directory: _nextProgramAudioScratchDir(dir, gen, launchSerial),
           );
         } on StudioException catch (e) {
-          if (_isStaleRenderExecution(gen, started.id)) return;
+          if (_isAbandonedRenderExecution(gen, started.id, token)) return;
           // No contributions / missing media: fail honestly for audio-only.
           // Do not invent export-only sound; do not fall back to bound media.
           lastProgramAudioEvaluation = null;
@@ -5202,7 +5231,7 @@ class ProfessionalWorkbenchController {
           status('纯音频导出节目声音准备失败：${e.code}');
           return;
         }
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         lastProgramAudioEvaluation = evaluation;
         if (evaluation.path.isEmpty || evaluation.sampleCount < 1) {
           queue.fail(started.id, '纯音频导出节目声音无有效 PCM');
@@ -5217,7 +5246,7 @@ class ProfessionalWorkbenchController {
           outputSelection: started.outputSelection,
           preset: started.preset,
         );
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.updateProgress(started.id, 1);
         queue.complete(started.id);
         programCompositorExportNote =
@@ -5232,7 +5261,7 @@ class ProfessionalWorkbenchController {
         status(programCompositorExportNote!);
         return;
       } catch (e) {
-        if (_isStaleRenderExecution(gen, started.id)) return;
+        if (_isAbandonedRenderExecution(gen, started.id, token)) return;
         queue.fail(started.id, '纯音频节目声音导出失败：$e');
         status('纯音频节目声音导出失败：$e');
         return;
@@ -5247,6 +5276,11 @@ class ProfessionalWorkbenchController {
     // SmartRenderCache.query is synchronous with no callbacks and the stale
     // cache-hit block is skipped for every job that passes the top guard, so
     // nothing can await and rebind the compositor between the guard and S1.
+    } finally {
+      if (_activeRenderExecutionByKey[execKey] == token) {
+        _activeRenderExecutionByKey.remove(execKey);
+      }
+    }
   }
 
   // --- Phase 6 creator-workflow UI state (Web-safe) ---
