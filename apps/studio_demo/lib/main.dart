@@ -363,7 +363,10 @@ Future<void> main(List<String> args) async {
               candidates.sort((a, b) => b.path.compareTo(a.path));
               return candidates.first.readAsString();
             },
-            proxyGenerator: nativeProxyGenerator,
+            proxyGenerator: ProjectSandboxProxyGenerator(
+              inner: nativeProxyGenerator,
+              projectRootProvider: () => boundSession?.projectRoot,
+            ),
             filmstripCache: nativeMediaPorts.filmstripPort,
             waveformCache: nativeMediaPorts.waveformPort,
             renderExecutor: FfmpegRenderExecutor(
@@ -835,7 +838,17 @@ final class _SchedulerManagedHighResProxyRunner
         orElse: () => ProxyMode.half,
       );
       context.reportIndeterminateProgress(stage: 'generating_proxy');
-      final artifact = await proxyGenerator.generate(matches.first, mode);
+      final startRoot = session.projectRoot?.trim();
+      var artifact = await proxyGenerator.generate(matches.first, mode);
+      if (startRoot != null &&
+          startRoot.isNotEmpty &&
+          session.projectRoot?.trim() == startRoot) {
+        artifact = await ProjectSandboxMediaStore(projectRoot: startRoot)
+            .importProxyArtifact(
+              artifact,
+              isCancelled: () => context.cancellationToken.isCanceled,
+            );
+      }
       context.reportProgress(1.0, stage: 'completed');
       return BackgroundTaskRunResult(
         outputFingerprint: context.job.fingerprint,
