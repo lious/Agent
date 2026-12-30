@@ -30,7 +30,8 @@ final class TimelineVideoPoint {
     this.leafLocalTime,
     this.isNestedResolved = false,
     this.pathClipIds = const [],
-  ]);
+  ]) : groupStack = const [],
+       sourceDocumentJson = null;
 
   const TimelineVideoPoint.nestedLayer({
     required this.clipId,
@@ -45,6 +46,8 @@ final class TimelineVideoPoint {
     this.leafLocalTime,
     this.isNestedResolved = true,
     this.pathClipIds = const [],
+    this.groupStack = const [],
+    this.sourceDocumentJson,
   }) : secondary = null,
        mixQ16 = 0,
        lumaWipe = null,
@@ -77,6 +80,8 @@ final class TimelineVideoPoint {
   final Q? leafLocalTime;
   final bool isNestedResolved;
   final List<String> pathClipIds;
+  final List<NestedOpacityGroup> groupStack;
+  final Map<String, dynamic>? sourceDocumentJson;
   bool get isGap => assetId == null && !isBackground;
 }
 
@@ -93,6 +98,8 @@ final class TimelineVideoGraph {
     /// Sampling-only: keep caption-bearing docs without drawing captions here.
     /// Callers must redraw via the program compositor (design 3.11 item 5).
     bool ignoreCaptionsForSampling = false,
+    this.snapshotBytes,
+    this.allowOffscreenGroupOpacity = false,
   }) : snapshotHash = project.hash {
     requireLocalEditingWritable(project);
     final d = project.toJson(), s = d['sequences'][0];
@@ -160,6 +167,7 @@ final class TimelineVideoGraph {
             allowSourceCanvasMismatch: allowSourceCanvasMismatch,
             assetsById: assetsById,
             canvas: canvas as Map,
+            snapshotBytes: snapshotBytes,
           );
           continue;
         }
@@ -195,6 +203,8 @@ final class TimelineVideoGraph {
   }
   final String snapshotHash;
   final bool allowSourceCanvasMismatch;
+  final bool allowOffscreenGroupOpacity;
+  final Map<String, List<int>>? snapshotBytes;
   late final Q duration;
   late final Map<String, dynamic> _document;
   late final FrameRate _frameRate;
@@ -286,6 +296,8 @@ final class TimelineVideoGraph {
         leafLocalTime: layer.leafLocalTime,
         isNestedResolved: true,
         pathClipIds: layer.pathClipIds,
+        groupStack: layer.groupStack,
+        sourceDocumentJson: layer.sourceDocumentJson,
       );
 
   /// Sample all composited video layers at quantized [time], bottom-to-top.
@@ -305,6 +317,8 @@ final class TimelineVideoGraph {
           _document,
           qTime,
           onlyRootVideoTrackId: _videoTrackId,
+          snapshotBytes: snapshotBytes,
+          allowOffscreenGroupOpacity: allowOffscreenGroupOpacity,
         );
         return [for (final layer in layers) _pointFromNestedLayer(layer)];
       }
@@ -992,6 +1006,8 @@ final class TimelineVideoGraph {
           _document,
           time,
           onlyRootVideoTrackId: _videoTrackId,
+          snapshotBytes: snapshotBytes,
+          allowOffscreenGroupOpacity: allowOffscreenGroupOpacity,
         );
         if (layers.isEmpty) {
           return TimelineVideoPoint('gap', null, null, Q.of(0));

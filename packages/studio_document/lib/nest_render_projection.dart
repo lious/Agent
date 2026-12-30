@@ -2,14 +2,7 @@ import 'dart:math' as math;
 
 import 'package:studio_contracts/studio_contracts.dart';
 
-import 'audio_mix_recipe.dart';
-import 'effect_registry.dart';
-import 'nest.dart';
-import 'program_audio_contributions.dart';
-import 'retime.dart';
-import 'speed_curve.dart';
-import 'time.dart';
-import 'visual_track_visibility.dart';
+import 'studio_document.dart';
 
 const nestHistoricalPinRenderUnsupported =
     'NEST_HISTORICAL_PIN_RENDER_UNSUPPORTED';
@@ -31,6 +24,29 @@ const _allowedVideoNestEffects = <String>{
   'studio.fx/speedCurve',
 };
 
+final class NestedOpacityGroup {
+  const NestedOpacityGroup({
+    required this.groupKey,
+    required this.clipId,
+    required this.opacityQ16,
+  });
+
+  final String groupKey;
+  final String clipId;
+  final int opacityQ16;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NestedOpacityGroup &&
+          other.groupKey == groupKey &&
+          other.clipId == clipId &&
+          other.opacityQ16 == opacityQ16;
+
+  @override
+  int get hashCode => Object.hash(groupKey, clipId, opacityQ16);
+}
+
 final class ResolvedNestedVideoLayer {
   const ResolvedNestedVideoLayer({
     required this.isBackground,
@@ -46,6 +62,8 @@ final class ResolvedNestedVideoLayer {
     this.transform2d,
     this.rasterEffects,
     this.isStillImage = false,
+    this.groupStack = const [],
+    this.sourceDocumentJson,
   });
 
   final bool isBackground;
@@ -61,6 +79,8 @@ final class ResolvedNestedVideoLayer {
   final Map<String, double>? transform2d;
   final Map<String, Map<String, double>>? rasterEffects;
   final bool isStillImage;
+  final List<NestedOpacityGroup> groupStack;
+  final Map<String, dynamic>? sourceDocumentJson;
 }
 
 final class ResolvedNestedAudioContribution {
@@ -79,6 +99,7 @@ final class ResolvedNestedAudioContribution {
     required this.composedGainDb,
     required this.isNested,
     required this.rawLeafClip,
+    this.sourceDocumentJson,
   });
 
   final String rootTrackId;
@@ -95,6 +116,7 @@ final class ResolvedNestedAudioContribution {
   final double composedGainDb;
   final bool isNested;
   final Map<String, dynamic> rawLeafClip;
+  final Map<String, dynamic>? sourceDocumentJson;
 }
 
 final class ResolvedNestedExportLeaf {
@@ -110,6 +132,7 @@ final class ResolvedNestedExportLeaf {
     this.opacityQ16 = 65536,
     this.transform2d,
     this.rasterEffects,
+    this.sourceDocumentJson,
   });
 
   final String assetId;
@@ -123,6 +146,7 @@ final class ResolvedNestedExportLeaf {
   final int opacityQ16;
   final Map<String, double>? transform2d;
   final Map<String, Map<String, double>>? rasterEffects;
+  final Map<String, dynamic>? sourceDocumentJson;
 
   bool get hasEffects =>
       opacityQ16 != 65536 || transform2d != null || rasterEffects != null;
@@ -171,34 +195,148 @@ Map<String, Map<String, dynamic>> _effectsById(Map<String, dynamic> d) {
   return out;
 }
 
-Map<String, dynamic> _resolveOnlineChildSequence(
+Map<String, Map<String, dynamic>> _assetsById(Map<String, dynamic> d) {
+  final out = <String, Map<String, dynamic>>{};
+  for (final raw in (d['assets'] as List?) ?? const []) {
+    if (raw is Map && raw['id'] is String) {
+      out[raw['id'] as String] = Map<String, dynamic>.from(raw);
+    }
+  }
+  return out;
+}
+
+({Map<String, dynamic> doc, Map<String, dynamic> sequence, bool fromSnapshot})
+_resolveChildSequence(
   Map<String, dynamic> d,
   Map clip,
-  Map<String, Map<String, dynamic>> seqById,
-) {
+  Map<String, Map<String, dynamic>> seqById, {
+  Map<String, List<int>>? snapshotBytes,
+  Map<String, Map<String, dynamic>>? snapshotCache,
+}) {
   final clipId = clip['id'] as String? ?? '';
   final source = clip['source'] as Map;
   final seqId = source['id'] as String;
   final pinnedVersion = source['version'] as String?;
   final child = seqById[seqId];
-  if (child == null) {
-    throw StudioException('REF_NOT_FOUND', seqId);
+  if (child != null &&
+      pinnedVersion != null &&
+      child['version'] == pinnedVersion) {
+    return (doc: d, sequence: child, fromSnapshot: false);
   }
-  if (pinnedVersion != null && child['version'] == pinnedVersion) {
-    return child;
+  if (snapshotBytes == null) {
+    if (child == null) {
+      throw StudioException('REF_NOT_FOUND', seqId);
+    }
+    final retained = (d['retainedSources'] as List?) ?? const [];
+    final isHistorical = retained.any(
+      (r) =>
+          r is Map &&
+          r['kind'] == 'sequence' &&
+          r['id'] == seqId &&
+          r['version'] == pinnedVersion,
+    );
+    if (isHistorical) {
+      throw StudioException(nestHistoricalPinRenderUnsupported, clipId);
+    }
+    throw StudioException('SOURCE_VERSION_MISSING', clipId);
   }
-  final retained = (d['retainedSources'] as List?) ?? const [];
-  final isHistorical = retained.any(
-    (r) =>
-        r is Map &&
-        r['kind'] == 'sequence' &&
-        r['id'] == seqId &&
-        r['version'] == pinnedVersion,
+
+  final refs = [
+    for (final r in (d['retainedSources'] as List?) ?? const [])
+      if (r is Map &&
+          r['kind'] == 'sequence' &&
+          r['id'] == seqId &&
+          r['version'] == pinnedVersion)
+        r,
+  ];
+  if (refs.length != 1) {
+    throw const StudioException('SOURCE_VERSION_MISSING');
+  }
+  final hash = refs.single['definitionBlobHash'] as String;
+  var snapJson = snapshotCache?[hash];
+  if (snapJson == null) {
+    final data = snapshotBytes[hash];
+    if (data == null) {
+      throw const StudioException('RESOURCE_BYTES_MISSING');
+    }
+    if (data.length > 1024 * 1024) {
+      throw const StudioException('RETAINED_CLOSURE_LIMIT');
+    }
+    if (rawBytesHash(data) != hash) {
+      throw const StudioException('BLOB_HASH_MISMATCH');
+    }
+    final Object? value;
+    try {
+      value = readStrictJson(data, maxBytes: 1024 * 1024);
+    } on StudioException {
+      throw const StudioException('RETAINED_SNAPSHOT_INVALID');
+    } on FormatException {
+      throw const StudioException('RETAINED_SNAPSHOT_INVALID');
+    }
+    if (value is! Map<String, dynamic>) {
+      throw const StudioException('RETAINED_SNAPSHOT_INVALID');
+    }
+    final ProjectDocument snapshot;
+    try {
+      snapshot = ProjectDocument.fromJson(value);
+    } on StudioException {
+      throw const StudioException('RETAINED_SNAPSHOT_INVALID');
+    }
+    final outerNs = d['namespace'];
+    final outerProjectId = d['projectId'];
+    final snapNs = snapshot.namespace;
+    final nsMatches = outerNs is Map &&
+        snapNs.appId == outerNs['appId'] &&
+        snapNs.tenantId == outerNs['tenantId'] &&
+        snapNs.workspaceId == outerNs['workspaceId'];
+    if (!nsMatches || snapshot.projectId != outerProjectId) {
+      throw const StudioException('RETAINED_ORIGIN_MISMATCH');
+    }
+    snapJson = snapshot.toJson();
+    if (snapshotCache != null) {
+      snapshotCache[hash] = snapJson;
+    }
+  }
+  final historical = [
+    for (final s in (snapJson['sequences'] as List?) ?? const [])
+      if (s is Map && s['id'] == seqId && s['version'] == pinnedVersion)
+        Map<String, dynamic>.from(s),
+  ];
+  if (historical.length != 1) {
+    throw const StudioException('SOURCE_VERSION_MISSING');
+  }
+  return (doc: snapJson, sequence: historical.single, fromSnapshot: true);
+}
+
+void _requireNoNestTransitionsForResolved({
+  required Map<String, dynamic> outerDoc,
+  required Map<String, dynamic> childDoc,
+  required bool fromSnapshot,
+  required String nestClipId,
+  required String childSequenceId,
+  required Set<String> childClipIds,
+}) {
+  if (!fromSnapshot) {
+    _requireNoNestTransitions(
+      outerDoc,
+      nestClipId: nestClipId,
+      childSequenceId: childSequenceId,
+      childClipIds: childClipIds,
+    );
+    return;
+  }
+  _requireNoNestTransitions(
+    outerDoc,
+    nestClipId: nestClipId,
+    childSequenceId: '',
+    childClipIds: const {},
   );
-  if (isHistorical) {
-    throw StudioException(nestHistoricalPinRenderUnsupported, clipId);
-  }
-  throw StudioException('SOURCE_VERSION_MISSING', clipId);
+  _requireNoNestTransitions(
+    childDoc,
+    nestClipId: '',
+    childSequenceId: childSequenceId,
+    childClipIds: childClipIds,
+  );
 }
 
 Set<String> _allClipIdsInSequence(Map<String, dynamic> seq) {
@@ -528,14 +666,20 @@ void validateNestedClipForRender(
   required bool allowSourceCanvasMismatch,
   required Map<String, Map> assetsById,
   required Map canvas,
+  Map<String, List<int>>? snapshotBytes,
 }) {
-  final seqById = _sequencesById(d);
-  final effectsById = _effectsById(d);
+  final rootSeqById = _sequencesById(d);
+  final rootEffectsById = _effectsById(d);
   final rootId =
       (d['rootSequenceId'] as String?) ??
       ((d['sequences'] as List).first as Map)['id'] as String;
+  final snapshotCache = <String, Map<String, dynamic>>{};
 
   void walkNestClip(
+    Map<String, dynamic> curDoc,
+    Map<String, Map<String, dynamic>> curSeqById,
+    Map<String, Map<String, dynamic>> curEffectsById,
+    Map<String, Map> curAssetsById,
     Map nestClip,
     int depth,
     Set<String> visiting,
@@ -543,23 +687,43 @@ void validateNestedClipForRender(
     if (depth > NestResolver.maxDepth) {
       throw StudioException(nestDepth, nestClip['source']['id'] as String);
     }
-    final childSeq = _resolveOnlineChildSequence(d, nestClip, seqById);
+    final resolved = _resolveChildSequence(
+      curDoc,
+      nestClip,
+      curSeqById,
+      snapshotBytes: snapshotBytes,
+      snapshotCache: snapshotCache,
+    );
+    final childDoc = resolved.doc;
+    final childSeq = resolved.sequence;
+    final fromSnapshot = resolved.fromSnapshot;
     final childSeqId = childSeq['id'] as String;
     if (visiting.contains(childSeqId)) {
       throw StudioException(nestCycle, childSeqId);
     }
     final childClipIds = _allClipIdsInSequence(childSeq);
-    _requireNoNestTransitions(
-      d,
+    _requireNoNestTransitionsForResolved(
+      outerDoc: curDoc,
+      childDoc: childDoc,
+      fromSnapshot: fromSnapshot,
       nestClipId: nestClip['id'] as String,
       childSequenceId: childSeqId,
       childClipIds: childClipIds,
     );
-    _validateVideoNestEffects(d, nestClip, effectsById);
-    if (speedCurveMapForClip(d, nestClip) == null) {
+    _validateVideoNestEffects(curDoc, nestClip, curEffectsById);
+    if (speedCurveMapForClip(curDoc, nestClip) == null) {
       RetimeMap.fromClipTimeMap(nestClip);
     }
 
+    final nextSeqById = fromSnapshot ? _sequencesById(childDoc) : curSeqById;
+    final nextEffectsById =
+        fromSnapshot ? _effectsById(childDoc) : curEffectsById;
+    final nextAssetsById = fromSnapshot
+        ? <String, Map>{
+            for (final entry in _assetsById(childDoc).entries)
+              entry.key: entry.value,
+          }
+        : curAssetsById;
     final nextVisiting = <String>{...visiting, childSeqId};
     for (final rawTrack in (childSeq['tracks'] as List?) ?? const []) {
       if (rawTrack is! Map || rawTrack['kind'] != 'video') continue;
@@ -568,9 +732,17 @@ void validateNestedClipForRender(
         if (rawItem['enabled'] == false || rawItem['source'] == null) continue;
         final src = rawItem['source'] as Map;
         if (src['kind'] == 'sequence') {
-          walkNestClip(rawItem, depth + 1, nextVisiting);
+          walkNestClip(
+            childDoc,
+            nextSeqById,
+            nextEffectsById,
+            nextAssetsById,
+            rawItem,
+            depth + 1,
+            nextVisiting,
+          );
         } else {
-          final asset = assetsById[src['id']];
+          final asset = nextAssetsById[src['id']];
           if (asset != null && asset['kind'] == 'image') {
             if (src['streamId'] != null) {
               throw const StudioException('SOURCE_STREAM_MISMATCH');
@@ -588,7 +760,7 @@ void validateNestedClipForRender(
               throw const StudioException('TIMELINE_SCALING_UNSUPPORTED');
             }
           }
-          if (speedCurveMapForClip(d, rawItem) == null) {
+          if (speedCurveMapForClip(childDoc, rawItem) == null) {
             RetimeMap.fromClipTimeMap(rawItem);
           }
         }
@@ -596,7 +768,15 @@ void validateNestedClipForRender(
     }
   }
 
-  walkNestClip(clip, 2, {rootId});
+  walkNestClip(
+    d,
+    rootSeqById,
+    rootEffectsById,
+    assetsById,
+    clip,
+    2,
+    {rootId},
+  );
 }
 
 List<Map<String, dynamic>> _visibleVideoTracksSorted(
@@ -620,22 +800,26 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
   Map<String, dynamic> d,
   Q rootTime, {
   String? onlyRootVideoTrackId,
+  Map<String, List<int>>? snapshotBytes,
+  bool allowOffscreenGroupOpacity = false,
 }) {
-  final seqById = _sequencesById(d);
-  final effectsById = _effectsById(d);
-  final assetsById = <String, Map<String, dynamic>>{
-    for (final a in (d['assets'] as List?) ?? const [])
-      if (a is Map && a['id'] is String)
-        a['id'] as String: Map<String, dynamic>.from(a),
-  };
+  final rootSeqById = _sequencesById(d);
+  final rootEffectsById = _effectsById(d);
+  final rootAssetsById = _assetsById(d);
   final rawSeqs = d['sequences'] as List;
   final rootSeq = Map<String, dynamic>.from(rawSeqs.first as Map);
   final rootId = (d['rootSequenceId'] as String?) ?? (rootSeq['id'] as String);
   final canvas = rootSeq['canvas'] as Map;
   final canvasW = (canvas['width'] as num).toDouble();
   final canvasH = (canvas['height'] as num).toDouble();
+  final snapshotCache = <String, Map<String, dynamic>>{};
 
   List<ResolvedNestedVideoLayer> resolveClip(
+    Map<String, dynamic> curDoc,
+    Map<String, Map<String, dynamic>> curSeqById,
+    Map<String, Map<String, dynamic>> curEffectsById,
+    Map<String, Map<String, dynamic>> curAssetsById,
+    Map<String, dynamic>? activeSnapshotDoc,
     Map<String, dynamic> clip,
     Q seqTime,
     int depth,
@@ -652,7 +836,7 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
 
     if (source['kind'] != 'sequence') {
       final assetId = source['id'] as String;
-      final asset = assetsById[assetId];
+      final asset = curAssetsById[assetId];
       return [
         ResolvedNestedVideoLayer(
           isBackground: false,
@@ -663,14 +847,15 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
               Q.fromJson(
                 Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
               ) +
-              clipSourceOffsetAt(clip, localTime, project: d),
+              clipSourceOffsetAt(clip, localTime, project: curDoc),
           leafClipId: clipId,
           leafLocalTime: localTime,
           pathClipIds: pathIds,
-          opacityQ16: clipOpacityQ16(d, clip, localTime),
-          transform2d: clipTransform2d(d, clip, localTime),
-          rasterEffects: clipRasterEffects(d, clip, localTime),
+          opacityQ16: clipOpacityQ16(curDoc, clip, localTime),
+          transform2d: clipTransform2d(curDoc, clip, localTime),
+          rasterEffects: clipRasterEffects(curDoc, clip, localTime),
           isStillImage: asset != null && asset['kind'] == 'image',
+          sourceDocumentJson: activeSnapshotDoc,
         ),
       ];
     }
@@ -678,26 +863,47 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
     if (depth > NestResolver.maxDepth) {
       throw StudioException(nestDepth, source['id'] as String);
     }
-    final childSeq = _resolveOnlineChildSequence(d, clip, seqById);
+    final resolved = _resolveChildSequence(
+      curDoc,
+      clip,
+      curSeqById,
+      snapshotBytes: snapshotBytes,
+      snapshotCache: snapshotCache,
+    );
+    final childDoc = resolved.doc;
+    final childSeq = resolved.sequence;
+    final fromSnapshot = resolved.fromSnapshot;
     final childSeqId = childSeq['id'] as String;
     if (visiting.contains(childSeqId)) {
       throw StudioException(nestCycle, childSeqId);
     }
     final childClipIds = _allClipIdsInSequence(childSeq);
-    _requireNoNestTransitions(
-      d,
+    _requireNoNestTransitionsForResolved(
+      outerDoc: curDoc,
+      childDoc: childDoc,
+      fromSnapshot: fromSnapshot,
       nestClipId: clipId,
       childSequenceId: childSeqId,
       childClipIds: childClipIds,
     );
-    _validateVideoNestEffects(d, clip, effectsById);
+    _validateVideoNestEffects(curDoc, clip, curEffectsById);
 
-    final parentOpacityQ16 = _staticOpacityQ16ForNestClip(d, clip, effectsById);
-    final parentTransform2d = _staticTransform2dForNestClip(
-      d,
+    final parentOpacityQ16 = _staticOpacityQ16ForNestClip(
+      curDoc,
       clip,
-      effectsById,
+      curEffectsById,
     );
+    final parentTransform2d = _staticTransform2dForNestClip(
+      curDoc,
+      clip,
+      curEffectsById,
+    );
+
+    final childSnapshotDoc = fromSnapshot ? childDoc : activeSnapshotDoc;
+    final nextSeqById = fromSnapshot ? _sequencesById(childDoc) : curSeqById;
+    final nextEffectsById =
+        fromSnapshot ? _effectsById(childDoc) : curEffectsById;
+    final nextAssetsById = fromSnapshot ? _assetsById(childDoc) : curAssetsById;
 
     final subLayers = <ResolvedNestedVideoLayer>[];
     final rawBg = childSeq['backgroundRGBA'];
@@ -717,6 +923,7 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
             pathClipIds: pathIds,
             opacityQ16: 65536,
             transform2d: null,
+            sourceDocumentJson: childSnapshotDoc,
           ),
         );
       }
@@ -726,7 +933,7 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
         Q.fromJson(
           Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
         ) +
-        clipSourceOffsetAt(clip, localTime, project: d);
+        clipSourceOffsetAt(clip, localTime, project: curDoc);
     final childDuration = Q.fromJson(
       Map<String, dynamic>.from(childSeq['duration'] as Map),
     );
@@ -748,6 +955,11 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
           if (childTime < start || childTime >= start + dur) continue;
           subLayers.addAll(
             resolveClip(
+              childDoc,
+              nextSeqById,
+              nextEffectsById,
+              nextAssetsById,
+              childSnapshotDoc,
               Map<String, dynamic>.from(rawItem),
               childTime,
               depth + 1,
@@ -759,12 +971,23 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
       }
     }
 
-    if (parentOpacityQ16 < 65536 && subLayers.length > 1) {
+    final useOffscreenGroup =
+        parentOpacityQ16 < 65536 && subLayers.length > 1;
+    if (useOffscreenGroup && !allowOffscreenGroupOpacity) {
       throw const StudioException(
         'UNSUPPORTED_EDIT_TECHNIQUE',
         'NEST_PARENT_OPACITY_MULTILAYER_UNSUPPORTED',
       );
     }
+    final effectiveParentOpacityQ16 =
+        useOffscreenGroup ? 65536 : parentOpacityQ16;
+    final addedGroup = useOffscreenGroup
+        ? NestedOpacityGroup(
+            groupKey: pathIds.join('/'),
+            clipId: clipId,
+            opacityQ16: parentOpacityQ16,
+          )
+        : null;
 
     return [
       for (final layer in subLayers)
@@ -778,7 +1001,8 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
           leafClipId: layer.leafClipId,
           leafLocalTime: layer.leafLocalTime,
           pathClipIds: layer.pathClipIds,
-          opacityQ16: ((parentOpacityQ16 * layer.opacityQ16) + 32768) >> 16,
+          opacityQ16:
+              ((effectiveParentOpacityQ16 * layer.opacityQ16) + 32768) >> 16,
           transform2d: composeTransform2d(
             parentTransform2d,
             layer.transform2d,
@@ -787,6 +1011,10 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
           ),
           rasterEffects: layer.rasterEffects,
           isStillImage: layer.isStillImage,
+          groupStack: addedGroup != null
+              ? [addedGroup, ...layer.groupStack]
+              : layer.groupStack,
+          sourceDocumentJson: layer.sourceDocumentJson,
         ),
     ];
   }
@@ -810,6 +1038,11 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
       if (rootTime < start || rootTime >= start + dur) continue;
       out.addAll(
         resolveClip(
+          d,
+          rootSeqById,
+          rootEffectsById,
+          rootAssetsById,
+          null,
           Map<String, dynamic>.from(rawItem),
           rootTime,
           2,
@@ -825,6 +1058,7 @@ List<ResolvedNestedVideoLayer> resolveNestedVideoLayersAt(
 List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
   Map<String, dynamic> d, {
   required bool includeEmbeddedAudioInProgramAudio,
+  Map<String, List<int>>? snapshotBytes,
 }) {
   final sequences = d['sequences'] as List?;
   if (sequences == null || sequences.isEmpty) {
@@ -833,8 +1067,9 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
   final rootSeq = Map<String, dynamic>.from(sequences.first as Map);
   final rootId = (d['rootSequenceId'] as String?) ?? (rootSeq['id'] as String);
   final masterBusId = rootSeq['masterBusId'] as String? ?? 'master';
-  final seqById = _sequencesById(d);
-  final effectsById = _effectsById(d);
+  final rootSeqById = _sequencesById(d);
+  final rootEffectsById = _effectsById(d);
+  final snapshotCache = <String, Map<String, dynamic>>{};
 
   final rootContributions = collectProgramAudioContributions(
     sequence: rootSeq,
@@ -843,6 +1078,10 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
   final out = <ResolvedNestedAudioContribution>[];
 
   void walkChild({
+    required Map<String, dynamic> curDoc,
+    required Map<String, Map<String, dynamic>> curSeqById,
+    required Map<String, Map<String, dynamic>> curEffectsById,
+    required Map<String, dynamic>? activeSnapshotDoc,
     required Map<String, dynamic> childSeq,
     required String rootTrackId,
     required String busId,
@@ -874,8 +1113,8 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           : cStart + cDur;
       if (ovEnd <= ovStart) continue;
 
-      final cRate = _requireLinearAudioRate(d, clip);
-      final cGain = _readStaticGainDbDirect(d, clip, effectsById);
+      final cRate = _requireLinearAudioRate(curDoc, clip);
+      final cGain = _readStaticGainDbDirect(curDoc, clip, curEffectsById);
       final newRootStart =
           parentRootStart + (ovStart - windowStartInSeq) / parentRate;
       final newRootDuration = (ovEnd - ovStart) / parentRate;
@@ -890,21 +1129,32 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
         if (depth + 1 > NestResolver.maxDepth) {
           throw StudioException(nestDepth, source['id'] as String);
         }
-        final nextSeq = _resolveOnlineChildSequence(d, clip, seqById);
+        final resolved = _resolveChildSequence(
+          curDoc,
+          clip,
+          curSeqById,
+          snapshotBytes: snapshotBytes,
+          snapshotCache: snapshotCache,
+        );
+        final nextDoc = resolved.doc;
+        final nextSeq = resolved.sequence;
+        final fromSnapshot = resolved.fromSnapshot;
         final nextSeqId = nextSeq['id'] as String;
         if (visiting.contains(nextSeqId)) {
           throw StudioException(nestCycle, nextSeqId);
         }
-        _requireNoNestTransitions(
-          d,
+        _requireNoNestTransitionsForResolved(
+          outerDoc: curDoc,
+          childDoc: nextDoc,
+          fromSnapshot: fromSnapshot,
           nestClipId: clip['id'] as String,
           childSequenceId: nextSeqId,
           childClipIds: _allClipIdsInSequence(nextSeq),
         );
         _validateAudioNestEffects(
-          d,
+          curDoc,
           clip,
-          effectsById,
+          curEffectsById,
           embeddedFromVideo: embeddedFromVideo,
         );
         final nextSeqDur = Q.fromJson(
@@ -917,6 +1167,10 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
         if (nextWinEnd <= nextWinStart) continue;
 
         walkChild(
+          curDoc: nextDoc,
+          curSeqById: fromSnapshot ? _sequencesById(nextDoc) : curSeqById,
+          curEffectsById: fromSnapshot ? _effectsById(nextDoc) : curEffectsById,
+          activeSnapshotDoc: fromSnapshot ? nextDoc : activeSnapshotDoc,
           childSeq: nextSeq,
           rootTrackId: rootTrackId,
           busId: busId,
@@ -949,6 +1203,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
             composedGainDb: totalGain,
             isNested: true,
             rawLeafClip: clip,
+            sourceDocumentJson: activeSnapshotDoc,
           ),
         );
       }
@@ -994,18 +1249,30 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           composedGainDb: 0.0,
           isNested: false,
           rawLeafClip: clip,
+          sourceDocumentJson: null,
         ),
       );
       continue;
     }
 
-    final childSeq = _resolveOnlineChildSequence(d, clip, seqById);
+    final resolved = _resolveChildSequence(
+      d,
+      clip,
+      rootSeqById,
+      snapshotBytes: snapshotBytes,
+      snapshotCache: snapshotCache,
+    );
+    final childDoc = resolved.doc;
+    final childSeq = resolved.sequence;
+    final fromSnapshot = resolved.fromSnapshot;
     final childSeqId = childSeq['id'] as String;
     if (childSeqId == rootId) {
       throw StudioException(nestCycle, childSeqId);
     }
-    _requireNoNestTransitions(
-      d,
+    _requireNoNestTransitionsForResolved(
+      outerDoc: d,
+      childDoc: childDoc,
+      fromSnapshot: fromSnapshot,
       nestClipId: clip['id'] as String,
       childSequenceId: childSeqId,
       childClipIds: _allClipIdsInSequence(childSeq),
@@ -1013,11 +1280,11 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
     _validateAudioNestEffects(
       d,
       clip,
-      effectsById,
+      rootEffectsById,
       embeddedFromVideo: c.embeddedFromVideo,
     );
     final parentRate = _requireLinearAudioRate(d, clip);
-    final parentGain = _readStaticGainDbDirect(d, clip, effectsById);
+    final parentGain = _readStaticGainDbDirect(d, clip, rootEffectsById);
     final childSeqDur = Q.fromJson(
       Map<String, dynamic>.from(childSeq['duration'] as Map),
     );
@@ -1027,6 +1294,10 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
     if (winEnd <= srcStart) continue;
 
     walkChild(
+      curDoc: childDoc,
+      curSeqById: fromSnapshot ? _sequencesById(childDoc) : rootSeqById,
+      curEffectsById: fromSnapshot ? _effectsById(childDoc) : rootEffectsById,
+      activeSnapshotDoc: fromSnapshot ? childDoc : null,
       childSeq: childSeq,
       rootTrackId: rootTrackId,
       busId: busId,
@@ -1047,6 +1318,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
 List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
   Map<String, dynamic> d, {
   String? onlyNestClipId,
+  Map<String, List<int>>? snapshotBytes,
 }) {
   final sequences = d['sequences'] as List?;
   if (sequences == null || sequences.isEmpty) return const [];
@@ -1055,18 +1327,20 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
   final canvas = rootSeq['canvas'] as Map;
   final canvasW = (canvas['width'] as num).toDouble();
   final canvasH = (canvas['height'] as num).toDouble();
-  final seqById = _sequencesById(d);
-  final effectsById = _effectsById(d);
-  final assetsById = <String, Map<String, dynamic>>{
-    for (final a in (d['assets'] as List?) ?? const [])
-      if (a is Map && a['id'] is String)
-        a['id'] as String: Map<String, dynamic>.from(a),
-  };
+  final rootSeqById = _sequencesById(d);
+  final rootEffectsById = _effectsById(d);
+  final rootAssetsById = _assetsById(d);
+  final snapshotCache = <String, Map<String, dynamic>>{};
 
   final out = <ResolvedNestedExportLeaf>[];
   final seen = <String>{};
 
   void walkNestClip({
+    required Map<String, dynamic> curDoc,
+    required Map<String, Map<String, dynamic>> curSeqById,
+    required Map<String, Map<String, dynamic>> curEffectsById,
+    required Map<String, Map<String, dynamic>> curAssetsById,
+    required Map<String, dynamic>? activeSnapshotDoc,
     required Map<String, dynamic> clip,
     required bool isVideoTrack,
     required int parentOpacityQ16,
@@ -1077,13 +1351,24 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
     if (depth > NestResolver.maxDepth) {
       throw StudioException(nestDepth, clip['source']['id'] as String);
     }
-    final childSeq = _resolveOnlineChildSequence(d, clip, seqById);
+    final resolved = _resolveChildSequence(
+      curDoc,
+      clip,
+      curSeqById,
+      snapshotBytes: snapshotBytes,
+      snapshotCache: snapshotCache,
+    );
+    final childDoc = resolved.doc;
+    final childSeq = resolved.sequence;
+    final fromSnapshot = resolved.fromSnapshot;
     final childSeqId = childSeq['id'] as String;
     if (visiting.contains(childSeqId)) {
       throw StudioException(nestCycle, childSeqId);
     }
-    _requireNoNestTransitions(
-      d,
+    _requireNoNestTransitionsForResolved(
+      outerDoc: curDoc,
+      childDoc: childDoc,
+      fromSnapshot: fromSnapshot,
       nestClipId: clip['id'] as String,
       childSequenceId: childSeqId,
       childClipIds: _allClipIdsInSequence(childSeq),
@@ -1092,9 +1377,17 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
     var composedOpacity = parentOpacityQ16;
     Map<String, double>? composedTransform = parentTransform2d;
     if (isVideoTrack) {
-      _validateVideoNestEffects(d, clip, effectsById);
-      final clipOpacity = _staticOpacityQ16ForNestClip(d, clip, effectsById);
-      final clipTransform = _staticTransform2dForNestClip(d, clip, effectsById);
+      _validateVideoNestEffects(curDoc, clip, curEffectsById);
+      final clipOpacity = _staticOpacityQ16ForNestClip(
+        curDoc,
+        clip,
+        curEffectsById,
+      );
+      final clipTransform = _staticTransform2dForNestClip(
+        curDoc,
+        clip,
+        curEffectsById,
+      );
       composedOpacity = ((parentOpacityQ16 * clipOpacity) + 32768) >> 16;
       composedTransform = composeTransform2d(
         parentTransform2d,
@@ -1104,13 +1397,18 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
       );
     } else {
       _validateAudioNestEffects(
-        d,
+        curDoc,
         clip,
-        effectsById,
+        curEffectsById,
         embeddedFromVideo: false,
       );
     }
 
+    final childSnapshotDoc = fromSnapshot ? childDoc : activeSnapshotDoc;
+    final nextSeqById = fromSnapshot ? _sequencesById(childDoc) : curSeqById;
+    final nextEffectsById =
+        fromSnapshot ? _effectsById(childDoc) : curEffectsById;
+    final nextAssetsById = fromSnapshot ? _assetsById(childDoc) : curAssetsById;
     final nextVisiting = <String>{...visiting, childSeqId};
     for (final rawTrack in (childSeq['tracks'] as List?) ?? const []) {
       if (rawTrack is! Map) continue;
@@ -1124,6 +1422,11 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
         final src = item['source'] as Map;
         if (src['kind'] == 'sequence') {
           walkNestClip(
+            curDoc: childDoc,
+            curSeqById: nextSeqById,
+            curEffectsById: nextEffectsById,
+            curAssetsById: nextAssetsById,
+            activeSnapshotDoc: childSnapshotDoc,
             clip: item,
             isVideoTrack: isVideoTrack,
             parentOpacityQ16: composedOpacity,
@@ -1133,10 +1436,13 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
           );
         } else {
           final assetId = src['id'] as String;
-          final asset = assetsById[assetId];
-          final leafOpacity = isVideoTrack ? clipOpacityQ16(d, item) : 65536;
-          final leafTransform = isVideoTrack ? clipTransform2d(d, item) : null;
-          final leafRaster = isVideoTrack ? clipRasterEffects(d, item) : null;
+          final asset = nextAssetsById[assetId];
+          final leafOpacity =
+              isVideoTrack ? clipOpacityQ16(childDoc, item) : 65536;
+          final leafTransform =
+              isVideoTrack ? clipTransform2d(childDoc, item) : null;
+          final leafRaster =
+              isVideoTrack ? clipRasterEffects(childDoc, item) : null;
           final finalOpacity =
               ((composedOpacity * leafOpacity) + 32768) >> 16;
           final finalTransform = isVideoTrack
@@ -1161,6 +1467,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
             finalOpacity,
             finalTransform,
             leafRaster,
+            childSnapshotDoc == null ? '' : identityHashCode(childSnapshotDoc),
           ].join('|');
           if (seen.add(key)) {
             out.add(
@@ -1176,6 +1483,7 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
                 opacityQ16: finalOpacity,
                 transform2d: finalTransform,
                 rasterEffects: leafRaster,
+                sourceDocumentJson: childSnapshotDoc,
               ),
             );
           }
@@ -1195,6 +1503,11 @@ List<ResolvedNestedExportLeaf> resolveNestedExportAssetRefs(
       if (src['kind'] != 'sequence') continue;
       if (onlyNestClipId != null && rawItem['id'] != onlyNestClipId) continue;
       walkNestClip(
+        curDoc: d,
+        curSeqById: rootSeqById,
+        curEffectsById: rootEffectsById,
+        curAssetsById: rootAssetsById,
+        activeSnapshotDoc: null,
         clip: Map<String, dynamic>.from(rawItem),
         isVideoTrack: kind == 'video',
         parentOpacityQ16: 65536,
