@@ -5498,6 +5498,90 @@ class ProfessionalWorkbenchController {
     return const <String, dynamic>{};
   }
 
+  String? _resolveMediaEntryIdForPath(String? path) {
+    if (path == null || path.isEmpty) return null;
+    for (final m in session.media) {
+      if (m.source.uri == path || m.proxies.any((p) => p.uri == path)) {
+        return m.id;
+      }
+    }
+    return null;
+  }
+
+  MediaBinEntry? _findMediaEntryById(String? mediaId) {
+    if (mediaId == null || mediaId.isEmpty) return null;
+    for (final m in session.media) {
+      if (m.id == mediaId || m.source.assetId == mediaId) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  Map<String, Object?> _mediaEntrySourceIdentity(MediaBinEntry entry) =>
+      <String, Object?>{
+        'id': entry.id,
+        'type': entry.type.name,
+        'offline': entry.offline,
+        'sourceHash': entry.source.sourceHash,
+        'sourceUri': entry.source.uri,
+        'sourceDurationUs': entry.source.durationUs,
+        'sampleRate': entry.source.sampleRate,
+        'channels': entry.source.channels,
+      };
+
+  String? _effectiveConfiguredMediaPath(
+    Map<String, dynamic> cfg,
+    List<String> configuredMediaPathKeys,
+    String? resolvedInputPath,
+  ) {
+    for (final key in configuredMediaPathKeys) {
+      final raw = cfg[key]?.toString().trim();
+      if (raw != null && raw.isNotEmpty) {
+        return raw;
+      }
+    }
+    final fallback = resolvedInputPath?.trim();
+    return (fallback != null && fallback.isNotEmpty) ? fallback : null;
+  }
+
+  String _clipSourceMediaFingerprint(
+    String targetClipId, {
+    required String? resolvedInputPath,
+    required String? resolvedInputMediaId,
+    List<String> configuredMediaPathKeys = const [],
+  }) {
+    WorkbenchClip? target;
+    for (final c in session.clips) {
+      if (c.id == targetClipId) {
+        target = c;
+        break;
+      }
+    }
+    if (target == null) {
+      return 'missing';
+    }
+    final clipMedia = _findMediaEntryById(target.assetId);
+    final inputMedia = _findMediaEntryById(resolvedInputMediaId);
+    final cfg = _previewClipConfig(targetClipId);
+    return jsonEncode(<String, Object?>{
+      'assetId': target.assetId,
+      'sourceInUs': target.sourceInUs,
+      'durationUs': target.durationUs,
+      'rate': target.rate,
+      'resolvedInputPath': resolvedInputPath,
+      'resolvedInputMediaId': resolvedInputMediaId,
+      'effectiveInputPath': _effectiveConfiguredMediaPath(
+        cfg,
+        configuredMediaPathKeys,
+        resolvedInputPath,
+      ),
+      if (clipMedia != null) 'clipMedia': _mediaEntrySourceIdentity(clipMedia),
+      if (inputMedia != null)
+        'inputMedia': _mediaEntrySourceIdentity(inputMedia),
+    });
+  }
+
   String _asrOwnFingerprint(String targetClipId) {
     final cfg = _previewClipConfig(targetClipId);
     return jsonEncode({
@@ -5579,11 +5663,14 @@ class ProfessionalWorkbenchController {
     handleWriteback,
     required void Function(T failedResult) onFailedResult,
     required void Function() onCanceled,
+    String Function()? captureSourceBaseline,
+    void Function()? onSourceStale,
   }) async {
     session.ensureBackgroundSchedulerReady();
     final coordinator = session.professional.backgroundCoordinator;
     final scheduler = session.backgroundScheduler;
     final nowUtc = session.backgroundSchedulerClock().toUtc();
+    final entrySourceBaseline = captureSourceBaseline?.call();
     String? jobId;
 
     bool isCanceledOrStale() => isBackgroundJobCanceledOrStale(
@@ -5634,6 +5721,14 @@ class ProfessionalWorkbenchController {
             return;
           }
           runnerLaunched = true;
+          if (captureSourceBaseline != null &&
+              captureSourceBaseline() != entrySourceBaseline) {
+            if (!writebackHandled) {
+              writebackHandled = true;
+              onSourceStale?.call();
+            }
+            return;
+          }
           final baseline = captureBaseline();
           final result = await runRunner();
           if (!isSuccess(result)) {
@@ -5641,11 +5736,16 @@ class ProfessionalWorkbenchController {
           }
           if (!writebackHandled) {
             writebackHandled = true;
-            handleWriteback(result, baseline, () {
-              final latest = latestToken;
-              return isTrueBackgroundTaskCancelReason(latest?.reason) ||
-                  isCanceledOrStale();
-            });
+            if (captureSourceBaseline != null &&
+                captureSourceBaseline() != entrySourceBaseline) {
+              onSourceStale?.call();
+            } else {
+              handleWriteback(result, baseline, () {
+                final latest = latestToken;
+                return isTrueBackgroundTaskCancelReason(latest?.reason) ||
+                    isCanceledOrStale();
+              });
+            }
           }
         } on ScheduledTaskCanceledException {
           inFlightCanceled = true;
@@ -5750,6 +5850,7 @@ class ProfessionalWorkbenchController {
       status(asrNote!);
       return;
     }
+    final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
     final startClipId = clipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
@@ -5768,6 +5869,19 @@ class ProfessionalWorkbenchController {
       startDraftId: startDraftId,
       startGeneration: startGeneration,
       captureBaseline: () => _asrOwnFingerprint(startClipId),
+      captureSourceBaseline: () => _clipSourceMediaFingerprint(
+        startClipId,
+        resolvedInputPath: path,
+        resolvedInputMediaId: resolvedInputMediaId,
+        configuredMediaPathKeys:
+            (mediaPath != null && mediaPath.isNotEmpty)
+            ? const []
+            : const ['asrMediaPath'],
+      ),
+      onSourceStale: () {
+        asrNote = '源媒体或片段区间已变更，本地 Whisper 结果已丢弃';
+        status(asrNote!);
+      },
       runRunner: () => asrTranscriber.transcribe(
         AsrTranscriptionRequest(mediaPath: path, captionId: 'asr-primary'),
       ),
@@ -5978,6 +6092,7 @@ class ProfessionalWorkbenchController {
       status(visionNote!);
       return;
     }
+    final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
     final startClipId = clipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
@@ -5997,6 +6112,19 @@ class ProfessionalWorkbenchController {
       startDraftId: startDraftId,
       startGeneration: startGeneration,
       captureBaseline: () => _visionOwnFingerprint(startClipId),
+      captureSourceBaseline: () => _clipSourceMediaFingerprint(
+        startClipId,
+        resolvedInputPath: path,
+        resolvedInputMediaId: resolvedInputMediaId,
+        configuredMediaPathKeys:
+            (mediaPath != null && mediaPath.isNotEmpty)
+            ? const []
+            : const ['visionMediaPath', 'asrMediaPath'],
+      ),
+      onSourceStale: () {
+        visionNote = '源媒体或片段区间已变更，视觉主体追踪结果已丢弃';
+        status(visionNote!);
+      },
       runRunner: () => visionTracker.track(
         motion.VisionTrackRequest(mediaRef: path),
       ),
@@ -6089,6 +6217,7 @@ class ProfessionalWorkbenchController {
       status(mattingNote!);
       return;
     }
+    final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
     final startClipId = clipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
@@ -6122,6 +6251,19 @@ class ProfessionalWorkbenchController {
       startDraftId: startDraftId,
       startGeneration: startGeneration,
       captureBaseline: () => _mattingOwnFingerprint(startClipId),
+      captureSourceBaseline: () => _clipSourceMediaFingerprint(
+        startClipId,
+        resolvedInputPath: path,
+        resolvedInputMediaId: resolvedInputMediaId,
+        configuredMediaPathKeys:
+            (mediaPath != null && mediaPath.isNotEmpty)
+            ? const []
+            : const ['visionMediaPath', 'asrMediaPath'],
+      ),
+      onSourceStale: () {
+        mattingNote = '源媒体或片段区间已变更，人像抠像结果已丢弃';
+        status(mattingNote!);
+      },
       runRunner: () => portraitMatter.matte(
         motion.PortraitMatteRequest(mediaRef: path, background: background),
       ),
@@ -6211,6 +6353,7 @@ class ProfessionalWorkbenchController {
       status(voiceEnhanceNote!);
       return;
     }
+    final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
     final startClipId = clipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
@@ -6233,6 +6376,19 @@ class ProfessionalWorkbenchController {
       startDraftId: startDraftId,
       startGeneration: startGeneration,
       captureBaseline: () => _voiceEnhanceOwnFingerprint(startClipId),
+      captureSourceBaseline: () => _clipSourceMediaFingerprint(
+        startClipId,
+        resolvedInputPath: path,
+        resolvedInputMediaId: resolvedInputMediaId,
+        configuredMediaPathKeys:
+            (mediaPath != null && mediaPath.isNotEmpty)
+            ? const []
+            : const ['asrMediaPath'],
+      ),
+      onSourceStale: () {
+        voiceEnhanceNote = '源媒体或片段区间已变更，语音降噪结果已丢弃';
+        status(voiceEnhanceNote!);
+      },
       runRunner: () => voiceEnhancer.enhance(
         audio.VoiceEnhanceRequest(
           inputPath: path,
@@ -6423,6 +6579,7 @@ class ProfessionalWorkbenchController {
       status(sceneCutNote!);
       return;
     }
+    final resolvedInputMediaId = _resolveMediaEntryIdForPath(resolved);
     final startClipId = clipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
@@ -6441,6 +6598,19 @@ class ProfessionalWorkbenchController {
       startDraftId: startDraftId,
       startGeneration: startGeneration,
       captureBaseline: () => _sceneCutOwnFingerprint(startClipId),
+      captureSourceBaseline: () => _clipSourceMediaFingerprint(
+        startClipId,
+        resolvedInputPath: resolved,
+        resolvedInputMediaId: resolvedInputMediaId,
+        configuredMediaPathKeys:
+            (mediaPath != null && mediaPath.isNotEmpty)
+            ? const []
+            : const ['visionMediaPath', 'asrMediaPath'],
+      ),
+      onSourceStale: () {
+        sceneCutNote = '源媒体或片段区间已变更，镜头切点结果已丢弃';
+        status(sceneCutNote!);
+      },
       runRunner: () => sceneCutDetector.detect(
         nle.SceneCutDetectRequest(mediaRef: resolved),
       ),
