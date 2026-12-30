@@ -1295,44 +1295,59 @@ ProjectDocument _speedCurveEdit(
   VersionAllocator version,
   IdAllocator id,
 ) {
-  final d = before.toJson(), seq = d['sequences'][0];
+  final d = before.toJson();
+  final sequences = d['sequences'] as List;
   final effects = d['effects'] as List;
-  final tracks = seq['tracks'] as List;
+  Map? ownerSeq;
   if (op is RemoveSpeedCurve) {
     final found = effects.where((e) => e['id'] == op.effectId).toList();
     if (found.isEmpty || !isSpeedCurveEffect(found.single as Map)) {
       throw const StudioException('NOT_FOUND');
     }
     final ownerId = found.single['owner']['id'] as String;
-    for (final t in tracks) {
-      for (final c in t['items'] as List) {
-        if (c['id'] != ownerId) continue;
-        if ((c['lockedFields'] as List).any(
-          (v) =>
-              v == '*' ||
-              v == 'effects' ||
-              v == 'effectIds' ||
-              v == 'timeMap' ||
-              (v as String).startsWith('effects.') ||
-              v.startsWith('effectIds.'),
-        )) {
-          throw const StudioException('FIELD_LOCKED');
+    for (final rawSeq in sequences) {
+      final s = rawSeq as Map;
+      for (final rawTrack in s['tracks'] as List) {
+        final t = rawTrack as Map;
+        for (final rawClip in t['items'] as List) {
+          final c = rawClip as Map;
+          if (c['id'] != ownerId) continue;
+          if (t['locked'] == true) {
+            throw const StudioException('FIELD_LOCKED');
+          }
+          if ((c['lockedFields'] as List).any(
+            (v) =>
+                v == '*' ||
+                v == 'effects' ||
+                v == 'effectIds' ||
+                v == 'timeMap' ||
+                (v as String).startsWith('effects.') ||
+                v.startsWith('effectIds.'),
+          )) {
+            throw const StudioException('FIELD_LOCKED');
+          }
+          ownerSeq = s;
         }
       }
     }
     effects.removeWhere((e) => e['id'] == op.effectId);
     // project_semantics owner invariant: drop the id from the owning clip.
-    for (final t in tracks) {
-      for (final c in t['items'] as List) {
-        if (c['id'] != ownerId) continue;
-        c['effectIds'] = [
-          for (final i in c['effectIds'] as List)
-            if (i != op.effectId) i,
-        ];
-        // Immutable entity versions: the owning clip changed (effectIds),
-        // so its version must advance or the store rejects the commit with
-        // IMMUTABLE_VERSION_CONFLICT.
-        c['version'] = version(ownerId);
+    for (final rawSeq in sequences) {
+      final s = rawSeq as Map;
+      for (final rawTrack in s['tracks'] as List) {
+        final t = rawTrack as Map;
+        for (final rawClip in t['items'] as List) {
+          final c = rawClip as Map;
+          if (c['id'] != ownerId) continue;
+          c['effectIds'] = [
+            for (final i in c['effectIds'] as List)
+              if (i != op.effectId) i,
+          ];
+          // Immutable entity versions: the owning clip changed (effectIds),
+          // so its version must advance or the store rejects the commit with
+          // IMMUTABLE_VERSION_CONFLICT.
+          c['version'] = version(ownerId);
+        }
       }
     }
   } else {
@@ -1340,13 +1355,20 @@ ProjectDocument _speedCurveEdit(
     final map = SpeedCurveMap.fromPoints(x.points);
     Map? clip;
     Map? track;
-    for (final t in tracks) {
-      for (final c in t['items'] as List) {
-        if (c['id'] == x.clipId) {
-          clip = c as Map;
-          track = t as Map;
-          break;
+    for (final rawSeq in sequences) {
+      final s = rawSeq as Map;
+      for (final rawTrack in s['tracks'] as List) {
+        final t = rawTrack as Map;
+        for (final rawClip in t['items'] as List) {
+          final c = rawClip as Map;
+          if (c['id'] == x.clipId) {
+            clip = c;
+            track = t;
+            ownerSeq = s;
+            break;
+          }
         }
+        if (clip != null) break;
       }
       if (clip != null) break;
     }
@@ -1467,7 +1489,52 @@ ProjectDocument _speedCurveEdit(
         if (f != speedCurveRequiredFeature) f,
     ];
   }
-  seq['version'] = version(seq['id']);
+  final seq = ownerSeq ?? sequences.first as Map;
+  final oldSeqVersion = seq['version'] as String;
+  final newSeqVersion = version(seq['id'] as String);
+  seq['version'] = newSeqVersion;
+
+  final queue = <({String id, String oldVer, String newVer})>[
+    (
+      id: seq['id'] as String,
+      oldVer: oldSeqVersion,
+      newVer: newSeqVersion,
+    ),
+  ];
+  final visited = <String>{seq['id'] as String};
+  while (queue.isNotEmpty) {
+    final cur = queue.removeAt(0);
+    for (final rawHost in sequences) {
+      final host = rawHost as Map;
+      var hostChanged = false;
+      for (final rawTrack in host['tracks'] as List) {
+        final t = rawTrack as Map;
+        for (final rawItem in t['items'] as List) {
+          final item = rawItem as Map;
+          final src = item['source'];
+          if (src is Map &&
+              src['kind'] == 'sequence' &&
+              src['id'] == cur.id &&
+              src['version'] == cur.oldVer) {
+            if (t['locked'] == true) {
+              throw const StudioException('FIELD_LOCKED');
+            }
+            src['version'] = cur.newVer;
+            item['version'] = version(item['id'] as String);
+            hostChanged = true;
+          }
+        }
+      }
+      final hostId = host['id'] as String;
+      if (hostChanged && visited.add(hostId)) {
+        final oldHostVer = host['version'] as String;
+        final newHostVer = version(hostId);
+        host['version'] = newHostVer;
+        queue.add((id: hostId, oldVer: oldHostVer, newVer: newHostVer));
+      }
+    }
+  }
+
   final result = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(result);
   return result;

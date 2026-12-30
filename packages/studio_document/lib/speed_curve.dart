@@ -327,9 +327,11 @@ void requireSpeedCurveProfile(Map<String, dynamic> d) {
   final effects = speedCurveEffects(d);
   if (effects.isEmpty) return;
   final clips = <String, Map>{};
-  for (final t in d['sequences'][0]['tracks'] as List) {
-    for (final c in t['items'] as List) {
-      clips[c['id'] as String] = c as Map;
+  for (final s in d['sequences'] as List) {
+    for (final t in (s as Map)['tracks'] as List) {
+      for (final c in (t as Map)['items'] as List) {
+        clips[c['id'] as String] = c as Map;
+      }
     }
   }
   final seenOwners = <String>{};

@@ -1,6 +1,8 @@
 part of 'edit_algebra.dart';
 
 const compoundExternalLink = 'COMPOUND_EXTERNAL_LINK';
+const nestSpeedCurveLengthChangeUnsupported =
+    'NEST_SPEED_CURVE_LENGTH_CHANGE_UNSUPPORTED';
 
 /// Create a child sequence and replace the selection's bounding interval
 /// with a pinned nest clip. External AV links must be unlinked first or
@@ -494,34 +496,64 @@ ProjectDocument _upgradeNest(
   for (final loc in located.values) {
     final nest = loc.clip;
     final oldTimeline = oldDurations[nest['id'] as String]!;
-    if (operation.lengthPolicy == 'fit') {
-      if (oldTimeline <= Q.of(0)) {
-        throw const StudioException('INVALID_RANGE');
+    final oldStart = Q.fromJson(nest['sourceRange']['start']);
+    final oldSource = Q.fromJson(nest['sourceRange']['duration']);
+    final hasCurve = speedCurveMapForClip(d, nest) != null;
+    final sameFullLength = oldStart == Q.of(0) && childDuration == oldSource;
+    if (hasCurve) {
+      if (!sameFullLength) {
+        throw StudioException(
+          nestSpeedCurveLengthChangeUnsupported,
+          nest['id'] as String,
+        );
       }
-      nest['sourceRange'] = {
-        'start': Q.of(0).toJson(),
-        'duration': childDuration.toJson(),
-      };
-      nest['timeMap'] = {
-        'kind': 'linear',
-        'rate': (childDuration / oldTimeline).toJson(),
-      };
-      // timelineDuration stays.
-    } else if (operation.lengthPolicy == 'trim') {
-      final used = childDuration < oldTimeline ? childDuration : oldTimeline;
-      nest['sourceRange'] = {
-        'start': Q.of(0).toJson(),
-        'duration': used.toJson(),
-      };
-      nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
-      nest['timelineRange']['duration'] = used.toJson();
-    } else {
-      nest['sourceRange'] = {
-        'start': Q.of(0).toJson(),
-        'duration': childDuration.toJson(),
-      };
-      nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
-      nest['timelineRange']['duration'] = childDuration.toJson();
+      // Full-length unchanged upgrade preserves sourceRange, timelineRange, timeMap and curve.
+    } else if (!sameFullLength) {
+      if (operation.lengthPolicy == 'fit') {
+        if (oldTimeline <= Q.of(0)) {
+          throw const StudioException('INVALID_RANGE');
+        }
+        nest['sourceRange'] = {
+          'start': Q.of(0).toJson(),
+          'duration': childDuration.toJson(),
+        };
+        nest['timeMap'] = {
+          'kind': 'linear',
+          'rate': (childDuration / oldTimeline).toJson(),
+        };
+        // timelineDuration stays.
+      } else if (operation.lengthPolicy == 'trim') {
+        final tm = nest['timeMap'];
+        if (tm is! Map || tm['kind'] != 'linear') {
+          throw const StudioException(upgradePolicyUnsupported);
+        }
+        final rate = Q.fromJson(tm['rate']);
+        if (rate <= Q.of(0)) {
+          throw const StudioException(upgradePolicyUnsupported);
+        }
+        final used = childDuration < oldSource ? childDuration : oldSource;
+        nest['sourceRange'] = {
+          'start': Q.of(0).toJson(),
+          'duration': used.toJson(),
+        };
+        nest['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
+        nest['timelineRange']['duration'] = (used / rate).toJson();
+      } else {
+        final tm = nest['timeMap'];
+        if (tm is! Map || tm['kind'] != 'linear') {
+          throw const StudioException(upgradePolicyUnsupported);
+        }
+        final rate = Q.fromJson(tm['rate']);
+        if (rate <= Q.of(0)) {
+          throw const StudioException(upgradePolicyUnsupported);
+        }
+        nest['sourceRange'] = {
+          'start': Q.of(0).toJson(),
+          'duration': childDuration.toJson(),
+        };
+        nest['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
+        nest['timelineRange']['duration'] = (childDuration / rate).toJson();
+      }
     }
     nest['source']['version'] = operation.toVersion;
     nest['version'] = version(nest['id'] as String);
@@ -793,18 +825,25 @@ void _retainSequenceDefinition({
 }
 
 void _applyNestLengthPolicy({
+  required Map<String, dynamic> d,
   required Map nest,
   required Q childDuration,
   required Q oldTimeline,
+  required bool durationChanged,
   required String? policy,
   required VersionAllocator version,
 }) {
-  final durationChanged = childDuration != oldTimeline;
   if (!durationChanged) {
     if (policy != null) {
       throw const StudioException(upgradePolicyUnsupported, 'unchanged');
     }
     return;
+  }
+  if (speedCurveMapForClip(d, nest) != null) {
+    throw StudioException(
+      nestSpeedCurveLengthChangeUnsupported,
+      nest['id'] as String,
+    );
   }
   if (policy == null ||
       (policy != 'fit' && policy != 'trim' && policy != 'ripple')) {
@@ -823,20 +862,37 @@ void _applyNestLengthPolicy({
       'rate': (childDuration / oldTimeline).toJson(),
     };
   } else if (policy == 'trim') {
-    final used = childDuration < oldTimeline ? childDuration : oldTimeline;
+    final tm = nest['timeMap'];
+    if (tm is! Map || tm['kind'] != 'linear') {
+      throw const StudioException(upgradePolicyUnsupported);
+    }
+    final rate = Q.fromJson(tm['rate']);
+    if (rate <= Q.of(0)) {
+      throw const StudioException(upgradePolicyUnsupported);
+    }
+    final oldSource = Q.fromJson(nest['sourceRange']['duration']);
+    final used = childDuration < oldSource ? childDuration : oldSource;
     nest['sourceRange'] = {
       'start': Q.of(0).toJson(),
       'duration': used.toJson(),
     };
-    nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
-    nest['timelineRange']['duration'] = used.toJson();
+    nest['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
+    nest['timelineRange']['duration'] = (used / rate).toJson();
   } else {
+    final tm = nest['timeMap'];
+    if (tm is! Map || tm['kind'] != 'linear') {
+      throw const StudioException(upgradePolicyUnsupported);
+    }
+    final rate = Q.fromJson(tm['rate']);
+    if (rate <= Q.of(0)) {
+      throw const StudioException(upgradePolicyUnsupported);
+    }
     nest['sourceRange'] = {
       'start': Q.of(0).toJson(),
       'duration': childDuration.toJson(),
     };
-    nest['timeMap'] = {'kind': 'linear', 'rate': Q.of(1).toJson()};
-    nest['timelineRange']['duration'] = childDuration.toJson();
+    nest['timeMap'] = {'kind': 'linear', 'rate': rate.toJson()};
+    nest['timelineRange']['duration'] = (childDuration / rate).toJson();
   }
 }
 
@@ -969,6 +1025,15 @@ ProjectDocument _commitNestedWriteback(
   Q durationOf(Map c) => Q.fromJson(c['timelineRange']['duration']);
   Q endOf(Map c) => startOf(c) + durationOf(c);
 
+  final beforeSeqDurations = <String, Q>{
+    for (final s in d['sequences'] as List)
+      (s as Map)['id'] as String: Q.fromJson(s['duration']),
+  };
+  final beforeSeqVersions = <String, String>{
+    for (final s in d['sequences'] as List)
+      (s as Map)['id'] as String: s['version'] as String,
+  };
+
   // 3. New child version = history max(version)+1 via allocator.
   final newChildVersion = version(childId);
   final newChild = jsonDecode(jsonEncode(operation.editedChildSequence))
@@ -1014,6 +1079,12 @@ ProjectDocument _commitNestedWriteback(
 
     final oldTimeline = durationOf(nest);
     final oldEnd = endOf(nest);
+    final oldSource = Q.fromJson(nest['sourceRange']['duration']);
+    final oldPointedDuration =
+        nest['source']['version'] == beforeSeqVersions[pointedSequenceId]
+            ? beforeSeqDurations[pointedSequenceId]!
+            : oldSource;
+    final durationChanged = pointedDuration != oldPointedDuration;
     final policy = _policyFor(operation, step.nestClipId);
 
     if ((d['transitions'] as List).isNotEmpty || hasLumaWipeEffects(d)) {
@@ -1021,16 +1092,18 @@ ProjectDocument _commitNestedWriteback(
     }
 
     _applyNestLengthPolicy(
+      d: d,
       nest: nest,
       childDuration: pointedDuration,
       oldTimeline: oldTimeline,
+      durationChanged: durationChanged,
       policy: policy,
       version: version,
     );
     nest['source']['version'] = pointedVersion;
     nest['version'] = version(nest['id'] as String);
 
-    if (policy == 'ripple' && pointedDuration != oldTimeline) {
+    if (policy == 'ripple' && durationOf(nest) != oldTimeline) {
       final delta = durationOf(nest) - oldTimeline;
       if (delta != Q.of(0)) {
         final targets = {track['id'] as String};
@@ -1053,7 +1126,7 @@ ProjectDocument _commitNestedWriteback(
           }
         }
       }
-    } else if (policy == 'trim' && pointedDuration != oldTimeline) {
+    } else if (policy == 'trim' && durationOf(nest) != oldTimeline) {
       _rebuildTrackGaps(host, track, newId);
     }
 
