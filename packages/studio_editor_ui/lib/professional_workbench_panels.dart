@@ -10,6 +10,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'workbench_session.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'compact_workbench_drawer.dart';
 import 'professional_nle_adapter.dart';
@@ -1258,6 +1259,8 @@ class ProfessionalInspector extends StatelessWidget {
       ),
       _SyncedCaptionTextField(
         fieldKey: ValueKey('${c.clipId}-primaryText'),
+        groupUndo: true,
+        session: c.session,
         label: '主字幕文本',
         value: c.text('primaryText', ''),
         onChanged: c.setPrimaryCaptionText,
@@ -1290,18 +1293,24 @@ class ProfessionalInspector extends StatelessWidget {
         ),
       _SyncedCaptionTextField(
         fieldKey: ValueKey('${c.clipId}-secondaryText'),
+        groupUndo: true,
+        session: c.session,
         label: '副字幕文本（双语）',
         value: c.text('secondaryText', ''),
         onChanged: (v) => c.set('secondaryText', v),
       ),
       _SyncedCaptionTextField(
         fieldKey: ValueKey('${c.clipId}-primaryLanguage'),
+        groupUndo: true,
+        session: c.session,
         label: '主字幕语言代码（如 zh）',
         value: c.text('primaryLanguage', 'zh'),
         onChanged: (v) => c.set('primaryLanguage', v),
       ),
       _SyncedCaptionTextField(
         fieldKey: ValueKey('${c.clipId}-secondaryLanguage'),
+        groupUndo: true,
+        session: c.session,
         label: '副字幕语言代码（如 en）',
         value: c.text('secondaryLanguage', 'en'),
         onChanged: (v) => c.set('secondaryLanguage', v),
@@ -2037,12 +2046,19 @@ class _SyncedCaptionTextField extends StatefulWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.groupUndo = false,
+    this.session,
   });
 
   final Key fieldKey;
   final String label;
   final String value;
   final ValueChanged<String> onChanged;
+
+  /// When true (and [session] is set), continuous edits of this field are
+  /// merged into a single undo step until the field loses focus.
+  final bool groupUndo;
+  final DesktopWorkbenchSession? session;
 
   @override
   State<_SyncedCaptionTextField> createState() =>
@@ -2051,16 +2067,52 @@ class _SyncedCaptionTextField extends StatefulWidget {
 
 class _SyncedCaptionTextFieldState extends State<_SyncedCaptionTextField> {
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  bool get _groupingEnabled => widget.groupUndo && widget.session != null;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
+    _focusNode = FocusNode(debugLabel: 'synced-caption-text-field');
+    _focusNode.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    if (!_groupingEnabled) return;
+    final session = widget.session!;
+    if (_focusNode.hasFocus) {
+      session.beginUndoCoalesce(this);
+    } else {
+      session.endUndoCoalesce(this);
+    }
+  }
+
+  void _handleChanged(String v) {
+    if (_groupingEnabled) {
+      widget.session!.runInUndoCoalesce(this, () => widget.onChanged(v));
+    } else {
+      widget.onChanged(v);
+    }
+  }
+
+  void _endGroup() {
+    if (_groupingEnabled) {
+      widget.session!.endUndoCoalesce(this);
+    }
   }
 
   @override
   void didUpdateWidget(covariant _SyncedCaptionTextField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // fieldKey lives on the inner TextField, so switching clips reuses this
+    // State; close the old clip's group before continuing.
+    if (oldWidget.fieldKey != widget.fieldKey ||
+        oldWidget.session != widget.session ||
+        (oldWidget.groupUndo && !widget.groupUndo)) {
+      oldWidget.session?.endUndoCoalesce(this, deferNotify: true);
+    }
     if (_controller.text != widget.value) {
       _controller.value = TextEditingValue(
         text: widget.value,
@@ -2071,17 +2123,37 @@ class _SyncedCaptionTextFieldState extends State<_SyncedCaptionTextField> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChange);
+    widget.session?.endUndoCoalesce(this, deferNotify: true);
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final grouping = _groupingEnabled;
     return TextField(
       key: widget.fieldKey,
       controller: _controller,
+      focusNode: grouping ? _focusNode : null,
       decoration: InputDecoration(labelText: widget.label),
-      onChanged: widget.onChanged,
+      onChanged: _handleChanged,
+      onSubmitted: grouping ? (_) => _endGroup() : null,
+      onTapOutside: grouping
+          ? (event) {
+              _endGroup();
+              // Keep the framework default tap-outside behaviour (mobile
+              // touch does not drop focus, but the group still closes).
+              Actions.maybeInvoke(
+                context,
+                EditableTextTapOutsideIntent(
+                  focusNode: _focusNode,
+                  pointerDownEvent: event,
+                ),
+              );
+            }
+          : null,
     );
   }
 }

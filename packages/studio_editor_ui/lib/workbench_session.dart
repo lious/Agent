@@ -950,6 +950,117 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool get isDisposed => _disposed;
   _PanelSessionState? _panelSession;
 
+  // Session-only undo coalescing for continuous caption text-field input.
+  // Never persisted and never part of the project JSON.
+  Object? _undoCoalesceOwner;
+  Object? _activeCoalesceWriteOwner;
+  bool _undoCoalescePushed = false;
+  bool _undoCoalesceInPanelSession = false;
+  String? _undoCoalesceBaseFingerprint;
+  _Snapshot? _undoCoalescePushedEntry;
+  _Snapshot? _undoCoalesceEvictedEntry;
+  List<_Snapshot>? _undoCoalesceSavedRedo;
+
+  /// Target undo/redo stacks of the active coalescing group, or null when the
+  /// panel-session context changed since the group began.
+  (List<_Snapshot>, List<_Snapshot>)? _undoCoalesceTargetStacks() {
+    final active = _panelSession;
+    if (_undoCoalesceInPanelSession) {
+      if (active == null) return null;
+      return (active.localUndo, active.localRedo);
+    }
+    if (active != null) return null;
+    return (_undo, _redo);
+  }
+
+  /// Opens an undo coalescing group owned by [owner] (e.g. a caption text
+  /// field gaining focus). Idempotent for the same owner.
+  void beginUndoCoalesce(Object owner) {
+    final current = _undoCoalesceOwner;
+    if (current != null) {
+      if (identical(current, owner)) return;
+      endUndoCoalesce(current, notify: true);
+    }
+    _undoCoalesceOwner = owner;
+    _undoCoalescePushed = false;
+    _undoCoalesceInPanelSession = _panelSession != null;
+    _undoCoalesceBaseFingerprint = _panelEditFingerprint();
+    _undoCoalescePushedEntry = null;
+    _undoCoalesceEvictedEntry = null;
+    _undoCoalesceSavedRedo = null;
+  }
+
+  /// Runs [action] as a write attributed to [owner]. Only writes made inside
+  /// this scope are merged into [owner]'s coalescing group.
+  void runInUndoCoalesce(Object owner, void Function() action) {
+    if (!identical(_undoCoalesceOwner, owner)) {
+      beginUndoCoalesce(owner);
+    }
+    final prev = _activeCoalesceWriteOwner;
+    _activeCoalesceWriteOwner = owner;
+    try {
+      action();
+    } finally {
+      _activeCoalesceWriteOwner = prev;
+    }
+  }
+
+  /// Closes [owner]'s coalescing group. If the group pushed exactly one undo
+  /// entry that is still on top and the project content is unchanged since the
+  /// group began, that empty entry is removed and the redo stack restored.
+  void endUndoCoalesce(
+    Object owner, {
+    bool deferNotify = false,
+    bool notify = true,
+  }) {
+    if (!identical(_undoCoalesceOwner, owner)) return;
+    var stackChanged = false;
+    final stacks = _undoCoalesceTargetStacks();
+    if (stacks != null && _undoCoalescePushed) {
+      final (targetUndo, targetRedo) = stacks;
+      if (targetUndo.isNotEmpty &&
+          identical(targetUndo.last, _undoCoalescePushedEntry) &&
+          _panelEditFingerprint() == _undoCoalesceBaseFingerprint) {
+        targetUndo.removeLast();
+        final evicted = _undoCoalesceEvictedEntry;
+        if (evicted != null) {
+          targetUndo.insert(0, evicted);
+        }
+        final savedRedo = _undoCoalesceSavedRedo;
+        if (savedRedo != null) {
+          targetRedo
+            ..clear()
+            ..addAll(savedRedo);
+        }
+        stackChanged = true;
+      }
+    }
+    _undoCoalesceOwner = null;
+    _undoCoalescePushed = false;
+    _undoCoalesceInPanelSession = false;
+    _undoCoalesceBaseFingerprint = null;
+    _undoCoalescePushedEntry = null;
+    _undoCoalesceEvictedEntry = null;
+    _undoCoalesceSavedRedo = null;
+    if (stackChanged && notify && !_disposed) {
+      if (deferNotify) {
+        scheduleMicrotask(() {
+          if (!_disposed) notifyListeners();
+        });
+      } else {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Deterministic boundary: silently close any active coalescing group.
+  void _closeUndoCoalesceAtBoundary() {
+    final owner = _undoCoalesceOwner;
+    if (owner != null) {
+      endUndoCoalesce(owner, notify: false);
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -3510,6 +3621,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _panelSession != null && _panelSession!.localRedo.isNotEmpty;
 
   void beginPanelLocalGroup() {
+    _closeUndoCoalesceAtBoundary();
     final active = _panelSession;
     if (active == null || active.inLocalGroup) return;
     active.inLocalGroup = true;
@@ -3518,6 +3630,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void endPanelLocalGroup() {
+    _closeUndoCoalesceAtBoundary();
     final active = _panelSession;
     if (active == null || !active.inLocalGroup) return;
     active.inLocalGroup = false;
@@ -3535,6 +3648,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void panelLocalUndo() {
+    _closeUndoCoalesceAtBoundary();
     final active = _panelSession;
     if (active == null || active.localUndo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
@@ -3546,6 +3660,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void panelLocalRedo() {
+    _closeUndoCoalesceAtBoundary();
     final active = _panelSession;
     if (active == null || active.localRedo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
@@ -3603,6 +3718,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       action();
       return true;
     }
+    _closeUndoCoalesceAtBoundary();
     final base = _snap();
     final baseFp = _panelEditFingerprint();
     final undoLen = _undo.length;
@@ -3666,6 +3782,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (_panelSession != null) {
       throw const StudioException('EDIT_SESSION_IN_PROGRESS');
     }
+    _closeUndoCoalesceAtBoundary();
     _panelSession = _PanelSessionState(
       label: label,
       base: _snap(),
@@ -3682,6 +3799,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void cancelPanelSession() {
     final active = _panelSession;
     if (active == null) return;
+    _closeUndoCoalesceAtBoundary();
     final prevPlayheadUs = playheadUs;
     _panelSession = null;
     _cachedPanelHasChangesVersion = -1;
@@ -3699,6 +3817,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool applyPanelSession() {
     final active = _panelSession;
     if (active == null) return false;
+    _closeUndoCoalesceAtBoundary();
     _panelSession = null;
     _cachedPanelHasChangesVersion = -1;
     final currentFingerprint = _panelEditFingerprint();
@@ -4853,6 +4972,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       if (loadedMedia.map((e) => e.id).toSet().length != loadedMedia.length) {
         return false;
       }
+      // Validation succeeded: the restore will be applied. A failed
+      // validation above returns false without dropping a coalescing group.
+      _closeUndoCoalesceAtBoundary();
       final loadedProfessional = jsonDecode(
         jsonEncode(json['professional'] ?? <String, dynamic>{}),
       ) as Map<String, dynamic>;
@@ -5145,6 +5267,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void undo() {
+    _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _undo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
     _appendHistoryEntry(_redo, _snap());
@@ -5158,6 +5281,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void redo() {
+    _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _redo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
     _pushGlobalUndoEntry(_snap());
@@ -5178,6 +5302,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    _closeUndoCoalesceAtBoundary();
     _autoCloseMoveEnabled = false;
     keyframesExpanded = false;
     _pendingRetimeTransitionRemoval = null;
@@ -5442,16 +5567,53 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void _pushUndo() {
     _editVersion++;
     if (_transactionDepth > 0) return;
+    final coalesceOwner = _undoCoalesceOwner;
+    var coalesceFirstPush = false;
+    if (coalesceOwner != null) {
+      if (identical(_activeCoalesceWriteOwner, coalesceOwner)) {
+        if (_undoCoalescePushed) return;
+        coalesceFirstPush = true;
+      } else {
+        // Unrelated write while a caption field holds focus: close the
+        // caption group first, then record this write as its own step.
+        endUndoCoalesce(coalesceOwner, notify: false);
+      }
+    }
     final active = _panelSession;
     if (active != null) {
       if (active.inLocalGroup) return;
-      _pushPanelLocalUndoEntry(active, _snap());
+      if (coalesceFirstPush) {
+        _undoCoalesceSavedRedo = List<_Snapshot>.of(active.localRedo);
+        _undoCoalesceEvictedEntry =
+            active.localUndo.length >= maxHistoryEntries &&
+                active.localUndo.isNotEmpty
+            ? active.localUndo.first
+            : null;
+      }
+      final snap = _snap();
+      _pushPanelLocalUndoEntry(active, snap);
       active.localRedo.clear();
       active.opCount += 1;
+      if (coalesceFirstPush) {
+        _undoCoalescePushedEntry = snap;
+        _undoCoalescePushed = true;
+      }
       return;
     }
-    _pushGlobalUndoEntry(_snap());
+    if (coalesceFirstPush) {
+      _undoCoalesceSavedRedo = List<_Snapshot>.of(_redo);
+      _undoCoalesceEvictedEntry =
+          _undo.length >= maxHistoryEntries && _undo.isNotEmpty
+          ? _undo.first
+          : null;
+    }
+    final snap = _snap();
+    _pushGlobalUndoEntry(snap);
     _redo.clear();
+    if (coalesceFirstPush) {
+      _undoCoalescePushedEntry = snap;
+      _undoCoalescePushed = true;
+    }
   }
 
   _Snapshot _snap() => _Snapshot(
