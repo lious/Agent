@@ -5,6 +5,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'src/document_internal.dart';
 import 'studio_document.dart';
 
+export 'transition_conflicts.dart';
+
 part 'persistent_audio.dart';
 part 'multi_move.dart';
 part 'clipboard.dart';
