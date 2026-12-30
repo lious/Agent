@@ -606,21 +606,6 @@ extension _EditorialApply on NleEngine {
     child['tracks'] = childTracks;
     (d['sequences'] as List).add(child);
 
-    for (final pair in parentNests) {
-      final kept = <dynamic>[];
-      for (final item in pair.track['items'] as List) {
-        if (op.clipIds.contains(item['id'])) continue;
-        if (item['source'] == null) {
-          final s = _start(item as Map), e = _end(item);
-          if (s >= boundStart && e <= boundEnd) continue;
-        }
-        kept.add(item);
-      }
-      kept.add(pair.nest);
-      pair.track['items'] = kept;
-      _repack(pair.track, alloc);
-    }
-
     if (nestByKind.containsKey('video') && nestByKind.containsKey('audio')) {
       final groupId = alloc();
       final video = nestByKind['video']!;
@@ -638,6 +623,21 @@ extension _EditorialApply on NleEngine {
       });
     }
 
+    for (final pair in parentNests) {
+      final kept = <dynamic>[];
+      for (final item in pair.track['items'] as List) {
+        if (op.clipIds.contains(item['id'])) continue;
+        if (item['source'] == null) {
+          final s = _start(item as Map), e = _end(item);
+          if (s >= boundStart && e <= boundEnd) continue;
+        }
+        kept.add(item);
+      }
+      kept.add(pair.nest);
+      pair.track['items'] = kept;
+      _repack(pair.track, alloc);
+    }
+
     _validateNests(d);
     _recomputeDuration(d);
   }
@@ -647,6 +647,10 @@ extension _EditorialApply on NleEngine {
     DecomposeCompoundClipOp op,
     NleIdAllocator alloc,
   ) {
+    if (op.onlySelected) {
+      _decomposeSelectedCompound(d, op, alloc);
+      return;
+    }
     final nestLoc = _locateMedia(d, op.clipId);
     final source = nestLoc.clip['source'] as Map;
     if (source['kind'] != 'sequence') {
@@ -749,6 +753,743 @@ extension _EditorialApply on NleEngine {
     _validateNests(d);
     _recomputeDuration(d);
   }
+
+  static const _compoundDecomposeUnsupported = 'COMPOUND_DECOMPOSE_UNSUPPORTED';
+
+  void _decomposeSelectedCompound(
+    Map<String, dynamic> d,
+    DecomposeCompoundClipOp op,
+    NleIdAllocator alloc,
+  ) {
+    ({Map sequence, Map track, Map clip})? locateOptional(String id) {
+      for (final seq in d['sequences'] as List) {
+        for (final track in seq['tracks'] as List) {
+          for (final item in track['items'] as List) {
+            if (item['id'] == id && item['source'] != null) {
+              return (
+                sequence: seq as Map,
+                track: track as Map,
+                clip: item as Map,
+              );
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    final primaryLoc = locateOptional(op.clipId);
+    if (primaryLoc == null) {
+      throw StudioException(compoundNotFound, op.clipId);
+    }
+    final primarySrc = primaryLoc.clip['source'] as Map;
+    if (primarySrc['kind'] != 'sequence') {
+      throw const StudioException(compoundNotFound, 'decompose-selected');
+    }
+    final childId = primarySrc['id'] as String;
+    final child = _sequence(d, childId);
+    final parent = primaryLoc.sequence;
+
+    // Resolve single-instance scope: primary clip, or canonical 2-member linked A/V pair.
+    final groups = d['linkGroups'] as List;
+    final primaryGid = primaryLoc.clip['linkGroupId'];
+    final matchingGroups = <Map>[];
+    for (final raw in groups) {
+      final g = raw as Map;
+      final hasMember = (g['members'] as List).any(
+        (m) => (m as Map)['clipId'] == primaryLoc.clip['id'],
+      );
+      if (hasMember || (primaryGid != null && g['id'] == primaryGid)) {
+        matchingGroups.add(g);
+      }
+    }
+
+    final List<({Map sequence, Map track, Map clip})> instanceNests;
+    String? outerLinkGroupId;
+    if (primaryGid == null && matchingGroups.isEmpty) {
+      instanceNests = [primaryLoc];
+    } else {
+      if (primaryGid == null || matchingGroups.length != 1) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-link-group',
+        );
+      }
+      final g = matchingGroups.single;
+      final members = g['members'] as List;
+      if (g['id'] != primaryGid || members.length != 2) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-link-group',
+        );
+      }
+      final memberLocs = <({Map sequence, Map track, Map clip})>[];
+      for (final m in members) {
+        final loc = locateOptional((m as Map)['clipId'] as String);
+        if (loc == null) {
+          throw const StudioException(
+            _compoundDecomposeUnsupported,
+            'outer-link-group',
+          );
+        }
+        memberLocs.add(loc);
+      }
+      final a = memberLocs[0], b = memberLocs[1];
+      final kinds = {a.track['kind'], b.track['kind']};
+      final srcA = a.clip['source'] as Map, srcB = b.clip['source'] as Map;
+      final canonicalPair =
+          a.clip['linkGroupId'] == g['id'] &&
+          b.clip['linkGroupId'] == g['id'] &&
+          a.sequence['id'] == parent['id'] &&
+          b.sequence['id'] == parent['id'] &&
+          kinds.length == 2 &&
+          kinds.contains('video') &&
+          kinds.contains('audio') &&
+          srcA['kind'] == 'sequence' &&
+          srcB['kind'] == 'sequence' &&
+          srcA['id'] == childId &&
+          srcB['id'] == childId &&
+          srcA['version'] == primarySrc['version'] &&
+          srcB['version'] == primarySrc['version'] &&
+          _start(a.clip) == _start(b.clip) &&
+          _duration(a.clip) == _duration(b.clip) &&
+          _q(a.clip['sourceRange']['start']) ==
+              _q(b.clip['sourceRange']['start']) &&
+          _q(a.clip['sourceRange']['duration']) ==
+              _q(b.clip['sourceRange']['duration']);
+      if (!canonicalPair) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-link-group',
+        );
+      }
+      memberLocs.sort(
+        (x, y) => (x.track['order'] as int).compareTo(y.track['order'] as int),
+      );
+      instanceNests = memberLocs;
+      outerLinkGroupId = g['id'] as String;
+    }
+
+    final instanceNestIds = {
+      for (final n in instanceNests) n.clip['id'] as String,
+    };
+    final nestStart = _start(primaryLoc.clip);
+    final childDur = _q(child['duration']);
+    final effects = d['effects'] as List;
+    final transitions = d['transitions'] as List;
+    final captions = d['captions'] as List;
+    final markers = d['markers'] as List;
+    final selectionGroups = d['selectionGroups'] as List? ?? const [];
+
+    // 1. Track locks & outer field locks.
+    for (final n in instanceNests) {
+      _requireWritable(n.track, moving: false);
+      final lockedFields = n.clip['lockedFields'] as List?;
+      if (lockedFields != null && lockedFields.isNotEmpty) {
+        throw const StudioException('FIELD_LOCKED', 'decompose-selected');
+      }
+    }
+    final childTracks = [
+      for (final t in child['tracks'] as List) t as Map,
+    ]..sort((a, b) => (a['order'] as int).compareTo(b['order'] as int));
+    final childTrackIds = <String>{};
+    for (final ct in childTracks) {
+      _requireWritable(ct, moving: false);
+      childTrackIds.add(ct['id'] as String);
+    }
+
+    // 2. Outer clip state: historical pin, trimmed, retimed, effects, disabled.
+    for (final n in instanceNests) {
+      final clip = n.clip;
+      final src = clip['source'] as Map;
+      if (src['version'] != child['version']) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'historical-pin',
+        );
+      }
+      if (_q(clip['sourceRange']['start']) != Q.of(0) ||
+          _q(clip['sourceRange']['duration']) != childDur ||
+          _duration(clip) != childDur) {
+        throw const StudioException(_compoundDecomposeUnsupported, 'trimmed');
+      }
+      final tm = clip['timeMap'];
+      if (tm is! Map ||
+          tm['kind'] != 'linear' ||
+          tm['rate'] is! Map ||
+          _q(tm['rate']) != Q.of(1)) {
+        throw const StudioException(_compoundDecomposeUnsupported, 'retimed');
+      }
+      final cid = clip['id'] as String;
+      for (final rawE in effects) {
+        final e = rawE as Map;
+        final owner = e['owner'] as Map?;
+        if (owner != null && owner['kind'] == 'clip' && owner['id'] == cid) {
+          if (e['type'] == 'studio.fx/speedCurve') {
+            throw const StudioException(
+              _compoundDecomposeUnsupported,
+              'retimed',
+            );
+          }
+          throw const StudioException(
+            _compoundDecomposeUnsupported,
+            'outer-effects-or-disabled',
+          );
+        }
+      }
+      if (clip['enabled'] == false ||
+          ((clip['effectIds'] as List?)?.isNotEmpty ?? false)) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-effects-or-disabled',
+        );
+      }
+    }
+
+    // 3. Outer transitions, anchored captions, anchored markers.
+    for (final rawTr in transitions) {
+      final tr = rawTr as Map;
+      if (instanceNestIds.contains(tr['leftClipId']) ||
+          instanceNestIds.contains(tr['rightClipId'])) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-transition',
+        );
+      }
+    }
+    for (final rawCap in captions) {
+      final cap = rawCap as Map;
+      final anchor = cap['anchor'] as Map?;
+      if (anchor != null && instanceNestIds.contains(anchor['clipId'])) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-caption-anchor',
+        );
+      }
+    }
+    for (final rawMk in markers) {
+      final mk = rawMk as Map;
+      final anchor = mk['anchor'] as Map?;
+      if (anchor != null && instanceNestIds.contains(anchor['clipId'])) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'outer-marker-anchor',
+        );
+      }
+    }
+
+    // 4. Selection groups on outer nests OR any inner clip (never touch selectionGroups).
+    final innerClipIds = <String>{};
+    for (final ct in childTracks) {
+      for (final item in ct['items'] as List) {
+        if (item['source'] != null) {
+          if (item['selectionGroupId'] != null) {
+            throw const StudioException(
+              _compoundDecomposeUnsupported,
+              'selection-group',
+            );
+          }
+          innerClipIds.add(item['id'] as String);
+        }
+      }
+    }
+    for (final n in instanceNests) {
+      if (n.clip['selectionGroupId'] != null) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'selection-group',
+        );
+      }
+    }
+    final checkedSelIds = <String>{...instanceNestIds, ...innerClipIds};
+    for (final rawSg in selectionGroups) {
+      final sg = rawSg as Map;
+      for (final cid in sg['memberClipIds'] as List? ?? const []) {
+        if (checkedSelIds.contains(cid)) {
+          throw const StudioException(
+            _compoundDecomposeUnsupported,
+            'selection-group',
+          );
+        }
+      }
+    }
+
+    // 5. Child sequence-level effects & child track-level effects (including disabled).
+    if ((child['effectIds'] as List?)?.isNotEmpty ?? false) {
+      throw const StudioException(
+        _compoundDecomposeUnsupported,
+        'child-sequence-effect',
+      );
+    }
+    for (final ct in childTracks) {
+      if ((ct['effectIds'] as List?)?.isNotEmpty ?? false) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-track-effect',
+        );
+      }
+    }
+    for (final rawE in effects) {
+      final e = rawE as Map;
+      final owner = e['owner'] as Map?;
+      if (owner == null) continue;
+      if (owner['kind'] == 'sequence' && owner['id'] == childId) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-sequence-effect',
+        );
+      }
+      if (owner['kind'] == 'track' && childTrackIds.contains(owner['id'])) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-track-effect',
+        );
+      }
+    }
+
+    // 6. Child vs parent sequence format / color / sampleRate / non-transparent backgroundRGBA.
+    final cCanvas = child['canvas'] as Map;
+    final pCanvas = parent['canvas'] as Map;
+    final cFr = child['frameRate'] as Map;
+    final pFr = parent['frameRate'] as Map;
+    final frMismatch =
+        (cFr['n'] as int) * (pFr['d'] as int) !=
+        (pFr['n'] as int) * (cFr['d'] as int);
+    final formatMismatch =
+        cCanvas['width'] != pCanvas['width'] ||
+        cCanvas['height'] != pCanvas['height'] ||
+        _q(cCanvas['pixelAspect']) != _q(pCanvas['pixelAspect']) ||
+        frMismatch ||
+        child['sampleRate'] != parent['sampleRate'] ||
+        child['workingColor'] != parent['workingColor'] ||
+        child['outputColor'] != parent['outputColor'];
+    if (formatMismatch) {
+      throw const StudioException(
+        _compoundDecomposeUnsupported,
+        'sequence-format-mismatch',
+      );
+    }
+    final cBg = child['backgroundRGBA'] as List;
+    final pBg = parent['backgroundRGBA'] as List;
+    if ((cBg[3] as num).toDouble() > 0) {
+      for (var i = 0; i < 4; i++) {
+        if ((cBg[i] as num).toDouble() != (pBg[i] as num).toDouble()) {
+          throw const StudioException(
+            _compoundDecomposeUnsupported,
+            'sequence-background-mismatch',
+          );
+        }
+      }
+    }
+
+    // 7. Captions referencing child tracks & bidirectional media track kind matching.
+    for (final rawCap in captions) {
+      final cap = rawCap as Map;
+      if (childTrackIds.contains(cap['trackId'])) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-captions',
+        );
+      }
+    }
+    final nonEmptyChildTracks = <Map>[];
+    for (final ct in childTracks) {
+      if (ct['solo'] == true) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-track-routing-mismatch',
+        );
+      }
+      final hasMedia = (ct['items'] as List).any(
+        (item) => (item as Map)['source'] != null,
+      );
+      if (!hasMedia) continue;
+      final kind = ct['kind'] as String;
+      if (kind != 'video' && kind != 'audio') {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'unsupported-track-kind',
+        );
+      }
+      nonEmptyChildTracks.add(ct);
+    }
+    final nonEmptyChildKinds = {
+      for (final ct in nonEmptyChildTracks) ct['kind'] as String,
+    };
+    final outerByKind = <String, ({Map sequence, Map track, Map clip})>{
+      for (final n in instanceNests) n.track['kind'] as String: n,
+    };
+    if (nonEmptyChildKinds.length != outerByKind.length ||
+        !nonEmptyChildKinds.containsAll(outerByKind.keys)) {
+      throw const StudioException(
+        _compoundDecomposeUnsupported,
+        'track-kind-mismatch',
+      );
+    }
+
+    // 8. Child track routing fidelity (muted / busId must match outer track).
+    for (final ct in nonEmptyChildTracks) {
+      final outerTrack = outerByKind[ct['kind'] as String]!.track;
+      if (ct['muted'] != outerTrack['muted'] ||
+          ct['busId'] != outerTrack['busId']) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'child-track-routing-mismatch',
+        );
+      }
+    }
+
+    // 9. Reject inner link groups that cross outside the child sequence.
+    for (final rawG in groups) {
+      final g = rawG as Map;
+      final mems = [
+        for (final m in g['members'] as List) (m as Map)['clipId'] as String,
+      ];
+      final anyIn = mems.any(innerClipIds.contains);
+      if (anyIn && !mems.every(innerClipIds.contains)) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'inner-external-link',
+        );
+      }
+    }
+
+    // 10. Destination overlap pre-flight (explicitly excluding removed outer nests).
+    final childTracksByKind = <String, List<Map>>{};
+    for (final ct in nonEmptyChildTracks) {
+      childTracksByKind.putIfAbsent(ct['kind'] as String, () => <Map>[]).add(ct);
+    }
+    for (final entry in outerByKind.entries) {
+      final outerTrack = entry.value.track;
+      final firstChildTrack = childTracksByKind[entry.key]!.first;
+      for (final rawInner in firstChildTrack['items'] as List) {
+        final inner = rawInner as Map;
+        if (inner['source'] == null) continue;
+        final s = nestStart + _start(inner);
+        final e = s + _duration(inner);
+        for (final rawExisting in outerTrack['items'] as List) {
+          final existing = rawExisting as Map;
+          if (existing['source'] == null) continue;
+          if (instanceNestIds.contains(existing['id'])) continue;
+          if (s < _end(existing) && _start(existing) < e) {
+            throw const StudioException(overlappingClips, 'decompose-selected');
+          }
+        }
+      }
+    }
+
+    // Collect all existing document IDs so newly allocated IDs never collide
+    // even when callers reuse a default NleEngine allocator across turns.
+    final usedIds = <String>{};
+    for (final seq in d['sequences'] as List) {
+      usedIds.add((seq as Map)['id'] as String);
+      for (final tr in seq['tracks'] as List) {
+        usedIds.add((tr as Map)['id'] as String);
+        for (final it in tr['items'] as List) {
+          usedIds.add((it as Map)['id'] as String);
+        }
+      }
+    }
+    for (final e in effects) {
+      usedIds.add((e as Map)['id'] as String);
+      for (final kf in (e['keyframes'] as List? ?? const [])) {
+        usedIds.add((kf as Map)['id'] as String);
+      }
+    }
+    for (final t in transitions) {
+      usedIds.add((t as Map)['id'] as String);
+    }
+    for (final g in groups) {
+      usedIds.add((g as Map)['id'] as String);
+    }
+    for (final m in markers) {
+      usedIds.add((m as Map)['id'] as String);
+    }
+    for (final c in captions) {
+      usedIds.add((c as Map)['id'] as String);
+    }
+    for (final sg in selectionGroups) {
+      usedIds.add((sg as Map)['id'] as String);
+    }
+    String freshId() {
+      var id = alloc();
+      while (usedIds.contains(id)) {
+        id = alloc();
+      }
+      usedIds.add(id);
+      return id;
+    }
+
+    // --- All pre-flight checks passed. Determine shared vs unshared child sequence. ---
+    var isShared = false;
+    for (final seq in d['sequences'] as List) {
+      if (seq['id'] == childId) continue;
+      for (final track in seq['tracks'] as List) {
+        for (final item in track['items'] as List) {
+          final src = item['source'];
+          if (src is Map &&
+              src['kind'] == 'sequence' &&
+              src['id'] == childId &&
+              !instanceNestIds.contains(item['id'])) {
+            isShared = true;
+            break;
+          }
+        }
+        if (isShared) break;
+      }
+      if (isShared) break;
+    }
+
+    // Map child tracks to target parent tracks; insert extra tracks above outer track.
+    final parentTracks = parent['tracks'] as List;
+    parentTracks.sort(
+      (a, b) => ((a as Map)['order'] as int).compareTo((b as Map)['order'] as int),
+    );
+    final childTrackToParent = <String, Map>{};
+    final affectedParentTracks = <Map>[];
+    for (final n in instanceNests) {
+      final kind = n.track['kind'] as String;
+      final sameKind = childTracksByKind[kind]!;
+      childTrackToParent[sameKind.first['id'] as String] = n.track;
+      affectedParentTracks.add(n.track);
+      if (sameKind.length > 1) {
+        var insertIdx = parentTracks.indexWhere(
+          (t) => (t as Map)['id'] == n.track['id'],
+        );
+        for (var i = 1; i < sameKind.length; i++) {
+          final ct = sameKind[i];
+          final newTrack = <String, dynamic>{
+            'id': freshId(),
+            'sequenceId': parent['id'],
+            'name': ct['name'],
+            'kind': kind,
+            'order': 0,
+            'locked': false,
+            'muted': n.track['muted'],
+            'solo': false,
+            'syncLock': n.track['syncLock'],
+            'targeted': false,
+            'busId': n.track['busId'],
+            'items': <dynamic>[],
+          };
+          insertIdx += 1;
+          parentTracks.insert(insertIdx, newTrack);
+          childTrackToParent[ct['id'] as String] = newTrack;
+          affectedParentTracks.add(newTrack);
+        }
+      }
+    }
+    for (var i = 0; i < parentTracks.length; i++) {
+      (parentTracks[i] as Map)['order'] = i;
+    }
+
+    // Allocate deterministic ID maps when deep-cloning a shared child sequence.
+    final clipIdMap = <String, String>{};
+    final effectIdMap = <String, String>{};
+    final linkGroupIdMap = <String, String>{};
+    for (final ct in nonEmptyChildTracks) {
+      final mediaItems = [
+        for (final item in ct['items'] as List)
+          if ((item as Map)['source'] != null) item,
+      ]..sort((a, b) {
+          final cmp = _start(a).compareTo(_start(b));
+          if (cmp != 0) return cmp;
+          return (a['id'] as String).compareTo(b['id'] as String);
+        });
+      for (final item in mediaItems) {
+        final oldId = item['id'] as String;
+        clipIdMap[oldId] = isShared ? freshId() : oldId;
+      }
+    }
+
+    final innerEffects = <Map>[];
+    for (final rawE in effects) {
+      final e = rawE as Map;
+      final owner = e['owner'] as Map?;
+      if (owner != null &&
+          owner['kind'] == 'clip' &&
+          clipIdMap.containsKey(owner['id'])) {
+        innerEffects.add(e);
+        if (isShared) {
+          effectIdMap[e['id'] as String] = freshId();
+        }
+      }
+    }
+
+    final innerLinkGroups = <Map>[];
+    for (final rawG in groups) {
+      final g = rawG as Map;
+      final mems = g['members'] as List;
+      if (mems.isNotEmpty &&
+          mems.every((m) => clipIdMap.containsKey((m as Map)['clipId']))) {
+        innerLinkGroups.add(g);
+        if (isShared) {
+          linkGroupIdMap[g['id'] as String] = freshId();
+        }
+      }
+    }
+
+    // Remove outer nest clip(s) from their parent tracks.
+    for (final n in instanceNests) {
+      final kept = <dynamic>[];
+      for (final item in n.track['items'] as List) {
+        if ((item as Map)['id'] == n.clip['id']) continue;
+        kept.add(item);
+      }
+      n.track['items'] = kept;
+    }
+
+    // Place migrated or cloned inner clips onto target parent tracks.
+    for (final ct in nonEmptyChildTracks) {
+      final targetTrack = childTrackToParent[ct['id'] as String]!;
+      final targetItems = targetTrack['items'] as List;
+      for (final rawItem in ct['items'] as List) {
+        final item = rawItem as Map;
+        if (item['source'] == null) continue;
+        final clone = _clone(item) as Map<String, dynamic>;
+        final oldId = item['id'] as String;
+        clone['id'] = clipIdMap[oldId]!;
+        clone['trackId'] = targetTrack['id'];
+        clone['timelineRange'] = {
+          'start': (_start(clone) + nestStart).toJson(),
+          'duration': _duration(clone).toJson(),
+        };
+        if (isShared) {
+          clone['version'] = '1';
+          clone['selectionGroupId'] = null;
+          if (clone['linkGroupId'] != null) {
+            clone['linkGroupId'] = linkGroupIdMap[clone['linkGroupId']];
+          }
+          if (clone['effectIds'] is List) {
+            clone['effectIds'] = [
+              for (final eid in clone['effectIds'] as List)
+                effectIdMap[eid] ?? eid,
+            ];
+          }
+        }
+        targetItems.add(clone);
+      }
+    }
+
+    for (final track in affectedParentTracks) {
+      _repack(track, freshId);
+    }
+
+    // Deep-clone inner clip effects when shared.
+    if (isShared) {
+      for (final e in innerEffects) {
+        final ce = _clone(e) as Map<String, dynamic>;
+        ce['id'] = effectIdMap[e['id'] as String]!;
+        ce['version'] = '1';
+        ce['owner'] = {
+          'kind': 'clip',
+          'id': clipIdMap[(e['owner'] as Map)['id'] as String]!,
+        };
+        if (ce['keyframes'] is List) {
+          for (final kf in ce['keyframes'] as List) {
+            (kf as Map)['id'] = freshId();
+          }
+        }
+        effects.add(ce);
+      }
+    }
+
+    // Remove outer link group; deep-clone inner link groups when shared.
+    if (outerLinkGroupId != null) {
+      groups.removeWhere((g) => (g as Map)['id'] == outerLinkGroupId);
+    }
+    if (isShared) {
+      for (final g in innerLinkGroups) {
+        final cg = _clone(g) as Map<String, dynamic>;
+        cg['id'] = linkGroupIdMap[g['id'] as String]!;
+        cg['anchorClipId'] = clipIdMap[g['anchorClipId'] as String]!;
+        cg['members'] = [
+          for (final m in g['members'] as List)
+            {
+              'clipId': clipIdMap[(m as Map)['clipId'] as String]!,
+              'offset': _clone(m['offset']),
+            },
+        ];
+        groups.add(cg);
+      }
+    }
+
+    // Migrate or deep-clone inner transitions.
+    final innerTransitions = <Map>[
+      for (final rawTr in transitions)
+        if ((rawTr as Map)['sequenceId'] == childId ||
+            childTrackIds.contains(rawTr['trackId']))
+          rawTr,
+    ];
+    for (final tr in innerTransitions) {
+      final mappedTrack = childTrackToParent[tr['trackId'] as String];
+      if (mappedTrack == null) {
+        throw const StudioException(
+          _compoundDecomposeUnsupported,
+          'inner-transition-track',
+        );
+      }
+      final shiftedCut = (_q(tr['cut']) + nestStart).toJson();
+      if (!isShared) {
+        tr['sequenceId'] = parent['id'];
+        tr['trackId'] = mappedTrack['id'];
+        tr['cut'] = shiftedCut;
+      } else {
+        final ctr = _clone(tr) as Map<String, dynamic>;
+        ctr['id'] = freshId();
+        ctr['version'] = '1';
+        ctr['sequenceId'] = parent['id'];
+        ctr['trackId'] = mappedTrack['id'];
+        ctr['leftClipId'] = clipIdMap[tr['leftClipId'] as String]!;
+        ctr['rightClipId'] = clipIdMap[tr['rightClipId'] as String]!;
+        ctr['cut'] = shiftedCut;
+        transitions.add(ctr);
+      }
+    }
+
+    // Migrate or deep-clone inner markers.
+    final childMarkerIdSet = {
+      for (final id in child['markerIds'] as List) id as String,
+    };
+    final innerMarkers = <Map>[
+      for (final rawMk in markers)
+        if ((rawMk as Map)['sequenceId'] == childId ||
+            childMarkerIdSet.contains(rawMk['id']))
+          rawMk,
+    ];
+    final parentMarkerIds = parent['markerIds'] as List;
+    for (final mk in innerMarkers) {
+      final shiftedTime = (_q(mk['time']) + nestStart).toJson();
+      if (!isShared) {
+        mk['sequenceId'] = parent['id'];
+        mk['time'] = shiftedTime;
+        if (!parentMarkerIds.contains(mk['id'])) {
+          parentMarkerIds.add(mk['id']);
+        }
+      } else {
+        final cmk = _clone(mk) as Map<String, dynamic>;
+        final newMkId = freshId();
+        cmk['id'] = newMkId;
+        cmk['sequenceId'] = parent['id'];
+        cmk['time'] = shiftedTime;
+        final anchor = cmk['anchor'] as Map?;
+        if (anchor != null &&
+            anchor['clipId'] != null &&
+            clipIdMap.containsKey(anchor['clipId'])) {
+          anchor['clipId'] = clipIdMap[anchor['clipId']];
+        }
+        parentMarkerIds.add(newMkId);
+        markers.add(cmk);
+      }
+    }
+
+    if (!isShared) {
+      (d['sequences'] as List).removeWhere((s) => (s as Map)['id'] == childId);
+    }
+    _validateNests(d);
+    _recomputeDuration(d);
+  }
+
 
   ({Map sequence, Map track, Map clip}) _locateMedia(
     Map<String, dynamic> d,

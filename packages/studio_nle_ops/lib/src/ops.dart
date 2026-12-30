@@ -302,7 +302,11 @@ final class CreateCompoundClipOp extends NleOp {
 /// Expand a compound/nest clip (and sibling nest clips of the same child
 /// sequence on the same parent) back into the original media clips.
 final class DecomposeCompoundClipOp extends NleOp {
-  const DecomposeCompoundClipOp({required this.clipId});
+  const DecomposeCompoundClipOp({
+    required this.clipId,
+    this.onlySelected = false,
+  });
 
   final String clipId;
+  final bool onlySelected;
 }
