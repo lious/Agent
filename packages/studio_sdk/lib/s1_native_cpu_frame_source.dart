@@ -187,6 +187,8 @@ final class S1NativeCpuFrameSource {
     }
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     // sampleFrame aligns presentation to the same delivery grid as export.
+    final pointLayers = graph.sampleLayersAt(time);
+    _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
     final point = graph.sampleFrame(time);
     if (!point.isGap && point.secondary != null) {
       _refuseNativeTransitionIfGraded(point, input.snapshot);
@@ -197,6 +199,7 @@ final class S1NativeCpuFrameSource {
     );
     final singleMotionNonIdentity =
         !point.isGap &&
+        !point.isNestedResolved &&
         point.secondary == null &&
         singleBackground != null &&
         _isOpaqueBlack(singleBackground) &&
@@ -276,6 +279,7 @@ final class S1NativeCpuFrameSource {
       height = preview.height;
       rgba = Uint8List.fromList(preview.rgba);
       if (!point.isGap &&
+          !point.isNestedResolved &&
           point.secondary == null &&
           singleBackground != null &&
           _isOpaqueBlack(singleBackground)) {
@@ -328,7 +332,7 @@ final class S1NativeCpuFrameSource {
             throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
           }
           final ProjectDocument layerDoc;
-          if (point.opacityQ16 == 65536) {
+          if (point.isNestedResolved || point.opacityQ16 == 65536) {
             layerDoc = doc;
           } else {
             layerDoc = ProjectDocument.fromJson(
@@ -342,8 +346,9 @@ final class S1NativeCpuFrameSource {
           var lw = layer.width;
           var lh = layer.height;
           var lrgba = Uint8List.fromList(layer.rgba);
-          var effectiveOpacityQ16 = point.opacityQ16;
-          if (point.secondary == null) {
+          var effectiveOpacityQ16 =
+              point.isNestedResolved ? 65536 : point.opacityQ16;
+          if (point.secondary == null && !point.isNestedResolved) {
             lrgba = _gradeClipRgba(lrgba, point.clipId, input.snapshot);
             final motionResult = _applyClipMotionMaskRgba(
               rgba: lrgba,
@@ -474,6 +479,27 @@ final class S1NativeCpuFrameSource {
     if (_hasNonIdentityClipMotionMask(point.clipId, snapshot) ||
         _hasNonIdentityClipMotionMask(secondary.clipId, snapshot)) {
       throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
+    }
+  }
+
+  static void _refuseNestedSnapshotEffects(
+    List<TimelineVideoPoint> layers,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    for (final layer in layers) {
+      if (!layer.isNestedResolved) continue;
+      final ids = layer.pathClipIds.isNotEmpty
+          ? layer.pathClipIds
+          : <String>[layer.clipId];
+      for (final id in ids) {
+        if (_hasNonIdentityClipColorGrade(id, snapshot) ||
+            _hasNonIdentityClipMotionMask(id, snapshot)) {
+          throw const StudioException(
+            'UNSUPPORTED_EDIT_TECHNIQUE',
+            'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+          );
+        }
+      }
     }
   }
 
@@ -633,15 +659,22 @@ final class S1NativeCpuFrameSource {
       // non-video tracks (existing contract). Local admission requires the
       // leading track to be video, so move it to the front of this sampling
       // copy only (PEC G12: multi-track projects that also carry captions).
-      for (final rawSeq in singleJson['sequences'] as List) {
-        final seqMap = rawSeq as Map;
-        final seqTracks = seqMap['tracks'] as List;
-        final vi = seqTracks.indexWhere(
-          (t) => t is Map && t['kind'] == 'video',
-        );
-        if (vi > 0) {
-          final vt = seqTracks.removeAt(vi);
-          seqTracks.insert(0, vt);
+      final singleSeqs = singleJson['sequences'] as List;
+      if (singleSeqs.isNotEmpty) {
+        final rootSeqId =
+            (singleJson['rootSequenceId'] as String?) ??
+            ((singleSeqs.first as Map)['id'] as String);
+        for (final rawSeq in singleSeqs) {
+          final seqMap = rawSeq as Map;
+          if (seqMap['id'] != rootSeqId) continue;
+          final seqTracks = seqMap['tracks'] as List;
+          final vi = seqTracks.indexWhere(
+            (t) => t is Map && t['kind'] == 'video',
+          );
+          if (vi > 0) {
+            final vt = seqTracks.removeAt(vi);
+            seqTracks.insert(0, vt);
+          }
         }
       }
       final singleDoc = ProjectDocument.fromJson(singleJson);
@@ -652,6 +685,8 @@ final class S1NativeCpuFrameSource {
         allowSourceCanvasMismatch: true,
         ignoreCaptionsForSampling: singleHadCaptions,
       );
+      final pointLayers = graph.sampleLayersAt(time);
+      _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
       final isCrossDissolve = isCrossDissolvePoint(point);
@@ -1773,7 +1808,7 @@ final class S1NativeCpuFrameSource {
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
       // source-over. Otherwise opacity is applied onto black and doubled.
       final ProjectDocument previewDoc;
-      if (point.opacityQ16 == 65536) {
+      if (point.isNestedResolved || point.opacityQ16 == 65536) {
         previewDoc = singleDoc;
       } else {
         previewDoc = ProjectDocument.fromJson(
@@ -1787,8 +1822,9 @@ final class S1NativeCpuFrameSource {
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
-      var effectiveOpacityQ16 = point.opacityQ16;
-      if (point.secondary == null) {
+      var effectiveOpacityQ16 =
+          point.isNestedResolved ? 65536 : point.opacityQ16;
+      if (point.secondary == null && !point.isNestedResolved) {
         rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
         final motionResult = _applyClipMotionMaskRgba(
           rgba: rgba,

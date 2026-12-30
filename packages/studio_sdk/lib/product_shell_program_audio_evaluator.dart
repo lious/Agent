@@ -32,7 +32,7 @@ Map<String, dynamic> productShellProgramAudioPlaybackCommand({
     'path': path,
     'sampleCount': sampleCount,
     'startSample': startSample,
-    if (sink != null) 'sink': sink,
+    'sink': ?sink,
   };
 }
 
@@ -81,8 +81,8 @@ final class NativeProductShellProgramAudioEvaluator
       throw const StudioException('EMPTY_SEQUENCE');
     }
     final sequence = Map<String, dynamic>.from(sequences.first as Map);
-    final contributions = collectProgramAudioContributions(
-      sequence: sequence,
+    final contributions = resolveNestedProgramAudioContributions(
+      d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
     );
     if (contributions.isEmpty) {
@@ -120,19 +120,8 @@ final class NativeProductShellProgramAudioEvaluator
     };
     final segments = <Map<String, dynamic>>[];
     for (final contribution in contributions) {
-      final track = contribution.track;
-      final clip = contribution.clip;
-      // Design 3.11 item 10 + G3: linear/piecewise via RetimeMap, or speedCurve.
-      final curve = speedCurveMapForClip(d, Map<String, dynamic>.from(clip));
-      final retime = curve == null
-          ? RetimeMap.fromClipTimeMap(Map<String, dynamic>.from(clip))
-          : null;
-      final rate = curve?.averageRate ?? retime!.rate;
-      final source = clip['source'];
-      if (source is! Map) {
-        throw const StudioException('SOURCE_REQUIRED');
-      }
-      final assetId = source['id'] as String;
+      final rate = contribution.effectiveRate;
+      final assetId = contribution.leafAssetId;
       final asset = assets[assetId];
       if (asset == null) {
         throw const StudioException('ASSET_MISSING');
@@ -140,37 +129,23 @@ final class NativeProductShellProgramAudioEvaluator
       final file = await _resolveFile(asset);
       final fact = await media.probeAsync(file);
       final start = sampleIndex(
-            Q.fromJson(
-              Map<String, dynamic>.from(clip['timelineRange']['start'] as Map),
-            ),
+            contribution.rootStart,
             48000,
             Rounding.tiesToEven,
           ).toInt(),
           end = sampleIndex(
-            Q.fromJson(
-                  Map<String, dynamic>.from(
-                    clip['timelineRange']['start'] as Map,
-                  ),
-                ) +
-                Q.fromJson(
-                  Map<String, dynamic>.from(
-                    clip['timelineRange']['duration'] as Map,
-                  ),
-                ),
+            contribution.rootStart + contribution.rootDuration,
             48000,
             Rounding.tiesToEven,
           ).toInt();
       final decodeCount = sampleIndex(
-        Q.fromJson(
-          Map<String, dynamic>.from(clip['sourceRange']['duration'] as Map),
-        ),
+        contribution.leafSourceDuration,
         48000,
         Rounding.tiesToEven,
       ).toInt();
       if (decodeCount < 1 || end <= start) {
         throw const StudioException('AUDIO_SEGMENT_RANGE');
       }
-      // rate is also embedded by officialClipGainForAudioSegment for mix gain + remap.
       if (rate <= Q.of(0)) {
         throw const StudioException('TIME_MAP_MISMATCH');
       }
@@ -195,23 +170,17 @@ final class NativeProductShellProgramAudioEvaluator
           'sampleCount': end - start,
           'decodeSampleCount': decodeCount,
           'startSample': sampleIndex(
-            origin +
-                Q.fromJson(
-                  Map<String, dynamic>.from(
-                    clip['sourceRange']['start'] as Map,
-                  ),
-                ),
+            origin + contribution.leafSourceStart,
             48000,
             Rounding.tiesToEven,
           ).toInt(),
-          'trackId': track['id'],
-          'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
-          if (clipAudioGainCurvesByClipId[clip['id']] != null)
-            'audioGainCurve': clipAudioGainCurvesByClipId[clip['id']],
-          ...officialClipGainForAudioSegment(
-            d,
-            Map<String, dynamic>.from(clip),
-          ),
+          'trackId': contribution.rootTrackId,
+          'busId': contribution.busId,
+          if (!contribution.isNested &&
+              clipAudioGainCurvesByClipId[contribution.leafClipId] != null)
+            'audioGainCurve':
+                clipAudioGainCurvesByClipId[contribution.leafClipId],
+          ...nestedAudioSegmentFields(d, contribution),
         });
         continue;
       }
@@ -225,8 +194,9 @@ final class NativeProductShellProgramAudioEvaluator
           ? rawList.single as Map
           : rawList.firstWhere(
               (st) =>
-                  '${assetId}:stream-${st['index']}' == source['streamId'] ||
-                  st['id'] == source['streamId'],
+                  '$assetId:stream-${st['index']}' ==
+                      contribution.leafStreamId ||
+                  st['id'] == contribution.leafStreamId,
               orElse: () => rawList.first,
             ) as Map;
       final origin =
@@ -239,18 +209,17 @@ final class NativeProductShellProgramAudioEvaluator
         'sampleCount': end - start,
         'decodeSampleCount': decodeCount,
         'startSample': sampleIndex(
-          origin +
-              Q.fromJson(
-                Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
-              ),
+          origin + contribution.leafSourceStart,
           48000,
           Rounding.tiesToEven,
         ).toInt(),
-        'trackId': track['id'],
-        'busId': track['busId'] ?? sequence['masterBusId'],
-        if (clipAudioGainCurvesByClipId[clip['id']] != null)
-          'audioGainCurve': clipAudioGainCurvesByClipId[clip['id']],
-        ...officialClipGainForAudioSegment(d, Map<String, dynamic>.from(clip)),
+        'trackId': contribution.rootTrackId,
+        'busId': contribution.busId,
+        if (!contribution.isNested &&
+            clipAudioGainCurvesByClipId[contribution.leafClipId] != null)
+          'audioGainCurve':
+              clipAudioGainCurvesByClipId[contribution.leafClipId],
+        ...nestedAudioSegmentFields(d, contribution),
       });
     }
 

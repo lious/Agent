@@ -748,7 +748,7 @@ final class StudioWorkspace {
       );
       final stacked = TimelinePreviewFrame(
         pixels: pixels,
-        snapshotHash: hash!,
+        snapshotHash: hash,
         playbackGeneration: generation,
         clockEpoch: epoch,
         clockSample: sample,
@@ -766,10 +766,13 @@ final class StudioWorkspace {
           snap,
           allowSourceCanvasMismatch: true,
         );
-    final point = graph.sampleFrame(time);
+    final layers = graph.sampleLayersAt(time);
+    final point = layers.isEmpty
+        ? TimelineVideoPoint('gap', null, null, Q.of(0))
+        : layers.last;
     SourcePreviewFrame pixels;
     var index = -1;
-    if (point.isGap) {
+    if (layers.isEmpty) {
       final rgba = List<int>.filled(
         graph.previewWidth * graph.previewHeight * 4,
         0,
@@ -786,6 +789,19 @@ final class StudioWorkspace {
         'timeBase': Q.of(1).toJson(),
         'packetsRead': 0,
       });
+    } else if (layers.length > 1 || layers.first.isBackground) {
+      pixels = await _composeNestedVideoLayers(
+        document: _playbackSnapshot!,
+        assetDocument: _playbackSnapshot!,
+        layers: layers,
+        time: time,
+        width: graph.previewWidth,
+        height: graph.previewHeight,
+        layerCoverage: false,
+        allowSourceCanvasMismatch: true,
+        allowTransparentStillMaskTransform: true,
+        isIsolatedTransitionLeg: false,
+      );
     } else if (point.opacityQ16 != 65536 ||
         point.transform2d != null ||
         point.rasterEffects != null ||
@@ -1286,7 +1302,7 @@ final class StudioWorkspace {
     final compositor = S1ProgramCompositor(
       canvasWidth: width,
       canvasHeight: height,
-      nativeFrameSource: source,
+      nativeFrameSource: source.call,
       rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
       yuv420ToDisplayRgba: _media!.previewProgramYuv420,
     );
@@ -1317,8 +1333,9 @@ final class StudioWorkspace {
 
   SourcePreviewFrame _fitPreviewFrameToSequenceCanvas(
     SourcePreviewFrame frame,
-    ProjectDocument document,
-  ) {
+    ProjectDocument document, {
+    int padAlpha = 255,
+  }) {
     final canvas = document.toJson()['sequences'][0]['canvas'] as Map;
     final canvasW = canvas['width'] as int, canvasH = canvas['height'] as int;
     if (frame.width == canvasW && frame.height == canvasH) return frame;
@@ -1328,6 +1345,7 @@ final class StudioWorkspace {
       sourceRgba: Uint8List.fromList(frame.rgba),
       outputWidth: canvasW,
       outputHeight: canvasH,
+      padAlpha: padAlpha,
     );
     return SourcePreviewFrame({
       'width': fitted.width,
@@ -1780,6 +1798,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame, {
     required bool layerCoverage,
     Q? time,
+    Q? localTimeOverride,
     ProjectDocument? assetDocument,
     bool allowSourceCanvasMismatch = false,
     bool allowTransparentStill = false,
@@ -1928,6 +1947,7 @@ final class StudioWorkspace {
         frame,
         g50Spec,
         time: time,
+        localTimeOverride: localTimeOverride,
         layerCoverage: layerCoverage,
         isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
@@ -1944,6 +1964,7 @@ final class StudioWorkspace {
         frame,
         g49Spec,
         time: time,
+        localTimeOverride: localTimeOverride,
         layerCoverage: layerCoverage,
         isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
@@ -2249,6 +2270,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame,
     ClipMaskKeyframesSpec spec, {
     required Q? time,
+    Q? localTimeOverride,
     required bool layerCoverage,
     required bool isIsolatedTransitionLeg,
   }) async {
@@ -2330,7 +2352,10 @@ final class StudioWorkspace {
     final fps = FrameRate(fr['n'] as int, fr['d'] as int);
     final deliveryTime = fps.quantize(time, Rounding.floor);
     final clipStart = Q.fromJson(clip['timelineRange']['start']);
-    final transform = clipMaskTransformAt(spec, deliveryTime - clipStart);
+    final transform = clipMaskTransformAt(
+      spec,
+      localTimeOverride ?? (deliveryTime - clipStart),
+    );
     final det = transform[0] * transform[3] - transform[1] * transform[2];
     if (!det.isFinite || det.abs() <= 1e-12) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -2455,6 +2480,7 @@ final class StudioWorkspace {
     SourcePreviewFrame frame,
     ClipMaskKeyframesSpec spec, {
     required Q? time,
+    Q? localTimeOverride,
     required bool layerCoverage,
     required bool isIsolatedTransitionLeg,
   }) async {
@@ -2535,7 +2561,10 @@ final class StudioWorkspace {
     final fps = FrameRate(fr['n'] as int, fr['d'] as int);
     final deliveryTime = fps.quantize(time, Rounding.floor);
     final clipStart = Q.fromJson(clip['timelineRange']['start']);
-    final transform = clipMaskTransformAt(spec, deliveryTime - clipStart);
+    final transform = clipMaskTransformAt(
+      spec,
+      localTimeOverride ?? (deliveryTime - clipStart),
+    );
     final det = transform[0] * transform[3] - transform[1] * transform[2];
     if (!det.isFinite || det.abs() <= 1e-12) {
       throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
@@ -3779,8 +3808,8 @@ final class StudioWorkspace {
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       ignoreCaptionsForSampling: previewHadCaptions,
     );
-    final point = graph.sampleFrame(time);
-    if (point.isGap) {
+    final layers = graph.sampleLayersAt(time);
+    if (layers.isEmpty) {
       final rgba = List<int>.filled(
         graph.previewWidth * graph.previewHeight * 4,
         0,
@@ -3803,6 +3832,25 @@ final class StudioWorkspace {
         'packetsRead': 0,
       });
     }
+    if (layers.length > 1 || layers.first.isBackground) {
+      final composed = await _composeNestedVideoLayers(
+        document: document,
+        assetDocument: assetDocument ?? document,
+        layers: layers,
+        time: time,
+        width: graph.previewWidth,
+        height: graph.previewHeight,
+        layerCoverage: layerCoverage,
+        allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+        allowTransparentStillMaskTransform: allowTransparentStillMaskTransform,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+      );
+      if (trackLiveProject && current.hash != liveAtStart.hash) {
+        throw const StudioException('PREVIEW_PROJECT_CHANGED');
+      }
+      return composed;
+    }
+    final point = layers.single;
     final result = await previewAssetSource(
       point.assetId!,
       point.sourceTime,
@@ -3836,6 +3884,7 @@ final class StudioWorkspace {
       stillAlpha,
       layerCoverage: layerCoverage,
       time: time,
+      localTimeOverride: point.leafLocalTime,
       assetDocument: assetDocument ?? document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       allowTransparentStill: allowTransparentStillMaskTransform,
@@ -3845,6 +3894,131 @@ final class StudioWorkspace {
       throw const StudioException('PREVIEW_PROJECT_CHANGED');
     }
     return masked;
+  }
+
+  static void _composeStraightAlphaOver(Uint8List dst, List<int> src) {
+    final len = dst.length;
+    for (var i = 0; i < len; i += 4) {
+      final sa = src[i + 3];
+      if (sa == 0) continue;
+      if (sa == 255) {
+        dst[i] = src[i];
+        dst[i + 1] = src[i + 1];
+        dst[i + 2] = src[i + 2];
+        dst[i + 3] = 255;
+        continue;
+      }
+      final da = dst[i + 3];
+      if (da == 0) {
+        dst[i] = src[i];
+        dst[i + 1] = src[i + 1];
+        dst[i + 2] = src[i + 2];
+        dst[i + 3] = sa;
+        continue;
+      }
+      final saF = sa / 255.0;
+      final daF = da / 255.0;
+      final invSa = 1.0 - saF;
+      final outA = saF + daF * invSa;
+      dst[i] = ((src[i] * saF + dst[i] * daF * invSa) / outA)
+          .round()
+          .clamp(0, 255);
+      dst[i + 1] = ((src[i + 1] * saF + dst[i + 1] * daF * invSa) / outA)
+          .round()
+          .clamp(0, 255);
+      dst[i + 2] = ((src[i + 2] * saF + dst[i + 2] * daF * invSa) / outA)
+          .round()
+          .clamp(0, 255);
+      dst[i + 3] = (outA * 255.0).round().clamp(0, 255);
+    }
+  }
+
+  Future<SourcePreviewFrame> _composeNestedVideoLayers({
+    required ProjectDocument document,
+    required ProjectDocument assetDocument,
+    required List<TimelineVideoPoint> layers,
+    required Q time,
+    required int width,
+    required int height,
+    required bool layerCoverage,
+    required bool allowSourceCanvasMismatch,
+    required bool allowTransparentStillMaskTransform,
+    required bool isIsolatedTransitionLeg,
+  }) async {
+    final canvas = Uint8List(width * height * 4);
+    if (!layerCoverage) {
+      for (var i = 3; i < canvas.length; i += 4) {
+        canvas[i] = 255;
+      }
+    }
+    for (final layer in layers) {
+      if (layer.isBackground) {
+        final bg8 =
+            parseOpaqueSequenceBackgroundRgba(layer.backgroundRGBA) ??
+            const [0, 0, 0, 255];
+        var bgRgba = opaqueProgramBackgroundRgba(width, height, bg8);
+        if (layer.transform2d != null) {
+          bgRgba = resampleStillAlphaWithEffects(
+            rgba: bgRgba,
+            width: width,
+            height: height,
+            transform2d: layer.transform2d,
+          );
+        }
+        if (layer.opacityQ16 < 65536) {
+          final op = layer.opacityQ16;
+          for (var i = 3; i < bgRgba.length; i += 4) {
+            bgRgba[i] = ((bgRgba[i] * op) + 32768) >> 16;
+          }
+        }
+        _composeStraightAlphaOver(canvas, bgRgba);
+        continue;
+      }
+      final decoded = await previewAssetSource(
+        layer.assetId!,
+        layer.sourceTime,
+        assetDocument: assetDocument,
+        opacityQ16: layer.opacityQ16 == 65536 ? null : layer.opacityQ16,
+        transform2d: layer.transform2d,
+        rasterEffects: layer.rasterEffects,
+        layerCoverage: true,
+      );
+      final stillAlpha = await _applyStillAlphaIfAny(
+        document,
+        assetDocument,
+        layer,
+        decoded,
+        layerCoverage: true,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+      );
+      final masked = await _applyClipMaskIfAny(
+        document,
+        layer,
+        stillAlpha,
+        layerCoverage: true,
+        time: time,
+        localTimeOverride: layer.leafLocalTime,
+        assetDocument: assetDocument,
+        allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+        allowTransparentStill: allowTransparentStillMaskTransform,
+        isIsolatedTransitionLeg: isIsolatedTransitionLeg,
+      );
+      final fitted = _fitPreviewFrameToSequenceCanvas(
+        masked,
+        document,
+        padAlpha: 0,
+      );
+      _composeStraightAlphaOver(canvas, fitted.rgba);
+    }
+    return SourcePreviewFrame({
+      'width': width,
+      'height': height,
+      'rgba': canvas,
+      'pts': '0',
+      'startPts': '0',
+      'timeBase': Q.of(1).toJson(),
+      'packetsRead': 0,
+    });
   }
 
   ProjectDocument setDissolve(
@@ -4718,6 +4892,46 @@ final class StudioWorkspace {
           if (track['kind'] != 'video') continue;
           for (final clip in track['items']) {
             if (clip['source'] == null || clip['enabled'] == false) continue;
+            if ((clip['source'] as Map)['kind'] == 'sequence') {
+              final nestLeaves = resolveNestedExportAssetRefs(
+                definition,
+                onlyNestClipId: clip['id'] as String,
+              );
+              for (final leaf in nestLeaves) {
+                if (!leaf.isVideo || !leaf.hasEffects) continue;
+                final asset = (definition['assets'] as List).singleWhere(
+                  (a) => a['id'] == leaf.assetId,
+                );
+                if (!qualifiedNodes.add(
+                  contentHash({
+                    'asset': asset['id'],
+                    'opacity': leaf.opacityQ16,
+                    'transform': leaf.transform2d,
+                    'raster': leaf.rasterEffects,
+                  }),
+                )) {
+                  continue;
+                }
+                if (qualifiedNodes.length > 64) {
+                  throw const StudioException(
+                    'RESOURCE_EFFECT_QUALIFICATION_LIMIT',
+                  );
+                }
+                final original = await _blobs!.resolve(
+                  asset['originalBlobHash'],
+                );
+                check();
+                await engine.previewAsync(
+                  original,
+                  leaf.sourceStart,
+                  opacityQ16: leaf.opacityQ16,
+                  transform2d: leaf.transform2d,
+                  rasterEffects: leaf.rasterEffects,
+                );
+                check();
+              }
+              continue;
+            }
             final opacity = clipOpacityQ16(
               definition,
               Map<String, dynamic>.from(clip as Map),
@@ -5370,8 +5584,8 @@ final class StudioWorkspace {
     final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
     final d = sampled.toJson(), sequence = sampled.toJson()['sequences'][0];
     requireLocalEditingWritable(sampled);
-    final contributions = collectProgramAudioContributions(
-      sequence: Map<String, dynamic>.from(sequence as Map),
+    final contributions = resolveNestedProgramAudioContributions(
+      d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
     );
     if (contributions.isEmpty) {
@@ -5403,32 +5617,31 @@ final class StudioWorkspace {
       check();
       final segments = <Map<String, dynamic>>[];
       for (final contribution in contributions) {
-        final track = contribution.track;
-        final clip = contribution.clip;
-        final retime = RetimeMap.fromClipTimeMap(
-          Map<String, dynamic>.from(clip as Map),
-        );
-        if (retime.rate <= Q.of(0)) {
+        if (contribution.effectiveRate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
         }
         final asset = (d['assets'] as List).singleWhere(
-          (a) => a['id'] == clip['source']['id'],
+          (a) => a['id'] == contribution.leafAssetId,
         );
         final file = await _blobs!.resolve(asset['originalBlobHash'] as String);
         check();
         final fact = await media.probeAsync(file);
         check();
         final start = sampleIndex(
-              Q.fromJson(clip['timelineRange']['start']),
+              contribution.rootStart,
               48000,
               Rounding.tiesToEven,
             ).toInt(),
             end = sampleIndex(
-              Q.fromJson(clip['timelineRange']['start']) +
-                  Q.fromJson(clip['timelineRange']['duration']),
+              contribution.rootStart + contribution.rootDuration,
               48000,
               Rounding.tiesToEven,
             ).toInt();
+        final decodeSampleCount = sampleIndex(
+          contribution.leafSourceDuration,
+          48000,
+          Rounding.tiesToEven,
+        ).toInt();
         if (contribution.embeddedFromVideo) {
           final audios = (fact['streams'] as List)
               .where((st) => st['type'] == 'audio')
@@ -5448,27 +5661,21 @@ final class StudioWorkspace {
             'streamIndex': raw['index'],
             'destStart': start,
             'sampleCount': end - start,
-            'decodeSampleCount': sampleIndex(
-              Q.fromJson(clip['sourceRange']['duration']),
-              48000,
-              Rounding.tiesToEven,
-            ).toInt(),
+            'decodeSampleCount': decodeSampleCount,
             'startSample': sampleIndex(
-              origin + Q.fromJson(clip['sourceRange']['start']),
+              origin + contribution.leafSourceStart,
               48000,
               Rounding.tiesToEven,
             ).toInt(),
-            'busId': (track['busId'] as String?) ?? sequence['masterBusId'],
-            ...officialClipGainForAudioSegment(
-              d,
-              Map<String, dynamic>.from(clip),
-            ),
+            'trackId': contribution.rootTrackId,
+            'busId': contribution.busId,
+            ...nestedAudioSegmentFields(d, contribution),
           });
           continue;
         }
         final expected = Map<String, dynamic>.from(
           (asset['streams'] as List).singleWhere(
-            (st) => st['id'] == clip['source']['streamId'],
+            (st) => st['id'] == contribution.leafStreamId,
           ) as Map,
         );
         // SDK streams use `$assetId:stream-N`. Workbench placeholders keep
@@ -5494,21 +5701,15 @@ final class StudioWorkspace {
           'streamIndex': raw['index'],
           'destStart': start,
           'sampleCount': end - start,
-          'decodeSampleCount': sampleIndex(
-            Q.fromJson(clip['sourceRange']['duration']),
-            48000,
-            Rounding.tiesToEven,
-          ).toInt(),
+          'decodeSampleCount': decodeSampleCount,
           'startSample': sampleIndex(
-            origin + Q.fromJson(clip['sourceRange']['start']),
+            origin + contribution.leafSourceStart,
             48000,
             Rounding.tiesToEven,
           ).toInt(),
-          'busId': track['busId'],
-          ...officialClipGainForAudioSegment(
-            d,
-            Map<String, dynamic>.from(clip),
-          ),
+          'trackId': contribution.rootTrackId,
+          'busId': contribution.busId,
+          ...nestedAudioSegmentFields(d, contribution),
         });
       }
       final pcm = await media.prepareAudioAsync({
@@ -5754,28 +5955,157 @@ final class StudioWorkspace {
     if (captureFrames.any((n) => n < 0 || n >= count)) {
       throw const StudioException('CAPTURE_RANGE');
     }
-    final programAudioContributions = collectProgramAudioContributions(
-      sequence: Map<String, dynamic>.from(s as Map),
+    final programAudioContributions = resolveNestedProgramAudioContributions(
+      d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
     );
     final renderAudio = programAudioContributions.isNotEmpty;
-    final embeddedClipIds = {
-      for (final c in programAudioContributions)
-        if (c.embeddedFromVideo) c.clipId,
-    };
-    final persistentAudioClipIds = {
-      for (final c in programAudioContributions)
-        if (!c.embeddedFromVideo) c.clipId,
-    };
     final assets = {for (final a in d['assets'] as List) a['id']: a};
     final segments = <Map<String, dynamic>>[];
     final segmentsByClip = <String, Map<String, dynamic>>{};
     final audioSegments = <Map<String, dynamic>>[];
     final probed = <String, Map<String, dynamic>>{};
+    for (final contribution in programAudioContributions) {
+      if (contribution.effectiveRate <= Q.of(0)) {
+        throw const StudioException('TIME_MAP_MISMATCH');
+      }
+      final a = assets[contribution.leafAssetId];
+      if (a == null) {
+        throw const StudioException('ASSET_MISSING');
+      }
+      final file = await _blobs!.resolve(a['originalBlobHash'] as String);
+      checkCanceled();
+      final fact = probed[a['originalBlobHash']] ??= await _media!.probeAsync(
+        file,
+      );
+      checkCanceled();
+      final start = sampleIndex(
+            contribution.rootStart,
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          end = sampleIndex(
+            contribution.rootStart + contribution.rootDuration,
+            48000,
+            Rounding.tiesToEven,
+          ).toInt();
+      final decodeSampleCount = sampleIndex(
+        contribution.leafSourceDuration,
+        48000,
+        Rounding.tiesToEven,
+      ).toInt();
+      if (contribution.embeddedFromVideo) {
+        final audios = (fact['streams'] as List)
+            .where((v) => v['type'] == 'audio')
+            .toList();
+        if (audios.length > 1) {
+          throw const StudioException('AUDIO_STREAM_SELECTION_REQUIRED');
+        }
+        final videoStream = (a['streams'] as List).singleWhere(
+          (v) => v['id'] == contribution.leafStreamId,
+        );
+        final rawVideo = _probedStreamFor(a, videoStream, fact);
+        final origin = Q(
+          BigInt.parse(rawVideo['startPTS'] as String) *
+              BigInt.from(rawVideo['timeBase']['n'] as int),
+          BigInt.from(rawVideo['timeBase']['d'] as int),
+        );
+        audioSegments.add({
+          'path': file.absolute.path,
+          'streamIndex': audios.isEmpty ? null : audios.single['index'],
+          'destStart': start,
+          'sampleCount': end - start,
+          'decodeSampleCount': decodeSampleCount,
+          'startSample': sampleIndex(
+            origin + contribution.leafSourceStart,
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'trackId': contribution.rootTrackId,
+          'busId': contribution.busId,
+          ...nestedAudioSegmentFields(d, contribution),
+        });
+      } else {
+        final stream = (a['streams'] as List).singleWhere(
+          (v) => v['id'] == contribution.leafStreamId,
+        );
+        final raw = _probedStreamFor(a, stream, fact);
+        if (raw['type'] != 'audio') {
+          throw const StudioException('AUDIO_STREAM_REQUIRED');
+        }
+        final origin =
+            Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
+            Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
+        audioSegments.add({
+          'path': file.absolute.path,
+          'streamIndex': raw['index'] as int,
+          'destStart': start,
+          'sampleCount': end - start,
+          'decodeSampleCount': decodeSampleCount,
+          'startSample': sampleIndex(
+            origin + contribution.leafSourceStart,
+            48000,
+            Rounding.tiesToEven,
+          ).toInt(),
+          'trackId': contribution.rootTrackId,
+          'busId': contribution.busId,
+          ...nestedAudioSegmentFields(d, contribution),
+        });
+      }
+    }
     for (final track in s['tracks']) {
       if (track['muted'] == true) continue;
       for (final clip in track['items']) {
         if (clip['source'] == null || clip['enabled'] == false) continue;
+        if ((clip['source'] as Map)['kind'] == 'sequence') {
+          final nestLeaves = resolveNestedExportAssetRefs(
+            d,
+            onlyNestClipId: clip['id'] as String,
+          );
+          for (final leaf in nestLeaves) {
+            final a = assets[leaf.assetId];
+            if (a == null) {
+              throw const StudioException('REF_NOT_FOUND');
+            }
+            if (exportAssetIsStillImage(a as Map)) {
+              if (!leaf.isVideo) {
+                throw const StudioException('IMAGE_VIDEO_TRACK_REQUIRED');
+              }
+              continue;
+            }
+            final stream = (a['streams'] as List).singleWhere(
+              (v) => v['id'] == leaf.streamId,
+            );
+            if (leaf.isVideo && stream['variableFrameRate'] != false) {
+              throw const StudioException('VFR_RENDER_NOT_VALIDATED');
+            }
+            final color = stream['color'];
+            if (leaf.isVideo &&
+                (color == null ||
+                    color['primaries'] != 'bt709' ||
+                    color['transfer'] != 'bt709' ||
+                    color['matrix'] != 'bt709' ||
+                    color['range'] != 'limited' ||
+                    color['bitDepth'] != 8 ||
+                    color['alpha'] != 'none')) {
+              throw const StudioException('COLOR_POLICY_REQUIRED');
+            }
+            final file = await _blobs!.resolve(a['originalBlobHash'] as String);
+            checkCanceled();
+            final fact = probed[a['originalBlobHash']] ??= await _media!
+                .probeAsync(file);
+            checkCanceled();
+            final raw = _probedStreamFor(a, stream, fact);
+            final actual = streamDocument(raw, assetId: 'verification')
+              ..remove('id');
+            final expected = Map<String, dynamic>.from(stream as Map)
+              ..remove('id');
+            if (contentHash(actual) != contentHash(expected)) {
+              throw const StudioException('SOURCE_STREAM_CHANGED');
+            }
+          }
+          continue;
+        }
         final retime = RetimeMap.fromClipTimeMap(
           Map<String, dynamic>.from(clip as Map),
         );
@@ -5829,94 +6159,8 @@ final class StudioWorkspace {
           throw const StudioException('SOURCE_STREAM_CHANGED');
         }
         final index = raw['index'] as int;
-        if (track['kind'] == 'audio' &&
-            persistentAudioClipIds.contains(clip['id'])) {
-          if (raw['type'] != 'audio') {
-            throw const StudioException('AUDIO_STREAM_REQUIRED');
-          }
-          final start = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt(),
-              end = sampleIndex(
-                Q.fromJson(clip['timelineRange']['start']) +
-                    Q.fromJson(clip['timelineRange']['duration']),
-                48000,
-                Rounding.tiesToEven,
-              ).toInt();
-          final origin =
-              Q(BigInt.parse(raw['startPTS'] as String), BigInt.one) *
-              Q.of(raw['timeBase']['n'] as int, raw['timeBase']['d'] as int);
-          audioSegments.add({
-            'path': file.absolute.path,
-            'streamIndex': index,
-            'destStart': start,
-            'sampleCount': end - start,
-            'decodeSampleCount': sampleIndex(
-              Q.fromJson(clip['sourceRange']['duration']),
-              48000,
-              Rounding.tiesToEven,
-            ).toInt(),
-            'startSample': sampleIndex(
-              origin + Q.fromJson(clip['sourceRange']['start']),
-              48000,
-              Rounding.tiesToEven,
-            ).toInt(),
-            'busId': track['busId'],
-            ...officialClipGainForAudioSegment(
-              d,
-              Map<String, dynamic>.from(clip as Map),
-            ),
-          });
+        if (track['kind'] == 'audio') {
           continue;
-        }
-        if (embeddedClipIds.contains(clip['id'])) {
-          final audios = (fact['streams'] as List)
-              .where((v) => v['type'] == 'audio')
-              .toList();
-          if (audios.length > 1) {
-            throw const StudioException('AUDIO_STREAM_SELECTION_REQUIRED');
-          }
-          final start = sampleIndex(
-            Q.fromJson(clip['timelineRange']['start']),
-            48000,
-            Rounding.tiesToEven,
-          ).toInt();
-          final end = sampleIndex(
-            Q.fromJson(clip['timelineRange']['start']) +
-                Q.fromJson(clip['timelineRange']['duration']),
-            48000,
-            Rounding.tiesToEven,
-          ).toInt();
-          final origin = Q(
-            BigInt.parse(raw['startPTS'] as String) *
-                BigInt.from(raw['timeBase']['n'] as int),
-            BigInt.from(raw['timeBase']['d'] as int),
-          );
-          audioSegments.add({
-            'path': file.absolute.path,
-            'streamIndex': audios.isEmpty ? null : audios.single['index'],
-            'destStart': start,
-            'sampleCount': end - start,
-            'decodeSampleCount': sampleIndex(
-              Q.fromJson(clip['sourceRange']['duration']),
-              48000,
-              Rounding.tiesToEven,
-            ).toInt(),
-            'startSample': sampleIndex(
-              origin + Q.fromJson(clip['sourceRange']['start']),
-              48000,
-              Rounding.tiesToEven,
-            ).toInt(),
-            'busId': (track['busId'] as String?) ?? s['masterBusId'],
-            // Embedded video audio: officialClipGain is usually unity unless
-            // the clip carries a gain effect; still go through the same helper.
-            ...officialClipGainForAudioSegment(
-              d,
-              Map<String, dynamic>.from(clip as Map),
-            ),
-          });
         }
         // G13: segments is only consumed by the disabled native render
         // branch (simpleS1UncompressedEncode is always true; product export
@@ -6118,6 +6362,7 @@ final class StudioWorkspace {
           throw const StudioException('CANCELED');
         }
         videoReencodedAfterCompose = false;
+        // ignore: dead_code
       } else {
         result = await _media!.renderAsync({
           'outputPath': stage.absolute.path,
