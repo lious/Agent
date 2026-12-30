@@ -15,9 +15,13 @@ final class MoveClips extends EditOperation {
     String mode = 'reject',
     this.includeLinks = true,
     Iterable<String>? rippleTrackIds,
+    this.closeSourceGap = false,
   }) : mode = _requireCollisionMode(mode),
        clipIds = List.unmodifiable(ids.take(100001).toList()..sort()),
        rippleTrackIds = _validatedRippleTrackIds(mode, rippleTrackIds) {
+    if (closeSourceGap && this.mode != 'reject') {
+      throw const StudioException('AUTO_CLOSE_REQUIRES_REJECT_MODE');
+    }
     if (clipIds.isEmpty) throw const StudioException('EMPTY_SELECTION');
     if (clipIds.length > 100000) throw const StudioException('SELECTION_LIMIT');
     for (final id in clipIds) {
@@ -35,6 +39,10 @@ final class MoveClips extends EditOperation {
   /// Null means the default union of target tracks and unlocked syncLock
   /// media tracks. Only legal with mode=insert.
   final List<String>? rippleTrackIds;
+
+  /// Explicit auto-close: after a reject-mode move, close the vacated source
+  /// gap(s) and pull later content left. Default false keeps plain moves.
+  final bool closeSourceGap;
   @override
   Map<String, Object?> toJson() => {
     'kind': 'moveClips',
@@ -44,6 +52,7 @@ final class MoveClips extends EditOperation {
     'includeLinks': includeLinks,
     'targetTrackId': null,
     if (rippleTrackIds != null) 'rippleTrackIds': rippleTrackIds,
+    if (closeSourceGap) 'closeSourceGap': true,
   };
 }
 
@@ -115,6 +124,9 @@ ProjectDocument _moveClips(
     return _insertMoveClips(before, operation, version, newId);
   }
   final moved = expandedMoveClipIds(before, operation).toSet();
+  if (operation.closeSourceGap) {
+    return _moveClipsCloseSourceGap(before, operation, moved, version, newId);
+  }
   final d = before.toJson(), s = d['sequences'][0];
   final markerLocals = snapshotClipLocalMarkerLocals(d);
   final sourceAbs = snapshotSourceCaptionAbsolutes(d);
@@ -255,4 +267,303 @@ ProjectDocument _moveClips(
   ); // handles/adjacency/closure revalidated.
   requireLocalEditingWritable(result);
   return result;
+}
+typedef _Iv = (Q, Q);
+
+List<_Iv> _mergeIntervals(List<_Iv> xs) {
+  final sorted = [...xs]..sort((a, b) => a.$1.compareTo(b.$1));
+  final out = <_Iv>[];
+  for (final x in sorted) {
+    if (x.$2 <= x.$1) continue;
+    if (out.isNotEmpty && x.$1 <= out.last.$2) {
+      final last = out.removeLast();
+      out.add((last.$1, x.$2 > last.$2 ? x.$2 : last.$2));
+    } else {
+      out.add(x);
+    }
+  }
+  return out;
+}
+
+/// Exact set difference of two merged, disjoint interval lists.
+List<_Iv> _subtractIntervals(List<_Iv> olds, List<_Iv> news) {
+  final out = <_Iv>[];
+  for (final o in olds) {
+    var pieces = <_Iv>[o];
+    for (final n in news) {
+      final next = <_Iv>[];
+      for (final p in pieces) {
+        if (n.$2 <= p.$1 || n.$1 >= p.$2) {
+          next.add(p);
+          continue;
+        }
+        if (n.$1 > p.$1) next.add((p.$1, n.$1));
+        if (n.$2 < p.$2) next.add((n.$2, p.$2));
+      }
+      pieces = next;
+    }
+    out.addAll(pieces);
+  }
+  return _mergeIntervals(out);
+}
+
+bool _sameIntervals(List<_Iv> a, List<_Iv> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].$1 != b[i].$1 || a[i].$2 != b[i].$2) return false;
+  }
+  return true;
+}
+
+/// Explicit auto-close move (R3 §2.2 steps 1-10). Only reached when
+/// operation.closeSourceGap == true (constructor guarantees mode == 'reject').
+ProjectDocument _moveClipsCloseSourceGap(
+  ProjectDocument before,
+  MoveClips operation,
+  Set<String> moved,
+  VersionAllocator version,
+  IdAllocator newId,
+) {
+  // Step 1: expand selection (done by caller) and snapshot.
+  final d = before.toJson(), s = d['sequences'][0];
+  final markerLocals = snapshotClipLocalMarkerLocals(d);
+  final sourceAbs = snapshotSourceCaptionAbsolutes(d);
+  final tracks = s['tracks'] as List;
+  final clips = <String, Map>{
+    for (final t in tracks)
+      for (final c in t['items'])
+        if (c['source'] != null) c['id'] as String: c as Map,
+  };
+  final trackById = <String, Map>{
+    for (final t in tracks) t['id'] as String: t as Map,
+  };
+  final fps = FrameRate(s['frameRate']['n'], s['frameRate']['d']);
+  Q start(Map c) => Q.fromJson(c['timelineRange']['start']);
+  Q dur(Map c) => Q.fromJson(c['timelineRange']['duration']);
+  Q end(Map c) => start(c) + dur(c);
+  void unlocked(Map c, String field) {
+    if (trackById[c['trackId']]!['locked'] == true ||
+        (c['lockedFields'] as List).any(
+          (f) =>
+              f == '*' ||
+              f == field ||
+              field.startsWith('$f.') ||
+              (f as String).startsWith('$field.'),
+        )) {
+      throw const StudioException('FIELD_LOCKED');
+    }
+  }
+
+  final start0 = <String, Q>{
+    for (final e in clips.entries) e.key: start(e.value),
+  };
+  final sourceTracks = <String>{
+    for (final id in moved) clips[id]!['trackId'] as String,
+  };
+
+  // Step 2: pre-validate moved clips without modifying anything.
+  for (final id in moved) {
+    final c = clips[id]!, t = trackById[c['trackId']]!;
+    unlocked(c, 'timelineRange.start');
+    final next = start0[id]! + operation.delta;
+    if (next < Q.of(0)) throw const StudioException('NEGATIVE_TIMELINE_START');
+    _requireGrid(t, next, fps);
+  }
+  if (operation.delta == Q.of(0)) return before;
+
+  // Step 3: per source track, H_T = Old_T \ New_T.
+  final holesByTrack = <String, List<_Iv>>{};
+  for (final t in sourceTracks) {
+    final olds = <_Iv>[], news = <_Iv>[];
+    for (final id in moved) {
+      final c = clips[id]!;
+      if (c['trackId'] != t) continue;
+      final a = start0[id]!, b = a + dur(c);
+      olds.add((a, b));
+      news.add((a + operation.delta, b + operation.delta));
+    }
+    holesByTrack[t] = _subtractIntervals(
+      _mergeIntervals(olds),
+      _mergeIntervals(news),
+    );
+  }
+
+  // Step 4: place moved clips and reject target collisions on source tracks.
+  for (final id in moved) {
+    final c = clips[id]!;
+    c['timelineRange']['start'] = (start0[id]! + operation.delta).toJson();
+  }
+  for (final t in sourceTracks) {
+    final media = <Map>[
+      for (final c in trackById[t]!['items'] as List)
+        if (c['source'] != null) c as Map,
+    ]..sort((a, b) => start(a).compareTo(start(b)));
+    for (var i = 1; i < media.length; i++) {
+      if (start(media[i]) < end(media[i - 1])) {
+        throw const StudioException('COLLISION');
+      }
+    }
+  }
+
+  // Step 5: participating tracks and cross-track hole rules.
+  final syncTracks = <String>{
+    for (final t in tracks)
+      if ((t['kind'] == 'video' || t['kind'] == 'audio') &&
+          t['syncLock'] == true)
+        t['id'] as String,
+  };
+  final participating = <String>{...sourceTracks, ...syncTracks};
+  final jobs = <(String, _Iv)>[]; // (trackId, hole)
+  final first = holesByTrack[sourceTracks.first]!;
+  final identical = sourceTracks.every(
+    (t) => _sameIntervals(holesByTrack[t]!, first),
+  );
+  if (identical) {
+    final h = [...first]..sort((a, b) => b.$1.compareTo(a.$1));
+    for (final hole in h) {
+      for (final p in participating) {
+        jobs.add((p, hole));
+      }
+    }
+  } else {
+    if (syncTracks.isNotEmpty) {
+      throw const StudioException('AUTO_CLOSE_BLOCKED');
+    }
+    for (final t in sourceTracks) {
+      final h = [...holesByTrack[t]!]..sort((a, b) => b.$1.compareTo(a.$1));
+      for (final hole in h) {
+        jobs.add((t, hole));
+      }
+    }
+  }
+
+  // Step 6: validate every (hole, track) before shifting anything.
+  for (final (pid, hole) in jobs) {
+    final p = trackById[pid]!;
+    final a = hole.$1, b = hole.$2, l = b - a;
+    _requireGrid(p, l, fps);
+    final affected = <Map>[
+      for (final c in p['items'] as List)
+        if (c['source'] != null && end(c as Map) > a) c,
+    ];
+    if (affected.isEmpty) continue;
+    if (p['locked'] == true &&
+        p['syncLock'] == true &&
+        !sourceTracks.contains(pid)) {
+      throw const StudioException('SYNC_LOCKED');
+    }
+    for (final c in affected) {
+      if (start(c) < b && end(c) > a) {
+        throw const StudioException('AUTO_CLOSE_BLOCKED');
+      }
+    }
+    for (final c in affected) {
+      if (start(c) >= b) unlocked(c, 'timelineRange.start');
+    }
+  }
+
+  // Step 7: close right-to-left, bump versions, mark out-of-sync links.
+  for (final (pid, hole) in jobs) {
+    final p = trackById[pid]!;
+    final b = hole.$2, l = hole.$2 - hole.$1;
+    for (final c in p['items'] as List) {
+      if (c['source'] == null) continue;
+      final m = c as Map;
+      if (start(m) >= b) {
+        m['timelineRange']['start'] = (start(m) - l).toJson();
+      }
+    }
+  }
+  final netDelta = <String, Q>{};
+  for (final e in clips.entries) {
+    netDelta[e.key] = start(e.value) - start0[e.key]!;
+  }
+  for (final e in clips.entries) {
+    if (netDelta[e.key] != Q.of(0)) {
+      e.value['version'] = version(e.key);
+    }
+  }
+  for (final g in d['linkGroups'] as List) {
+    final values = <Q>{
+      for (final m in g['members'] as List)
+        netDelta[m['clipId']] ?? Q.of(0),
+    };
+    if (values.length > 1) {
+      g['syncPolicy'] = 'allowOutOfSync';
+    }
+  }
+
+  // Step 8: all 10 transition kinds, BEFORE ProjectDocument.fromJson.
+  void checkTransition(Map tr, Map host, bool effect) {
+    final leftId = host['leftClipId'], rightId = host['rightClipId'];
+    final left = leftId is String ? clips[leftId] : null;
+    final right = rightId is String ? clips[rightId] : null;
+    final dL = (leftId is String ? netDelta[leftId] : null) ?? Q.of(0);
+    final dR = (rightId is String ? netDelta[rightId] : null) ?? Q.of(0);
+    final oldCut = Q.fromJson(host['cut']);
+    if (left == null ||
+        right == null ||
+        dL != dR ||
+        end(left) != start(right) ||
+        end(left) != oldCut + dL) {
+      throw const StudioException('TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL');
+    }
+    if (dL != Q.of(0)) {
+      unlocked(left, 'transitions');
+      unlocked(right, 'transitions');
+      host['cut'] = (oldCut + dL).toJson();
+      tr['version'] = version(tr['id'] as String);
+    }
+  }
+
+  for (final t in d['transitions'] as List) {
+    checkTransition(t as Map, t, false);
+  }
+  for (final e in d['effects'] as List) {
+    if (e is! Map || !allEffectTransitionTypes.contains(e['type'])) continue;
+    final p = e['parameters'];
+    if (p is! Map) {
+      throw const StudioException('TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL');
+    }
+    checkTransition(e, p, true);
+  }
+
+  // Step 9: reproject captions/markers, duration floor, rebuild tracks.
+  applySourceCaptionAbsolutes(d, sourceAbs, nextVersion: version);
+  followClipLocalCaptions(d, nextVersion: version);
+  applyClipLocalMarkerLocals(d, markerLocals);
+  var minimumDuration = Q.of(0);
+  for (final t in tracks) {
+    if (participating.contains(t['id'])) continue;
+    for (final item in t['items'] as List) {
+      final e = _end(item as Map);
+      if (e > minimumDuration) minimumDuration = e;
+    }
+  }
+  for (final cue in d['captions'] as List) {
+    final r = cue['timelineRange'];
+    final e = Q.fromJson(r['start']) + Q.fromJson(r['duration']);
+    if (e > minimumDuration) minimumDuration = e;
+  }
+  for (final t in tracks) {
+    if (!participating.contains(t['id'])) continue;
+    t['items'] = [
+      for (final c in t['items'] as List)
+        if (c['source'] != null) c,
+    ];
+  }
+  _rewriteMediaTracks(
+    s,
+    tracks,
+    participating,
+    version,
+    newId,
+    minimumDuration,
+  );
+  syncSpeedCurveRequiredFeature(d);
+
+  // Step 10.
+  final next = ProjectDocument.fromJson(d);
+  requireLocalEditingWritable(next);
+  return next;
 }
