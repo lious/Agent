@@ -1,0 +1,403 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:studio_sdk/studio_sdk.dart';
+import 'package:test/test.dart';
+
+const _sdkProjectJson = r'''{"assets":[{"contentFingerprint":"sha256:41a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","externalLocator":null,"id":"asset-v1","kind":"video","name":"v1.mp4","originalBlobHash":"sha256:41a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","proxyRefs":[],"rightsId":"rights-1","status":"ready","streams":[{"channelLayout":null,"channels":null,"codec":"h264","color":{"alpha":"none","bitDepth":8,"matrix":"bt709","primaries":"bt709","range":"limited","transfer":"bt709"},"duration":{"d":1,"n":"60"},"height":180,"id":"asset-v1:stream-0","nominalFrameRate":{"d":1,"n":30},"pixelFormat":"yuv420p","profile":null,"rotationDeg":0,"sampleRate":null,"startPTS":"0","timeBase":{"d":15360,"n":"1"},"type":"video","variableFrameRate":false,"width":320}],"version":"1"},{"contentFingerprint":"sha256:51a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","externalLocator":null,"id":"asset-a1","kind":"audio","name":"a1.wav","originalBlobHash":"sha256:51a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","proxyRefs":[],"rightsId":"rights-1","status":"ready","streams":[{"channelLayout":"stereo","channels":2,"codec":"pcm_s16le","color":null,"duration":{"d":1,"n":"60"},"height":null,"id":"asset-a1:stream-0","nominalFrameRate":null,"pixelFormat":null,"profile":null,"rotationDeg":0,"sampleRate":48000,"startPTS":"0","timeBase":{"d":48000,"n":"1"},"type":"audio","variableFrameRate":false,"width":null}],"version":"1"}],"audioBuses":[{"effectIds":[],"gainDb":0,"id":"bus-master","inputBusIds":[],"muted":false,"name":"Master","outputBusId":null,"pan":0,"solo":false}],"blobs":[{"bytes":"91961","hash":"sha256:41a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","mime":"application/octet-stream","packagePath":"originals/41a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","role":"original"},{"bytes":"91961","hash":"sha256:51a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","mime":"application/octet-stream","packagePath":"originals/51a2b57a9fe813d8988e93c998aafa7deaf80f18e07a59dfd957a2fcb6664a28","role":"original"}],"briefs":[],"captions":[],"characters":[],"defaultFontRef":null,"effects":[],"extensions":{},"fontRefs":[],"generationRecords":[],"imageDocuments":[],"linkGroups":[],"markers":[],"minReaderVersion":"2.0.0","modelRefs":[],"namespace":{"appId":"test","tenantId":"local","workspaceId":"test"},"projectId":"demo-project","requiredFeatures":[],"retainedSources":[],"revision":"0","rightsRecords":[{"allowedUses":[],"assetIds":["asset-v1","asset-a1"],"consentId":null,"evidenceBlobHash":null,"expiresAt":null,"holder":"unknown","id":"rights-1","kind":"license","providerTermsRef":null,"statement":"test","territories":[],"verified":false}],"rootSequenceId":"seq-root","scenes":[],"schemaVersion":"2.0.0","scripts":[],"selectionGroups":[],"sequences":[{"backgroundRGBA":[0,0,0,1],"canvas":{"height":180,"pixelAspect":{"d":1,"n":"1"},"width":320},"duration":{"d":1,"n":"4"},"frameRate":{"d":1,"n":30},"id":"seq-root","markerIds":[],"masterBusId":"bus-master","name":"Main","outputColor":"rec709","sampleRate":48000,"tracks":[{"busId":null,"id":"vt-root","items":[],"kind":"video","locked":false,"muted":false,"name":"Video 1","order":0,"sequenceId":"seq-root","solo":false,"syncLock":true,"targeted":true}],"version":"1","workingColor":"linear-rec709"}],"shots":[],"title":"SDK Step2 Test","transitions":[]}''';
+
+Map<String, dynamic> _buildNestedVideoDoc({bool multiRootTrack = false}) {
+  final d = jsonDecode(_sdkProjectJson) as Map<String, dynamic>;
+  (d['sequences'] as List).add({
+    'backgroundRGBA': [0, 0, 0, 1],
+    'canvas': {
+      'height': 180,
+      'pixelAspect': {'d': 1, 'n': '1'},
+      'width': 320,
+    },
+    'duration': Q.of(4).toJson(),
+    'frameRate': {'d': 1, 'n': 30},
+    'id': 'seq-child',
+    'markerIds': <String>[],
+    'masterBusId': 'bus-master',
+    'name': 'Child',
+    'outputColor': 'rec709',
+    'sampleRate': 48000,
+    'tracks': [
+      {
+        'busId': null,
+        'id': 'vt-child',
+        'items': [
+          {
+            'candidateId': null,
+            'effectIds': <String>[],
+            'enabled': true,
+            'id': 'leaf-v1',
+            'linkGroupId': null,
+            'lockedFields': <String>[],
+            'name': 'leaf-v1',
+            'provenanceId': null,
+            'selectionGroupId': null,
+            'shotId': null,
+            'source': {
+              'id': 'asset-v1',
+              'kind': 'asset',
+              'streamId': 'asset-v1:stream-0',
+              'version': '1',
+            },
+            'sourceRange': {
+              'start': Q.of(0).toJson(),
+              'duration': Q.of(4).toJson(),
+            },
+            'timeMap': {'kind': 'linear', 'rate': Q.of(1).toJson()},
+            'timelineRange': {
+              'start': Q.of(0).toJson(),
+              'duration': Q.of(4).toJson(),
+            },
+            'trackId': 'vt-child',
+            'version': '1',
+          },
+        ],
+        'kind': 'video',
+        'locked': false,
+        'muted': false,
+        'name': 'Child V1',
+        'order': 0,
+        'sequenceId': 'seq-child',
+        'solo': false,
+        'syncLock': true,
+        'targeted': true,
+      },
+    ],
+    'version': '1',
+    'workingColor': 'linear-rec709',
+  });
+  ((d['sequences'][0]['tracks'] as List).first as Map)['items'] = [
+    {
+      'candidateId': null,
+      'effectIds': <String>[],
+      'enabled': true,
+      'id': 'nest-1',
+      'linkGroupId': null,
+      'lockedFields': <String>[],
+      'name': 'nest-1',
+      'provenanceId': null,
+      'selectionGroupId': null,
+      'shotId': null,
+      'source': {
+        'id': 'seq-child',
+        'kind': 'sequence',
+        'streamId': null,
+        'version': '1',
+      },
+      'sourceRange': {
+        'start': Q.of(0).toJson(),
+        'duration': Q.of(4).toJson(),
+      },
+      'timeMap': {'kind': 'linear', 'rate': Q.of(1).toJson()},
+      'timelineRange': {
+        'start': Q.of(0).toJson(),
+        'duration': Q.of(4).toJson(),
+      },
+      'trackId': 'vt-root',
+      'version': '1',
+    },
+  ];
+  if (multiRootTrack) {
+    (d['sequences'][0]['tracks'] as List).add({
+      'busId': null,
+      'id': 'vt-root-2',
+      'items': [
+        {
+          'candidateId': null,
+          'effectIds': <String>[],
+          'enabled': true,
+          'id': 'plain-top',
+          'linkGroupId': null,
+          'lockedFields': <String>[],
+          'name': 'plain-top',
+          'provenanceId': null,
+          'selectionGroupId': null,
+          'shotId': null,
+          'source': {
+            'id': 'asset-v1',
+            'kind': 'asset',
+            'streamId': 'asset-v1:stream-0',
+            'version': '1',
+          },
+          'sourceRange': {
+            'start': Q.of(0).toJson(),
+            'duration': Q.of(4).toJson(),
+          },
+          'timeMap': {'kind': 'linear', 'rate': Q.of(1).toJson()},
+          'timelineRange': {
+            'start': Q.of(0).toJson(),
+            'duration': Q.of(4).toJson(),
+          },
+          'trackId': 'vt-root-2',
+          'version': '1',
+        },
+      ],
+      'kind': 'video',
+      'locked': false,
+      'muted': false,
+      'name': 'Video 2',
+      'order': 1,
+      'sequenceId': 'seq-root',
+      'solo': false,
+      'syncLock': true,
+      'targeted': true,
+    });
+  }
+  return d;
+}
+
+SourcePreviewFrame _solidFrame(int w, int h, int r, int g, int b, int a) {
+  final rgba = Uint8List(w * h * 4);
+  for (var i = 0; i < rgba.length; i += 4) {
+    rgba[i] = r;
+    rgba[i + 1] = g;
+    rgba[i + 2] = b;
+    rgba[i + 3] = a;
+  }
+  return SourcePreviewFrame({
+    'width': w,
+    'height': h,
+    'rgba': rgba,
+    'pts': '0',
+    'startPts': '0',
+    'timeBase': Q.of(1).toJson(),
+    'packetsRead': 0,
+  });
+}
+
+void main() {
+  group('S1NativeCpuFrameSource nested rendering & snapshot-effect guards', () {
+    test('rejects snapshot clipColorGrades on parent nest clip or child leaf clip before previewDocumentAt', () async {
+      final doc = ProjectDocument.fromJson(_buildNestedVideoDoc());
+      var previewCalls = 0;
+      final source = S1NativeCpuFrameSource(
+        liveDocument: () => doc,
+        previewDocumentAt: (d, t) async {
+          previewCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
+      );
+
+      for (final targetId in ['nest-1', 'leaf-v1']) {
+        await expectLater(
+          source(
+            ProgramCompositorInput(
+              snapshot: NormalizedTimelineSnapshot(
+                mediaVersionsByClipId: const {},
+                captionEntries: const [],
+                captionFonts: const [],
+                clipGainsByClipId: const {},
+                includeEmbeddedAudioInProgramAudio: false,
+                clipColorGradesByClipId: {
+                  targetId: const {'saturation': 1.25},
+                },
+              ),
+              deliveryFrameIndex: 10,
+              limiterChoice: const ProgramLimiterChoice(enabled: false),
+            ),
+          ),
+          throwsA(
+            isA<StudioException>()
+                .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
+                .having(
+                  (e) => e.path,
+                  'path',
+                  'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+                ),
+          ),
+        );
+      }
+      expect(previewCalls, 0);
+    });
+
+    test('multi-track root with nested clip composes without DUPLICATE_ID and skips outer double-processing', () async {
+      final doc = ProjectDocument.fromJson(
+        _buildNestedVideoDoc(multiRootTrack: true),
+      );
+      var layerCalls = 0;
+      final source = S1NativeCpuFrameSource(
+        liveDocument: () => doc,
+        previewDocumentAt: (d, t) async => _solidFrame(320, 180, 20, 40, 60, 255),
+        previewLayerDocumentAt: (d, t) async {
+          layerCalls++;
+          return _solidFrame(320, 180, 80, 90, 100, 255);
+        },
+      );
+
+      final result = await source(
+        ProgramCompositorInput(
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+          ),
+          deliveryFrameIndex: 5,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+      expect(result.width, 320);
+      expect(result.height, 180);
+      expect(layerCalls, 2);
+    });
+  });
+
+  group('PEC audio segment field consistency across evaluator / playTimeline / exportVideo', () {
+    test('nestedAudioSegmentFields produces identical PEC segment fields for nested audio', () {
+      final d = jsonDecode(_sdkProjectJson) as Map<String, dynamic>;
+      (d['sequences'] as List).add({
+        'backgroundRGBA': [0, 0, 0, 1],
+        'canvas': {
+          'height': 180,
+          'pixelAspect': {'d': 1, 'n': '1'},
+          'width': 320,
+        },
+        'duration': Q.of(4).toJson(),
+        'frameRate': {'d': 1, 'n': 30},
+        'id': 'seq-child',
+        'markerIds': <String>[],
+        'masterBusId': 'bus-master',
+        'name': 'Child',
+        'outputColor': 'rec709',
+        'sampleRate': 48000,
+        'tracks': [
+          {
+            'busId': 'bus-master',
+            'id': 'at-child',
+            'items': [
+              {
+                'candidateId': null,
+                'effectIds': ['fx-g-child'],
+                'enabled': true,
+                'id': 'leaf-a1',
+                'linkGroupId': null,
+                'lockedFields': <String>[],
+                'name': 'leaf-a1',
+                'provenanceId': null,
+                'selectionGroupId': null,
+                'shotId': null,
+                'source': {
+                  'id': 'asset-a1',
+                  'kind': 'asset',
+                  'streamId': 'asset-a1:stream-0',
+                  'version': '1',
+                },
+                'sourceRange': {
+                  'start': Q.of(0).toJson(),
+                  'duration': Q.of(4).toJson(),
+                },
+                'timeMap': {'kind': 'linear', 'rate': Q.of(1).toJson()},
+                'timelineRange': {
+                  'start': Q.of(0).toJson(),
+                  'duration': Q.of(4).toJson(),
+                },
+                'trackId': 'at-child',
+                'version': '1',
+              },
+            ],
+            'kind': 'audio',
+            'locked': false,
+            'muted': false,
+            'name': 'Child A1',
+            'order': 0,
+            'sequenceId': 'seq-child',
+            'solo': false,
+            'syncLock': true,
+            'targeted': true,
+          },
+        ],
+        'version': '1',
+        'workingColor': 'linear-rec709',
+      });
+      (d['sequences'][0]['tracks'] as List).add({
+        'busId': 'bus-master',
+        'id': 'at-root',
+        'items': [
+          {
+            'candidateId': null,
+            'effectIds': ['fx-g-parent'],
+            'enabled': true,
+            'id': 'nest-a1',
+            'linkGroupId': null,
+            'lockedFields': <String>[],
+            'name': 'nest-a1',
+            'provenanceId': null,
+            'selectionGroupId': null,
+            'shotId': null,
+            'source': {
+              'id': 'seq-child',
+              'kind': 'sequence',
+              'streamId': null,
+              'version': '1',
+            },
+            'sourceRange': {
+              'start': Q.of(0).toJson(),
+              'duration': Q.of(4).toJson(),
+            },
+            'timeMap': {'kind': 'linear', 'rate': Q.of(2).toJson()},
+            'timelineRange': {
+              'start': Q.of(0).toJson(),
+              'duration': Q.of(2).toJson(),
+            },
+            'trackId': 'at-root',
+            'version': '1',
+          },
+        ],
+        'kind': 'audio',
+        'locked': false,
+        'muted': false,
+        'name': 'Audio 1',
+        'order': 1,
+        'sequenceId': 'seq-root',
+        'solo': false,
+        'syncLock': true,
+        'targeted': true,
+      });
+      (d['effects'] as List).addAll([
+        {
+          'id': 'fx-g-parent',
+          'version': '1',
+          'owner': {'kind': 'clip', 'id': 'nest-a1'},
+          'type': 'gain',
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'parameters': {'gainDb': -3.0},
+          'keyframes': <Object?>[],
+          'extensions': <String, dynamic>{},
+        },
+        {
+          'id': 'fx-g-child',
+          'version': '1',
+          'owner': {'kind': 'clip', 'id': 'leaf-a1'},
+          'type': 'gain',
+          'pluginVersion': '1.0.0',
+          'enabled': true,
+          'parameters': {'gainDb': -6.0},
+          'keyframes': <Object?>[],
+          'extensions': <String, dynamic>{},
+        },
+      ]);
+
+      final contributions = resolveNestedProgramAudioContributions(
+        d,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(contributions.length, 1);
+      final c = contributions.single;
+      final segmentFields = nestedAudioSegmentFields(d, c);
+      expect(c.rootTrackId, 'at-root');
+      expect(c.busId, 'bus-master');
+      expect(segmentFields['gainDb'], -9.0);
+      expect(segmentFields['timeMap'], {'kind': 'linear', 'rate': Q.of(2).toJson()});
+      expect(segmentFields['rate'], Q.of(2).toJson());
+      expect(segmentFields['sourceAnchored'], isFalse);
+    });
+  });
+}
