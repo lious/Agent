@@ -89,6 +89,69 @@ final class _ArchiveOutcomeFailureException implements Exception {
 /// with inline progress, cancel, explicit missing / external asset list and a
 /// fail-closed checksum mismatch message. Never opens a dialog and never
 /// reports a partial archive as complete.
+String _normalizeArchiveGuardPath(String rawPath) {
+  final trimmed = rawPath.trim();
+  if (trimmed.isEmpty) return '';
+  final slash = trimmed.replaceAll('\\', '/');
+  final windowsDriveMatch = RegExp(r'^([a-zA-Z]:)(?:/(.*))?$').firstMatch(slash);
+  if (windowsDriveMatch != null) {
+    final drive = windowsDriveMatch.group(1)!.toLowerCase();
+    final rest = windowsDriveMatch.group(2) ?? '';
+    final segments = <String>[];
+    for (final part in rest.split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (segments.isNotEmpty) segments.removeLast();
+        continue;
+      }
+      segments.add(part.toLowerCase());
+    }
+    return segments.isEmpty ? '$drive/' : '$drive/${segments.join('/')}';
+  }
+  if (slash.startsWith('/')) {
+    final segments = <String>[];
+    for (final part in slash.substring(1).split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (segments.isNotEmpty) segments.removeLast();
+        continue;
+      }
+      segments.add(part);
+    }
+    return segments.isEmpty ? '/' : '/${segments.join('/')}';
+  }
+  final segments = <String>[];
+  for (final part in slash.split('/')) {
+    if (part.isEmpty || part == '.') continue;
+    if (part == '..') {
+      if (segments.isNotEmpty && segments.last != '..') {
+        segments.removeLast();
+      } else {
+        segments.add('..');
+      }
+      continue;
+    }
+    segments.add(part);
+  }
+  return segments.join('/');
+}
+
+/// Pure Dart three-way guard preventing archive unpack from targeting or
+/// overlapping the currently active project root directory.
+bool isArchiveDestinationConflictingWithProjectRoot(
+  String destinationDirectory,
+  String? activeProjectRoot,
+) {
+  if (activeProjectRoot == null) return false;
+  final dest = _normalizeArchiveGuardPath(destinationDirectory);
+  final root = _normalizeArchiveGuardPath(activeProjectRoot);
+  if (dest.isEmpty || root.isEmpty) return false;
+  if (dest == root) return true;
+  final destPrefix = dest.endsWith('/') ? dest : '$dest/';
+  final rootPrefix = root.endsWith('/') ? root : '$root/';
+  return root.startsWith(destPrefix) || dest.startsWith(rootPrefix);
+}
+
 class StreamingArchivePanel extends StatefulWidget {
   const StreamingArchivePanel({
     super.key,
@@ -248,6 +311,22 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     final startGeneration = session.projectGeneration;
     final archivePath = _archivePath.text.trim();
     final unpackDir = _unpackDir.text.trim();
+    if (unpack &&
+        isArchiveDestinationConflictingWithProjectRoot(
+          unpackDir,
+          session.projectRoot,
+        )) {
+      setState(() {
+        _phase = _ArchiveUiPhase.failed;
+        _outcome = const WorkbenchArchiveUiOutcome(
+          ok: false,
+          errorCode: 'ARCHIVE_DESTINATION_IN_USE',
+          errorDetail:
+              '解包目标目录与当前工程根目录重叠，为防止误删已打开工程素材已拦截，请改用独立解包目录。',
+        );
+      });
+      return;
+    }
     final mode = _mode;
     final signal = WorkbenchArchiveCancelSignal();
     session.ensureBackgroundSchedulerReady();

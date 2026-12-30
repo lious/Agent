@@ -17,6 +17,27 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_adapter.dart';
 
+/// Transactional handle returned by [UnpackedArchiveAdopter] so host storage
+/// can stage unpacked bundle assets into the active draft root and either
+/// commit or byte-for-byte rollback if project restoration fails or becomes stale.
+final class UnpackedArchiveAdoptTransaction {
+  const UnpackedArchiveAdoptTransaction({
+    required this.projectRoot,
+    required this.commit,
+    required this.rollback,
+  });
+
+  final String projectRoot;
+  final Future<void> Function() commit;
+  final Future<void> Function() rollback;
+}
+
+typedef UnpackedArchiveAdopter =
+    Future<UnpackedArchiveAdoptTransaction> Function({
+      required String unpackedDirectory,
+      required String targetProjectRoot,
+    });
+
 /// Three progressive steps of the CapCut-style cross-device handoff wizard.
 enum CrossDeviceHandoffStep {
   compute('1. 同会话算力', Icons.hub_outlined),
@@ -43,6 +64,7 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onUnpacked,
+    this.adoptUnpackedArchive,
     this.initialStep = CrossDeviceHandoffStep.compute,
   });
 
@@ -112,6 +134,7 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final void Function(WorkbenchArchiveUiOutcome outcome)? onUnpacked;
+  final UnpackedArchiveAdopter? adoptUnpackedArchive;
   final CrossDeviceHandoffStep initialStep;
 
   @override
@@ -125,6 +148,7 @@ class _CrossDeviceProjectHandoffPanelState
   WorkbenchArchiveUiOutcome? _pendingUnpackedOutcome;
   String? _lastAppliedSummary;
   String? _applyUnpackedError;
+  bool _applyingUnpacked = false;
   bool _copiedSummary = false;
 
   @override
@@ -191,66 +215,172 @@ class _CrossDeviceProjectHandoffPanelState
     });
   }
 
-  void _applyPendingUnpacked() {
+  Future<void> _applyPendingUnpacked() async {
+    if (_applyingUnpacked) return;
     final pending = _pendingUnpackedOutcome;
     final projectJson = pending?.projectJson;
     if (pending == null || projectJson == null) return;
 
+    final profController = widget.session.professional;
+    final startDraftId = widget.session.boundDraftId;
+    final startGeneration = widget.session.projectGeneration;
     final previousRoot = widget.session.projectRoot;
-    final nextRoot = pending.outputPath?.trim();
-    final willChangeRoot =
-        nextRoot != null && nextRoot.isNotEmpty && nextRoot != previousRoot;
+    final previousRootTrimmed = previousRoot?.trim();
+    final unpackedRoot = pending.outputPath?.trim();
     final previousBlockMigration =
-        widget.session.professional.isUnsavedQueueMigrationBlocked;
-    if (willChangeRoot) {
-      widget.session.professional.setUnsavedQueueMigrationBlocked(true);
-      widget.session.projectRoot = nextRoot;
-    } else if (nextRoot != null && nextRoot.isNotEmpty) {
-      widget.session.projectRoot = nextRoot;
-    }
+        profController.isUnsavedQueueMigrationBlocked;
+    final shouldAdopt =
+        widget.adoptUnpackedArchive != null &&
+        previousRootTrimmed != null &&
+        previousRootTrimmed.isNotEmpty &&
+        unpackedRoot != null &&
+        unpackedRoot.isNotEmpty &&
+        unpackedRoot != previousRootTrimmed;
 
-    final restored = widget.session.restoreProjectJson(
-      projectJson,
-      previousProjectRoot: previousRoot,
-    );
-    if (!restored) {
-      widget.session.projectRoot = previousRoot;
-      if (willChangeRoot) {
-        widget.session.professional.setUnsavedQueueMigrationBlocked(
-          previousBlockMigration,
+    UnpackedArchiveAdoptTransaction? tx;
+    String? effectiveRoot = unpackedRoot;
+    var adoptedIntoDraftRoot = false;
+    var queuePersistSuspended = false;
+    var flushPersistAfterResume = false;
+
+    bool isStale() =>
+        !mounted ||
+        widget.session.boundDraftId != startDraftId ||
+        widget.session.projectGeneration != startGeneration ||
+        widget.session.projectRoot?.trim() != previousRootTrimmed ||
+        !identical(_pendingUnpackedOutcome, pending);
+
+    try {
+      if (shouldAdopt) {
+        setState(() {
+          _applyingUnpacked = true;
+          _applyUnpackedError = null;
+        });
+        queuePersistSuspended = true;
+        await profController.suspendRenderQueuePersistence();
+        if (isStale()) return;
+
+        try {
+          tx = await widget.adoptUnpackedArchive!(
+            unpackedDirectory: unpackedRoot,
+            targetProjectRoot: previousRootTrimmed,
+          );
+        } catch (e) {
+          flushPersistAfterResume = true;
+          if (mounted) {
+            setState(() {
+              _lastAppliedSummary = null;
+              _applyUnpackedError =
+                  '解包素材收纳到当前工程目录失败，已保留当前工作台状态：$e';
+            });
+          }
+          return;
+        }
+
+        if (isStale()) {
+          await tx.rollback();
+          return;
+        }
+
+        effectiveRoot = tx.projectRoot.trim().isNotEmpty
+            ? tx.projectRoot.trim()
+            : previousRootTrimmed;
+        adoptedIntoDraftRoot = true;
+      } else {
+        effectiveRoot = unpackedRoot;
+      }
+
+      final willChangeRoot =
+          effectiveRoot != null &&
+          effectiveRoot.isNotEmpty &&
+          effectiveRoot != previousRoot;
+      final shouldResetRenderQueue = willChangeRoot || adoptedIntoDraftRoot;
+      if (shouldResetRenderQueue) {
+        profController.setUnsavedQueueMigrationBlocked(true);
+      }
+      if (effectiveRoot != null && effectiveRoot.isNotEmpty) {
+        widget.session.projectRoot = effectiveRoot;
+      }
+
+      final restored = widget.session.restoreProjectJson(
+        projectJson,
+        previousProjectRoot: previousRoot,
+      );
+      if (!restored) {
+        widget.session.projectRoot = previousRoot;
+        if (shouldResetRenderQueue) {
+          profController.setUnsavedQueueMigrationBlocked(
+            previousBlockMigration,
+          );
+        }
+        if (tx != null) {
+          await tx.rollback();
+          flushPersistAfterResume = true;
+        }
+        if (mounted) {
+          setState(() {
+            _lastAppliedSummary = null;
+            _applyUnpackedError =
+                '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
+          });
+        }
+        return;
+      }
+
+      if (tx != null) {
+        await tx.commit();
+      }
+      if (shouldResetRenderQueue) {
+        profController.resetRenderQueueForProjectSwitch();
+        if (queuePersistSuspended) {
+          profController.resumeRenderQueuePersistence();
+          queuePersistSuspended = false;
+        }
+        unawaited(
+          profController.restoreRenderQueue(
+            draftId: widget.session.boundDraftId,
+            projectRoot: effectiveRoot,
+            savedProjectOnly: true,
+          ),
         );
       }
-      setState(() {
-        _lastAppliedSummary = null;
-        _applyUnpackedError =
-            '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
-      });
-      return;
-    }
 
-    if (willChangeRoot) {
-      widget.session.professional.resetRenderQueueForProjectSwitch();
-      unawaited(
-        widget.session.professional.restoreRenderQueue(
-          draftId: widget.session.boundDraftId,
-          projectRoot: nextRoot,
-          savedProjectOnly: true,
-        ),
-      );
+      final clipsCount = widget.session.clips.length;
+      final migratedCount =
+          widget.session.lastMigrationReport?.migratedCount ?? 0;
+      final offlineMedia = widget.session.offlineMediaIds.length;
+      final offlineCaptions = widget.session.captionSidecars
+          .where((c) => c.offline)
+          .length;
+      if (mounted) {
+        setState(() {
+          _pendingUnpackedOutcome = null;
+          _applyUnpackedError = null;
+          _lastAppliedSummary =
+              '已载入解包工程：$clipsCount 条片段、迁移 $migratedCount 条路径、离线素材 $offlineMedia 条、离线字幕 $offlineCaptions 条。';
+        });
+      }
+    } finally {
+      if (queuePersistSuspended) {
+        final hadSuppressed = profController.resumeRenderQueuePersistence();
+        final stillSameDraft =
+            mounted &&
+            widget.session.boundDraftId == startDraftId &&
+            widget.session.projectGeneration == startGeneration &&
+            widget.session.projectRoot?.trim() == previousRootTrimmed;
+        if (flushPersistAfterResume && hadSuppressed && stillSameDraft) {
+          unawaited(
+            profController.persistRenderQueue(
+              draftId: startDraftId,
+              projectRoot: previousRootTrimmed,
+            ),
+          );
+        }
+      }
+      if (mounted && _applyingUnpacked) {
+        setState(() => _applyingUnpacked = false);
+      }
     }
-
-    final clipsCount = widget.session.clips.length;
-    final migratedCount = widget.session.lastMigrationReport?.migratedCount ?? 0;
-    final offlineMedia = widget.session.offlineMediaIds.length;
-    final offlineCaptions = widget.session.captionSidecars
-        .where((c) => c.offline)
-        .length;
-    setState(() {
-      _pendingUnpackedOutcome = null;
-      _applyUnpackedError = null;
-      _lastAppliedSummary =
-          '已载入解包工程：$clipsCount 条片段、迁移 $migratedCount 条路径、离线素材 $offlineMedia 条、离线字幕 $offlineCaptions 条。';
-    });
   }
 
   ComputeSessionScheduleSnapshot get _effectiveSchedule =>
@@ -982,7 +1112,7 @@ class _CrossDeviceProjectHandoffPanelState
                 ),
                 child: FilledButton(
                   key: CrossDeviceProjectHandoffPanel.applyUnpackedButtonKey,
-                  onPressed: _applyPendingUnpacked,
+                  onPressed: _applyingUnpacked ? null : _applyPendingUnpacked,
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(EditingBayTokens.accent),
                     foregroundColor: const Color(EditingBayTokens.onAccent),
@@ -1001,7 +1131,7 @@ class _CrossDeviceProjectHandoffPanelState
                 ),
                 child: OutlinedButton(
                   key: CrossDeviceProjectHandoffPanel.dismissUnpackedButtonKey,
-                  onPressed: _dismissPendingUnpacked,
+                  onPressed: _applyingUnpacked ? null : _dismissPendingUnpacked,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(EditingBayTokens.textPrimary),
                     side: const BorderSide(

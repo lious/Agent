@@ -77,6 +77,7 @@ final class ShellPanelControllers {
     this.handoffDefaultArchivePath,
     this.handoffDefaultUnpackDirectory,
     this.onHandoffArchiveUnpacked,
+    this.handoffAdoptUnpackedArchive,
   }) {
     catalog = EditorModelCatalogController();
     aiActions = EditorAiActionController(
@@ -184,6 +185,7 @@ final class ShellPanelControllers {
   final String? handoffDefaultArchivePath;
   final String? handoffDefaultUnpackDirectory;
   final ValueChanged<WorkbenchArchiveUiOutcome>? onHandoffArchiveUnpacked;
+  final UnpackedArchiveAdopter? handoffAdoptUnpackedArchive;
   late bool pairingIsWeb;
   ComputeSessionScheduleSnapshot? computeSchedule;
   late final peer_compute.ComputeSessionCoordinator computeCoordinator;
@@ -451,6 +453,7 @@ final class ShellPanelControllers {
                   defaultArchivePath: handoffDefaultArchivePath,
                   defaultUnpackDirectory: handoffDefaultUnpackDirectory,
                   onArchiveUnpacked: onHandoffArchiveUnpacked,
+                  adoptUnpackedArchive: handoffAdoptUnpackedArchive,
                 ),
         );
       case StudioFeatureEntry.modelPacks:
@@ -525,6 +528,7 @@ class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onArchiveUnpacked,
+    this.adoptUnpackedArchive,
   });
 
   final DesktopWorkbenchSession session;
@@ -540,6 +544,7 @@ class _CollapsibleCrossDeviceHandoffMount extends StatefulWidget {
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final ValueChanged<WorkbenchArchiveUiOutcome>? onArchiveUnpacked;
+  final UnpackedArchiveAdopter? adoptUnpackedArchive;
 
   @override
   State<_CollapsibleCrossDeviceHandoffMount> createState() =>
@@ -630,6 +635,7 @@ class _CollapsibleCrossDeviceHandoffMountState
           defaultArchivePath: widget.defaultArchivePath,
           defaultUnpackDirectory: widget.defaultUnpackDirectory,
           onUnpacked: widget.onArchiveUnpacked,
+          adoptUnpackedArchive: widget.adoptUnpackedArchive,
         );
       }
       return ValueListenableBuilder<ComputeSessionDiagnosticsSnapshot?>(
@@ -646,6 +652,7 @@ class _CollapsibleCrossDeviceHandoffMountState
             defaultArchivePath: widget.defaultArchivePath,
             defaultUnpackDirectory: widget.defaultUnpackDirectory,
             onUnpacked: widget.onArchiveUnpacked,
+            adoptUnpackedArchive: widget.adoptUnpackedArchive,
           );
         },
       );

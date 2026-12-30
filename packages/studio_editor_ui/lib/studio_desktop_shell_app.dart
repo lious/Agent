@@ -27,6 +27,7 @@ import 'draft_json_encoder.dart';
 import 'draft_save_scheduler.dart';
 import 'draft_save_status_pill.dart';
 import 'offline_media_relink_panel.dart';
+import 'cross_device_project_handoff_panel.dart';
 import 'streaming_archive_panel.dart';
 
 import 'package:flutter/gestures.dart';
@@ -124,6 +125,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.defaultArchivePath,
     this.defaultUnpackDirectory,
     this.onArchiveUnpacked,
+    this.adoptUnpackedArchive,
     this.onRequestAppendVideoAsset,
     this.onRequestAttachPreviewProxies,
     this.saveClock,
@@ -215,6 +217,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final String? defaultArchivePath;
   final String? defaultUnpackDirectory;
   final void Function(WorkbenchArchiveUiOutcome outcome)? onArchiveUnpacked;
+  final UnpackedArchiveAdopter? adoptUnpackedArchive;
   final AppendVideoAssetCallback? onRequestAppendVideoAsset;
   final AttachPreviewProxiesCallback? onRequestAttachPreviewProxies;
 
@@ -556,6 +559,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       handoffDefaultArchivePath: widget.defaultArchivePath,
       handoffDefaultUnpackDirectory: widget.defaultUnpackDirectory,
       onHandoffArchiveUnpacked: widget.onArchiveUnpacked,
+      handoffAdoptUnpackedArchive: widget.adoptUnpackedArchive,
     );
     session.mediaCollector = widget.collectMedia;
     session.webLogicalRelativePaths = widget.pairingIsWeb;

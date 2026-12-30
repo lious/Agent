@@ -861,6 +861,9 @@ class ProfessionalWorkbenchController {
   final Set<String> interruptedJobIds = {};
   final Set<String> _clearedJobIds = {};
   bool _restoringRenderQueue = false;
+  bool _renderQueuePersistSuspended = false;
+  bool _renderQueuePersistDirtyWhileSuspended = false;
+  final Set<Future<void>> _inFlightRenderQueueDiskOps = <Future<void>>{};
   int _renderQueueGeneration = 0;
   /// Running render pause/cancel state safety: monotonically increasing
   /// execution token and in-flight executions keyed by (generation, jobId).
@@ -1017,9 +1020,31 @@ class ProfessionalWorkbenchController {
     backgroundCoordinator.reconcileWithScheduler();
   }
 
+  Future<void> suspendRenderQueuePersistence() async {
+    _renderQueuePersistSuspended = true;
+    _renderQueuePersistDirtyWhileSuspended = false;
+    while (_inFlightRenderQueueDiskOps.isNotEmpty) {
+      final batch = List<Future<void>>.of(_inFlightRenderQueueDiskOps);
+      await Future.wait(
+        batch.map((f) => f.catchError((Object _) {})),
+      );
+    }
+  }
+
+  bool resumeRenderQueuePersistence() {
+    final hadSuppressed = _renderQueuePersistDirtyWhileSuspended;
+    _renderQueuePersistSuspended = false;
+    _renderQueuePersistDirtyWhileSuspended = false;
+    return hadSuppressed;
+  }
+
   void _onRenderQueueChanged(exchange.RenderJob _) {
     _syncExportActiveToScheduler();
     if (_restoringRenderQueue) return;
+    if (_renderQueuePersistSuspended) {
+      _renderQueuePersistDirtyWhileSuspended = true;
+      return;
+    }
     unawaited(persistRenderQueue());
   }
 
@@ -1153,13 +1178,23 @@ class ProfessionalWorkbenchController {
     String? draftId,
     String? projectRoot,
   }) async {
+    if (_renderQueuePersistSuspended) {
+      _renderQueuePersistDirtyWhileSuspended = true;
+      return;
+    }
     final port = renderQueueStorage;
     if (port == null) return;
-    await port.writeQueueJson(
+    final op = port.writeQueueJson(
       draftId: _effectiveQueueDraftId(draftId),
       projectRoot: projectRoot ?? session.projectRoot,
       jsonText: serializeRenderQueueJson(),
     );
+    _inFlightRenderQueueDiskOps.add(op);
+    try {
+      await op;
+    } finally {
+      _inFlightRenderQueueDiskOps.remove(op);
+    }
   }
 
   /// Restores persisted render queue jobs for the current project/draft.
@@ -1291,16 +1326,23 @@ class ProfessionalWorkbenchController {
   }
 
   Future<bool> migrateRenderQueueToSavedProject(String projectRoot) async {
+    if (_renderQueuePersistSuspended) return false;
     final port = renderQueueStorage;
     if (port == null || projectRoot.isEmpty) return false;
     final gen = _renderQueueGeneration;
     final expectedDraftId = _effectiveQueueDraftId();
     var migrated = false;
     if (!_blockUnsavedQueueMigrationUntilDraftSwitch) {
-      migrated = await port.migrateUnsavedToProject(
+      final op = port.migrateUnsavedToProject(
         draftId: expectedDraftId,
         projectRoot: projectRoot,
       );
+      _inFlightRenderQueueDiskOps.add(op);
+      try {
+        migrated = await op;
+      } finally {
+        _inFlightRenderQueueDiskOps.remove(op);
+      }
       if (_renderQueueGeneration != gen ||
           _effectiveQueueDraftId() != expectedDraftId) {
         return false;
