@@ -1737,6 +1737,206 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     return json;
   }
 
+  /// Local-AI media path keys inside `professional` (top level and
+  /// `professional.clips[*]`) that must be portable: serialized relative to
+  /// `projectRoot` and relocated to the current root on restore.
+  static const List<String> _portableProfessionalMediaPathKeys = <String>[
+    'asrMediaPath',
+    'visionMediaPath',
+    'mattingMediaPath',
+  ];
+
+  static bool _isLegacyAbsoluteKind(LegacyAssetPathKind kind) =>
+      kind == LegacyAssetPathKind.posixAbsolute ||
+      kind == LegacyAssetPathKind.windowsDrive ||
+      kind == LegacyAssetPathKind.windowsUnc ||
+      kind == LegacyAssetPathKind.fileUri;
+
+  static Map<String, dynamic> _deepCopyJsonObject(Map<String, dynamic> raw) =>
+      jsonDecode(jsonEncode(raw)) as Map<String, dynamic>;
+
+  /// Portable relative path of the `_media` entry (or proxy) whose runtime URI
+  /// exactly equals [trimmed]; `null` when no entry matches.
+  String? _portableRelativeForKnownMediaUri(String trimmed) {
+    for (final entry in _media) {
+      if (entry.source.uri == trimmed) {
+        final root = projectRoot;
+        if (!webLogicalRelativePaths && root != null && root.isNotEmpty) {
+          try {
+            return assetResolver.toRelative(trimmed, projectRoot: root);
+          } on ProjectAssetPathException {
+            // External, uncollected media: use its portable fallback name.
+          }
+        }
+        try {
+          return _fallbackMediaRelativePath(entry);
+        } on ProjectAssetPathException {
+          return null;
+        }
+      }
+      for (final p in entry.proxies) {
+        if (p.uri == trimmed) {
+          final root = projectRoot;
+          if (!webLogicalRelativePaths && root != null && root.isNotEmpty) {
+            try {
+              return assetResolver.toRelative(trimmed, projectRoot: root);
+            } on ProjectAssetPathException {
+              // External proxy: use its portable fallback name.
+            }
+          }
+          try {
+            return assetResolver.normalizeRelative(
+              'proxies/${p.sourceHash}-${p.mode.name}.mkv',
+            );
+          } on ProjectAssetPathException {
+            return null;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Returns a portable deep copy of the professional payload. Never mutates
+  /// the in-memory professional state.
+  Map<String, dynamic> _portableProfessionalForJson(
+    Map<String, dynamic> raw, {
+    required String? root,
+    required bool webLogicalRelative,
+  }) {
+    final copy = _deepCopyJsonObject(raw);
+    if (!webLogicalRelative && (root == null || root.isEmpty)) {
+      return copy;
+    }
+    void rewrite(Map<dynamic, dynamic> map) {
+      for (final key in _portableProfessionalMediaPathKeys) {
+        final value = map[key];
+        if (value is! String) continue;
+        final trimmed = value.trim();
+        if (trimmed.isEmpty) continue;
+        String? portable;
+        if (webLogicalRelative) {
+          try {
+            portable = assetResolver.normalizeRelative(trimmed);
+          } on ProjectAssetPathException {
+            portable = null;
+          }
+        } else {
+          try {
+            portable = assetResolver.toRelative(trimmed, projectRoot: root!);
+          } on ProjectAssetPathException {
+            portable = null;
+          }
+        }
+        portable ??= _portableRelativeForKnownMediaUri(trimmed);
+        if (portable != null) {
+          map[key] = portable;
+          continue;
+        }
+        if (_isLegacyAbsoluteKind(assetResolver.classifyLegacy(trimmed))) {
+          map.remove(key);
+        }
+      }
+    }
+
+    rewrite(copy);
+    final clips = copy['clips'];
+    if (clips is Map) {
+      for (final clip in clips.values) {
+        if (clip is Map) rewrite(clip);
+      }
+    }
+    return copy;
+  }
+
+  /// Extracts `originals/...` or `proxies/...` from a legacy absolute path by
+  /// taking the last occurrence of `/originals/` or `/proxies/` (innermost
+  /// project asset directory wins). Returns a validated relative path or null.
+  String? _legacyProjectAssetTail(String legacy) {
+    final normalized = legacy.replaceAll(r'\', '/');
+    final candidates = <int>[
+      normalized.lastIndexOf('/originals/'),
+      normalized.lastIndexOf('/proxies/'),
+    ]..sort((a, b) => b.compareTo(a));
+    for (final index in candidates) {
+      if (index < 0) continue;
+      final tail = normalized.substring(index + 1);
+      try {
+        return assetResolver.normalizeRelative(tail);
+      } on ProjectAssetPathException {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /// Relocates local-AI media paths in a freshly decoded professional payload
+  /// to the current [root]. Mutates [loadedProfessional] in place.
+  ({bool hadLegacyAbsolute, int migrated}) _restorePortableProfessionalPaths(
+    Map<String, dynamic> loadedProfessional, {
+    required String root,
+    String? previousProjectRoot,
+    Map<String, String> legacyMediaUriRemap = const {},
+  }) {
+    var hadLegacyAbsolute = false;
+    var migrated = 0;
+
+    void relocate(Map<dynamic, dynamic> map) {
+      for (final key in _portableProfessionalMediaPathKeys) {
+        final value = map[key];
+        if (value is! String) continue;
+        final trimmed = value.trim();
+        if (trimmed.isEmpty) continue;
+        final kind = assetResolver.classifyLegacy(trimmed);
+        if (_isLegacyAbsoluteKind(kind)) {
+          hadLegacyAbsolute = true;
+          // 1. Exact remap recorded while restoring media/proxies.
+          final remapped = legacyMediaUriRemap[trimmed];
+          if (remapped != null) {
+            map[key] = remapped;
+            migrated++;
+            continue;
+          }
+          // 2. Previous project root prefix.
+          final extracted = assetResolver.tryExtractLegacyRelative(
+            trimmed,
+            previousProjectRoot: previousProjectRoot,
+          );
+          if (extracted != null) {
+            map[key] = assetResolver.resolve(extracted, projectRoot: root);
+            migrated++;
+            continue;
+          }
+          // 3. Known project asset directory suffix.
+          final tail = _legacyProjectAssetTail(trimmed);
+          if (tail != null) {
+            map[key] = assetResolver.resolve(tail, projectRoot: root);
+            migrated++;
+            continue;
+          }
+          // 4. Unmigratable foreign path.
+          map.remove(key);
+          continue;
+        }
+        try {
+          final norm = assetResolver.normalizeRelative(trimmed);
+          map[key] = assetResolver.resolve(norm, projectRoot: root);
+        } on ProjectAssetPathException {
+          map.remove(key);
+        }
+      }
+    }
+
+    relocate(loadedProfessional);
+    final clips = loadedProfessional['clips'];
+    if (clips is Map) {
+      for (final clip in clips.values) {
+        if (clip is Map) relocate(clip);
+      }
+    }
+    return (hadLegacyAbsolute: hadLegacyAbsolute, migrated: migrated);
+  }
+
   /// Runtime-only mapping from serialized relative paths to live host paths
   /// for archive packing (so uncollected but readable external media can be
   /// archived without writing absolute paths into project JSON or manifest).
@@ -4968,7 +5168,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   Map<String, dynamic> toProjectJson() => {
-    'professional': professionalData,
+    'professional': _portableProfessionalForJson(
+      professionalData,
+      root: projectRoot,
+      webLogicalRelative: webLogicalRelativePaths,
+    ),
     'media': [for (final e in _media) _serializeMediaEntry(e)],
     if (_captionSidecars.isNotEmpty)
       'captionSidecars': [
@@ -5176,6 +5380,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       final missingFontRefs = <String>[];
       var droppedUnresolvedProxies = 0;
       final root = projectRoot;
+      // Legacy absolute media/proxy URI -> relocated runtime URI. Only
+      // entries genuinely relocated under the new root are recorded, so an
+      // unmigrated offline entry (oldAbs -> oldAbs) never short-circuits the
+      // professional AI path relocation fallbacks.
+      final legacyMediaUriRemap = <String, String>{};
+      final recordLegacyRemap =
+          root != null && root.isNotEmpty && !webLogicalRelativePaths;
 
       final rawMedia = [
         for (final e in json['media'] as List? ?? [])
@@ -5211,9 +5422,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             offlineEntryIds.add(entry.id);
           }
         }
+        if (recordLegacyRemap &&
+            resolvedUri != entry.source.uri &&
+            _isUriUnderProjectRoot(resolvedUri)) {
+          legacyMediaUriRemap[entry.source.uri] = resolvedUri;
+        }
 
         final resolvedProxies = <ProxyArtifact>[];
         for (final proxy in entry.proxies) {
+          final proxiesBefore = resolvedProxies.length;
           final pKind = assetResolver.classifyLegacy(proxy.uri);
           if (pKind == LegacyAssetPathKind.relative) {
             resolvedProxies.add(
@@ -5250,6 +5467,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               // Proxies are regenerable cache; drop unresolved legacy path.
               droppedUnresolvedProxies++;
             }
+          }
+          if (recordLegacyRemap &&
+              resolvedProxies.length > proxiesBefore &&
+              proxy.uri != resolvedProxies.last.uri &&
+              _isUriUnderProjectRoot(resolvedProxies.last.uri)) {
+            legacyMediaUriRemap[proxy.uri] = resolvedProxies.last.uri;
           }
         }
 
@@ -5355,6 +5578,18 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       ) as Map<String, dynamic>;
       final preRestoreSnap = undoable ? _snap() : null;
       final preRestoreFp = undoable ? _panelEditFingerprint() : null;
+      if (root != null && root.isNotEmpty && !webLogicalRelativePaths) {
+        final professionalRelocation = _restorePortableProfessionalPaths(
+          loadedProfessional,
+          root: root,
+          previousProjectRoot: previousProjectRoot,
+          legacyMediaUriRemap: legacyMediaUriRemap,
+        );
+        if (professionalRelocation.hadLegacyAbsolute) {
+          hadLegacyAbsolutePaths = true;
+        }
+        migratedCount += professionalRelocation.migrated;
+      }
       _professional = loadedProfessional;
       keyframes = loadedKeys;
       previewStrength = loadedStrength;
