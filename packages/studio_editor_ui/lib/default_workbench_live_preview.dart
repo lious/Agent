@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
@@ -30,10 +32,56 @@ class _DefaultWorkbenchLivePreviewState
   late PrefabAssetLoader loader;
   String signature = '';
   Future<(CubeLut?, Map<String, Object?>?, CaptionStylePreset?)>? pending;
+  String? _activeSliderKey;
+  DesktopWorkbenchSession? _activeSliderSession;
+
   @override
   void initState() {
     super.initState();
     loader = widget.loader ?? PrefabAssetLoader();
+  }
+
+  @override
+  void didUpdateWidget(covariant DefaultWorkbenchLivePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.loader != oldWidget.loader) {
+      loader = widget.loader ?? PrefabAssetLoader();
+    }
+    if (!identical(widget.session, oldWidget.session) || !widget.controls) {
+      _scheduleAbortActiveSlider();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scheduleAbortActiveSlider();
+    super.dispose();
+  }
+
+  void _beginSlider(DesktopWorkbenchSession session, String key) {
+    _activeSliderKey = key;
+    _activeSliderSession = session;
+    session.professional.beginSliderGesture(key);
+  }
+
+  void _endSliderSync(DesktopWorkbenchSession session, String key) {
+    if (_activeSliderKey == key && identical(_activeSliderSession, session)) {
+      _activeSliderKey = null;
+      _activeSliderSession = null;
+    }
+    session.professional.endSliderGesture();
+  }
+
+  void _scheduleAbortActiveSlider() {
+    final prevSession = _activeSliderSession;
+    if (prevSession == null) return;
+    _activeSliderKey = null;
+    _activeSliderSession = null;
+    scheduleMicrotask(() {
+      if (!prevSession.isDisposed) {
+        prevSession.professional.endSliderGesture();
+      }
+    });
   }
 
   Future<(CubeLut?, Map<String, Object?>?, CaptionStylePreset?)> load() async {
@@ -78,6 +126,9 @@ class _DefaultWorkbenchLivePreviewState
       future: pending,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
+          if (_activeSliderKey != null) {
+            _scheduleAbortActiveSlider();
+          }
           return Semantics(
             liveRegion: true,
             child: Material(
@@ -104,8 +155,28 @@ class _DefaultWorkbenchLivePreviewState
             ),
           );
         }
-        if (!snapshot.hasData) return const SizedBox.shrink();
+        if (!snapshot.hasData) {
+          if (_activeSliderKey != null) {
+            _scheduleAbortActiveSlider();
+          }
+          return const SizedBox.shrink();
+        }
         final (lut, transition, caption) = snapshot.data!;
+        if (!widget.controls) {
+          if (_activeSliderKey != null) {
+            _scheduleAbortActiveSlider();
+          }
+        } else if (_activeSliderKey != null) {
+          final activeIsLut = _activeSliderKey == 'default-lut-strength';
+          final activeIsChannel = AdmittedKeyframeChannel.values.any(
+            (ch) => _activeSliderKey == 'default-keyframe-${ch.name}',
+          );
+          final sliderStillMounted =
+              (activeIsLut && lut != null) || activeIsChannel;
+          if (!sliderStillMounted || !identical(_activeSliderSession, s)) {
+            _scheduleAbortActiveSlider();
+          }
+        }
         if (widget.controls) {
           return Material(
             key: const Key('default-live-preview-controls-panel'),
@@ -186,7 +257,11 @@ class _DefaultWorkbenchLivePreviewState
                                 child: Slider(
                                   key: const Key('default-lut-strength'),
                                   value: s.previewStrength,
+                                  onChangeStart: (_) =>
+                                      _beginSlider(s, 'default-lut-strength'),
                                   onChanged: s.setPreviewStrength,
+                                  onChangeEnd: (_) =>
+                                      _endSliderSync(s, 'default-lut-strength'),
                                 ),
                               ),
                             ),
@@ -282,7 +357,15 @@ class _DefaultWorkbenchLivePreviewState
                                       ? 3
                                       : 1,
                                   value: s.previewValue(channel),
+                                  onChangeStart: (_) => _beginSlider(
+                                    s,
+                                    'default-keyframe-${channel.name}',
+                                  ),
                                   onChanged: (v) => s.setKeyframe(channel, v),
+                                  onChangeEnd: (_) => _endSliderSync(
+                                    s,
+                                    'default-keyframe-${channel.name}',
+                                  ),
                                 ),
                               ),
                             ),

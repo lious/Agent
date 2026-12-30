@@ -592,7 +592,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
 
   /// Resolve track kind from stored NLE trackKinds, falling back to id prefix.
   String trackKindFor(String trackId) {
-    final kinds = data['trackKinds'];
+    final kinds = session.professionalPanelPreview['trackKinds'];
     if (kinds is Map && kinds[trackId] is String) {
       return kinds[trackId] as String;
     }

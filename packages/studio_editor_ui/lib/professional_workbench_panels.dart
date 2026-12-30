@@ -799,9 +799,8 @@ class ProfessionalInspector extends StatelessWidget {
       OutlinedButton(onPressed: c.readPcm, child: const Text('读取所选片段真实 PCM')),
     ];
     for (final track in c.session.tracks.where((t) => c.isAudioTrack(t.id))) {
-      final value = c.data['mixer'] is Map
-              ? (c.data['mixer'] as Map)[track.id]
-              : null,
+      final mixerMap = c.session.professionalPanelPreview['mixer'];
+      final value = mixerMap is Map ? mixerMap[track.id] : null,
           m = value is Map ? value : const {};
       for (final key in ['gain', 'pan']) {
         final defaultValue = key == 'gain' ? track.gainDb : 0.0;
@@ -997,7 +996,7 @@ class ProfessionalInspector extends StatelessWidget {
     widgets.add(
       SwitchListTile(
         title: const Text('自动闪避（双路 PCM）'),
-        value: c.data['ducking'] == true,
+        value: c.session.professionalPanelPreview['ducking'] == true,
         onChanged: c.duck,
       ),
     );
@@ -1066,7 +1065,8 @@ class ProfessionalInspector extends StatelessWidget {
         ),
       );
       }
-      final stored = c.data['mixer'] is Map ? (c.data['mixer'] as Map)[track.id] : null;
+      final mixerMap = c.session.professionalPanelPreview['mixer'];
+      final stored = mixerMap is Map ? mixerMap[track.id] : null;
       final m = stored is Map ? stored : const {};
       for (final spec in [
         ('eqLowFreq', 'EQ 低频 Hz', 20.0, 500.0, 100.0),

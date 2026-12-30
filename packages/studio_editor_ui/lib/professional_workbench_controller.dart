@@ -2605,7 +2605,7 @@ class ProfessionalWorkbenchController {
         ]
       : [];
   bool isAudioTrack(String id) {
-    final kinds = data['trackKinds'];
+    final kinds = session.professionalPanelPreview['trackKinds'];
     return kinds is Map && kinds.containsKey(id)
         ? kinds[id] == 'audio'
         : id.startsWith('A');
@@ -2898,18 +2898,18 @@ class ProfessionalWorkbenchController {
   List<String> timelineMixAudibleTracks = [];
   final List<Map<String, Object>> beatCandidates = [];
   bool get mixerTwoPassEnabled {
-    final raw = data['mixerTwoPass'];
+    final raw = session.professionalPanelPreview['mixerTwoPass'];
     return raw is Map && raw['enabled'] == true;
   }
 
   double get mixerTwoPassTargetLufs {
-    final raw = data['mixerTwoPass'];
+    final raw = session.professionalPanelPreview['mixerTwoPass'];
     final v = raw is Map ? raw['targetLufs'] : null;
     return v is num && v.isFinite ? v.toDouble() : -14.0;
   }
 
   double get mixerTwoPassCeilingDbTp {
-    final raw = data['mixerTwoPass'];
+    final raw = session.professionalPanelPreview['mixerTwoPass'];
     final v = raw is Map ? raw['ceilingDbTp'] : null;
     return v is num && v.isFinite ? v.toDouble() : -1.0;
   }

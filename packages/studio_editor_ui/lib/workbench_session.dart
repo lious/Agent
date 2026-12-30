@@ -264,6 +264,7 @@ final class _PanelSessionState {
   final Map<String, dynamic> baseProjectJson;
   final List<_Snapshot> localUndo = [];
   final List<_Snapshot> localRedo = [];
+  int localUndoPushSeq = 0;
   bool inLocalGroup = false;
   _Snapshot? localGroupBase;
   String? localGroupBaseFingerprint;
@@ -518,14 +519,24 @@ abstract interface class AutosaveRecoveryStorePort {
 }
 
 final class DesktopWorkbenchSession extends ChangeNotifier {
+  static const int defaultMaxHistoryEntries = 100;
+
   DesktopWorkbenchSession({
     int Function()? playbackMonotonicClockUs,
     StudioOsClipboardAdapter? osClipboardAdapter,
+    this.maxHistoryEntries = defaultMaxHistoryEntries,
   }) : osClipboardAdapter =
            osClipboardAdapter ?? const FlutterOsClipboardAdapter(),
        playbackClock = WorkbenchPlaybackClock(
          monotonicNowUs: playbackMonotonicClockUs,
        ) {
+    if (maxHistoryEntries < 1) {
+      throw ArgumentError.value(
+        maxHistoryEntries,
+        'maxHistoryEntries',
+        'must be at least 1',
+      );
+    }
     _clips = [
       const WorkbenchClip(
         id: 'clip-v1',
@@ -832,9 +843,36 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Notify listeners after closed-items UI state changes.
   void bumpClosedItems() => notifyListeners();
 
+  final int maxHistoryEntries;
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
+  int _undoPushSeq = 0;
+  bool _disposed = false;
+  bool get isDisposed => _disposed;
   _PanelSessionState? _panelSession;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _appendHistoryEntry(List<_Snapshot> stack, _Snapshot snap) {
+    stack.add(snap);
+    if (stack.length > maxHistoryEntries) {
+      stack.removeRange(0, stack.length - maxHistoryEntries);
+    }
+  }
+
+  void _pushGlobalUndoEntry(_Snapshot snap) {
+    _appendHistoryEntry(_undo, snap);
+    _undoPushSeq++;
+  }
+
+  void _pushPanelLocalUndoEntry(_PanelSessionState active, _Snapshot snap) {
+    _appendHistoryEntry(active.localUndo, snap);
+    active.localUndoPushSeq++;
+  }
   int _editVersion = 0;
   int _cachedPanelHasChangesVersion = -1;
   bool _cachedPanelHasChanges = false;
@@ -3248,7 +3286,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     active.localGroupBase = null;
     active.localGroupBaseFingerprint = null;
     if (base != null && baseFp != null && _panelEditFingerprint() != baseFp) {
-      active.localUndo.add(base);
+      _pushPanelLocalUndoEntry(active, base);
       active.localRedo.clear();
       active.opCount += 1;
       _editVersion++;
@@ -3260,7 +3298,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active == null || active.localUndo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    active.localRedo.add(_snap());
+    _appendHistoryEntry(active.localRedo, _snap());
     _restore(active.localUndo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     _editVersion++;
@@ -3271,7 +3309,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active == null || active.localRedo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    active.localUndo.add(_snap());
+    _pushPanelLocalUndoEntry(active, _snap());
     _restore(active.localRedo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     _editVersion++;
@@ -3353,12 +3391,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active != null) {
       if (!active.inLocalGroup) {
-        active.localUndo.add(base);
+        _pushPanelLocalUndoEntry(active, base);
         active.localRedo.clear();
         active.opCount += 1;
       }
     } else {
-      _undo.add(base);
+      _pushGlobalUndoEntry(base);
       _redo.clear();
     }
     _editVersion++;
@@ -3428,7 +3466,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    _undo.add(active.base);
+    _pushGlobalUndoEntry(active.base);
     _redo.clear();
     _editVersion++;
     _notifyDomainsForCommitDiff(
@@ -4562,6 +4600,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       final loadedProfessional = jsonDecode(
         jsonEncode(json['professional'] ?? <String, dynamic>{}),
       ) as Map<String, dynamic>;
+      final preRestoreSnap = undoable ? _snap() : null;
+      final preRestoreFp = undoable ? _panelEditFingerprint() : null;
       _professional = loadedProfessional;
       keyframes = loadedKeys;
       previewStrength = loadedStrength;
@@ -4577,8 +4617,6 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               missingFontRefs: List.unmodifiable(missingFontRefs),
               droppedUnresolvedProxies: droppedUnresolvedProxies,
             );
-      final preRestoreSnap = undoable ? _snap() : null;
-      final preRestoreFp = undoable ? _panelEditFingerprint() : null;
       final preservedSnapping = snapping;
       proxyMode = loadedMode;
       _clips = clips;
@@ -4598,11 +4636,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         if (postRestoreFp != preRestoreFp && preRestoreSnap != null) {
           final active = _panelSession;
           if (active != null) {
-            active.localUndo.add(preRestoreSnap);
+            _pushPanelLocalUndoEntry(active, preRestoreSnap);
             active.localRedo.clear();
             active.opCount += 1;
           } else {
-            _undo.add(preRestoreSnap);
+            _pushGlobalUndoEntry(preRestoreSnap);
             _redo.clear();
           }
           _notifyHistoryRestored();
@@ -4831,18 +4869,19 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     final before = _clips;
     final active = _panelSession;
-    final undoLenBefore = _undo.length;
-    final localUndoLenBefore = active?.localUndo.length ?? 0;
+    final undoSeqBefore = _undoPushSeq;
+    final localUndoSeqBefore = active?.localUndoPushSeq ?? 0;
     _clips = [for (final c in _clips) c.copyWith(selected: false)];
     splitAtPlayhead();
     // Preserve original selection in the inverse snapshot without mutating
     // pre-panel undo history or dropping snapshot fields.
     if (active != null) {
-      if (active.localUndo.length > localUndoLenBefore) {
+      if (active.localUndoPushSeq > localUndoSeqBefore &&
+          active.localUndo.isNotEmpty) {
         active.localUndo[active.localUndo.length - 1] =
             active.localUndo.last.copyWith(clips: before);
       }
-    } else if (_undo.length > undoLenBefore) {
+    } else if (_undoPushSeq > undoSeqBefore && _undo.isNotEmpty) {
       _undo[_undo.length - 1] = _undo.last.copyWith(clips: before);
     }
   }
@@ -4850,7 +4889,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void undo() {
     if (_panelSession != null || _undo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    _redo.add(_snap());
+    _appendHistoryEntry(_redo, _snap());
     _restore(_undo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
@@ -4863,7 +4902,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void redo() {
     if (_panelSession != null || _redo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    _undo.add(_snap());
+    _pushGlobalUndoEntry(_snap());
     _restore(_redo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
@@ -5146,12 +5185,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final active = _panelSession;
     if (active != null) {
       if (active.inLocalGroup) return;
-      active.localUndo.add(_snap());
+      _pushPanelLocalUndoEntry(active, _snap());
       active.localRedo.clear();
       active.opCount += 1;
       return;
     }
-    _undo.add(_snap());
+    _pushGlobalUndoEntry(_snap());
     _redo.clear();
   }
 
