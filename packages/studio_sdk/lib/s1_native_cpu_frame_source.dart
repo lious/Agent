@@ -37,6 +37,105 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
+final class NestedRenderedRgbaLayer {
+  const NestedRenderedRgbaLayer({
+    required this.rgba,
+    this.groupStack = const [],
+  });
+
+  final Uint8List rgba;
+  final List<NestedOpacityGroup> groupStack;
+}
+
+void _composeStraightAlphaOverRgba(Uint8List dst, List<int> src) {
+  final len = dst.length;
+  for (var i = 0; i < len; i += 4) {
+    final sa = src[i + 3];
+    if (sa == 0) continue;
+    if (sa == 255) {
+      dst[i] = src[i];
+      dst[i + 1] = src[i + 1];
+      dst[i + 2] = src[i + 2];
+      dst[i + 3] = 255;
+      continue;
+    }
+    final da = dst[i + 3];
+    if (da == 0) {
+      dst[i] = src[i];
+      dst[i + 1] = src[i + 1];
+      dst[i + 2] = src[i + 2];
+      dst[i + 3] = sa;
+      continue;
+    }
+    final saF = sa / 255.0;
+    final daF = da / 255.0;
+    final invSa = 1.0 - saF;
+    final outA = saF + daF * invSa;
+    dst[i] = ((src[i] * saF + dst[i] * daF * invSa) / outA)
+        .round()
+        .clamp(0, 255);
+    dst[i + 1] = ((src[i + 1] * saF + dst[i + 1] * daF * invSa) / outA)
+        .round()
+        .clamp(0, 255);
+    dst[i + 2] = ((src[i + 2] * saF + dst[i + 2] * daF * invSa) / outA)
+        .round()
+        .clamp(0, 255);
+    dst[i + 3] = (outA * 255.0).round().clamp(0, 255);
+  }
+}
+
+Uint8List composeNestedRgbaLayerStack({
+  required int width,
+  required int height,
+  required List<NestedRenderedRgbaLayer> layers,
+  required bool layerCoverage,
+}) {
+  final byteCount = width * height * 4;
+  final canvas = Uint8List(byteCount);
+  if (!layerCoverage) {
+    for (var i = 3; i < byteCount; i += 4) {
+      canvas[i] = 255;
+    }
+  }
+  final stack = <({NestedOpacityGroup group, Uint8List buffer})>[];
+
+  void popOne() {
+    final popped = stack.removeLast();
+    final buf = popped.buffer;
+    final op = popped.group.opacityQ16;
+    if (op < 65536) {
+      for (var i = 3; i < byteCount; i += 4) {
+        buf[i] = ((buf[i] * op) + 32768) >> 16;
+      }
+    }
+    final target = stack.isEmpty ? canvas : stack.last.buffer;
+    _composeStraightAlphaOverRgba(target, buf);
+  }
+
+  for (final layer in layers) {
+    final targetStack = layer.groupStack;
+    var common = 0;
+    final minLen =
+        stack.length < targetStack.length ? stack.length : targetStack.length;
+    while (common < minLen &&
+        stack[common].group.groupKey == targetStack[common].groupKey) {
+      common++;
+    }
+    while (stack.length > common) {
+      popOne();
+    }
+    for (var i = common; i < targetStack.length; i++) {
+      stack.add((group: targetStack[i], buffer: Uint8List(byteCount)));
+    }
+    final dst = stack.isEmpty ? canvas : stack.last.buffer;
+    _composeStraightAlphaOverRgba(dst, layer.rgba);
+  }
+  while (stack.isNotEmpty) {
+    popOne();
+  }
+  return canvas;
+}
+
 final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
     required this.liveDocument,
@@ -45,6 +144,7 @@ final class S1NativeCpuFrameSource {
     this.previewIsolatedTransitionLegAt,
     this.composeVideoTrackStack,
     this.admitPictureSamplingDocument,
+    this.snapshotBytes,
   });
 
   /// Live workbench ProjectDocument (monitor / RealtimePlaybackOutlet).
@@ -87,6 +187,8 @@ final class S1NativeCpuFrameSource {
     Map<String, String>? mediaBinUriByAssetId,
   ])?
   admitPictureSamplingDocument;
+
+  final Map<String, List<int>>? snapshotBytes;
 
   /// Callable as [S1NativeProgramFrameSource].
   Future<ProgramFramePixels> call(ProgramCompositorInput input) async {
@@ -177,6 +279,8 @@ final class S1NativeCpuFrameSource {
       doc,
       allowSourceCanvasMismatch: true,
       ignoreCaptionsForSampling: hadCaptions,
+      snapshotBytes: snapshotBytes,
+      allowOffscreenGroupOpacity: true,
     );
     final seq = doc.toJson()['sequences'][0] as Map;
     final fps = FrameRate(seq['frameRate']['n'], seq['frameRate']['d']);
@@ -684,6 +788,8 @@ final class S1NativeCpuFrameSource {
         singleDoc,
         allowSourceCanvasMismatch: true,
         ignoreCaptionsForSampling: singleHadCaptions,
+        snapshotBytes: snapshotBytes,
+        allowOffscreenGroupOpacity: true,
       );
       final pointLayers = graph.sampleLayersAt(time);
       _refuseNestedSnapshotEffects(pointLayers, input.snapshot);

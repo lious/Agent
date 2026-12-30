@@ -765,6 +765,8 @@ final class StudioWorkspace {
     final graph = _playbackGraph ??= TimelineVideoGraph(
           snap,
           allowSourceCanvasMismatch: true,
+          snapshotBytes: _loadSnapshotBytesFor(snap),
+          allowOffscreenGroupOpacity: true,
         );
     final layers = graph.sampleLayersAt(time);
     final point = layers.isEmpty
@@ -802,37 +804,43 @@ final class StudioWorkspace {
         allowTransparentStillMaskTransform: true,
         isIsolatedTransitionLeg: false,
       );
-    } else if (point.opacityQ16 != 65536 ||
-        point.transform2d != null ||
-        point.rasterEffects != null ||
-        point.secondary != null) {
-      pixels = await previewAssetSource(
-        point.assetId!,
-        point.sourceTime,
-        opacityQ16: point.opacityQ16,
-        transform2d: point.transform2d,
-        rasterEffects: point.rasterEffects,
-        secondary: point.secondary,
-        mixQ16: point.mixQ16,
-        lumaWipe: point.lumaWipe,
-        push: point.push,
-        slide: point.slide,
-        wipe: point.wipe,
-        dipToColor: point.dipToColor,
-        irisWipe: point.irisWipe,
-        clockWipe: point.clockWipe,
-        zoom: point.zoom,
-        // Playback may use a sampling copy in _playbackSnapshot.
-        assetDocument: _playbackSnapshot,
-      );
-      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
     } else {
-      pixels = await previewAssetSource(
-        point.assetId!,
-        point.sourceTime,
-        assetDocument: _playbackSnapshot,
-      );
-      pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
+      final layerDoc = point.sourceDocumentJson != null
+          ? ProjectDocument.fromJson(point.sourceDocumentJson!)
+          : null;
+      final effectiveAssetDoc = layerDoc ?? _playbackSnapshot;
+      if (point.opacityQ16 != 65536 ||
+          point.transform2d != null ||
+          point.rasterEffects != null ||
+          point.secondary != null) {
+        pixels = await previewAssetSource(
+          point.assetId!,
+          point.sourceTime,
+          opacityQ16: point.opacityQ16,
+          transform2d: point.transform2d,
+          rasterEffects: point.rasterEffects,
+          secondary: point.secondary,
+          mixQ16: point.mixQ16,
+          lumaWipe: point.lumaWipe,
+          push: point.push,
+          slide: point.slide,
+          wipe: point.wipe,
+          dipToColor: point.dipToColor,
+          irisWipe: point.irisWipe,
+          clockWipe: point.clockWipe,
+          zoom: point.zoom,
+          // Playback may use a sampling copy in _playbackSnapshot.
+          assetDocument: effectiveAssetDoc,
+        );
+        pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
+      } else {
+        pixels = await previewAssetSource(
+          point.assetId!,
+          point.sourceTime,
+          assetDocument: effectiveAssetDoc,
+        );
+        pixels = _fitPreviewFrameToSequenceCanvas(pixels, _playbackSnapshot!);
+      }
     }
     final result = TimelinePreviewFrame(
       pixels: pixels,
@@ -1298,6 +1306,7 @@ final class StudioWorkspace {
       ),
       composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
       admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
+      snapshotBytes: _loadSnapshotBytesFor(document),
     );
     final compositor = S1ProgramCompositor(
       canvasWidth: width,
@@ -3807,6 +3816,8 @@ final class StudioWorkspace {
       document,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       ignoreCaptionsForSampling: previewHadCaptions,
+      snapshotBytes: _loadSnapshotBytesFor(document),
+      allowOffscreenGroupOpacity: true,
     );
     final layers = graph.sampleLayersAt(time);
     if (layers.isEmpty) {
@@ -3851,10 +3862,15 @@ final class StudioWorkspace {
       return composed;
     }
     final point = layers.single;
+    final layerDoc = point.sourceDocumentJson != null
+        ? ProjectDocument.fromJson(point.sourceDocumentJson!)
+        : null;
+    final effectiveDoc = layerDoc ?? document;
+    final effectiveAssetDoc = layerDoc ?? (assetDocument ?? document);
     final result = await previewAssetSource(
       point.assetId!,
       point.sourceTime,
-      assetDocument: assetDocument ?? document,
+      assetDocument: effectiveAssetDoc,
       opacityQ16: point.opacityQ16 == 65536 ? null : point.opacityQ16,
       transform2d: point.transform2d,
       rasterEffects: point.rasterEffects,
@@ -3871,21 +3887,21 @@ final class StudioWorkspace {
       layerCoverage: layerCoverage,
     );
     final stillAlpha = await _applyStillAlphaIfAny(
-      document,
-      assetDocument ?? document,
+      effectiveDoc,
+      effectiveAssetDoc,
       point,
       result,
       layerCoverage: layerCoverage,
       isIsolatedTransitionLeg: isIsolatedTransitionLeg,
     );
     final masked = await _applyClipMaskIfAny(
-      document,
+      effectiveDoc,
       point,
       stillAlpha,
       layerCoverage: layerCoverage,
       time: time,
       localTimeOverride: point.leafLocalTime,
-      assetDocument: assetDocument ?? document,
+      assetDocument: effectiveAssetDoc,
       allowSourceCanvasMismatch: allowSourceCanvasMismatch,
       allowTransparentStill: allowTransparentStillMaskTransform,
       isIsolatedTransitionLeg: isIsolatedTransitionLeg,
@@ -3896,41 +3912,23 @@ final class StudioWorkspace {
     return masked;
   }
 
-  static void _composeStraightAlphaOver(Uint8List dst, List<int> src) {
-    final len = dst.length;
-    for (var i = 0; i < len; i += 4) {
-      final sa = src[i + 3];
-      if (sa == 0) continue;
-      if (sa == 255) {
-        dst[i] = src[i];
-        dst[i + 1] = src[i + 1];
-        dst[i + 2] = src[i + 2];
-        dst[i + 3] = 255;
-        continue;
+  Map<String, List<int>>? _loadSnapshotBytesFor(ProjectDocument doc) {
+    if (_blobs == null) return null;
+    final retained = doc.toJson()['retainedSources'];
+    if (retained is! List || retained.isEmpty) return null;
+    return loadDeclaredSnapshotBytes(_blobs!, doc);
+  }
+
+  static Map<String, dynamic>? _findAssetInDocumentJson(
+    Map<String, dynamic> docJson,
+    String assetId,
+  ) {
+    for (final raw in (docJson['assets'] as List? ?? const [])) {
+      if (raw is Map && raw['id'] == assetId) {
+        return Map<String, dynamic>.from(raw);
       }
-      final da = dst[i + 3];
-      if (da == 0) {
-        dst[i] = src[i];
-        dst[i + 1] = src[i + 1];
-        dst[i + 2] = src[i + 2];
-        dst[i + 3] = sa;
-        continue;
-      }
-      final saF = sa / 255.0;
-      final daF = da / 255.0;
-      final invSa = 1.0 - saF;
-      final outA = saF + daF * invSa;
-      dst[i] = ((src[i] * saF + dst[i] * daF * invSa) / outA)
-          .round()
-          .clamp(0, 255);
-      dst[i + 1] = ((src[i + 1] * saF + dst[i + 1] * daF * invSa) / outA)
-          .round()
-          .clamp(0, 255);
-      dst[i + 2] = ((src[i + 2] * saF + dst[i + 2] * daF * invSa) / outA)
-          .round()
-          .clamp(0, 255);
-      dst[i + 3] = (outA * 255.0).round().clamp(0, 255);
     }
+    return null;
   }
 
   Future<SourcePreviewFrame> _composeNestedVideoLayers({
@@ -3945,12 +3943,8 @@ final class StudioWorkspace {
     required bool allowTransparentStillMaskTransform,
     required bool isIsolatedTransitionLeg,
   }) async {
-    final canvas = Uint8List(width * height * 4);
-    if (!layerCoverage) {
-      for (var i = 3; i < canvas.length; i += 4) {
-        canvas[i] = 255;
-      }
-    }
+    final snapshotDocCache = Map<Map<String, dynamic>, ProjectDocument>.identity();
+    final renderedLayers = <NestedRenderedRgbaLayer>[];
     for (final layer in layers) {
       if (layer.isBackground) {
         final bg8 =
@@ -3971,34 +3965,45 @@ final class StudioWorkspace {
             bgRgba[i] = ((bgRgba[i] * op) + 32768) >> 16;
           }
         }
-        _composeStraightAlphaOver(canvas, bgRgba);
+        renderedLayers.add(
+          NestedRenderedRgbaLayer(
+            rgba: bgRgba,
+            groupStack: layer.groupStack,
+          ),
+        );
         continue;
       }
+      final snapJson = layer.sourceDocumentJson;
+      final layerDoc = snapJson != null
+          ? (snapshotDocCache[snapJson] ??= ProjectDocument.fromJson(snapJson))
+          : null;
+      final effectiveDoc = layerDoc ?? document;
+      final effectiveAssetDoc = layerDoc ?? assetDocument;
       final decoded = await previewAssetSource(
         layer.assetId!,
         layer.sourceTime,
-        assetDocument: assetDocument,
+        assetDocument: effectiveAssetDoc,
         opacityQ16: layer.opacityQ16 == 65536 ? null : layer.opacityQ16,
         transform2d: layer.transform2d,
         rasterEffects: layer.rasterEffects,
         layerCoverage: true,
       );
       final stillAlpha = await _applyStillAlphaIfAny(
-        document,
-        assetDocument,
+        effectiveDoc,
+        effectiveAssetDoc,
         layer,
         decoded,
         layerCoverage: true,
         isIsolatedTransitionLeg: isIsolatedTransitionLeg,
       );
       final masked = await _applyClipMaskIfAny(
-        document,
+        effectiveDoc,
         layer,
         stillAlpha,
         layerCoverage: true,
         time: time,
         localTimeOverride: layer.leafLocalTime,
-        assetDocument: assetDocument,
+        assetDocument: effectiveAssetDoc,
         allowSourceCanvasMismatch: allowSourceCanvasMismatch,
         allowTransparentStill: allowTransparentStillMaskTransform,
         isIsolatedTransitionLeg: isIsolatedTransitionLeg,
@@ -4008,8 +4013,19 @@ final class StudioWorkspace {
         document,
         padAlpha: 0,
       );
-      _composeStraightAlphaOver(canvas, fitted.rgba);
+      renderedLayers.add(
+        NestedRenderedRgbaLayer(
+          rgba: Uint8List.fromList(fitted.rgba),
+          groupStack: layer.groupStack,
+        ),
+      );
     }
+    final canvas = composeNestedRgbaLayerStack(
+      width: width,
+      height: height,
+      layers: renderedLayers,
+      layerCoverage: layerCoverage,
+    );
     return SourcePreviewFrame({
       'width': width,
       'height': height,
@@ -4887,6 +4903,7 @@ final class StudioWorkspace {
         // Admission tests the actual enabled node against qualified originals;
         // a matching schema/capability flag alone is not render qualification.
         final definition = source.toJson();
+        final adoptSnapshotBytes = _loadSnapshotBytesFor(source);
         final qualifiedNodes = <String>{};
         for (final track in definition['sequences'][0]['tracks']) {
           if (track['kind'] != 'video') continue;
@@ -4896,10 +4913,12 @@ final class StudioWorkspace {
               final nestLeaves = resolveNestedExportAssetRefs(
                 definition,
                 onlyNestClipId: clip['id'] as String,
+                snapshotBytes: adoptSnapshotBytes,
               );
               for (final leaf in nestLeaves) {
                 if (!leaf.isVideo || !leaf.hasEffects) continue;
-                final asset = (definition['assets'] as List).singleWhere(
+                final assetSourceDoc = leaf.sourceDocumentJson ?? definition;
+                final asset = (assetSourceDoc['assets'] as List).singleWhere(
                   (a) => a['id'] == leaf.assetId,
                 );
                 if (!qualifiedNodes.add(
@@ -5584,9 +5603,11 @@ final class StudioWorkspace {
     final sampled = await admitWorkbenchMediaForPictureSampling(snapshot);
     final d = sampled.toJson(), sequence = sampled.toJson()['sequences'][0];
     requireLocalEditingWritable(sampled);
+    final playSnapshotBytes = _loadSnapshotBytesFor(sampled);
     final contributions = resolveNestedProgramAudioContributions(
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+      snapshotBytes: playSnapshotBytes,
     );
     if (contributions.isEmpty) {
       throw StudioException(
@@ -5620,7 +5641,8 @@ final class StudioWorkspace {
         if (contribution.effectiveRate <= Q.of(0)) {
           throw const StudioException('TIME_MAP_MISMATCH');
         }
-        final asset = (d['assets'] as List).singleWhere(
+        final assetSourceDoc = contribution.sourceDocumentJson ?? d;
+        final asset = (assetSourceDoc['assets'] as List).singleWhere(
           (a) => a['id'] == contribution.leafAssetId,
         );
         final file = await _blobs!.resolve(asset['originalBlobHash'] as String);
@@ -5929,12 +5951,15 @@ final class StudioWorkspace {
     // redraws the same project captions via coverageForCaption.
     final hasProjectCaptions =
         (d['captions'] as List?)?.isNotEmpty ?? false;
+    final exportSnapshotBytes = _loadSnapshotBytesFor(sampled);
     final TimelineVideoGraph? videoGraph = multiVideoTracks
         ? null
         : TimelineVideoGraph(
             sampled,
             allowSourceCanvasMismatch: !exportUsesNativeRender,
             ignoreCaptionsForSampling: hasProjectCaptions,
+            snapshotBytes: exportSnapshotBytes,
+            allowOffscreenGroupOpacity: true,
           );
 
 
@@ -5958,6 +5983,7 @@ final class StudioWorkspace {
     final programAudioContributions = resolveNestedProgramAudioContributions(
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
+      snapshotBytes: exportSnapshotBytes,
     );
     final renderAudio = programAudioContributions.isNotEmpty;
     final assets = {for (final a in d['assets'] as List) a['id']: a};
@@ -5969,7 +5995,12 @@ final class StudioWorkspace {
       if (contribution.effectiveRate <= Q.of(0)) {
         throw const StudioException('TIME_MAP_MISMATCH');
       }
-      final a = assets[contribution.leafAssetId];
+      final a = contribution.sourceDocumentJson != null
+          ? _findAssetInDocumentJson(
+              contribution.sourceDocumentJson!,
+              contribution.leafAssetId,
+            )
+          : assets[contribution.leafAssetId];
       if (a == null) {
         throw const StudioException('ASSET_MISSING');
       }
@@ -6061,9 +6092,15 @@ final class StudioWorkspace {
           final nestLeaves = resolveNestedExportAssetRefs(
             d,
             onlyNestClipId: clip['id'] as String,
+            snapshotBytes: exportSnapshotBytes,
           );
           for (final leaf in nestLeaves) {
-            final a = assets[leaf.assetId];
+            final a = leaf.sourceDocumentJson != null
+                ? _findAssetInDocumentJson(
+                    leaf.sourceDocumentJson!,
+                    leaf.assetId,
+                  )
+                : assets[leaf.assetId];
             if (a == null) {
               throw const StudioException('REF_NOT_FOUND');
             }
@@ -6308,6 +6345,7 @@ final class StudioWorkspace {
             },
             composeVideoTrackStack: _media!.composeVideoTrackStackAsync,
             admitPictureSamplingDocument: admitWorkbenchMediaForPictureSampling,
+            snapshotBytes: exportSnapshotBytes,
           ).call,
           rgbaToYuv420: _media!.convertProgramRgbaToYuv420,
           yuv420ToDisplayRgba: _media!.previewProgramYuv420,

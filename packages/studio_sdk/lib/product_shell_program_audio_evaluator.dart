@@ -53,11 +53,13 @@ final class NativeProductShellProgramAudioEvaluator
     required this.media,
     this.resolveAssetUri,
     this.resolveBlobFile,
+    this.snapshotBytes,
   });
 
   final NativeMedia media;
   final ProductShellAssetUriResolver? resolveAssetUri;
   final ProductShellBlobPathResolver? resolveBlobFile;
+  final Map<String, List<int>>? snapshotBytes;
 
   bool _playbackOpen = false;
 
@@ -81,9 +83,15 @@ final class NativeProductShellProgramAudioEvaluator
       throw const StudioException('EMPTY_SEQUENCE');
     }
     final sequence = Map<String, dynamic>.from(sequences.first as Map);
+    final effectiveSnapshotBytes = await loadProgramAudioSnapshotBytes(
+      projectDocument: d,
+      snapshotBytes: snapshotBytes,
+      resolveBlobFile: resolveBlobFile,
+    );
     final contributions = resolveNestedProgramAudioContributions(
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+      snapshotBytes: effectiveSnapshotBytes,
     );
     if (contributions.isEmpty) {
       throw StudioException(
@@ -122,7 +130,10 @@ final class NativeProductShellProgramAudioEvaluator
     for (final contribution in contributions) {
       final rate = contribution.effectiveRate;
       final assetId = contribution.leafAssetId;
-      final asset = assets[assetId];
+      final asset = findProgramAudioLeafAsset(
+        contribution: contribution,
+        liveAssetsById: assets,
+      );
       if (asset == null) {
         throw const StudioException('ASSET_MISSING');
       }
@@ -361,4 +372,47 @@ final class NativeProductShellProgramAudioEvaluator
     }
     throw const StudioException('MEDIA_BYTES_UNAVAILABLE');
   }
+}
+
+/// Load declared `role == 'snapshot'` blob bytes for historical pin resolution
+/// in [NativeProductShellProgramAudioEvaluator]. Returns `null` when no
+/// `retainedSources` exist and no explicit [snapshotBytes] were provided.
+Future<Map<String, List<int>>?> loadProgramAudioSnapshotBytes({
+  required Map<String, dynamic> projectDocument,
+  Map<String, List<int>>? snapshotBytes,
+  ProductShellBlobPathResolver? resolveBlobFile,
+}) async {
+  if (snapshotBytes != null) return snapshotBytes;
+  if (resolveBlobFile == null) return null;
+  final retained = projectDocument['retainedSources'];
+  if (retained is! List || retained.isEmpty) return null;
+  final loaded = <String, List<int>>{};
+  for (final rawBlob in (projectDocument['blobs'] as List? ?? const [])) {
+    if (rawBlob is! Map || rawBlob['role'] != 'snapshot') continue;
+    final hash = rawBlob['hash'];
+    if (hash is! String || hash.isEmpty) continue;
+    final file = await resolveBlobFile(hash);
+    if (!file.existsSync()) continue;
+    loaded[hash] = await file.readAsBytes();
+  }
+  return loaded;
+}
+
+/// Resolve the leaf asset record for [contribution], preferring
+/// `contribution.sourceDocumentJson['assets']` when present so historical pins
+/// never drift or fail when live assets are deleted or modified.
+Map<String, dynamic>? findProgramAudioLeafAsset({
+  required ResolvedNestedAudioContribution contribution,
+  required Map<String, Map<String, dynamic>> liveAssetsById,
+}) {
+  final sourceDoc = contribution.sourceDocumentJson;
+  if (sourceDoc != null) {
+    for (final rawA in (sourceDoc['assets'] as List? ?? const [])) {
+      if (rawA is Map && rawA['id'] == contribution.leafAssetId) {
+        return Map<String, dynamic>.from(rawA);
+      }
+    }
+    return null;
+  }
+  return liveAssetsById[contribution.leafAssetId];
 }
