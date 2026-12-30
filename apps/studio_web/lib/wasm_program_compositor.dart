@@ -80,11 +80,49 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
     allowSourceCanvasMismatch: true,
     ignoreCaptionsForSampling: hadCaptions,
   );
-  final point = graph.sampleFrame(time);
-  if (point.isGap) {
+  final layers = graph.sampleLayersAt(time);
+  if (layers.isEmpty) {
     final rgba = Uint8List(graph.previewWidth * graph.previewHeight * 4);
     for (var i = 3; i < rgba.length; i += 4) {
       rgba[i] = 255;
+    }
+    return SourcePreviewFrame({
+      'width': graph.previewWidth,
+      'height': graph.previewHeight,
+      'rgba': rgba,
+      'pts': '0',
+      'startPts': '0',
+      'timeBase': Q.of(1).toJson(),
+      'packetsRead': 0,
+    });
+  }
+  if (layers.length > 1) {
+    throw const StudioException(
+      'UNSUPPORTED_EDIT_TECHNIQUE',
+      'WEB_WASM_PREVIEW_NEST_MULTILAYER_UNSUPPORTED',
+    );
+  }
+  final point = layers.single;
+  if (point.isBackground) {
+    if (point.transform2d != null) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'WEB_WASM_PREVIEW_NEST_BACKGROUND_TRANSFORM_UNSUPPORTED',
+      );
+    }
+    final bg8 =
+        parseOpaqueSequenceBackgroundRgba(point.backgroundRGBA) ??
+        const [0, 0, 0, 255];
+    final op = point.opacityQ16;
+    final r = (bg8[0] * op + 32768) >> 16;
+    final g = (bg8[1] * op + 32768) >> 16;
+    final b = (bg8[2] * op + 32768) >> 16;
+    final rgba = Uint8List(graph.previewWidth * graph.previewHeight * 4);
+    for (var i = 0; i < rgba.length; i += 4) {
+      rgba[i] = r;
+      rgba[i + 1] = g;
+      rgba[i + 2] = b;
+      rgba[i + 3] = 255;
     }
     return SourcePreviewFrame({
       'width': graph.previewWidth,
@@ -138,7 +176,7 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
       if (point.opacityQ16 != 65536) 'opacityQ16': point.opacityQ16,
       if (point.transform2d != null) 'transform2d': point.transform2d,
       if (point.rasterEffects != null) 'rasterEffects': point.rasterEffects,
-      if (secondaryRecipe != null) 'secondary': secondaryRecipe,
+      'secondary': ?secondaryRecipe,
       if (secondaryRecipe != null && point.lumaWipe == null)
         'mixQ16': point.mixQ16,
       'lumaWipe': ?point.lumaWipe?.toRecipe(),
@@ -237,6 +275,16 @@ void registerWasmEncodeS1Override({
     ];
     if (clips.isEmpty) {
       throw const StudioException('S1_EMPTY_TRACK');
+    }
+    // Refuse nested sequence clips before RetimeMap / media URI resolution.
+    for (final clip in clips) {
+      final src = clip['source'];
+      if (src is Map && src['kind'] == 'sequence') {
+        throw const StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'WEB_WASM_EXPORT_NEST_UNSUPPORTED',
+        );
+      }
     }
     // Retime: identity/linear-1x only for sm_export segment recipe.
     // Piecewise/curves refuse (same codes as RetimeMap / product).
