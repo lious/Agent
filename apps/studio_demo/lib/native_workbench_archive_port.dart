@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/streaming_archive_panel.dart';
 import 'package:studio_store/project_archive.dart';
 import 'package:studio_store/streaming_project_archive.dart';
@@ -38,15 +39,414 @@ Future<List<String>> listLocalDirectoryFiles(String directory) async {
 ///
 /// Lives strictly inside `apps/studio_demo` so `packages/studio_editor_ui` and
 /// `apps/studio_web` remain 100% Web-safe (zero `dart:io`).
+const Set<String> _adoptWhitelistDirs = <String>{
+  'originals',
+  'proxies',
+  'captions',
+  'fonts',
+  'assets',
+};
+const String _renderQueueFileName = 'render_queue.json';
+
+String _normalizeAbsoluteSlashPath(String rawPath) {
+  final slash = rawPath.replaceAll('\\', '/');
+  final winMatch = RegExp(r'^([a-zA-Z]:)(?:/(.*))?$').firstMatch(slash);
+  if (winMatch != null) {
+    final drive = winMatch.group(1)!;
+    final rest = winMatch.group(2) ?? '';
+    final segments = <String>[];
+    for (final part in rest.split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (segments.isNotEmpty) segments.removeLast();
+        continue;
+      }
+      segments.add(part);
+    }
+    final normalized = segments.isEmpty
+        ? '$drive/'
+        : '$drive/${segments.join('/')}';
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+  }
+  if (slash.startsWith('/')) {
+    final segments = <String>[];
+    for (final part in slash.substring(1).split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (segments.isNotEmpty) segments.removeLast();
+        continue;
+      }
+      segments.add(part);
+    }
+    final normalized = segments.isEmpty ? '/' : '/${segments.join('/')}';
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+  }
+  return Platform.isWindows ? slash.toLowerCase() : slash;
+}
+
+bool _isFilesystemRootPath(String normalized) {
+  if (normalized == '/') return true;
+  return RegExp(r'^[a-zA-Z]:/$').hasMatch(normalized);
+}
+
+String _parentNormalizedPath(String normalized) {
+  if (_isFilesystemRootPath(normalized)) return normalized;
+  final idx = normalized.lastIndexOf('/');
+  if (idx <= 0) return '/';
+  final prefix = normalized.substring(0, idx);
+  if (RegExp(r'^[a-zA-Z]:$').hasMatch(prefix)) {
+    return '$prefix/';
+  }
+  return prefix;
+}
+
+String _basenameNormalizedPath(String normalized) {
+  final idx = normalized.lastIndexOf('/');
+  if (idx < 0) return normalized;
+  return normalized.substring(idx + 1);
+}
+
+/// Authoritative filesystem canonicalizer for archive guard and adopt checks.
+///
+/// Resolves symlinks on existing paths (or the nearest existing ancestor for
+/// not-yet-created paths), unifies separators to `/`, collapses `.` and `..`,
+/// and lowercases on Windows. Throws [FileSystemException] on dangling symlinks.
+String canonicalizeArchiveFilesystemPath(String rawPath) {
+  final trimmed = rawPath.trim();
+  if (trimmed.isEmpty) return '';
+  final abs = _normalizeAbsoluteSlashPath(Directory(trimmed).absolute.path);
+  final pendingSuffix = <String>[];
+  var current = abs;
+  while (true) {
+    final entityType = FileSystemEntity.typeSync(current, followLinks: false);
+    if (entityType != FileSystemEntityType.notFound) {
+      final resolved = _normalizeAbsoluteSlashPath(
+        File(current).resolveSymbolicLinksSync(),
+      );
+      if (pendingSuffix.isEmpty) {
+        return resolved;
+      }
+      final joined = resolved.endsWith('/')
+          ? '$resolved${pendingSuffix.reversed.join('/')}'
+          : '$resolved/${pendingSuffix.reversed.join('/')}';
+      return _normalizeAbsoluteSlashPath(joined);
+    }
+    if (_isFilesystemRootPath(current)) {
+      return abs;
+    }
+    pendingSuffix.add(_basenameNormalizedPath(current));
+    current = _parentNormalizedPath(current);
+  }
+}
+
+/// Authoritative three-way native overlap check between unpack destination and
+/// active project root.
+bool isNativeArchiveDestinationInUse({
+  required String destinationDirectory,
+  required String? activeProjectRoot,
+}) {
+  if (destinationDirectory.trim().isEmpty ||
+      activeProjectRoot == null ||
+      activeProjectRoot.trim().isEmpty) {
+    return false;
+  }
+  final dest = canonicalizeArchiveFilesystemPath(destinationDirectory);
+  final root = canonicalizeArchiveFilesystemPath(activeProjectRoot);
+  if (dest.isEmpty || root.isEmpty) return false;
+  if (dest == root) return true;
+  final destPrefix = dest.endsWith('/') ? dest : '$dest/';
+  final rootPrefix = root.endsWith('/') ? root : '$root/';
+  return root.startsWith(destPrefix) || dest.startsWith(rootPrefix);
+}
+
+final class _AdoptFileEntry {
+  const _AdoptFileEntry({
+    required this.relativePath,
+    required this.sourceFile,
+  });
+
+  final String relativePath;
+  final File sourceFile;
+}
+
+void _ensureDirectoryRecordingCreated(
+  Directory dir,
+  List<String> createdDirPaths,
+) {
+  final missing = <Directory>[];
+  var current = Directory(_normalizeAbsoluteSlashPath(dir.absolute.path));
+  while (true) {
+    if (FileSystemEntity.isLinkSync(current.path)) {
+      throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', current.path);
+    }
+    if (current.existsSync()) {
+      break;
+    }
+    missing.add(current);
+    final parentPath = _parentNormalizedPath(current.path);
+    if (parentPath == current.path) {
+      break;
+    }
+    current = Directory(parentPath);
+  }
+  for (final d in missing.reversed) {
+    d.createSync();
+    createdDirPaths.add(d.path);
+  }
+}
+
+void _guardNoSymlinkSegments(String rootPath, String relativePath) {
+  final normalizedRoot = _normalizeAbsoluteSlashPath(
+    Directory(rootPath).absolute.path,
+  );
+  if (FileSystemEntity.isLinkSync(normalizedRoot)) {
+    throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', normalizedRoot);
+  }
+  var current = normalizedRoot;
+  for (final segment in relativePath.split('/')) {
+    if (segment.isEmpty || segment == '.' || segment == '..') {
+      throw StudioException('ARCHIVE_ADOPT_INVALID_PATH', relativePath);
+    }
+    current = current.endsWith('/') ? '$current$segment' : '$current/$segment';
+    if (FileSystemEntity.isLinkSync(current)) {
+      throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', current);
+    }
+  }
+}
+
+void _scanWhitelistDirectory(
+  Directory dir,
+  String relativePrefix,
+  List<_AdoptFileEntry> out,
+) {
+  for (final entity in dir.listSync(followLinks: false)) {
+    if (FileSystemEntity.isLinkSync(entity.path)) {
+      throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', entity.path);
+    }
+    final name = _basenameNormalizedPath(
+      entity.path.replaceAll('\\', '/'),
+    );
+    if (name.isEmpty || name == '.' || name == '..') {
+      throw StudioException('ARCHIVE_ADOPT_INVALID_PATH', entity.path);
+    }
+    final rel = '$relativePrefix/$name';
+    if (entity is Directory) {
+      _scanWhitelistDirectory(entity, rel, out);
+    } else if (entity is File) {
+      out.add(_AdoptFileEntry(relativePath: rel, sourceFile: entity));
+    }
+  }
+}
+
+/// Transactionally adopts whitelisted bundle assets (`originals/`, `proxies/`,
+/// `captions/`, `fonts/`, `assets/`, and optional `render_queue.json`) from
+/// [unpackedDirectory] into [targetProjectRoot].
+///
+/// Creates missing parent directories and [targetProjectRoot] (recording them
+/// for reverse cleanup on rollback), rejects symlinks at every source/target
+/// path segment, isolates any stale `render_queue.json` when the bundle omits
+/// one, and supports atomic `commit()` / byte-for-byte `rollback()`.
+Future<UnpackedArchiveAdoptTransaction> adoptNativeUnpackedArchiveDirectory({
+  required String unpackedDirectory,
+  required String targetProjectRoot,
+}) async {
+  final srcRaw = unpackedDirectory.trim();
+  final dstRaw = targetProjectRoot.trim();
+  if (srcRaw.isEmpty || dstRaw.isEmpty) {
+    throw const StudioException('ARCHIVE_ADOPT_INVALID_PATH');
+  }
+  if (FileSystemEntity.isLinkSync(srcRaw)) {
+    throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', srcRaw);
+  }
+  final srcDir = Directory(srcRaw);
+  if (!srcDir.existsSync()) {
+    throw StudioException('ARCHIVE_ADOPT_SOURCE_NOT_FOUND', srcRaw);
+  }
+  if (FileSystemEntity.isLinkSync(dstRaw)) {
+    throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', dstRaw);
+  }
+
+  final srcCanon = canonicalizeArchiveFilesystemPath(srcRaw);
+  final dstCanon = canonicalizeArchiveFilesystemPath(dstRaw);
+  if (srcCanon == dstCanon) {
+    return UnpackedArchiveAdoptTransaction(
+      projectRoot: dstRaw,
+      commit: () async {},
+      rollback: () async {},
+    );
+  }
+  final srcPrefix = srcCanon.endsWith('/') ? srcCanon : '$srcCanon/';
+  if (dstCanon.startsWith(srcPrefix)) {
+    throw StudioException('ARCHIVE_ADOPT_INVALID_TARGET', dstRaw);
+  }
+
+  final entries = <_AdoptFileEntry>[];
+  for (final entity in srcDir.listSync(followLinks: false)) {
+    if (FileSystemEntity.isLinkSync(entity.path)) {
+      throw StudioException('ARCHIVE_ADOPT_SYMLINK_REJECTED', entity.path);
+    }
+    final name = _basenameNormalizedPath(
+      entity.path.replaceAll('\\', '/'),
+    );
+    if (name.isEmpty || name == '.' || name == '..') {
+      throw StudioException('ARCHIVE_ADOPT_INVALID_PATH', entity.path);
+    }
+    if (entity is File && name == _renderQueueFileName) {
+      entries.add(
+        _AdoptFileEntry(relativePath: _renderQueueFileName, sourceFile: entity),
+      );
+    } else if (entity is Directory && _adoptWhitelistDirs.contains(name)) {
+      _scanWhitelistDirectory(entity, name, entries);
+    }
+  }
+  entries.sort((a, b) => a.relativePath.compareTo(b.relativePath));
+  final bundleHasRenderQueue = entries.any(
+    (e) => e.relativePath == _renderQueueFileName,
+  );
+
+  final createdDirPaths = <String>[];
+  final targetDir = Directory(dstRaw);
+  Directory? stageDir;
+  Directory? backupDir;
+  final movedInRelativePaths = <String>[];
+  final backedUpRelativePaths = <String>[];
+  var settled = false;
+
+  void rollbackSync() {
+    if (settled) return;
+    settled = true;
+    for (final rel in movedInRelativePaths.reversed) {
+      final f = File('${targetDir.path}/$rel');
+      if (!FileSystemEntity.isLinkSync(f.path) && f.existsSync()) {
+        f.deleteSync();
+      }
+    }
+    if (backupDir != null && backupDir.existsSync()) {
+      for (final rel in backedUpRelativePaths.reversed) {
+        final b = File('${backupDir.path}/$rel');
+        final t = File('${targetDir.path}/$rel');
+        if (!FileSystemEntity.isLinkSync(t.path) && b.existsSync()) {
+          if (!t.parent.existsSync()) {
+            t.parent.createSync(recursive: true);
+          }
+          b.renameSync(t.path);
+        }
+      }
+    }
+    if (stageDir != null && stageDir.existsSync()) {
+      stageDir.deleteSync(recursive: true);
+    }
+    if (backupDir != null && backupDir.existsSync()) {
+      backupDir.deleteSync(recursive: true);
+    }
+    for (final dirPath in createdDirPaths.reversed) {
+      final d = Directory(dirPath);
+      if (!FileSystemEntity.isLinkSync(d.path) && d.existsSync()) {
+        if (d.listSync(followLinks: false).isEmpty) {
+          d.deleteSync();
+        }
+      }
+    }
+  }
+
+  try {
+    _ensureDirectoryRecordingCreated(targetDir, createdDirPaths);
+    for (final entry in entries) {
+      _guardNoSymlinkSegments(targetDir.path, entry.relativePath);
+    }
+    _guardNoSymlinkSegments(targetDir.path, _renderQueueFileName);
+
+    final suffix = '${pid}_${DateTime.now().microsecondsSinceEpoch}';
+    final tempHostParent = targetDir.absolute.parent;
+    stageDir = Directory('${tempHostParent.path}/.adopt_stage_$suffix')
+      ..createSync();
+    backupDir = Directory('${tempHostParent.path}/.adopt_backup_$suffix')
+      ..createSync();
+
+    // Phase 1: stage copies from source bundle.
+    for (final entry in entries) {
+      final stagedFile = File('${stageDir.path}/${entry.relativePath}');
+      stagedFile.parent.createSync(recursive: true);
+      entry.sourceFile.copySync(stagedFile.path);
+    }
+
+    // Phase 2: backup existing target files (and isolate stale render_queue.json).
+    for (final entry in entries) {
+      final targetFile = File('${targetDir.path}/${entry.relativePath}');
+      _ensureDirectoryRecordingCreated(targetFile.parent, createdDirPaths);
+      _guardNoSymlinkSegments(targetDir.path, entry.relativePath);
+      if (targetFile.existsSync()) {
+        final backupFile = File('${backupDir.path}/${entry.relativePath}');
+        backupFile.parent.createSync(recursive: true);
+        targetFile.renameSync(backupFile.path);
+        backedUpRelativePaths.add(entry.relativePath);
+      }
+    }
+    if (!bundleHasRenderQueue) {
+      final oldQueueFile = File('${targetDir.path}/$_renderQueueFileName');
+      if (FileSystemEntity.isLinkSync(oldQueueFile.path)) {
+        throw StudioException(
+          'ARCHIVE_ADOPT_SYMLINK_REJECTED',
+          oldQueueFile.path,
+        );
+      }
+      if (oldQueueFile.existsSync()) {
+        final backupQueue = File('${backupDir.path}/$_renderQueueFileName');
+        backupQueue.parent.createSync(recursive: true);
+        oldQueueFile.renameSync(backupQueue.path);
+        backedUpRelativePaths.add(_renderQueueFileName);
+      }
+    }
+
+    // Phase 3: atomic rename from stage into target root.
+    for (final entry in entries) {
+      final stagedFile = File('${stageDir.path}/${entry.relativePath}');
+      final targetFile = File('${targetDir.path}/${entry.relativePath}');
+      stagedFile.renameSync(targetFile.path);
+      movedInRelativePaths.add(entry.relativePath);
+    }
+  } catch (_) {
+    rollbackSync();
+    rethrow;
+  }
+
+  return UnpackedArchiveAdoptTransaction(
+    projectRoot: dstRaw,
+    commit: () async {
+      if (settled) return;
+      settled = true;
+      if (stageDir != null && stageDir.existsSync()) {
+        stageDir.deleteSync(recursive: true);
+      }
+      if (backupDir != null && backupDir.existsSync()) {
+        backupDir.deleteSync(recursive: true);
+      }
+    },
+    rollback: () async {
+      rollbackSync();
+    },
+  );
+}
+
 final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
   NativeWorkbenchArchivePort({
     required this.defaultProjectRoot,
+    this.activeProjectRootProvider,
     StreamingProjectArchive? archive,
   }) : _archive = archive ?? StreamingProjectArchive();
 
   /// Fallback project root when `projectJson['projectRoot']` is absent or blank.
   final String defaultProjectRoot;
+  final String? Function()? activeProjectRootProvider;
   final StreamingProjectArchive _archive;
+
+  Future<UnpackedArchiveAdoptTransaction> adoptUnpackedDirectory({
+    required String unpackedDirectory,
+    required String targetProjectRoot,
+  }) => adoptNativeUnpackedArchiveDirectory(
+    unpackedDirectory: unpackedDirectory,
+    targetProjectRoot: targetProjectRoot,
+  );
 
   @override
   Future<WorkbenchArchiveUiOutcome> pack({
@@ -129,6 +529,18 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
     }
 
     try {
+      final activeRoot = activeProjectRootProvider?.call();
+      if (isNativeArchiveDestinationInUse(
+        destinationDirectory: destinationDirectory,
+        activeProjectRoot: activeRoot,
+      )) {
+        return const WorkbenchArchiveUiOutcome(
+          ok: false,
+          errorCode: 'ARCHIVE_DESTINATION_IN_USE',
+          errorDetail:
+              '解包目标目录与当前活跃工程根目录重叠，为防止误删已打开工程素材已拦截，请选择独立解包目录。',
+        );
+      }
       final result = await _archive.unpackWorkbenchBundle(
         File(archivePath),
         Directory(destinationDirectory),

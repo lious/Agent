@@ -320,9 +320,11 @@ Future<void> main(List<String> args) async {
             listDirectoryFiles: listLocalDirectoryFiles,
             archivePort: NativeWorkbenchArchivePort(
               defaultProjectRoot: '$root/projects',
+              activeProjectRootProvider: () => boundSession?.projectRoot,
             ),
             defaultArchivePath: '$root/archives/studio_project_bundle.zip',
             defaultUnpackDirectory: '$root/archives/unpacked',
+            adoptUnpackedArchive: adoptNativeUnpackedArchiveDirectory,
             mediaExists: (uri) => File(uri).exists(),
             projectRootForDraft: (draftId) => '$root/projects/$draftId',
             renderQueueStorage: _FileRenderQueueStoragePort(
