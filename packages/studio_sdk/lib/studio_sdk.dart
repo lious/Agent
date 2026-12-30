@@ -5608,6 +5608,7 @@ final class StudioWorkspace {
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
       snapshotBytes: playSnapshotBytes,
+      allowGainAutomation: true,
     );
     if (contributions.isEmpty) {
       throw StudioException(
@@ -5984,6 +5985,7 @@ final class StudioWorkspace {
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudio,
       snapshotBytes: exportSnapshotBytes,
+      allowGainAutomation: true,
     );
     final renderAudio = programAudioContributions.isNotEmpty;
     final assets = {for (final a in d['assets'] as List) a['id']: a};
@@ -6093,6 +6095,7 @@ final class StudioWorkspace {
             d,
             onlyNestClipId: clip['id'] as String,
             snapshotBytes: exportSnapshotBytes,
+            allowGainAutomation: true,
           );
           for (final leaf in nestLeaves) {
             final a = leaf.sourceDocumentJson != null

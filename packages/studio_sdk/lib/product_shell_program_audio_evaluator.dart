@@ -92,6 +92,7 @@ final class NativeProductShellProgramAudioEvaluator
       d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
       snapshotBytes: effectiveSnapshotBytes,
+      allowGainAutomation: true,
     );
     if (contributions.isEmpty) {
       throw StudioException(
