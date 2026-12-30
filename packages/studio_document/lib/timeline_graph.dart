@@ -1,5 +1,3 @@
-import 'retime.dart';
-
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'studio_document.dart';
@@ -27,7 +25,37 @@ final class TimelineVideoPoint {
     this.irisWipe,
     this.clockWipe,
     this.zoom,
+    this.isBackground = false,
+    this.backgroundRGBA,
+    this.leafLocalTime,
+    this.isNestedResolved = false,
+    this.pathClipIds = const [],
   ]);
+
+  const TimelineVideoPoint.nestedLayer({
+    required this.clipId,
+    required this.assetId,
+    required this.sourceVersion,
+    required this.sourceTime,
+    this.opacityQ16 = 65536,
+    this.transform2d,
+    this.rasterEffects,
+    this.isBackground = false,
+    this.backgroundRGBA,
+    this.leafLocalTime,
+    this.isNestedResolved = true,
+    this.pathClipIds = const [],
+  }) : secondary = null,
+       mixQ16 = 0,
+       lumaWipe = null,
+       push = null,
+       slide = null,
+       wipe = null,
+       dipToColor = null,
+       irisWipe = null,
+       clockWipe = null,
+       zoom = null;
+
   final String clipId;
   final String? assetId, sourceVersion;
   final Q sourceTime;
@@ -44,7 +72,12 @@ final class TimelineVideoPoint {
   final IrisWipeTransitionSample? irisWipe;
   final ClockWipeTransitionSample? clockWipe;
   final ZoomTransitionSample? zoom;
-  bool get isGap => assetId == null;
+  final bool isBackground;
+  final List<double>? backgroundRGBA;
+  final Q? leafLocalTime;
+  final bool isNestedResolved;
+  final List<String> pathClipIds;
+  bool get isGap => assetId == null && !isBackground;
 }
 
 final class TimelineVideoGraph {
@@ -99,6 +132,7 @@ final class TimelineVideoGraph {
     // use encodeS1 stack and skip constructing TimelineVideoGraph. Refuse
     // here before tracks.single StateError.
     admitS5ProgramScope(videoTrackCount: tracks.length, clipRates: const []);
+    _videoTrackId = tracks.isEmpty ? null : tracks.single['id'] as String?;
     _items = tracks.isEmpty
         ? []
         : List<Map<String, dynamic>>.from(
@@ -106,6 +140,10 @@ final class TimelineVideoGraph {
               (v) => Map<String, dynamic>.from(v as Map),
             ),
           );
+    final assetsById = <String, Map>{
+      for (final entry in assets.entries)
+        entry.key as String: entry.value as Map,
+    };
     for (final clip in _items) {
       for (final field in ['start', 'duration']) {
         final t = Q.fromJson(clip['timelineRange'][field]);
@@ -114,7 +152,17 @@ final class TimelineVideoGraph {
         }
       }
       if (clip['source'] != null) {
-        final source = clip['source'];
+        final source = clip['source'] as Map;
+        if (source['kind'] == 'sequence') {
+          validateNestedClipForRender(
+            _document,
+            clip,
+            allowSourceCanvasMismatch: allowSourceCanvasMismatch,
+            assetsById: assetsById,
+            canvas: canvas as Map,
+          );
+          continue;
+        }
         final asset = assets[source['id']];
         // I-008 / s4: image Asset clips use streamId=null and empty streams.
         // Do not singleWhere on streams — that threw StateError and blocked S1.
@@ -154,6 +202,7 @@ final class TimelineVideoGraph {
 
   /// PEC G15: quantized opaque canvas background `[R, G, B, 255]`.
   late final List<int> backgroundRgba8;
+  late final String? _videoTrackId;
   late final List<Map<String, dynamic>> _items;
 
   /// G13: the whole-segment encoder writes one static rasterEffects per clip,
@@ -223,6 +272,48 @@ final class TimelineVideoGraph {
 
   /// A presentation sample, phased to the same delivery frame as the encoder.
   /// Exact source-time queries retain their original semantics via [sample].
+  TimelineVideoPoint _pointFromNestedLayer(ResolvedNestedVideoLayer layer) =>
+      TimelineVideoPoint.nestedLayer(
+        clipId: layer.leafClipId,
+        assetId: layer.assetId,
+        sourceVersion: layer.sourceVersion,
+        sourceTime: layer.sourceTime,
+        opacityQ16: layer.opacityQ16,
+        transform2d: layer.transform2d,
+        rasterEffects: layer.rasterEffects,
+        isBackground: layer.isBackground,
+        backgroundRGBA: layer.backgroundRGBA,
+        leafLocalTime: layer.leafLocalTime,
+        isNestedResolved: true,
+        pathClipIds: layer.pathClipIds,
+      );
+
+  /// Sample all composited video layers at quantized [time], bottom-to-top.
+  /// Non-nested timelines return `[sampleFrame(time)]` (or `[]` on gap).
+  List<TimelineVideoPoint> sampleLayersAt(Q time) {
+    _requireTime(time);
+    final qTime = _frameRate.quantize(time, Rounding.floor);
+    for (final c in _items) {
+      final range = c['timelineRange'];
+      final start = Q.fromJson(range['start']);
+      final length = Q.fromJson(range['duration']);
+      if (qTime < start || qTime >= start + length) continue;
+      if (c['enabled'] == false) continue;
+      final source = c['source'];
+      if (source is Map && source['kind'] == 'sequence') {
+        final layers = resolveNestedVideoLayersAt(
+          _document,
+          qTime,
+          onlyRootVideoTrackId: _videoTrackId,
+        );
+        return [for (final layer in layers) _pointFromNestedLayer(layer)];
+      }
+      break;
+    }
+    final point = sample(qTime);
+    return point.isGap ? const [] : [point];
+  }
+
   TimelineVideoPoint sampleFrame(Q time) {
     _requireTime(time);
     return sample(_frameRate.quantize(time, Rounding.floor));
@@ -895,6 +986,17 @@ final class TimelineVideoGraph {
       final source = c['source'];
       if (source == null) {
         return TimelineVideoPoint(c['id'] as String, null, null, Q.of(0));
+      }
+      if (source is Map && source['kind'] == 'sequence') {
+        final layers = resolveNestedVideoLayersAt(
+          _document,
+          time,
+          onlyRootVideoTrackId: _videoTrackId,
+        );
+        if (layers.isEmpty) {
+          return TimelineVideoPoint('gap', null, null, Q.of(0));
+        }
+        return _pointFromNestedLayer(layers.last);
       }
       return TimelineVideoPoint(
         c['id'] as String,

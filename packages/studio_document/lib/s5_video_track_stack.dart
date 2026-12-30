@@ -139,20 +139,39 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
   required Map<String, dynamic> videoTrack,
 }) {
   final d = Map<String, dynamic>.from(projectJson);
-  final sequences = (d['sequences'] as List).map((s) {
-    final seq = Map<String, dynamic>.from(s as Map);
+  final rawSequences = d['sequences'] as List;
+  final rootId =
+      (d['rootSequenceId'] as String?) ??
+      (rawSequences.isNotEmpty
+          ? (rawSequences.first as Map)['id'] as String?
+          : null);
+  final rootVideoTrackIds = <String>{};
+  final sequences = <Map<String, dynamic>>[];
+  for (var i = 0; i < rawSequences.length; i++) {
+    final seq = Map<String, dynamic>.from(rawSequences[i] as Map);
     final tracks = (seq['tracks'] as List).map((t) {
       final track = Map<String, dynamic>.from(t as Map);
       return track;
     }).toList();
+    final isRoot = rootId != null ? seq['id'] == rootId : i == 0;
+    if (!isRoot) {
+      seq['tracks'] = tracks;
+      sequences.add(seq);
+      continue;
+    }
+    for (final t in tracks) {
+      if (t['kind'] == 'video' && t['id'] is String) {
+        rootVideoTrackIds.add(t['id'] as String);
+      }
+    }
     final kept = <Map<String, dynamic>>[
       for (final t in tracks)
         if (t['kind'] != 'video') Map<String, dynamic>.from(t),
       Map<String, dynamic>.from(videoTrack),
     ];
     seq['tracks'] = kept;
-    return seq;
-  }).toList();
+    sequences.add(seq);
+  }
   d['sequences'] = sequences;
   // Drop effects whose owner clips were on removed video tracks — otherwise
   // ProjectDocument.fromJson throws REF_NOT_FOUND at /effects/owner.
@@ -173,6 +192,7 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
             raw,
             keptClipIds: keptClipIds,
             keptVideoTrackId: keptVideoTrackId,
+            rootVideoTrackIds: rootVideoTrackIds,
           ))
             Map<String, dynamic>.from(raw),
     ];
@@ -324,6 +344,7 @@ bool _keepEffectOnSingleVideoTrackCopy(
   Map raw, {
   required Set<String> keptClipIds,
   required String? keptVideoTrackId,
+  Set<String> rootVideoTrackIds = const {},
 }) {
   final owner = raw['owner'];
   if (owner is! Map) return true;
@@ -339,10 +360,12 @@ bool _keepEffectOnSingleVideoTrackCopy(
       raw['type'] == 'studio.fx/clockWipeTransition' ||
       raw['type'] == 'studio.fx/zoomTransition') {
     final params = raw['parameters'];
-    if (params is Map &&
-        keptVideoTrackId != null &&
-        params['trackId'] != keptVideoTrackId) {
-      return false;
+    if (params is Map && keptVideoTrackId != null) {
+      final trackId = params['trackId'];
+      if (trackId != keptVideoTrackId &&
+          (rootVideoTrackIds.isEmpty || rootVideoTrackIds.contains(trackId))) {
+        return false;
+      }
     }
   }
   return true;
