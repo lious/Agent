@@ -390,9 +390,9 @@ void main() {
       } catch (e) {
         run5Error = e;
       }
-      // The paused-then-resumed first execution cannot complete a queued
-      // job; its late failure surfaces as an error and leaves it queued.
-      expect(run5Error, isNotNull);
+      // The paused-then-resumed first execution is abandoned once the job is
+      // no longer running; it settles without error and leaves it queued.
+      expect(run5Error, isNull);
       expect(c.queue.job(id5)!.status, exchange.RenderJobStatus.queued);
       if (c.queue.job(id5)!.status != exchange.RenderJobStatus.completed) {
         if (c.queue.job(id5)!.status == exchange.RenderJobStatus.failed) {
