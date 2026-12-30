@@ -1858,14 +1858,18 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   ) {
     if (prepared.updates.isNotEmpty && boundDraftId == prepared.draftId) {
       _pushUndo();
+      final changedAssetIds = _changedSourceAssetIds(prepared.updates);
       _media = [for (final e in _media) prepared.updates[e.id] ?? e];
       for (final id in prepared.report.collectedIds) {
         _privateExternalReconnectUris.remove(id);
       }
-      notifyProjectChanged(
-        domain: ChangeDomain.sourceMedia,
-        reason: 'media_collected_external:${prepared.report.collectedIds.length}',
-      );
+      if (changedAssetIds.isNotEmpty) {
+        notifyProjectChanged(
+          domain: ChangeDomain.sourceMedia,
+          affectedClipIds: _clipIdsReferencingAssets(changedAssetIds),
+          reason: 'media_collected_external:${prepared.report.collectedIds.length}',
+        );
+      }
       notifyListeners();
     }
     return prepared.report;
@@ -2008,13 +2012,184 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     for (final entry in _media) entry.id: entry.source.uri,
   };
 
+  /// Group A: true when [previous] and [next] share the same source media
+  /// identity and stream parameters (only proxies / proxyOverride / name /
+  /// tags may differ). `proxyOverride` is intentionally not part of the
+  /// source identity.
+  static bool _mediaSourceIdentityUnchanged(
+    MediaBinEntry previous,
+    MediaBinEntry next,
+  ) =>
+      previous.type == next.type &&
+      previous.offline == next.offline &&
+      previous.source.assetId == next.source.assetId &&
+      previous.source.sourceHash == next.source.sourceHash &&
+      previous.source.uri == next.source.uri &&
+      previous.source.durationUs == next.source.durationUs &&
+      previous.source.sampleRate == next.source.sampleRate &&
+      previous.source.channels == next.source.channels;
+
+  /// Group A: matches an NLE document source id against workbench asset ids,
+  /// following the same rules as `ProfessionalNleAdapter._resolveWorkbenchAssetId`
+  /// (direct equality, `asset-placeholder-` prefix, then `asset-` prefix).
+  static bool _matchesWorkbenchAssetIds(
+    Object? rawSourceId,
+    Set<String> assetIds,
+  ) {
+    if (rawSourceId is! String || rawSourceId.isEmpty) return false;
+    if (assetIds.contains(rawSourceId)) return true;
+    const placeholderPrefix = 'asset-placeholder-';
+    if (rawSourceId.startsWith(placeholderPrefix)) {
+      final stripped = rawSourceId.substring(placeholderPrefix.length);
+      if (stripped.isNotEmpty && assetIds.contains(stripped)) return true;
+    }
+    const assetPrefix = 'asset-';
+    if (rawSourceId.startsWith(assetPrefix)) {
+      final stripped = rawSourceId.substring(assetPrefix.length);
+      if (stripped.isNotEmpty && assetIds.contains(stripped)) return true;
+    }
+    return false;
+  }
+
+  /// Group A: clip ids referencing any of [assetIds], scanning both the
+  /// workbench `_clips` and every sequence of `_professional['nleDocument']`,
+  /// propagating upward through nested compound (`source.kind == 'sequence'`)
+  /// references with a cycle guard.
+  Set<String> _clipIdsReferencingAssets(Set<String> assetIds) {
+    if (assetIds.isEmpty) return const <String>{};
+    final result = <String>{
+      for (final c in _clips)
+        if (c.assetId != null && assetIds.contains(c.assetId)) c.id,
+    };
+    final nleDoc = _professional['nleDocument'];
+    if (nleDoc is Map) {
+      final seqs = nleDoc['sequences'];
+      if (seqs is List) {
+        final affectedSeqIds = <String>{};
+        // Pass 1: direct asset references across all NLE sequences
+        for (final seq in seqs) {
+          if (seq is! Map) continue;
+          final seqId = seq['id'];
+          final tracks = seq['tracks'];
+          if (tracks is! List) continue;
+          for (final track in tracks) {
+            if (track is! Map) continue;
+            final items = track['items'];
+            if (items is! List) continue;
+            for (final item in items) {
+              if (item is! Map) continue;
+              final source = item['source'];
+              if (source is Map &&
+                  source['kind'] == 'asset' &&
+                  _matchesWorkbenchAssetIds(source['id'], assetIds)) {
+                final itemId = item['id'];
+                if (itemId is String && itemId.isNotEmpty) {
+                  result.add(itemId);
+                }
+                if (seqId is String && seqId.isNotEmpty) {
+                  affectedSeqIds.add(seqId);
+                }
+              }
+            }
+          }
+        }
+        // Pass 2: propagate upward through nested sequence references (cycle-safe)
+        var frontier = affectedSeqIds;
+        final visitedSeqIds = <String>{...affectedSeqIds};
+        while (frontier.isNotEmpty) {
+          final nextFrontier = <String>{};
+          for (final seq in seqs) {
+            if (seq is! Map) continue;
+            final seqId = seq['id'];
+            final tracks = seq['tracks'];
+            if (tracks is! List) continue;
+            for (final track in tracks) {
+              if (track is! Map) continue;
+              final items = track['items'];
+              if (items is! List) continue;
+              for (final item in items) {
+                if (item is! Map) continue;
+                final source = item['source'];
+                if (source is Map &&
+                    source['kind'] == 'sequence' &&
+                    frontier.contains(source['id'])) {
+                  final itemId = item['id'];
+                  if (itemId is String && itemId.isNotEmpty) {
+                    result.add(itemId);
+                  }
+                  if (seqId is String &&
+                      seqId.isNotEmpty &&
+                      visitedSeqIds.add(seqId)) {
+                    nextFrontier.add(seqId);
+                  }
+                }
+              }
+            }
+          }
+          frontier = nextFrontier;
+        }
+      }
+    }
+    return result;
+  }
+
+  /// Group A: collects the asset ids of entries in [updates] (keyed by entry
+  /// id) whose source identity actually changed relative to `_media`.
+  Set<String> _changedSourceAssetIds(Map<String, MediaBinEntry> updates) {
+    final changed = <String>{};
+    if (updates.isEmpty) return changed;
+    final previousById = <String, MediaBinEntry>{
+      for (final e in _media) e.id: e,
+    };
+    for (final MapEntry(key: id, value: next) in updates.entries) {
+      final previous = previousById[id];
+      if (previous == null || !_mediaSourceIdentityUnchanged(previous, next)) {
+        changed
+          ..add(next.id)
+          ..add(next.source.assetId);
+        if (previous != null) changed.add(previous.source.assetId);
+      }
+    }
+    return changed;
+  }
+
   void putMedia(MediaBinEntry entry) {
+    MediaBinEntry? previous;
+    for (final e in _media) {
+      if (e.id == entry.id) {
+        previous = e;
+        break;
+      }
+    }
     _pushUndo();
     _media = [..._media.where((e) => e.id != entry.id), entry];
-    notifyProjectChanged(
-      domain: ChangeDomain.sourceMedia,
-      reason: 'media_updated:${entry.id}',
-    );
+    final lookupAssetIds = <String>{
+      entry.id,
+      entry.source.assetId,
+      if (previous != null) previous.source.assetId,
+    };
+    if (previous == null) {
+      // Brand-new media: only broadcast when some clip (workbench or NLE,
+      // including nested compound clips / placeholders) references it.
+      final affectedClipIds = _clipIdsReferencingAssets(lookupAssetIds);
+      if (affectedClipIds.isNotEmpty) {
+        notifyProjectChanged(
+          domain: ChangeDomain.sourceMedia,
+          affectedClipIds: affectedClipIds,
+          reason: 'media_updated:${entry.id}',
+        );
+      }
+    } else if (!_mediaSourceIdentityUnchanged(previous, entry)) {
+      // Existing media whose source identity actually changed: always
+      // broadcast so sourceId-keyed derived jobs are invalidated too.
+      notifyProjectChanged(
+        domain: ChangeDomain.sourceMedia,
+        affectedClipIds: _clipIdsReferencingAssets(lookupAssetIds),
+        reason: 'media_updated:${entry.id}',
+      );
+    }
+    // Existing media with unchanged source identity (proxies / proxyOverride /
+    // name / tags only): no sourceMedia broadcast.
     notifyListeners();
   }
 
@@ -2187,13 +2362,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   ) {
     if (prepared.replacements.isNotEmpty && boundDraftId == prepared.draftId) {
       _pushUndo();
+      final changedAssetIds = _changedSourceAssetIds(prepared.replacements);
       _media = [
         for (final e in _media) prepared.replacements[e.id] ?? e,
       ];
-      notifyProjectChanged(
-        domain: ChangeDomain.sourceMedia,
-        reason: 'media_batch_relinked:${prepared.report.relinkedIds.length}',
-      );
+      if (changedAssetIds.isNotEmpty) {
+        notifyProjectChanged(
+          domain: ChangeDomain.sourceMedia,
+          affectedClipIds: _clipIdsReferencingAssets(changedAssetIds),
+          reason: 'media_batch_relinked:${prepared.report.relinkedIds.length}',
+        );
+      }
       notifyListeners();
     }
     return prepared.report;
