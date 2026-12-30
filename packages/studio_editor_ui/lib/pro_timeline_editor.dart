@@ -328,6 +328,21 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                   onPressed: s.toggleSnapping,
                   child: Text('磁吸 ${s.snapping ? "ON" : "OFF"}'),
                 ),
+                Semantics(
+                  button: true,
+                  toggled: s.autoCloseMoveEnabled,
+                  child: TextButton(
+                    key: const ValueKey('pro-timeline-auto-close-move'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () =>
+                        s.setAutoCloseMoveEnabled(!s.autoCloseMoveEnabled),
+                    child: Text(
+                      s.autoCloseMoveEnabled ? '磁吸闭合：开' : '磁吸闭合：关',
+                    ),
+                  ),
+                ),
                 TextButton(
                   onPressed: s.toggleMarker,
                   child: const Text('标记 M'),
@@ -1288,7 +1303,9 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
           side: side,
           deltaUs: bounded - origin,
         );
-    if (!handled) {
+    if (side == 'move' && s.autoCloseMoveEnabled) {
+      s.professional.commitProfessionalAutoCloseMove(c.id, bounded);
+    } else if (!handled) {
       if (side == 'right') {
         s.editClip(c.id, endUs: bounded);
       } else {

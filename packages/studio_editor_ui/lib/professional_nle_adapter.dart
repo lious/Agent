@@ -2211,6 +2211,72 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       ),
     );
   }
+
+  /// Group B explicit auto-close move (professional timeline, toggle ON).
+  /// Moves [clipId] (with AV links) so its start lands on the quantized
+  /// [targetStartUs], then closes the vacated source gap. Never falls back to
+  /// editClip; refusals leave the project and undo history untouched.
+  bool commitProfessionalAutoCloseMove(String clipId, int targetStartUs) {
+    final before = nleDocument;
+    try {
+      final raw = before.toJson();
+      final seq = (raw['sequences'] as List).firstWhere(
+        (x) => x['id'] == raw['rootSequenceId'],
+      ) as Map;
+      Map? clip;
+      Map? track;
+      for (final t in seq['tracks'] as List) {
+        for (final c in (t as Map)['items'] as List) {
+          if ((c as Map)['id'] == clipId && c['source'] != null) {
+            clip = c;
+            track = t;
+          }
+        }
+      }
+      if (clip == null || track == null) {
+        throw const StudioException('CLIP_NOT_FOUND');
+      }
+      final docStart = doc.Q.fromJson(clip['timelineRange']['start']);
+      final requested = doc.Q.of(targetStartUs, 1000000);
+      final doc.Q targetQ;
+      if (track['kind'] == 'audio') {
+        targetQ = doc.Q(
+          doc.sampleIndex(requested, 48000, doc.Rounding.tiesToEven),
+          BigInt.from(48000),
+        );
+      } else {
+        final fr = seq['frameRate'] as Map;
+        final fps = doc.FrameRate(fr['n'] as int, fr['d'] as int);
+        targetQ = fps.quantize(requested, doc.Rounding.tiesToEven);
+      }
+      final delta = targetQ - docStart;
+      if (delta == doc.Q.of(0)) return true;
+      final after = doc.applyEdit(
+        before,
+        doc.MoveClips(
+          [clipId],
+          delta,
+          mode: 'reject',
+          includeLinks: true,
+          closeSourceGap: true,
+        ),
+        nextVersion: _makeVersionAllocator(before),
+        newId: () =>
+            'gap-auto-close-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+      );
+      _publish(
+        after,
+        '已移动并闭合源空隙（可撤销）',
+        operation: 'MoveClips:autoClose',
+        baselineDocument: before,
+      );
+      return true;
+    } on StudioException catch (e) {
+      status('磁吸闭合移动被拒绝：${e.code}；工程未改动');
+      return false;
+    }
+  }
+
 }
 
 String _speedCurveRefusalText(String code) => switch (code) {

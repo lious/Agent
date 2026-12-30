@@ -673,6 +673,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Group B keyframe rows: non-undo view switch (default collapsed).
   bool keyframesExpanded = false;
 
+  /// Group B explicit auto-close move: session-only, never persisted, default OFF.
+  bool _autoCloseMoveEnabled = false;
+  bool get autoCloseMoveEnabled => _autoCloseMoveEnabled;
+
+  /// Toolbar toggle. Not an edit: no undo entry is pushed.
+  void setAutoCloseMoveEnabled(bool value) {
+    if (_autoCloseMoveEnabled == value) return;
+    _autoCloseMoveEnabled = value;
+    notifyListeners();
+  }
+
   void setKeyframesExpanded(bool value) {
     if (keyframesExpanded == value) return;
     keyframesExpanded = value;
@@ -4891,6 +4902,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           _notifyHistoryRestored();
         }
       } else {
+        _autoCloseMoveEnabled = false;
         keyframesExpanded = false;
         _pendingRetimeTransitionRemoval = null;
         _panelSession = null;
@@ -5166,6 +5178,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    _autoCloseMoveEnabled = false;
     keyframesExpanded = false;
     _pendingRetimeTransitionRemoval = null;
     _professional = {};
