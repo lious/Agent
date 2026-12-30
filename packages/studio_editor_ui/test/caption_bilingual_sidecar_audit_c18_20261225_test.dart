@@ -76,6 +76,35 @@ Widget _wrapBay(Widget child) {
   );
 }
 
+
+void _expectSeparateFeatures(WidgetTester tester) {
+  expect(
+    CaptionBilingualSidecarAuditStrip.honestyScopeNotes,
+    equals(const <String>[
+      'captionBurnInEnabled.scope=thisSidecarStrip',
+      'sourceCaptionCropClosed.scope=thisSidecarStrip',
+      'separateSourceCaptionCrop=professionalSmartCaptionsExplicitConfirmation;nonExplicitSourceCaptionPaths=ANCHOR_OUT_OF_RANGE',
+      'separateCaptionBurnIn=exportOptInDefaultOffDesktopWhenWiredWebUnsupported;webCaptionBurnIn=CAPTION_BURN_WEB_EXPORT_UNSUPPORTED',
+    ]),
+  );
+  expect(find.text('仅审计双语独立字幕边车，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返。'), findsOneWidget);
+  final note = find.byKey(const Key('bilingual_caption_separate_features_note'));
+  expect(note, findsOneWidget);
+  final text = tester.widget<Text>(note);
+  expect(text.data, CaptionBilingualSidecarAuditStrip.separateFeaturesNotice);
+  expect(text.data, contains('动态字幕'));
+  expect(text.data, contains('ANCHOR_OUT_OF_RANGE'));
+  expect(text.data, contains('CAPTION_BURN_WEB_EXPORT_UNSUPPORTED'));
+  expect(text.maxLines, isNull);
+  expect(
+    text.style,
+    const TextStyle(
+      color: Color(EditingBayTokens.textSecondary),
+      fontSize: 12,
+    ),
+  );
+}
+
 void main() {
   group('CaptionBilingualSidecarAuditStrip (Slice C18 TDD)', () {
     testWidgets(
@@ -167,6 +196,7 @@ void main() {
           find.textContaining('仅审计双语独立字幕边车，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返'),
           findsOneWidget,
         );
+        _expectSeparateFeatures(tester);
       },
     );
 
@@ -295,6 +325,19 @@ void main() {
             in CaptionBilingualSidecarAuditStrip.permanentHonestyLocks) {
           expect(s1, contains(lock));
         }
+        _expectSeparateFeatures(tester);
+        final summaryLines = s1.split('\n');
+        expect(
+          summaryLines.first,
+          'schema=studio.bilingualCaptionSidecarAuditSummary.v1',
+        );
+        expect(
+          summaryLines.sublist(summaryLines.length - 11),
+          equals(<String>[
+            ...CaptionBilingualSidecarAuditStrip.permanentHonestyLocks,
+            ...CaptionBilingualSidecarAuditStrip.honestyScopeNotes,
+          ]),
+        );
 
         // Tap copy -> receipt appears & clipboard matches exact deterministic summary.
         await tester.tap(
@@ -506,6 +549,49 @@ void main() {
             in CaptionBilingualSidecarAuditStrip.permanentHonestyLocks) {
           expect(codeOnly.contains(lock), isTrue);
         }
+      },
+    );
+
+    test(
+      'T5: honesty strips alignment files remain Web-safe without barrel imports',
+      () {
+        const files = <String>[
+          'closed_items_entry_shell.dart',
+          'caption_bilingual_sidecar_audit_strip.dart',
+          'caption_sidecar_import_merge_strip.dart',
+          'audio_mixer_keyframes_strip.dart',
+        ];
+        var forbidden = 0;
+        for (final name in files) {
+          final candidates = <File>[
+            File('lib/$name'),
+            File('packages/studio_editor_ui/lib/$name'),
+          ];
+          final file = candidates.firstWhere((f) => f.existsSync());
+          final lines = file.readAsLinesSync();
+          var explanatoryComments = 0;
+          for (var i = 0; i < lines.length; i++) {
+            final line = lines[i];
+            if (line.contains('dart:io')) {
+              expect(name, 'closed_items_entry_shell.dart', reason: line);
+              expect(i, 4, reason: line);
+              expect(line, '/// Web-safe: no dart:io.');
+              explanatoryComments++;
+            }
+            for (final barrel in const <String>[
+              'package:studio_editor_ui/studio_editor_ui.dart',
+              'package:studio_sdk/studio_sdk.dart',
+            ]) {
+              if (line.contains(barrel)) forbidden++;
+              expect(line.contains(barrel), isFalse, reason: name);
+            }
+          }
+          expect(
+            explanatoryComments,
+            name == 'closed_items_entry_shell.dart' ? 1 : 0,
+          );
+        }
+        expect(forbidden, 0);
       },
     );
   });

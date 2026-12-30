@@ -79,6 +79,35 @@ const _sampleCleanSrt = '''1
 安全新增字幕
 ''';
 
+
+void _expectSeparateFeatures(WidgetTester tester) {
+  expect(
+    CaptionSidecarImportMergeStrip.honestyScopeNotes,
+    equals(const <String>[
+      'captionBurnInEnabled.scope=thisSidecarStrip',
+      'sourceCaptionCropClosed.scope=thisSidecarStrip',
+      'separateSourceCaptionCrop=professionalSmartCaptionsExplicitConfirmation;nonExplicitSourceCaptionPaths=ANCHOR_OUT_OF_RANGE',
+      'separateCaptionBurnIn=exportOptInDefaultOffDesktopWhenWiredWebUnsupported;webCaptionBurnIn=CAPTION_BURN_WEB_EXPORT_UNSUPPORTED',
+    ]),
+  );
+  expect(find.text('字幕边车仅写入文档字幕轨，绝不烧录进 MP4 或预览帧；手改字段与锁定字幕轨受 fail-closed 保护。'), findsOneWidget);
+  final note = find.byKey(const Key('caption-merge-separate-features-note'));
+  expect(note, findsOneWidget);
+  final text = tester.widget<Text>(note);
+  expect(text.data, CaptionSidecarImportMergeStrip.separateFeaturesNotice);
+  expect(text.data, contains('动态字幕'));
+  expect(text.data, contains('ANCHOR_OUT_OF_RANGE'));
+  expect(text.data, contains('CAPTION_BURN_WEB_EXPORT_UNSUPPORTED'));
+  expect(text.maxLines, isNull);
+  expect(
+    text.style,
+    const TextStyle(
+      color: Color(EditingBayTokens.textSecondary),
+      fontSize: 12,
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'T1: preserves 16 legacy Keys, 3-state status badge, accent/Semantics toggle chips, 7 honesty locks & inline clear',
@@ -114,6 +143,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+
+      _expectSeparateFeatures(tester);
 
       // Idle state badge & hidden copy controls when no plan yet.
       expect(find.byKey(const Key('caption-merge-status-badge')), findsOneWidget);
@@ -252,6 +283,19 @@ void main() {
       for (final lock in CaptionSidecarImportMergeStrip.permanentHonestyLocks) {
         expect(summary1, contains(lock));
       }
+      final expectedTail = <String>[
+        ...CaptionSidecarImportMergeStrip.permanentHonestyLocks,
+        ...CaptionSidecarImportMergeStrip.honestyScopeNotes,
+      ];
+      final summaryLines = summary1.split('\n');
+      expect(
+        summaryLines.first,
+        'schema=studio.captionSidecarImportMergePlanSummary.v1',
+      );
+      expect(
+        summaryLines.sublist(summaryLines.length - expectedTail.length),
+        equals(expectedTail),
+      );
 
       String? copiedText;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -294,7 +338,14 @@ void main() {
         expect(copiedText, isNotNull);
         expect(copiedText, contains('schema=studio.captionSidecarImportMergePlanSummary.v1'));
         expect(find.byKey(const Key('caption-merge-copied-badge')), findsOneWidget);
+        final copiedLines = copiedText!.split('\n');
+        expect(
+          copiedLines.sublist(copiedLines.length - expectedTail.length),
+          equals(expectedTail),
+        );
       }
+
+      _expectSeparateFeatures(tester);
 
       // Route 1: switch format resets copied badge.
       await copyAndAssertVisible();
