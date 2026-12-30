@@ -2414,9 +2414,10 @@ class ProfessionalWorkbenchController {
           : <String, dynamic>{};
       clipMap[key] = value;
       all[clipId] = clipMap;
-      live['clips'] = all;
+      final next = Map<String, dynamic>.from(live);
+      next['clips'] = all;
       session.commitProfessionalPanelPreview(
-        live,
+        next,
         message: '已更新 $key · ${clip?.label ?? "无片段"}',
       );
       return;
@@ -2446,8 +2447,9 @@ class ProfessionalWorkbenchController {
           : <String, dynamic>{};
       clipMap.addAll(updates);
       all[clipId] = clipMap;
-      live['clips'] = all;
-      session.commitProfessionalPanelPreview(live, message: msg);
+      final next = Map<String, dynamic>.from(live);
+      next['clips'] = all;
+      session.commitProfessionalPanelPreview(next, message: msg);
       return;
     }
     final d = data, all = Map<String, dynamic>.from(d['clips'] as Map? ?? {});
@@ -3874,9 +3876,10 @@ class ProfessionalWorkbenchController {
           : <String, dynamic>{};
       row[key] = value;
       m[track] = row;
-      live['mixer'] = m;
+      final next = Map<String, dynamic>.from(live);
+      next['mixer'] = m;
       session.commitProfessionalPanelPreview(
-        live,
+        next,
         message: '已更新混音 $track / $key',
       );
       return;
