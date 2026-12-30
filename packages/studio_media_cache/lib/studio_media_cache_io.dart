@@ -1757,6 +1757,102 @@ final class ProjectSandboxMediaStore {
     return _sha256HexPattern.hasMatch(hex) ? hex.toLowerCase() : null;
   }
 
+  static final RegExp _windowsDrivePathPattern = RegExp(r'^[A-Za-z]:[/\\]');
+
+  /// Empty paths are treated as non-external (relative) so they are never
+  /// resolved against the current working directory.
+  static bool _isRelativePath(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return true;
+    if (trimmed.startsWith('/') ||
+        trimmed.startsWith(r'\\') ||
+        trimmed.toLowerCase().startsWith('file:') ||
+        _windowsDrivePathPattern.hasMatch(trimmed)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Converts a `file:` URI (including `file://localhost/...` and percent
+  /// encoding) into a local file path; non-URI paths are returned trimmed.
+  static String _decodeFileUriToLocalPath(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.toLowerCase().startsWith('file:')) {
+      try {
+        var uri = Uri.parse(trimmed);
+        if (uri.scheme.toLowerCase() != 'file') {
+          throw MediaCacheException('MEDIA_PROXY_SOURCE_ABSENT: $raw');
+        }
+        if (uri.host.toLowerCase() == 'localhost') {
+          uri = uri.replace(host: '');
+        }
+        return uri.toFilePath();
+      } on FormatException {
+        throw MediaCacheException('MEDIA_PROXY_SOURCE_ABSENT: $raw');
+      } on UnsupportedError {
+        throw MediaCacheException('MEDIA_PROXY_SOURCE_ABSENT: $raw');
+      } on ArgumentError {
+        throw MediaCacheException('MEDIA_PROXY_SOURCE_ABSENT: $raw');
+      }
+    }
+    return trimmed;
+  }
+
+  Future<bool> _isLocalPathUnderProjectRoot(
+    String localPath,
+    String resolvedRoot,
+  ) async {
+    var normalized = File(localPath).absolute.path;
+    try {
+      final type = await FileSystemEntity.type(localPath, followLinks: false);
+      if (type != FileSystemEntityType.notFound) {
+        normalized = await File(localPath).resolveSymbolicLinks();
+      }
+    } catch (_) {
+      normalized = File(localPath).absolute.path;
+    }
+    final rootPrefix = resolvedRoot.endsWith('/') ? resolvedRoot : '$resolvedRoot/';
+    return normalized == resolvedRoot || normalized.startsWith(rootPrefix);
+  }
+
+  /// Copies a generated proxy artifact into `projectRoot/proxies/<sourceHash>-<mode><ext>`.
+  ///
+  /// Proxies are regenerable derived cache, so an existing target with a
+  /// different hash is atomically replaced. A missing source throws
+  /// `MEDIA_PROXY_SOURCE_ABSENT` (deliberately without the word MISSING).
+  Future<ProxyArtifact> importProxyArtifact(
+    ProxyArtifact proxy, {
+    bool Function()? isCancelled,
+  }) async {
+    if (isCancelled?.call() == true) {
+      throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
+    }
+    final localPath = _decodeFileUriToLocalPath(proxy.uri);
+    final sourceFile = File(localPath);
+    if (!await sourceFile.exists()) {
+      throw MediaCacheException('MEDIA_PROXY_SOURCE_ABSENT: ${proxy.uri}');
+    }
+    final safeSourceHash = _validateSafeHashSegment(proxy.sourceHash);
+    final rawExt = _safeExtension(localPath);
+    final ext = rawExt.isEmpty ? '.mkv' : rawExt;
+    final relPath = 'proxies/$safeSourceHash-${proxy.mode.name}$ext';
+    final targetPath = await _streamCopyIfNeeded(
+      sourceFile,
+      relPath,
+      expectedSha256: _normalizeExpectedSha256(proxy.hash),
+      isCancelled: isCancelled,
+      overwriteOnHashMismatch: true,
+    );
+    return ProxyArtifact(
+      uri: targetPath,
+      sourceHash: proxy.sourceHash,
+      hash: proxy.hash,
+      mode: proxy.mode,
+      width: proxy.width,
+      height: proxy.height,
+    );
+  }
+
   static String _validateSafeHashSegment(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty ||
@@ -1829,30 +1925,77 @@ final class ProjectSandboxMediaStore {
     if (isCancelled?.call() == true) {
       throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
     }
-    final sourceFile = File(entry.source.uri);
-    if (!await sourceFile.exists()) {
-      throw MediaCacheException('MEDIA_SOURCE_MISSING: ${entry.source.uri}');
-    }
-    final safeHash = _validateSafeHashSegment(entry.source.sourceHash);
-    final expectedSha256 = _normalizeExpectedSha256(safeHash);
-    final ext = _safeExtension(entry.source.uri);
-    final relPath = 'originals/$safeHash$ext';
-    final targetPath = await _streamCopyIfNeeded(
-      sourceFile,
-      relPath,
-      expectedSha256: expectedSha256,
-      isCancelled: isCancelled,
-    );
-    return entry.copyWith(
-      source: MediaCacheSource(
+    var nextSource = entry.source;
+    var nextOffline = entry.offline;
+    // Empty or relative source URIs are already project-relative (or absent):
+    // never resolve them against the current working directory, and keep the
+    // entry's offline state unchanged.
+    if (!(entry.source.uri.trim().isEmpty || _isRelativePath(entry.source.uri))) {
+      final sourceFile = File(entry.source.uri);
+      if (!await sourceFile.exists()) {
+        throw MediaCacheException('MEDIA_SOURCE_MISSING: ${entry.source.uri}');
+      }
+      final safeHash = _validateSafeHashSegment(entry.source.sourceHash);
+      final expectedSha256 = _normalizeExpectedSha256(safeHash);
+      final ext = _safeExtension(entry.source.uri);
+      final relPath = 'originals/$safeHash$ext';
+      final targetPath = await _streamCopyIfNeeded(
+        sourceFile,
+        relPath,
+        expectedSha256: expectedSha256,
+        isCancelled: isCancelled,
+      );
+      nextSource = MediaCacheSource(
         assetId: entry.source.assetId,
         sourceHash: entry.source.sourceHash,
         uri: targetPath,
         durationUs: entry.source.durationUs,
         sampleRate: entry.source.sampleRate,
         channels: entry.source.channels,
-      ),
-      offline: false,
+      );
+      nextOffline = false;
+    }
+
+    final nextProxies = <ProxyArtifact>[];
+    if (entry.proxies.isNotEmpty) {
+      final resolvedRoot = await _resolveVerifiedRoot();
+      for (final p in entry.proxies) {
+        final rawUri = p.uri.trim();
+        if (rawUri.isEmpty || _isRelativePath(rawUri)) {
+          nextProxies.add(p);
+          continue;
+        }
+        try {
+          final localPath = _decodeFileUriToLocalPath(rawUri);
+          if (await _isLocalPathUnderProjectRoot(localPath, resolvedRoot)) {
+            nextProxies.add(p);
+            continue;
+          }
+          final importedProxy = await importProxyArtifact(
+            p,
+            isCancelled: isCancelled,
+          );
+          nextProxies.add(importedProxy);
+        } on MediaCacheException catch (e) {
+          if (e.code.contains('MEDIA_IMPORT_CANCELLED')) {
+            rethrow;
+          }
+          if (e.code.contains('MEDIA_PROXY_SOURCE_ABSENT')) {
+            // Evicted external cache proxy: drop it gently.
+            continue;
+          }
+          rethrow;
+        } on FileSystemException {
+          // Evicted/unreadable external cache proxy: drop it gently so the
+          // original media is never marked offline by the caller.
+          continue;
+        }
+      }
+    }
+    return entry.copyWith(
+      source: nextSource,
+      proxies: nextProxies,
+      offline: nextOffline,
     );
   }
 
@@ -1904,6 +2047,7 @@ final class ProjectSandboxMediaStore {
     String relativePath, {
     String? expectedSha256,
     bool Function()? isCancelled,
+    bool overwriteOnHashMismatch = false,
   }) async {
     if (isCancelled?.call() == true) {
       throw const MediaCacheException('MEDIA_IMPORT_CANCELLED');
@@ -1943,10 +2087,14 @@ final class ProjectSandboxMediaStore {
       if (targetHash == sourceHash) {
         return target.path;
       }
-      // Existing target has different content (even if same length): refuse without overwriting.
-      throw MediaCacheException(
-        'MEDIA_TARGET_HASH_MISMATCH: existing target hash=$targetHash does not match source=$sourceHash',
-      );
+      if (!overwriteOnHashMismatch) {
+        // Existing target has different content (even if same length): refuse without overwriting.
+        throw MediaCacheException(
+          'MEDIA_TARGET_HASH_MISMATCH: existing target hash=$targetHash does not match source=$sourceHash',
+        );
+      }
+      // Derived cache (proxies): fall through to the atomic staging write,
+      // whose rename replaces the existing target.
     }
 
     final stage = File('${target.path}.staging.${DateTime.now().microsecondsSinceEpoch}');
@@ -2006,6 +2154,33 @@ final class ProjectSandboxMediaStore {
     if (dot <= 0 || dot == name.length - 1) return '';
     final ext = name.substring(dot).toLowerCase();
     return RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(ext) ? ext : '';
+  }
+}
+
+/// Wraps a [ProxyGeneratorPort] so generated proxies are also copied into the
+/// active draft's `<projectRoot>/proxies/`. The global cache copy is kept.
+final class ProjectSandboxProxyGenerator implements ProxyGeneratorPort {
+  ProjectSandboxProxyGenerator({
+    required this.inner,
+    required this.projectRootProvider,
+  });
+
+  final ProxyGeneratorPort inner;
+  final String? Function() projectRootProvider;
+
+  @override
+  Future<ProxyArtifact> generate(MediaBinEntry entry, ProxyMode mode) async {
+    final startRoot = projectRootProvider()?.trim();
+    final artifact = await inner.generate(entry, mode);
+    if (startRoot == null || startRoot.isEmpty) {
+      return artifact;
+    }
+    if (projectRootProvider()?.trim() != startRoot) {
+      // Draft/root switched mid-generation: never copy into the wrong draft.
+      return artifact;
+    }
+    return ProjectSandboxMediaStore(projectRoot: startRoot)
+        .importProxyArtifact(artifact);
   }
 }
 
