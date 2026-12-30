@@ -312,6 +312,18 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     onPressed: () => s.rateStretchSelected(rate),
                     child: Text('${rate}x'),
                   ),
+                if (s.pendingRetimeTransitionRemoval?.kind ==
+                    PendingRetimeKind.constantRate)
+                  FilledButton(
+                    key: const Key('pro-timeline-retime-remove-transitions'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () {
+                      s.applyPendingRetimeRemovingConflictingTransitions();
+                    },
+                    child: const Text('移除冲突转场并变速'),
+                  ),
                 TextButton(
                   onPressed: s.toggleSnapping,
                   child: Text('磁吸 ${s.snapping ? "ON" : "OFF"}'),

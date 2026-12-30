@@ -439,12 +439,616 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     return null;
   }
 
+  Map<String, dynamic> _deepCopyJsonMap(Map raw) =>
+      jsonDecode(jsonEncode(raw)) as Map<String, dynamic>;
+
+  doc.VersionAllocator _makeVersionAllocator(doc.ProjectDocument initial) {
+    final versions = <String, int>{};
+    void record(Object? item) {
+      if (item is! Map) return;
+      final id = item['id'];
+      if (id is! String) return;
+      final v = int.tryParse('${item['version']}') ?? 0;
+      final prev = versions[id];
+      if (prev == null || v > prev) versions[id] = v;
+    }
+
+    final raw = initial.toJson();
+    for (final seq in (raw['sequences'] as List? ?? const [])) {
+      record(seq);
+      if (seq is Map) {
+        for (final track in (seq['tracks'] as List? ?? const [])) {
+          record(track);
+          if (track is Map) {
+            for (final item in (track['items'] as List? ?? const [])) {
+              record(item);
+            }
+          }
+        }
+      }
+    }
+    for (final e in (raw['effects'] as List? ?? const [])) {
+      record(e);
+    }
+    for (final t in (raw['transitions'] as List? ?? const [])) {
+      record(t);
+    }
+    return (String entityId) {
+      final next = (versions[entityId] ?? 0) + 1;
+      versions[entityId] = next;
+      return '$next';
+    };
+  }
+
+  List<WorkbenchClip> _computeStretchedClips(
+    List<WorkbenchClip> baseClips,
+    List<WorkbenchClip> targets,
+    double rate,
+  ) {
+    var next = List<WorkbenchClip>.of(baseClips);
+    final sorted = List<WorkbenchClip>.of(targets)
+      ..sort((a, b) => b.startUs.compareTo(a.startUs));
+    for (final target in sorted) {
+      final duration = (target.durationUs * target.rate / rate).round().clamp(
+        1,
+        1 << 53,
+      );
+      final delta = duration - target.durationUs;
+      next = [
+        for (final c in next)
+          c.id == target.id
+              ? c.copyWith(rate: rate, durationUs: duration)
+              : c.trackId == target.trackId && c.startUs >= target.endUs
+              ? c.copyWith(startUs: c.startUs + delta)
+              : c,
+      ];
+    }
+    return next;
+  }
+
+  Map<String, dynamic> _buildCandidateNleJsonForClips(
+    Map<String, dynamic> baseDocDeepCopy,
+    List<WorkbenchClip> candidateClips,
+  ) {
+    final raw = baseDocDeepCopy;
+    final seq = (raw['sequences'] as List).firstWhere(
+      (s) => s['id'] == raw['rootSequenceId'],
+    ) as Map;
+    final previous = {
+      for (final t in seq['tracks'] as List)
+        for (final item in t['items'] as List) item['id']: item,
+    };
+    final assets = raw['assets'] as List;
+    final rights = raw['rightsRecords'] as List;
+    final storedTrackKinds = {
+      for (final t in seq['tracks'] as List)
+        if (t is Map && t['id'] is String) t['id'] as String: t['kind'],
+    };
+    final storedTrackBusIds = {
+      for (final t in seq['tracks'] as List)
+        if (t is Map && t['id'] is String && t['busId'] is String)
+          t['id'] as String: t['busId'] as String,
+    };
+    final validBusIds = {
+      for (final b in (raw['audioBuses'] as List? ?? const []))
+        if (b is Map && b['id'] is String) b['id'] as String,
+    };
+    final defaultMasterBusId = (seq['masterBusId'] as String?) ?? 'bus-master';
+    final tracks = <Map<String, dynamic>>[];
+    for (var index = 0; index < session.tracks.length; index++) {
+      final t = session.tracks[index];
+      final storedKind = storedTrackKinds[t.id];
+      final String kind;
+      if (storedKind == 'caption' ||
+          storedKind == 'audio' ||
+          storedKind == 'video') {
+        kind = storedKind as String;
+      } else if (t.id.startsWith('C')) {
+        kind = 'caption';
+      } else if (t.id.startsWith('A')) {
+        kind = 'audio';
+      } else {
+        kind = 'video';
+      }
+      final audio = kind == 'audio';
+      final items = <Map<String, dynamic>>[];
+      for (final c in candidateClips.where((c) => c.trackId == t.id)) {
+        final old = previous[c.id];
+        Map<String, dynamic>? item = old is Map && old['source'] != null
+            ? _deepCopyJsonMap(old)
+            : null;
+        if (item != null &&
+            item['source'] is Map &&
+            item['source']['id'] is String &&
+            (item['source']['id'] as String).startsWith('asset-placeholder-') &&
+            sourceFor(c) != null) {
+          item = null;
+        }
+        if (item == null) {
+          final source = sourceFor(c);
+          if (source == null) {
+            final placeholderKey = c.assetId ?? c.id;
+            final assetId = 'asset-placeholder-$placeholderKey';
+            final streamId = '$assetId-${audio ? "audio" : "video"}';
+            final rightId = 'right-placeholder-$placeholderKey';
+            final neededUs = c.sourceInUs + (c.durationUs * c.rate).round();
+            Map? asset =
+                assets.where((a) => a['id'] == assetId).firstOrNull as Map?;
+            if (asset == null) {
+              asset = {
+                'id': assetId,
+                'version': '1',
+                'name': c.label,
+                'kind': audio ? 'audio' : 'video',
+                'originalBlobHash': null,
+                'externalLocator': null,
+                'contentFingerprint':
+                    'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+                'proxyRefs': [],
+                'rightsId': rightId,
+                'status': 'missing',
+                'streams': [],
+              };
+              assets.add(asset);
+              if (!rights.any((r) => r['id'] == rightId)) {
+                rights.add({
+                  'id': rightId,
+                  'kind': 'license',
+                  'holder': 'unknown',
+                  'statement':
+                      'Timeline placeholder metadata only; no physical media bytes or commercial rights admitted.',
+                  'assetIds': [assetId],
+                  'allowedUses': [],
+                  'territories': [],
+                  'expiresAt': null,
+                  'evidenceBlobHash': null,
+                  'consentId': null,
+                  'providerTermsRef': null,
+                  'verified': false,
+                });
+              }
+            }
+            final streams = asset['streams'] as List;
+            final existingStream =
+                streams.where((s) => s['id'] == streamId).firstOrNull as Map?;
+            if (existingStream == null) {
+              streams.add({
+                'id': streamId,
+                'type': audio ? 'audio' : 'video',
+                'codec': 'unknown',
+                'profile': null,
+                'timeBase': doc.Q.of(1, audio ? 48000 : 1000000).toJson(),
+                'startPTS': '0',
+                'duration': doc.Q
+                    .of(neededUs > 0 ? neededUs : c.durationUs, 1000000)
+                    .toJson(),
+                'variableFrameRate': false,
+                'rotationDeg': 0,
+                'nominalFrameRate': null,
+                'width': null,
+                'height': null,
+                'pixelFormat': null,
+                'color': null,
+                'sampleRate': audio ? 48000 : null,
+                'channels': audio ? 1 : null,
+                'channelLayout': audio ? 'unknown' : null,
+              });
+            } else if (_us(existingStream['duration']) < neededUs) {
+              existingStream['duration'] = doc.Q.of(neededUs, 1000000).toJson();
+            }
+            item = {
+              'id': c.id,
+              'version': '1',
+              'name': c.label,
+              'trackId': t.id,
+              'source': {
+                'kind': 'asset',
+                'id': assetId,
+                'version': '1',
+                'streamId': streamId,
+              },
+              'effectIds': [],
+              'enabled': true,
+              'linkGroupId': null,
+              'selectionGroupId': null,
+              'shotId': null,
+              'candidateId': null,
+              'provenanceId': null,
+              'lockedFields': [],
+            };
+          } else {
+            final assetId = 'asset-${source.assetId}';
+            final streamId = '$assetId-${audio ? "audio" : "video"}';
+            final rightId = 'right-${source.assetId}';
+            Map? asset =
+                assets.where((a) => a['id'] == assetId).firstOrNull as Map?;
+            if (asset == null) {
+              asset = {
+                'id': assetId,
+                'version': '1',
+                'name': c.label,
+                'kind': audio ? 'audio' : 'video',
+                'originalBlobHash': null,
+                'externalLocator': null,
+                'contentFingerprint':
+                    'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+                'proxyRefs': [],
+                'rightsId': rightId,
+                'status': 'ready',
+                'streams': [],
+              };
+              assets.add(asset);
+              if (!rights.any((r) => r['id'] == rightId)) {
+                rights.add({
+                  'id': rightId,
+                  'kind': 'license',
+                  'holder': 'local',
+                  'statement': 'local file',
+                  'assetIds': [assetId],
+                  'allowedUses': [],
+                  'territories': [],
+                  'expiresAt': null,
+                  'evidenceBlobHash': null,
+                  'consentId': null,
+                  'providerTermsRef': null,
+                  'verified': false,
+                });
+              }
+            }
+            final streams = asset['streams'] as List;
+            if (!streams.any((s) => s['id'] == streamId)) {
+              streams.add({
+                'id': streamId,
+                'type': audio ? 'audio' : 'video',
+                'codec': 'unknown',
+                'profile': null,
+                'timeBase': doc.Q
+                    .of(1, audio ? source.sampleRate : 1000000)
+                    .toJson(),
+                'startPTS': '0',
+                'duration': doc.Q.of(source.durationUs, 1000000).toJson(),
+                'variableFrameRate': false,
+                'rotationDeg': 0,
+                'nominalFrameRate': null,
+                'width': null,
+                'height': null,
+                'pixelFormat': null,
+                'color': null,
+                'sampleRate': audio ? source.sampleRate : null,
+                'channels': audio ? source.channels : null,
+                'channelLayout': audio ? 'unknown' : null,
+              });
+            }
+            item = {
+              'id': c.id,
+              'version': '1',
+              'name': c.label,
+              'trackId': t.id,
+              'source': {
+                'kind': 'asset',
+                'id': assetId,
+                'version': '1',
+                'streamId': streamId,
+              },
+              'effectIds': [],
+              'enabled': true,
+              'linkGroupId': null,
+              'selectionGroupId': null,
+              'shotId': null,
+              'candidateId': null,
+              'provenanceId': null,
+              'lockedFields': [],
+            };
+          }
+        }
+        final storedItem = old is Map ? old : null;
+        item['timelineRange'] = _rangePreservingStored(
+          storedItem == null ? null : storedItem['timelineRange'],
+          c.startUs,
+          c.durationUs,
+          video: kind == 'video',
+        );
+        item['sourceRange'] = _rangePreservingStored(
+          storedItem == null ? null : storedItem['sourceRange'],
+          c.sourceInUs,
+          (c.durationUs * c.rate).round(),
+          video: kind == 'video',
+        );
+        item['timeMap'] = {
+          'kind': 'linear',
+          'rate': doc.Q.of((c.rate * 1000000).round(), 1000000).toJson(),
+        };
+        items.add(item);
+      }
+      items.sort(
+        (a, b) => _us(a['timelineRange']['start'])
+            .compareTo(_us(b['timelineRange']['start'])),
+      );
+      final contiguous = <Map<String, dynamic>>[];
+      var cursor = doc.Q.of(0);
+      for (final item in items) {
+        final range = item['timelineRange'] as Map;
+        final start = doc.Q.fromJson(
+          Map<String, dynamic>.from(range['start'] as Map),
+        );
+        final duration = doc.Q.fromJson(
+          Map<String, dynamic>.from(range['duration'] as Map),
+        );
+        if (start > cursor) {
+          contiguous.add({
+            'id': 'pro-gap-${t.id}-${cursor.n}-${cursor.d}',
+            'trackId': t.id,
+            'timelineRange': {
+              'start': cursor.toJson(),
+              'duration': (start - cursor).toJson(),
+            },
+          });
+        }
+        contiguous.add(item);
+        cursor = start + duration;
+      }
+      tracks.add({
+        'id': t.id,
+        'sequenceId': seq['id'],
+        'name': t.id,
+        'kind': kind,
+        'order': index,
+        'locked': t.locked,
+        'muted': t.muted,
+        'solo': t.solo,
+        'syncLock': t.syncLock,
+        'targeted': true,
+        'busId': audio
+            ? (validBusIds.contains(storedTrackBusIds[t.id])
+                ? storedTrackBusIds[t.id]
+                : defaultMasterBusId)
+            : null,
+        'items': contiguous,
+      });
+    }
+    seq['tracks'] = tracks;
+    seq['frameRate'] = {
+      'n': sequenceFrameRate.numerator,
+      'd': sequenceFrameRate.denominator,
+    };
+    seq['duration'] = doc.Q
+        .of(
+          candidateClips.fold<int>(0, (end, c) => c.endUs > end ? c.endUs : end),
+          1000000,
+        )
+        .toJson();
+    return raw;
+  }
+
+  /// Read-only preflight for [DesktopWorkbenchSession.rateStretchSelected] on
+  /// projects that contain at least one transition. Returns null when safe to
+  /// commit via the normal path, or a refusal message when rejected.
+  String? preflightConstantRateStretch({
+    required List<WorkbenchClip> targets,
+    required double rate,
+  }) {
+    final stored = session.professionalPanelPreview['nleDocument'];
+    if (stored is! Map) return null;
+
+    // 1. Confirm current stored document is readable; if legacy doc is already
+    // corrupt, preserve existing behavior without introducing a new crash.
+    final doc.ProjectDocument currentDoc;
+    try {
+      final currentJson = _buildCandidateNleJsonForClips(
+        _deepCopyJsonMap(stored),
+        session.clips,
+      );
+      currentDoc = doc.ProjectDocument.fromJson(currentJson);
+    } catch (_) {
+      return null;
+    }
+
+    // 2. Build stretched candidate raw JSON strictly on a deep copy.
+    final candidateClips = _computeStretchedClips(session.clips, targets, rate);
+    final candidateJson = _buildCandidateNleJsonForClips(
+      _deepCopyJsonMap(stored),
+      candidateClips,
+    );
+
+    // 3. Independent full scan of all 10 transition kinds on raw candidate JSON.
+    final conflicts = doc.findTransitionConflictsInJson(candidateJson);
+
+    // 4. Full document construction + local admission check on candidate JSON.
+    StudioException? validationError;
+    try {
+      final candidateDoc = doc.ProjectDocument.fromJson(candidateJson);
+      doc.requireLocalEditingWritable(candidateDoc);
+    } on StudioException catch (e) {
+      validationError = e;
+    }
+
+    if (conflicts.isEmpty && validationError == null) {
+      session.clearPendingRetimeTransitionRemoval();
+      return null;
+    }
+
+    // 5. Default atomic reject. Only expose explicit remove button when all
+    // conflicts are removable AND simulated removal + stretch passes all checks.
+    final allRemovable =
+        conflicts.isNotEmpty && conflicts.every((c) => c.removable);
+    StudioException? simError;
+    var simPassed = false;
+    final conflictIds = {for (final c in conflicts) c.transitionId};
+    if (allRemovable) {
+      try {
+        final alloc = _makeVersionAllocator(currentDoc);
+        final removed = doc.removeTransitionsById(
+          currentDoc,
+          conflictIds,
+          nextVersion: alloc,
+          newId: () =>
+              'pro-retime-rm-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
+        );
+        final afterRemoveJson = _buildCandidateNleJsonForClips(
+          _deepCopyJsonMap(removed.toJson()),
+          candidateClips,
+        );
+        final afterRemoveDoc = doc.ProjectDocument.fromJson(afterRemoveJson);
+        if (doc.findTransitionConflictsInJson(afterRemoveJson).isEmpty) {
+          doc.requireLocalEditingWritable(afterRemoveDoc);
+          simPassed = true;
+        }
+      } on StudioException catch (e) {
+        simError = e;
+      }
+    }
+
+    if (allRemovable && simPassed) {
+      final codes = <String>{
+        for (final c in conflicts) ...c.reasonCodes,
+      };
+      session.setPendingRetimeTransitionRemoval(
+        PendingRetimeTransitionRemoval(
+          kind: PendingRetimeKind.constantRate,
+          editVersion: session.editVersion,
+          targetClipIds: [for (final t in targets) t.id],
+          targetRatesBefore: {for (final t in targets) t.id: t.rate},
+          conflictTransitionIds: conflictIds,
+          requestedRate: rate,
+        ),
+      );
+      return '变速已拒绝：转场在变速后不再有效（${codes.join("、")}）；工程未改动。可选择『移除冲突转场并变速』。';
+    }
+
+    // Non-removable or non-transition error (OFF_FRAME_GRID, OFF_SAMPLE_GRID,
+    // KEYFRAME_OUT_OF_RANGE, audioEqualPower, FIELD_LOCKED, etc.)
+    session.clearPendingRetimeTransitionRemoval();
+    final codes = <String>{
+      if (validationError != null) validationError.code,
+      if (simError != null) simError.code,
+      for (final c in conflicts) ...c.reasonCodes,
+    };
+    final codeSummary = codes.isEmpty ? 'EDIT_REJECTED' : codes.join('、');
+    if (codes.contains('OFF_FRAME_GRID') || codes.contains('OFF_SAMPLE_GRID')) {
+      return '变速已拒绝：变速后时长不在帧/采样网格上（$codeSummary）；工程未改动。';
+    }
+    return '变速已拒绝：存在无法通过移除转场解决的校验失败（$codeSummary）；工程未改动。';
+  }
+
+  /// Explicitly removes recorded conflicting transitions and applies the
+  /// pending constant-rate stretch or speed-curve edit via [_publish] (1 undo step).
+  InspectorEditOutcome applyPendingRetimeRemovingConflictingTransitions() {
+    final pending = session.pendingRetimeTransitionRemoval;
+    if (pending == null) {
+      const msg = '当前没有待确认的变速转场移除请求；工程未改动';
+      status(msg);
+      return const InspectorEditOutcome.refused('NOT_FOUND', msg);
+    }
+
+    final clipMap = {for (final c in session.clips) c.id: c};
+    final stale = session.editVersion != pending.editVersion ||
+        pending.targetClipIds.any((id) {
+          final c = clipMap[id];
+          return c == null || c.rate != pending.targetRatesBefore[id];
+        });
+    if (stale) {
+      session.clearPendingRetimeTransitionRemoval(notify: true);
+      const msg = '工程已变化，请重新执行变速';
+      status(msg);
+      return const InspectorEditOutcome.refused('STALE_REQUEST', msg);
+    }
+
+    try {
+      final stored = session.professionalPanelPreview['nleDocument'];
+      if (stored is! Map) {
+        throw const StudioException('NOT_FOUND');
+      }
+      final beforeJson = _buildCandidateNleJsonForClips(
+        _deepCopyJsonMap(stored),
+        session.clips,
+      );
+      final before = doc.ProjectDocument.fromJson(beforeJson);
+      final alloc = _makeVersionAllocator(before);
+      String nextId() =>
+          'pro-retime-apply-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}';
+
+      final withoutTransitions = doc.removeTransitionsById(
+        before,
+        pending.conflictTransitionIds,
+        nextVersion: alloc,
+        newId: nextId,
+      );
+
+      final removedCount = pending.conflictTransitionIds.length;
+      if (pending.kind == PendingRetimeKind.constantRate) {
+        final targetClips = [
+          for (final id in pending.targetClipIds) clipMap[id]!,
+        ];
+        final finalClips = _computeStretchedClips(
+          session.clips,
+          targetClips,
+          pending.requestedRate!,
+        );
+        final finalJson = _buildCandidateNleJsonForClips(
+          _deepCopyJsonMap(withoutTransitions.toJson()),
+          finalClips,
+        );
+        final finalDoc = doc.ProjectDocument.fromJson(finalJson);
+        if (doc.findTransitionConflicts(finalDoc).isNotEmpty) {
+          throw const StudioException('TRANSITION_CONFLICT');
+        }
+        doc.requireLocalEditingWritable(finalDoc);
+        session.clearPendingRetimeTransitionRemoval();
+        final okMsg = '已移除 $removedCount 个冲突转场并完成变速（可撤销）';
+        _publish(
+          finalDoc,
+          okMsg,
+          operation: 'RetimeRemoveTransitions',
+          overrideClips: finalClips,
+          baselineDocument: before,
+        );
+        return InspectorEditOutcome.ok(okMsg);
+      } else {
+        final finalDoc = doc.applyEdit(
+          withoutTransitions,
+          doc.SetSpeedCurve(
+            pending.speedCurveClipId!,
+            pending.speedCurvePoints!,
+          ),
+          nextVersion: alloc,
+          newId: nextId,
+        );
+        final verified = doc.ProjectDocument.fromJson(finalDoc.toJson());
+        if (doc.findTransitionConflicts(verified).isNotEmpty) {
+          throw const StudioException('TRANSITION_CONFLICT');
+        }
+        doc.requireLocalEditingWritable(verified);
+        session.clearPendingRetimeTransitionRemoval();
+        final okMsg = '已移除 $removedCount 个冲突转场并应用变速曲线（可撤销）';
+        _publish(
+          verified,
+          okMsg,
+          operation: 'SetSpeedCurveRemoveTransitions',
+          baselineDocument: before,
+        );
+        return InspectorEditOutcome.ok(okMsg);
+      }
+    } on StudioException catch (e) {
+      session.clearPendingRetimeTransitionRemoval();
+      final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
+      final msg = '移除冲突转场并应用失败：$detail；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused(e.code, msg, e.path);
+    } catch (e) {
+      session.clearPendingRetimeTransitionRemoval();
+      final msg = '移除冲突转场并应用失败：$e；工程未改动';
+      status(msg);
+      return InspectorEditOutcome.refused('EDIT_FAILED', msg);
+    }
+  }
+
   void _publish(
     doc.ProjectDocument document,
     String message, {
     String? operation,
     Map<String, ({double gainDb, bool muted, String? assetId})>?
     newClipOverrides,
+    List<WorkbenchClip>? overrideClips,
     doc.ProjectDocument? baselineDocument,
   }) {
     final raw = document.toJson(),
@@ -510,7 +1114,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         },
         'lastNleOp': ?operation,
       },
-      clips: clips,
+      clips: overrideClips ?? clips,
       tracks: [
         for (final t in seq['tracks'] as List)
           WorkbenchTrack(
@@ -1644,8 +2248,9 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
 
   InspectorEditOutcome _runSpeedCurveEdit(
     doc.EditOperation op,
-    String okMessage,
-  ) {
+    String okMessage, {
+    bool handleTransitionConflict = false,
+  }) {
     final before = nleDocument;
     try {
       final after = doc.applyEdit(
@@ -1656,17 +2261,113 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
             'pro-speedcurve-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
       if (after.canonicalJson == before.canonicalJson) {
+        session.clearPendingRetimeTransitionRemoval();
         status('$okMessage（无变化）');
         return InspectorEditOutcome.ok('$okMessage（无变化）');
       }
+      session.clearPendingRetimeTransitionRemoval();
       _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
       return InspectorEditOutcome.ok('$okMessage（可撤销）');
     } on StudioException catch (e) {
+      if (handleTransitionConflict &&
+          e.code == 'UNSUPPORTED_EDIT_TECHNIQUE' &&
+          op is doc.SetSpeedCurve) {
+        var pointsValid = true;
+        try {
+          doc.SpeedCurveMap.fromPoints(op.points);
+        } on StudioException {
+          pointsValid = false;
+        }
+        if (pointsValid) {
+          final rawBefore = before.toJson();
+          final participatingIds = <String>{};
+          var allRemovable = true;
+          for (final t in (rawBefore['transitions'] as List? ?? const [])) {
+            if (t is! Map) continue;
+            if (t['leftClipId'] == op.clipId || t['rightClipId'] == op.clipId) {
+              final id = t['id'];
+              if (id is String) participatingIds.add(id);
+              if (t['kind'] != 'dissolve') allRemovable = false;
+            }
+          }
+          for (final ef in (rawBefore['effects'] as List? ?? const [])) {
+            if (ef is! Map) continue;
+            if (!doc.allEffectTransitionTypes.contains(ef['type'])) continue;
+            final p = ef['parameters'];
+            if (p is! Map) continue;
+            if (p['leftClipId'] == op.clipId || p['rightClipId'] == op.clipId) {
+              final id = ef['id'];
+              if (id is String) participatingIds.add(id);
+            }
+          }
+          if (participatingIds.isNotEmpty) {
+            StudioException? simError;
+            var simPassed = false;
+            if (allRemovable) {
+              try {
+                final beforeCopy = doc.ProjectDocument.fromJson(
+                  _deepCopyJsonMap(rawBefore),
+                );
+                final alloc = _makeVersionAllocator(beforeCopy);
+                String nextId() =>
+                    'pro-speedcurve-sim-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}';
+                final removed = doc.removeTransitionsById(
+                  beforeCopy,
+                  participatingIds,
+                  nextVersion: alloc,
+                  newId: nextId,
+                );
+                final afterSim = doc.applyEdit(
+                  removed,
+                  op,
+                  nextVersion: alloc,
+                  newId: nextId,
+                );
+                final verified = doc.ProjectDocument.fromJson(afterSim.toJson());
+                if (doc.findTransitionConflicts(verified).isEmpty) {
+                  doc.requireLocalEditingWritable(verified);
+                  simPassed = true;
+                }
+              } on StudioException catch (se) {
+                simError = se;
+              }
+            }
+            if (allRemovable && simPassed) {
+              final targetClip = session.clips
+                  .where((c) => c.id == op.clipId)
+                  .firstOrNull;
+              session.setPendingRetimeTransitionRemoval(
+                PendingRetimeTransitionRemoval(
+                  kind: PendingRetimeKind.speedCurve,
+                  editVersion: session.editVersion,
+                  targetClipIds: [op.clipId],
+                  targetRatesBefore: {op.clipId: targetClip?.rate ?? 1.0},
+                  conflictTransitionIds: participatingIds,
+                  speedCurveClipId: op.clipId,
+                  speedCurvePoints: op.points,
+                ),
+              );
+              const message =
+                  '变速曲线已拒绝：该片段参与转场，变速曲线与转场不能共存；工程未改动。可选择『移除冲突转场并应用变速曲线』。';
+              status(message);
+              return InspectorEditOutcome.refused(e.code, message, e.path);
+            }
+            session.clearPendingRetimeTransitionRemoval();
+            final reasonCode = simError?.code ?? 'TRANSITION_PROFILE_UNSUPPORTED';
+            final message =
+                '变速曲线已拒绝：该片段参与的转场无法自动移除（$reasonCode）；工程未改动';
+            status(message);
+            return InspectorEditOutcome.refused(reasonCode, message, e.path);
+          }
+        }
+      }
+      session.clearPendingRetimeTransitionRemoval();
       final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
       final message = '${_speedCurveRefusalText(e.code)}：$detail；工程未改动';
       status(message);
       return InspectorEditOutcome.refused(e.code, message, e.path);
     } catch (e) {
+      session.clearPendingRetimeTransitionRemoval();
       final message = '变速曲线编辑失败：$e；工程未改动';
       status(message);
       return InspectorEditOutcome.refused('EDIT_FAILED', message);
@@ -1718,6 +2419,7 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
       _runSpeedCurveEdit(
         doc.SetSpeedCurve(clipId, points),
         '已写入变速曲线',
+        handleTransitionConflict: true,
       );
 
   InspectorEditOutcome removeInspectorSpeedCurve(String clipId) {
@@ -1831,12 +2533,26 @@ String _irisWipeRefusalText(String code) => switch (code) {
   'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
     '圆形虹膜擦除不被支持：模式须为 open / close，或与纯色过渡 / 硬边擦除 / 滑入覆盖 / 推镜 / 叠化 / 亮度擦除 / 变速曲线冲突',
-  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
+  'HANDLE_UNAVAILABLE' || 'TRANSITION_HANDLE_MISSING' =>
+    '源素材余量不足，无法覆盖所选转场时长',
   'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
   'CLIP_NOT_FOUND' => '找不到所选片段',
   'NOT_FOUND' => '所选片段上没有圆形虹膜擦除转场可移除',
   'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
   _ => '圆形虹膜擦除转场被拒绝',
+};
+
+String _dissolveRefusalText(String code) => switch (code) {
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'TRANSITION_PROFILE_UNSUPPORTED' || 'UNSUPPORTED_EDIT_TECHNIQUE' =>
+    '交叉叠化转场不被支持：仅支持 1 倍线性速率且未挂变速曲线的视频片段',
+  'TRANSITION_HANDLE_MISSING' || 'HANDLE_UNAVAILABLE' =>
+    '源素材余量不足，无法覆盖所选转场时长',
+  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
+  'CLIP_NOT_FOUND' => '找不到所选片段',
+  'NOT_FOUND' => '所选片段上没有交叉叠化转场可移除',
+  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
+  _ => '交叉叠化转场被拒绝',
 };
 
 extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
@@ -2634,7 +3350,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
       ),
       '已写入交叉叠化转场',
-      _irisWipeRefusalText,
+      _dissolveRefusalText,
       'pro-dissolve',
     );
   }
@@ -2642,14 +3358,14 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorDissolve(String leftClipId) {
     final existing = dissolveForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = '${_dissolveRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveDissolve(existing['id'] as String),
       '已移除交叉叠化转场',
-      _irisWipeRefusalText,
+      _dissolveRefusalText,
       'pro-dissolve',
     );
   }

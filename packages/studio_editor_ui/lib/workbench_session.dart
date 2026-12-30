@@ -25,6 +25,39 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 
+/// Kind of pending explicit transition-removal confirmation for retime edits.
+enum PendingRetimeKind { constantRate, speedCurve }
+
+/// Single mutually-exclusive pending request created when a constant-rate
+/// stretch or speed-curve edit is refused solely because of removable
+/// transition conflicts and preflight removal succeeds.
+final class PendingRetimeTransitionRemoval {
+  PendingRetimeTransitionRemoval({
+    required this.kind,
+    required this.editVersion,
+    required List<String> targetClipIds,
+    required Map<String, double> targetRatesBefore,
+    required Set<String> conflictTransitionIds,
+    this.requestedRate,
+    this.speedCurveClipId,
+    List<doc.SpeedCurvePoint>? speedCurvePoints,
+  }) : targetClipIds = List.unmodifiable(targetClipIds),
+       targetRatesBefore = Map.unmodifiable(targetRatesBefore),
+       conflictTransitionIds = Set.unmodifiable(conflictTransitionIds),
+       speedCurvePoints = speedCurvePoints == null
+           ? null
+           : List.unmodifiable(speedCurvePoints);
+
+  final PendingRetimeKind kind;
+  final int editVersion;
+  final List<String> targetClipIds;
+  final Map<String, double> targetRatesBefore;
+  final Set<String> conflictTransitionIds;
+  final double? requestedRate;
+  final String? speedCurveClipId;
+  final List<doc.SpeedCurvePoint>? speedCurvePoints;
+}
+
 /// Immutable in-memory session clipboard snapshot (Step 4B).
 /// Never persisted, never reads or writes the OS clipboard.
 final class WorkbenchSessionClipboard {
@@ -761,6 +794,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    _pendingRetimeTransitionRemoval = null;
     _editVersion++;
     editMessage = message;
     if (_panelSession == null) {
@@ -928,6 +962,46 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     active.localUndoPushSeq++;
   }
   int _editVersion = 0;
+  int get editVersion => _editVersion;
+
+  PendingRetimeTransitionRemoval? _pendingRetimeTransitionRemoval;
+  PendingRetimeTransitionRemoval? get pendingRetimeTransitionRemoval =>
+      _pendingRetimeTransitionRemoval;
+
+  void setPendingRetimeTransitionRemoval(
+    PendingRetimeTransitionRemoval? value, {
+    bool notify = false,
+  }) {
+    _pendingRetimeTransitionRemoval = value;
+    if (notify) notifyListeners();
+  }
+
+  void clearPendingRetimeTransitionRemoval({bool notify = false}) {
+    if (_pendingRetimeTransitionRemoval == null) return;
+    _pendingRetimeTransitionRemoval = null;
+    if (notify) notifyListeners();
+  }
+
+  bool _storedNleHasAnyTransition() {
+    final nle = _professional['nleDocument'];
+    if (nle is! Map) return false;
+    final transitions = nle['transitions'];
+    if (transitions is List && transitions.isNotEmpty) return true;
+    final effects = nle['effects'];
+    if (effects is List) {
+      for (final e in effects) {
+        if (e is Map && doc.allEffectTransitionTypes.contains(e['type'])) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Explicitly removes the recorded conflicting transitions and applies the
+  /// pending constant-rate stretch or speed-curve edit in a single undo step.
+  InspectorEditOutcome applyPendingRetimeRemovingConflictingTransitions() =>
+      professional.applyPendingRetimeRemovingConflictingTransitions();
   int _cachedPanelHasChangesVersion = -1;
   bool _cachedPanelHasChanges = false;
   int _transactionDepth = 0;
@@ -4117,6 +4191,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
       ..sort((a, b) => b.startUs.compareTo(a.startUs));
     if (targets.isEmpty) return;
+    final anyRateChange = targets.any((c) => c.rate != rate);
+    if (anyRateChange) {
+      if (_storedNleHasAnyTransition()) {
+        final refusal = professional.preflightConstantRateStretch(
+          targets: targets,
+          rate: rate,
+        );
+        if (refusal != null) {
+          editMessage = refusal;
+          notifyListeners();
+          return;
+        }
+      } else {
+        _pendingRetimeTransitionRemoval = null;
+      }
+    }
     _pushUndo();
     for (final target in targets) {
       final duration = (target.durationUs * target.rate / rate).round().clamp(
@@ -4802,6 +4892,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         }
       } else {
         keyframesExpanded = false;
+        _pendingRetimeTransitionRemoval = null;
         _panelSession = null;
         _cachedPanelHasChangesVersion = -1;
         _osClipboardStatus = null;
@@ -5076,6 +5167,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }) {
     if (boundDraftId == draftId) return;
     keyframesExpanded = false;
+    _pendingRetimeTransitionRemoval = null;
     _professional = {};
     professional.clearInputs();
     professional.resetTransientSyncEditOptions();

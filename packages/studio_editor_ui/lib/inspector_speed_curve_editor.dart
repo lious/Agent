@@ -10,6 +10,7 @@ import 'workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
+import 'workbench_session.dart';
 import 'professional_workbench_controller.dart';
 
 const _touch = Size(48, 48);
@@ -232,6 +233,15 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
     });
   }
 
+  void _applyRemovingTransitions() {
+    final outcome = widget.controller
+        .applyPendingRetimeRemovingConflictingTransitions();
+    setState(() {
+      _last = outcome;
+      if (outcome.ok) _bound = false;
+    });
+  }
+
   void _remove() {
     final clipId = _clipId;
     if (clipId == null) return;
@@ -448,6 +458,16 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
               onPressed: locked || existing == null ? null : _remove,
               child: const Text('移除曲线'),
             ),
+            if (widget.controller.session.pendingRetimeTransitionRemoval?.kind ==
+                PendingRetimeKind.speedCurve)
+              FilledButton(
+                key: const Key(
+                  'inspector-speed-curve-remove-transitions-apply',
+                ),
+                style: FilledButton.styleFrom(minimumSize: _touch),
+                onPressed: locked ? null : _applyRemovingTransitions,
+                child: const Text('移除冲突转场并应用变速曲线'),
+              ),
           ],
         ),
         if (last != null && !last.ok)
