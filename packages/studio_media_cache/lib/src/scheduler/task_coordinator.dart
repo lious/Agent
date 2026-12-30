@@ -9,6 +9,7 @@ import 'background_scheduler.dart';
 import 'idle_throttle_policy.dart';
 import 'invalidation.dart';
 import 'retry_policy.dart';
+import 'scheduler_exceptions.dart';
 import 'task_kind.dart';
 
 /// Cooperative cancellation token handed to every [BackgroundTaskRunner].
@@ -216,7 +217,30 @@ final class BackgroundTaskCoordinator {
     bool retryOnFailure = false,
     void Function(String jobId)? onJobEnqueued,
   }) {
-    final result = scheduler.enqueue(request);
+    final taggedRequest = BackgroundMediaJobRequest(
+      jobId: request.jobId,
+      fingerprint: request.fingerprint,
+      priority: request.priority,
+      estimatedBytes: request.estimatedBytes,
+      distanceToPlayheadMs: request.distanceToPlayheadMs,
+      createdAt: request.createdAt,
+      sourceId: request.sourceId,
+      metadata: {
+        ...request.metadata,
+        kBackgroundJobClosureOwnedMetaKey: 'true',
+      },
+      kind: request.kind,
+      dependsOn: request.dependsOn,
+      requiredResources: request.requiredResources,
+      writeLocks: request.writeLocks,
+      targetClipId: request.targetClipId,
+      userConfirmedWriteback: request.userConfirmedWriteback,
+      projectId: request.projectId,
+      generation: request.generation,
+      progressIndeterminate: request.progressIndeterminate,
+      userInitiated: request.userInitiated,
+    );
+    final result = scheduler.enqueue(taggedRequest);
     final jobId = result.job.jobId;
     onJobEnqueued?.call(jobId);
     if (result.deduplicated && _jobCompleters.containsKey(jobId)) {
@@ -259,6 +283,13 @@ final class BackgroundTaskCoordinator {
   }
 
   BackgroundMediaJob retryFailed(String jobId) {
+    final current = scheduler.job(jobId);
+    if (current != null && current.isClosureOwned) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.jobNotRerunnable,
+        'Closure-owned job $jobId cannot be retried from coordinator',
+      );
+    }
     final job = scheduler.retryFailed(jobId);
     _syncWithScheduler();
     return job;
@@ -301,6 +332,13 @@ final class BackgroundTaskCoordinator {
     String? newFingerprint,
     DateTime? now,
   }) {
+    final current = scheduler.job(jobId);
+    if (current != null && current.isClosureOwned) {
+      throw BackgroundSchedulerException(
+        BackgroundSchedulerErrorCode.jobNotRerunnable,
+        'Closure-owned job $jobId cannot be rerun from coordinator',
+      );
+    }
     final result = scheduler.rerunStaleJob(
       jobId,
       newFingerprint: newFingerprint,
@@ -329,6 +367,9 @@ final class BackgroundTaskCoordinator {
     final perJob = _jobRunners[job.jobId];
     if (perJob != null) {
       return perJob;
+    }
+    if (job.isClosureOwned) {
+      return null;
     }
     if (job.kind != null && _runners.containsKey(job.kind)) {
       return _runners[job.kind];
@@ -373,6 +414,7 @@ final class BackgroundTaskCoordinator {
     }
 
         // 2. Launch runners for newly-running jobs.
+    var failedOrphanClosure = false;
     final snap = scheduler.snapshot();
     for (final job in snap.jobs) {
       if (job.status != BackgroundMediaJobStatus.running) {
@@ -383,9 +425,18 @@ final class BackgroundTaskCoordinator {
       }
       final runner = _runnerFor(job);
       if (runner == null) {
+        if (job.isClosureOwned &&
+            scheduler.job(job.jobId)?.status ==
+                BackgroundMediaJobStatus.running) {
+          scheduler.fail(job.jobId, '闭包型任务缺少原调用上下文');
+          failedOrphanClosure = true;
+        }
         continue;
       }
       _launch(job, runner);
+    }
+    if (failedOrphanClosure) {
+      _syncWithScheduler();
     }
   }
 

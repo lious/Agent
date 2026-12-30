@@ -45,6 +45,9 @@ enum BackgroundMediaJobStatus {
   }
 }
 
+/// Metadata key marking a job submitted through a caller-owned closure.
+const String kBackgroundJobClosureOwnedMetaKey = '_closureOwned';
+
 /// Caller-supplied description of work to enqueue.
 final class BackgroundMediaJobRequest {
   BackgroundMediaJobRequest({
@@ -303,6 +306,11 @@ final class BackgroundMediaJob {
   final bool progressIndeterminate;
   final DateTime? runnableSince;
   final bool userInitiated;
+
+  /// True when this job was submitted with a caller-owned closure and cannot
+  /// be replayed later from the task center.
+  bool get isClosureOwned =>
+      metadata[kBackgroundJobClosureOwnedMetaKey] == 'true';
 
   /// Effective priority weight for sorting & Task Center display.
   /// - User-initiated exportRender: 110 (display mirror & priority above archive/derived tasks)

@@ -247,10 +247,12 @@ final class TaskCenterSummary {
           targetLabel: targetLabel,
           reasonZh: reasonZh,
           canCancel: job.status.isActive,
-          canRetry: job.status == BackgroundMediaJobStatus.failed ||
-              job.status == BackgroundMediaJobStatus.blockedByDependency,
+          canRetry: !job.isClosureOwned &&
+              (job.status == BackgroundMediaJobStatus.failed ||
+                  job.status == BackgroundMediaJobStatus.blockedByDependency),
           canReenqueueStale: false,
-          canRerunStaleBackground: job.stale && !job.status.isActive,
+          canRerunStaleBackground:
+              !job.isClosureOwned && job.stale && !job.status.isActive,
           isProgressIndeterminate: job.progressIndeterminate,
           isDemo: isDemoJob,
         ),
@@ -403,15 +405,24 @@ final class TaskCenterSummary {
     Map<String, String> jobKindById,
   ) {
     if (job.stale && !job.status.isActive) {
+      if (job.isClosureOwned) {
+        return job.staleReason != null && job.staleReason!.isNotEmpty
+            ? '已失效（${job.staleReason}），请返回原功能重新触发'
+            : '上游已变动，请返回原功能重新触发';
+      }
       return job.staleReason != null && job.staleReason!.isNotEmpty
           ? '已失效（${job.staleReason}），可一键重跑'
           : '上游已变动，需一键重跑';
     }
     if (job.status == BackgroundMediaJobStatus.failed ||
         job.status == BackgroundMediaJobStatus.blockedByDependency) {
-      return job.errorMessage != null && job.errorMessage!.isNotEmpty
+      final base = job.errorMessage != null && job.errorMessage!.isNotEmpty
           ? '失败：${job.errorMessage}'
           : '前置依赖失败，已阻断';
+      if (job.isClosureOwned && !base.contains('请返回原功能重新触发')) {
+        return '$base；请返回原功能重新触发';
+      }
+      return base;
     }
     if (job.waitReason == 'MANUALLY_PAUSED') {
       return '已手动暂停后台任务';

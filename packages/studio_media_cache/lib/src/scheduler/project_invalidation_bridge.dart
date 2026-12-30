@@ -241,6 +241,9 @@ final class ProjectInvalidationBridge {
         reusedFromCache.add(oldJobId);
         continue;
       }
+      if (oldJob.isClosureOwned) {
+        continue;
+      }
       final enqueued = coordinator.enqueue(
         BackgroundMediaJobRequest(
           fingerprint: nextFp,
