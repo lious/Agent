@@ -4423,6 +4423,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         return;
       }
     }
+    final rightSourceDeltaUs = (timelineDeltaUs * right.rate).round();
+    if (right.sourceInUs + rightSourceDeltaUs < 0) {
+      editMessage = '滑动拒绝：右侧片段源入点不足';
+      notifyListeners();
+      return;
+    }
     _pushUndo();
     final d = timelineDeltaUs;
     _clips = [
@@ -4432,7 +4438,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         else if (c.id == mid.id)
           c.copyWith(startUs: c.startUs + d)
         else if (c.id == right.id)
-          c.copyWith(startUs: c.startUs + d, durationUs: c.durationUs - d)
+          c.copyWith(
+            startUs: c.startUs + d,
+            durationUs: c.durationUs - d,
+            sourceInUs: c.sourceInUs + rightSourceDeltaUs,
+          )
         else
           c,
     ];

@@ -1417,11 +1417,22 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           ),
         );
       case ProfessionalEditMode.slip:
-        applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
+        applyNle(
+          nle.SlipClipOp(
+            clipId: c.id,
+            sourceDelta: delta,
+            includeLinks: !allowDesyncForTrim,
+          ),
+        );
       case ProfessionalEditMode.roll:
         if (i + 1 < row.length) {
           applyNle(
-            nle.RollEditOp(leftId: c.id, rightId: row[i + 1].id, delta: delta),
+            nle.RollEditOp(
+              leftId: c.id,
+              rightId: row[i + 1].id,
+              delta: delta,
+              includeLinks: !allowDesyncForTrim,
+            ),
           );
         } else {
           status('滚动需要右侧相邻片段');
@@ -1434,6 +1445,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               clipId: c.id,
               rightId: row[i + 1].id,
               delta: delta,
+              includeLinks: !allowDesyncForTrim,
             ),
           );
         } else {
@@ -1530,12 +1542,28 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           ),
         );
       case ProfessionalEditMode.slip:
-        applyNle(nle.SlipClipOp(clipId: c.id, sourceDelta: delta));
+        applyNle(
+          nle.SlipClipOp(
+            clipId: c.id,
+            sourceDelta: delta,
+            includeLinks: !allowDesyncForTrim,
+          ),
+        );
       case ProfessionalEditMode.roll:
         if (edge == 'out' && i + 1 < row.length) {
-          applyNle(nle.RollEditOp(leftId: c.id, rightId: row[i + 1].id, delta: delta));
+          applyNle(nle.RollEditOp(
+              leftId: c.id,
+              rightId: row[i + 1].id,
+              delta: delta,
+              includeLinks: !allowDesyncForTrim,
+            ));
         } else if (edge == 'in' && i > 0) {
-          applyNle(nle.RollEditOp(leftId: row[i - 1].id, rightId: c.id, delta: delta));
+          applyNle(nle.RollEditOp(
+              leftId: row[i - 1].id,
+              rightId: c.id,
+              delta: delta,
+              includeLinks: !allowDesyncForTrim,
+            ));
         } else {
           status('滚动需要相邻片段');
         }
@@ -1547,6 +1575,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               clipId: c.id,
               rightId: row[i + 1].id,
               delta: delta,
+              includeLinks: !allowDesyncForTrim,
             ),
           );
         } else {
