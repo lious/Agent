@@ -1,9 +1,9 @@
 # 规划接力台账
 
-- 更新时间：2026-12-30 20:32（Asia/Shanghai，UTC+8）
+- 更新时间：2026-12-30 20:54（Asia/Shanghai，UTC+8）
 - 仓库：`lious/Agent`
 - 分支：`feat/studio-foundation-20261125`
-- 远端顶端：`5c51aed8`（组 B：I-007 变速嵌套 + 复合嵌套 Step 6 — 选中复合片段真实可撤销就地分解的 UI 测试提交；本台账更新会再前进一个提交）
+- 远端顶端：`1bbab90f`（组 B：桌面壳 Slip / Slide 链接音视频伙伴对齐与锁定轨混合选区提示校准的 UI 测试提交；本台账更新会再前进一个提交）
 - 不合入 `main`
 - 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
 
@@ -52,6 +52,7 @@
 | 组 B：I-007 变速嵌套 + 复合嵌套 Step 4（嵌套片段关键帧透明度与二维变换渲染投影） | `docs/plans/group-b-i007-speed-compound-nesting-step4-20261230-r2.md` | 字幕导出、音频、跨端、美术设计均已同意 R2（`eb238d5f`），已获 4/4 | 已按 R2 完成编码、测试与字节核对，已推到远端 `7d0755d1`、`a54728b3`、`9a3711d8`（新增文档测试 T1–T5 18/18、SDK 测试 T6 1/1；`nle/compound/` 79/79、`preview_export_consistency/` 560/560、Step 2 SDK 3/3、Step 3 SDK 7/7、`nested_writeback_no_blob` 1/1、`u3` 守卫 0 新增违规、`flutter analyze` 3 文件 0 问题、零 `dart:io`、诚实门不变） |
 | 组 B：I-007 变速嵌套 + 复合嵌套 Step 5（恒速嵌套片段音频增益关键帧与音量淡入淡出投影） | `docs/plans/group-b-i007-speed-compound-nesting-step5-20261230-r2.md` | 字幕导出、音频、跨端、美术设计均已同意 R2（`ac846afd`），已获 4/4 | 已按 R2 完成编码、测试与字节核对，已推到远端 `6fbbfc1a`、`d36af77d`、`fe1e73e9`、`cd40d677`（新增文档测试 T1–T5 19/19 含纯 Dart `mix48k` 实测、SDK 测试 T6 5/5；`nle/compound/` 98/98 含 Step 2 `:689-765` 零改动通过、`preview_export_consistency/` 560/560、Step 2/3/4 SDK 与 `nested_writeback_no_blob` 12/12、`u3` 守卫 5/5、`flutter analyze` 5 文件 0 问题、零 `dart:io`、诚实门不变；本机无 `libstudio_media.so` 不宣称原生解码/MP4 封装验收） |
 | 组 B：I-007 变速嵌套 + 复合嵌套 Step 6（选中复合片段真实可撤销就地分解） | `docs/plans/group-b-i007-speed-compound-nesting-step6-20261230-r2.md` | 字幕导出、音频、跨端、美术设计均已同意 R2（`1dae551f`），已获 4/4 | 已按 R2 完成编码、测试与字节核对，已推到远端 `eda32fc2`、`74ff607d`、`ca7ba5c9`、`5c51aed8`（含修复 `CreateCompoundClipOp` 外层音视频 `linkGroupId` 写入顺序；新增 NLE 测试 T1–T5 18/18、新增 UI 测试 T6 3/3；`packages/studio_nle_ops/test/` 全套 304/304、`packages/studio_document/test/nle/compound/` 98/98、`u3` 守卫 0 新增违规、`flutter analyze` 6 个文件新增行 0 问题、零 `dart:io`、诚实门与 `p12-compound-decompose` / Agent 路由不变） |
+| 组 B：桌面壳 Slip / Slide 链接音视频伙伴对齐与锁定轨混合选区提示校准 | `docs/plans/group-b-desktop-linked-slip-slide-20261230-r2.md` | 字幕导出、音频、跨端、美术设计均已同意 R2（`2d737d8b`），已获 4/4 | 已按 R2 完成编码、测试与字节核对，已推到远端 `9ac05816`、`1bbab90f`（仅改 `workbench_session.dart`，新增只读 `_desktopLinkIndex()`，同步链接伙伴 Slip 与三元组 Slide 并修复 `LINK_OFFSET_MISMATCH`，伙伴锁定/越界/缺失/非紧邻全原子拒绝且单次 `_pushUndo()` 1 步 Undo/Redo，校准全锁定与非伙伴混合锁定提示；新增 UI 测试 T1–T4 24/24、T6 6 套既有商业化/工作台回归 76/76、`u3` 守卫 0 新增违规、`flutter analyze` 2 文件 0 问题、零 `dart:io`、诚实门不变；T5 SDK 持久化 `invertCommand` 因本机缺 `libstudio_media.so` 未运行，如实记为条件跳过） |
 | 组 A 补缺 | `docs/plans/group-a-gaps-20261228-r7.md` | 字幕导出、音频、跨端、美术设计均已同意 R7 | 第一步已推送：代码 `84336625`，测试 `da9cdef5`。边界补充 `docs/plans/group-a-step2-relink-boundary-20261228-r4.md` 已获字幕导出、音频、跨端、美术设计 4/4 同意。第二步已按 R4 关闭离线素材面板缺口，独立复核通过，并已推到远端，提交从 `14a85969` 到 `80bf7190`。第三步规划稿 `docs/plans/group-a-step3-background-tasks-20261228.md` 已推到远端 `1bd9d82d`，字幕导出、音频、跨端、美术设计均不同意。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r2.md` 已推到远端 `cef78302`。美术设计、字幕导出和跨端同意 R2。音频不同意 R2：带模板打开草稿时，防止重复取消的标记没有写明必须在 `prefabId` 提前返回之前记下。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r3.md` 已推到远端 `68af5295`，补上这条标记要求，并写明状态为 `paused` 的用户导出不阻挡后台派生任务。字幕导出、音频和美术设计已同意 R3。跨端不同意 R3：第七节第 2 条仍写尚未结束的用户导出挡住后台派生任务，没有排除 `paused`。修订稿 `docs/plans/group-a-step3-background-tasks-20261228-r4.md` 已推到远端 `4cdf5b23`，写明只有已排队或正在运行的用户导出挡住新的后台派生任务，`paused` 不阻挡。字幕导出、音频、跨端和美术设计均已同意 R4，已获 4/4。第三步编码已按 R4 完成并独立复核通过，已推到远端 `28fecad5`。第四步规划 R2 `docs/plans/group-a-step4-agent-routing-20261228-r2.md` 已推到远端 `97655741`，四方均不同意。修订稿 R3 `docs/plans/group-a-step4-agent-routing-20261228-r3.md` 已推到远端 `80351f46`，字幕导出、音频、跨端、美术设计均已同意。实现后发现 `timeline_capability_router_a3_test.dart` 不在 R3 第 4.1 节文件边界内，且仍按旧计数断言。边界补充 `docs/plans/group-a-step4-a3-test-boundary-20261228.md` 已推到远端 `2e63d118`，四方均已同意，只允许改这一个测试文件的计数，并补 `timeline.track.setVisualMuteSolo` 往返。第四步代码已按 R3 和该补充完成，独立复核通过，已推到远端 `45f29775` |
 
 组 A 补缺 R6 也曾获 4/4。R7 只改第 4.4 节：字幕轨的静音和独奏让字幕叠加预览过期，画面指纹与字幕叠加预览指纹分开。后续失效规则按 R7。
