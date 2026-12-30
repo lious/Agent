@@ -572,6 +572,17 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// The panel baseline is a deep copy taken by [_snap], so replacing nested
   /// child maps here does not alias [cancelPanelSession]'s restore source.
   Map<String, dynamic> get professionalPanelPreview => _professional;
+  /// Group B keyframe rows: non-undo view switch (default collapsed).
+  bool keyframesExpanded = false;
+
+  void setKeyframesExpanded(bool value) {
+    if (keyframesExpanded == value) return;
+    keyframesExpanded = value;
+    notifyListeners();
+  }
+
+  void toggleKeyframesExpanded() => setKeyframesExpanded(!keyframesExpanded);
+
   late final professional = ProfessionalWorkbenchController(this);
   /// Pure-Dart Web-safe playback clock (PEC Slice L1 / G54).
   final WorkbenchPlaybackClock playbackClock;
@@ -4597,6 +4608,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           _notifyHistoryRestored();
         }
       } else {
+        keyframesExpanded = false;
         _panelSession = null;
         _cachedPanelHasChangesVersion = -1;
         _osClipboardStatus = null;
@@ -4869,6 +4881,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    keyframesExpanded = false;
     _professional = {};
     professional.clearInputs();
     professional.resetTransientSyncEditOptions();

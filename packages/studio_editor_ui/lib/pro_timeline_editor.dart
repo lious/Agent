@@ -12,6 +12,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_session.dart';
+import 'registered_keyframe_rows.dart';
 import 'workbench_motion_language.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'professional_nle_adapter.dart';
@@ -319,6 +320,18 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                   onPressed: s.toggleMarker,
                   child: const Text('标记 M'),
                 ),
+                Semantics(
+                  button: true,
+                  toggled: s.keyframesExpanded,
+                  child: TextButton(
+                    key: const Key('pro-timeline-keyframes-expand'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: s.toggleKeyframesExpanded,
+                    child: Text('关键帧行 ${s.keyframesExpanded ? "开" : "关"}'),
+                  ),
+                ),
                 for (final kind in ['V', 'A', 'C', 'FX'])
                   TextButton(
                     onPressed: () => s.addTrack(kind),
@@ -354,8 +367,32 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
               ),
             ],
       );
+      final keyframeRowsByTrack = <String, TrackKeyframeRowsResult>{
+        if (s.keyframesExpanded)
+          for (final track in s.tracks)
+            track.id: collectRegisteredKeyframeRows(
+              s,
+              track,
+              activeClipId: active,
+              dragSide: dragSide,
+              dragTarget: dragTarget,
+            ),
+      };
+      final anyKeyframeRows = keyframeRowsByTrack.values.any(
+        (r) => r.rows.isNotEmpty,
+      );
       final trackRows = <Widget>[
-        for (final track in s.tracks)
+        if (s.keyframesExpanded && !anyKeyframeRows)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Text(
+              '当前工程暂无已登记字段的关键帧；可在检视器动效、裁剪、调色或混音面板添加',
+              key: Key('pro-timeline-keyframes-empty-note'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        for (final track in s.tracks) ...[
                   SizedBox(
                     height: 78,
                     child: Row(
@@ -543,6 +580,12 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       ],
                     ),
                   ),
+          if (s.keyframesExpanded)
+            for (final row
+                in keyframeRowsByTrack[track.id]?.rows ??
+                    const <RegisteredKeyframeRow>[])
+              _registeredKeyframeRow(context, track, row, pps),
+        ],
       ];
       Widget wrapPinchSurface(Widget child) {
         return Listener(
@@ -662,6 +705,147 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
       );
     },
   );
+
+
+  Widget _keyframeShape(AdmittedKeyframeChannel channel, {double size = 14}) {
+    final color = Color(MotionLanguageLegend.colorForChannel(channel));
+    final shape = MotionLanguageLegend.shapeForChannel(channel);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _KeyframeShapePainter(shape: shape, color: color),
+      ),
+    );
+  }
+
+  Widget _registeredKeyframeRow(
+    BuildContext context,
+    WorkbenchTrack track,
+    RegisteredKeyframeRow row,
+    double pps,
+  ) {
+    final shapeName = MotionLanguageLegend.shapeForChannel(row.channel);
+    double xOf(RegisteredKeyframePoint p) =>
+        p.timelineUs / 1e6 * pps - s.scrollOffset;
+    void jumpTo(RegisteredKeyframePoint p) {
+      s.scrubTo(p.timelineUs);
+      s.selectClip(p.clipId);
+    }
+
+    return SizedBox(
+      key: Key('pro-keyframe-row-${track.id}-${row.fieldId}'),
+      height: 48.0,
+      child: Row(
+        children: [
+          SizedBox(
+            width: headerWidth,
+            height: 48,
+            child: Semantics(
+              button: true,
+              label: row.label,
+              child: InkWell(
+                key: Key('pro-keyframe-row-head-${track.id}-${row.fieldId}'),
+                onTap: () {
+                  final clipId = row.firstClipId;
+                  if (clipId != null) s.selectClip(clipId);
+                  final motionId = row.motionPropertyId;
+                  if (row.source == RegisteredKeyframeSource.motionCurve &&
+                      motionId != null) {
+                    s.professional.selectMotionProperty(motionId);
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 4),
+                  child: Row(
+                    children: [
+                      _keyframeShape(row.channel, size: 12),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          row.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: ClipRect(
+              child: LayoutBuilder(
+                builder: (context, lane) {
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) {
+                      if (row.points.isEmpty) return;
+                      RegisteredKeyframePoint? best;
+                      var bestDist = double.infinity;
+                      for (final p in row.points) {
+                        final dist = (xOf(p) - d.localPosition.dx).abs();
+                        if (dist < bestDist) {
+                          bestDist = dist;
+                          best = p;
+                        }
+                      }
+                      if (best != null) jumpTo(best);
+                    },
+                    child: Stack(
+                      children: [
+                        for (var i = 0; i < row.points.length; i++)
+                          Positioned(
+                            left: xOf(row.points[i]) - 24,
+                            top: 0,
+                            width: 48,
+                            height: 48,
+                            child: IgnorePointer(
+                              child: Tooltip(
+                                message:
+                                    '${row.label} · ${(row.points[i].timelineUs / 1e6).toStringAsFixed(3)}s · 值 ${row.points[i].valueSummary} · ${row.points[i].interpolation} · $shapeName',
+                                child: Semantics(
+                                  button: true,
+                                  label:
+                                      '${row.label}，${(row.points[i].timelineUs / 1e6).toStringAsFixed(3)} 秒，值 ${row.points[i].valueSummary}，形状 $shapeName',
+                                  child: SizedBox(
+                                    key: Key(
+                                      'pro-keyframe-point-${track.id}-${row.fieldId}-$i',
+                                    ),
+                                    width: 48,
+                                    height: 48,
+                                    child: Center(
+                                      child: _keyframeShape(row.channel),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: s.playheadUs / 1e6 * pps - s.scrollOffset,
+                          top: 0,
+                          bottom: 0,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 2,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   List<({String id, int us})> _cutPointsFor(String trackId) {
     final clips = [
@@ -1205,4 +1389,40 @@ class ProRulerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ProRulerPainter old) => true;
+}
+
+
+class _KeyframeShapePainter extends CustomPainter {
+  const _KeyframeShapePainter({required this.shape, required this.color});
+  final String shape;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final w = size.width, h = size.height;
+    final path = Path();
+    switch (shape) {
+      case 'diamond':
+        path
+          ..moveTo(w / 2, 0)
+          ..lineTo(w, h / 2)
+          ..lineTo(w / 2, h)
+          ..lineTo(0, h / 2)
+          ..close();
+      case 'triangle':
+        path
+          ..moveTo(w / 2, 0)
+          ..lineTo(w, h)
+          ..lineTo(0, h)
+          ..close();
+      default:
+        path.addRect(Rect.fromLTWH(0, 0, w, h));
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _KeyframeShapePainter old) =>
+      old.shape != shape || old.color != color;
 }
