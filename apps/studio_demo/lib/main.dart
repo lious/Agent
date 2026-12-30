@@ -11,6 +11,7 @@ import 'demo_caption_font.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_store/atomic_draft_storage.dart';
 import 'native_workbench_archive_port.dart';
+import 'program_audio_scratch_cleanup.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart';
@@ -121,6 +122,8 @@ Future<void> main(List<String> args) async {
       Platform.environment['STUDIO_DEMO_DATA_DIR'] ??
       '${Directory.systemTemp.path}/studio-foundation-demo';
   Directory(root).createSync(recursive: true);
+  final programAudioScratchDirectory = '$root/program-audio';
+  cleanupStaleProgramAudioScratchDirectory(programAudioScratchDirectory);
   final mediaLibrary = resolveStudioMediaLibrary();
   final workspace = StudioWorkspace.open(
     profile: AppProfile(
@@ -390,7 +393,7 @@ Future<void> main(List<String> args) async {
             ),
             programCompositor: programCompositor,
             programAudioEvaluator: programAudioEvaluator,
-            programAudioScratchDirectory: '$root/program-audio',
+            programAudioScratchDirectory: programAudioScratchDirectory,
             // Do not pass StudioWorkspace.current — shell binds workbench.
             onPreviewAssetUriResolverBound: (resolver) {
               workspace.previewAssetUriResolver = resolver;
