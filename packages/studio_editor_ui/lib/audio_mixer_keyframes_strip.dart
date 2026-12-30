@@ -7,8 +7,9 @@
 /// Single source of truth is `ProfessionalWorkbenchController.nleDocument`.
 /// Audio, video and caption track mute/solo route through the same
 /// setTrackMuteSolo command as the track header (inline, zero dialog).
-/// syncLock is never enabled and official
+/// This mixer strip never changes syncLock, and official
 /// limiter admission (`defaultExportUsesLimiter == false`) is untouched.
+/// The professional timeline track header provides 同步锁（SL）.
 library;
 
 import 'package:flutter/services.dart';
@@ -687,7 +688,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           ),
           const SizedBox(height: 4),
           const Text(
-            '音频轨走 SetAudioTrackState / I-009 关键帧（1 步撤销）；视频/字幕轨静音独奏诚实拒绝；syncLock 关闭、导出默认不启用限幅器。',
+            '音频轨走 SetAudioTrackState / I-009 关键帧（1 步撤销）；'
+            '视频/字幕轨静音独奏与轨道头使用同一命令，锁定轨道拒绝修改；'
+            '本混音面板不改写 syncLock（可在专业时间线轨道头的「同步锁（SL）」切换）；导出默认不启用限幅器。',
+            key: Key('audio-mixer-honesty-note'),
             style: TextStyle(
               color: Color(EditingBayTokens.textSecondary),
               fontSize: 12,

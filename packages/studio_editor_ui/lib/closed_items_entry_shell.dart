@@ -466,7 +466,7 @@ class SpeedCurveHonestyPanel extends StatelessWidget {
   }
 }
 
-/// Cut point → in-page transition area. No conflict handling, no preselect.
+/// Cut point → in-page transition area. This panel has no conflict controls; professional workbench handles Retime conflicts separately.
 class CutPointTransitionPanel extends StatelessWidget {
   const CutPointTransitionPanel({
     super.key,
@@ -509,7 +509,8 @@ class CutPointTransitionPanel extends StatelessWidget {
               ],
             ),
             const Text(
-              '本切片不增加冲突处理，不预选「移除该转场」或「边界冻结」',
+              '本切点区不处理转场冲突，不预选「移除该转场」或「边界冻结」；'
+              '专业工作台变速遇到转场冲突时默认整组拒绝，只有在专业时间线或检查器「变速曲线」中显式选择移除冲突转场才会继续。',
               key: Key('closed-cut-no-conflict-note'),
             ),
           ],
@@ -608,7 +609,7 @@ class MoveModeHonestyPanel extends StatelessWidget {
   }
 }
 
-/// Keyframes honesty: keep channel-colored points; do not invent field rows.
+/// Keyframes honesty: professional timeline shows registered-field rows; legacy timeline keeps channel-colored points.
 class KeyframesHonestyNote extends StatelessWidget {
   const KeyframesHonestyNote({super.key});
 
@@ -619,8 +620,9 @@ class KeyframesHonestyNote extends StatelessWidget {
       dense: true,
       title: Text('关键帧'),
       subtitle: Text(
-        '保留 workbench-keyframes-expand；按 opacity / transform2d / gain 上色。'
-        '不按已登记字段分行，不定空行',
+        '专业时间线「关键帧行」按已登记字段分行，只显示已有关键帧的字段，不定空行；'
+        '点击关键帧会跳转到对应时间并选中所属片段。'
+        '旧时间线仍保留 workbench-keyframes-expand；按 opacity / transform2d / gain 上色。',
       ),
     );
   }

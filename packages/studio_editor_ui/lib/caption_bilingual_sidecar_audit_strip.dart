@@ -25,6 +25,9 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
     this.onReportUpdated,
   });
 
+  /// Current scope: captionBurnInEnabled and sourceCaptionCropClosed only mean
+  /// that this sidecar strip neither burns in captions nor crops source captions;
+  /// other entry points are described in [honestyScopeNotes].
   static const List<String> permanentHonestyLocks = <String>[
     'captionBurnInEnabled=false',
     'arbitraryAssLosslessRoundtrip=false',
@@ -34,6 +37,21 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
     'sixPlatformVerified=false',
     'verifiedOnLinuxCpuOnly=true',
   ];
+
+  /// Scope clarification appended to copied summaries. Legacy lock values are unchanged.
+  static const List<String> honestyScopeNotes = <String>[
+    'captionBurnInEnabled.scope=thisSidecarStrip',
+    'sourceCaptionCropClosed.scope=thisSidecarStrip',
+    'separateSourceCaptionCrop=professionalSmartCaptionsExplicitConfirmation;nonExplicitSourceCaptionPaths=ANCHOR_OUT_OF_RANGE',
+    'separateCaptionBurnIn=exportOptInDefaultOffDesktopWhenWiredWebUnsupported;webCaptionBurnIn=CAPTION_BURN_WEB_EXPORT_UNSUPPORTED',
+  ];
+
+  static const String separateFeaturesNotice =
+      '本条带不执行字幕烧录或源字幕区间裁切。'
+      '专业工作台「动态字幕」可对源锚定字幕经确认后裁切；'
+      '非显式路径仍拒绝源锚定字幕的区间编辑（ANCHOR_OUT_OF_RANGE）。'
+      '导出栏可单独开启字幕烧录（默认关闭，仅桌面端已接通时可选，'
+      'Web 导出不支持并拒绝：CAPTION_BURN_WEB_EXPORT_UNSUPPORTED）。';
 
   static String buildDeterministicBilingualAuditSummaryText(
     doc.BilingualCaptionSidecarAuditReport report,
@@ -70,6 +88,7 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
         'blocking=${issue.code}:${issue.description}',
       for (final warning in report.warningDescriptions) 'warning=$warning',
       ...permanentHonestyLocks,
+      ...honestyScopeNotes,
     ];
     return lines.join('\n');
   }
@@ -680,9 +699,20 @@ class _CaptionBilingualSidecarAuditStripState
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _borderColor),
             ),
-            child: const Text(
-              '仅审计双语独立字幕边车，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返。',
-              style: TextStyle(color: _textMuted, fontSize: 12),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '仅审计双语独立字幕边车，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返。',
+                  style: TextStyle(color: _textMuted, fontSize: 12),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  CaptionBilingualSidecarAuditStrip.separateFeaturesNotice,
+                  key: Key('bilingual_caption_separate_features_note'),
+                  style: TextStyle(color: _textMuted, fontSize: 12),
+                ),
+              ],
             ),
           ),
         ],

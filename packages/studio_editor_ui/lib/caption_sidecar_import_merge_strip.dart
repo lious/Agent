@@ -26,6 +26,9 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
   });
 
   /// Permanent anti-greenwashing locks for caption sidecar import/merge.
+  /// Current scope: captionBurnInEnabled and sourceCaptionCropClosed only mean
+  /// that this sidecar strip neither burns in captions nor crops source captions;
+  /// other entry points are described in [honestyScopeNotes].
   static const List<String> permanentHonestyLocks = <String>[
     'captionBurnInEnabled=false',
     'arbitraryAssLosslessRoundtrip=false',
@@ -35,6 +38,21 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
     'sixPlatformVerified=false',
     'verifiedOnLinuxCpuOnly=true',
   ];
+
+  /// Scope clarification appended to copied summaries. Legacy lock values are unchanged.
+  static const List<String> honestyScopeNotes = <String>[
+    'captionBurnInEnabled.scope=thisSidecarStrip',
+    'sourceCaptionCropClosed.scope=thisSidecarStrip',
+    'separateSourceCaptionCrop=professionalSmartCaptionsExplicitConfirmation;nonExplicitSourceCaptionPaths=ANCHOR_OUT_OF_RANGE',
+    'separateCaptionBurnIn=exportOptInDefaultOffDesktopWhenWiredWebUnsupported;webCaptionBurnIn=CAPTION_BURN_WEB_EXPORT_UNSUPPORTED',
+  ];
+
+  static const String separateFeaturesNotice =
+      '本条带不执行字幕烧录或源字幕区间裁切。'
+      '专业工作台「动态字幕」可对源锚定字幕经确认后裁切；'
+      '非显式路径仍拒绝源锚定字幕的区间编辑（ANCHOR_OUT_OF_RANGE）。'
+      '导出栏可单独开启字幕烧录（默认关闭，仅桌面端已接通时可选，'
+      'Web 导出不支持并拒绝：CAPTION_BURN_WEB_EXPORT_UNSUPPORTED）。';
 
   /// Pure deterministic zero-clock plain-text summary for clipboard archive.
   static String buildDeterministicMergePlanSummaryText(
@@ -59,6 +77,9 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
     }
     for (final lock in permanentHonestyLocks) {
       buffer.writeln(lock);
+    }
+    for (final note in honestyScopeNotes) {
+      buffer.writeln(note);
     }
     return buffer.toString().trimRight();
   }
@@ -362,6 +383,12 @@ class _CaptionSidecarImportMergeStripState
           const SizedBox(height: 6),
           const Text(
             '字幕边车仅写入文档字幕轨，绝不烧录进 MP4 或预览帧；手改字段与锁定字幕轨受 fail-closed 保护。',
+            style: TextStyle(color: _textMuted, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            CaptionSidecarImportMergeStrip.separateFeaturesNotice,
+            key: Key('caption-merge-separate-features-note'),
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 12),
