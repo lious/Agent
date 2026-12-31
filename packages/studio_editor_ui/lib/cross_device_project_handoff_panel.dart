@@ -5,10 +5,9 @@
 /// or wall-clock timers; permanently displays non-dismissible honesty locks.
 library;
 
-import 'dart:async' show unawaited;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_panels_i18n.dart';
 import 'package:studio_editor_ui/offline_media_relink_panel.dart';
 import 'package:studio_editor_ui/streaming_archive_panel.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -83,6 +82,7 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
   static const quickJumpKey = Key('cross-device-handoff-quick-jump');
   static const copySummaryKey = Key('cross-device-handoff-copy-summary');
   static const copiedBadgeKey = Key('cross-device-handoff-copied-badge');
+  static const technicalMetaLtrKey = Key('cross-device-handoff-technical-meta-ltr');
 
   static Key stepTabKey(CrossDeviceHandoffStep step) =>
       Key('cross-device-handoff-tab-${step.name}');
@@ -159,6 +159,7 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
 class _CrossDeviceProjectHandoffPanelState
     extends State<CrossDeviceProjectHandoffPanel> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDevicePanelsStrings get _s => CrossDevicePanelsStrings.of(context);
 
   late CrossDeviceHandoffStep _activeStep = widget.initialStep;
   WorkbenchArchiveUiOutcome? _pendingUnpackedOutcome;
@@ -430,7 +431,7 @@ class _CrossDeviceProjectHandoffPanelState
                 _copiedSummary = false;
             _lastAppliedSummary = null;
                 _copiedSummary = false;
-            _applyUnpackedError = '已取消解包归档收纳，已保留当前工作台状态。';
+            _applyUnpackedError = _s.unpackedCancelError;
               });
             }
           }
@@ -442,7 +443,7 @@ class _CrossDeviceProjectHandoffPanelState
               _copiedSummary = false;
             _lastAppliedSummary = null;
               _copiedSummary = false;
-            _applyUnpackedError = '解包素材收纳到当前工程目录失败，已保留当前工作台状态：$e';
+            _applyUnpackedError = '${_s.unpackedStageFailedPrefix}$e';
             });
           }
           return;
@@ -493,7 +494,7 @@ class _CrossDeviceProjectHandoffPanelState
             _copiedSummary = false;
             _lastAppliedSummary = null;
             _copiedSummary = false;
-            _applyUnpackedError = '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
+            _applyUnpackedError = _s.unpackedJsonInvalidError;
           });
         }
         return;
@@ -531,7 +532,7 @@ class _CrossDeviceProjectHandoffPanelState
             _applyUnpackedError = null;
           _copiedSummary = false;
             _lastAppliedSummary =
-              '已载入解包工程：$clipsCount 条片段、迁移 $migratedCount 条路径、离线素材 $offlineMedia 条、离线字幕 $offlineCaptions 条。';
+              '${_s.unpackedLoadedPrefix}$clipsCount${_s.unpackedLoadedClipsLabel}$migratedCount${_s.unpackedLoadedMigratedLabel}$offlineMedia${_s.unpackedLoadedOfflineMediaLabel}$offlineCaptions${_s.unpackedLoadedOfflineCaptionsLabel}';
         });
       }
     } finally {
@@ -570,9 +571,9 @@ class _CrossDeviceProjectHandoffPanelState
       );
 
   String _roleLabel(ComputeSessionRole role) => switch (role) {
-    ComputeSessionRole.coordinator => '主控协调端（Coordinator）',
-    ComputeSessionRole.worker => '协算工作端（Worker）',
-    ComputeSessionRole.standalone => '单机本地（Standalone）',
+    ComputeSessionRole.coordinator => _s.roleCoordinator,
+    ComputeSessionRole.worker => _s.roleWorker,
+    ComputeSessionRole.standalone => _s.roleStandalone,
   };
 
   Widget _buildSurfaceCard({
@@ -598,6 +599,7 @@ class _CrossDeviceProjectHandoffPanelState
   Widget build(BuildContext context) {
     // Register direct Theme dependency so live skin/accent switches rebuild even inside ListenableBuilder/LayoutBuilder.
     EditingBayPalette.of(context);
+    CrossDevicePanelsStrings.of(context);
     return ListenableBuilder(
       listenable: widget.session,
       builder: (context, _) {
@@ -667,16 +669,16 @@ class _CrossDeviceProjectHandoffPanelState
     final String badgeLabel;
     final Color badgeColor;
     if (totalOffline > 0) {
-      badgeLabel = '待重连 $totalOffline 项';
+      badgeLabel = '${_s.badgePendingRelinkPrefix}$totalOffline${_s.badgeItemsSuffix}';
       badgeColor = Color(_palette.statusWarn);
     } else if (missingFontCount > 0) {
-      badgeLabel = '缺字体 $missingFontCount 项';
+      badgeLabel = '${_s.badgeMissingFontsPrefix}$missingFontCount${_s.badgeItemsSuffix}';
       badgeColor = Color(_palette.statusWarn);
     } else if (!hasArchivePort) {
-      badgeLabel = '仅本地检查';
+      badgeLabel = _s.badgeLocalCheckOnly;
       badgeColor = Color(_palette.statusInfo);
     } else {
-      badgeLabel = '就绪可交接';
+      badgeLabel = _s.badgeReadyToHandoff;
       badgeColor = Color(_palette.statusOk);
     }
 
@@ -697,7 +699,7 @@ class _CrossDeviceProjectHandoffPanelState
               color: Color(_palette.accent),
             ),
             Text(
-              '跨端同会话与工程交接向导',
+              _s.handoffTitle,
               style: TextStyle(
                 color: Color(_palette.textPrimary),
                 fontSize: 15,
@@ -735,7 +737,7 @@ class _CrossDeviceProjectHandoffPanelState
                     vertical: 4,
                   ),
                   child: Text(
-                    '已复制交接诊断摘要',
+                    _s.copiedHandoffSummary,
                     style: TextStyle(
                       color: Color(_palette.statusOk),
                       fontSize: 12,
@@ -784,7 +786,7 @@ class _CrossDeviceProjectHandoffPanelState
                       Icons.copy_all_outlined,
                       size: EditingBayTokens.iconSize,
                     ),
-                    label: const Text('复制摘要'),
+                    label: Text(_s.copySummary),
                   ),
                 ),
               ),
@@ -818,7 +820,7 @@ class _CrossDeviceProjectHandoffPanelState
                       Icons.refresh,
                       size: EditingBayTokens.iconSize,
                     ),
-                    label: const Text('刷新状态'),
+                    label: Text(_s.refreshStatus),
                   ),
                 ),
               ),
@@ -847,16 +849,15 @@ class _CrossDeviceProjectHandoffPanelState
     final String summaryText;
     if (totalOffline > 0) {
       summaryText =
-          '需先重连：$offlineMediaCount 条离线素材、$offlineCaptionCount 条离线字幕外挂'
-          '${missingFontCount > 0 ? '、$missingFontCount 个缺失字体引用' : ''}';
+          '${_s.needRelinkPrefix}$offlineMediaCount${_s.offlineMediaUnit}$offlineCaptionCount${_s.offlineCaptionUnit}${missingFontCount > 0 ? ' · $missingFontCount${_s.missingFontUnit}' : ''}';
     } else if (missingFontCount > 0) {
-      summaryText = '素材已在线，但存在 $missingFontCount 个缺失字体引用（可继续归档，导入端将按字体策略回退）';
+      summaryText = '${_s.onlineWithMissingFontsPrefix}$missingFontCount${_s.onlineWithMissingFontsSuffix}';
     } else if (!hasArchivePort) {
       summaryText =
-          '全部素材已就绪（${_roleLabel(schedule.localRole)}）；当前宿主未配置归档适配器，仅可本地检查。';
+          '${_s.readyLocalOnlyPrefix}${_roleLabel(schedule.localRole)}${_s.readyLocalOnlySuffix}';
     } else {
       summaryText =
-          '全部素材已就绪，可流式归档交接（${_roleLabel(schedule.localRole)}，在线节点 ${schedule.connectedPeerCount}）。';
+          '${_s.readyArchivePrefix}${_roleLabel(schedule.localRole)}${_s.readyArchivePeersLabel}${schedule.connectedPeerCount}）。';
     }
 
     CrossDeviceHandoffStep? quickJumpTarget;
@@ -864,12 +865,12 @@ class _CrossDeviceProjectHandoffPanelState
     if (!wide) {
       if (totalOffline > 0 && _activeStep != CrossDeviceHandoffStep.relink) {
         quickJumpTarget = CrossDeviceHandoffStep.relink;
-        quickJumpLabel = '前往重连';
+        quickJumpLabel = _s.quickJumpToRelink;
       } else if (totalOffline == 0 &&
           hasArchivePort &&
           _activeStep != CrossDeviceHandoffStep.archive) {
         quickJumpTarget = CrossDeviceHandoffStep.archive;
-        quickJumpLabel = '前往归档';
+        quickJumpLabel = _s.quickJumpToArchive;
       }
     }
 
@@ -1092,26 +1093,30 @@ class _CrossDeviceProjectHandoffPanelState
   Widget _buildComputeStepCard(ComputeSessionScheduleSnapshot schedule) {
     final diag = widget.computeDiagnostics;
     final modeLabel = schedule.executionMode == ComputeExecutionMode.peerOffload
-        ? '同会话跨设备算力分担'
-        : '本地回退执行';
+        ? _s.modeSharedCompute
+        : _s.modeLocalFallback;
     return _buildStepShell(
       step: CrossDeviceHandoffStep.compute,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '会话：${schedule.sessionId} · 角色：${_roleLabel(schedule.localRole)}',
+          Directionality(
+            key: CrossDeviceProjectHandoffPanel.technicalMetaLtrKey,
+            textDirection: TextDirection.ltr,
+            child: Text(
+            '${_s.sessionLabel}：${schedule.sessionId} · ${_s.roleLabel}：${_roleLabel(schedule.localRole)}',
             style: TextStyle(
               color: Color(_palette.textPrimary),
               fontSize: 12,
-            ),
+            )
+          ),
           ),
           const SizedBox(height: 4),
           Text(
-            '模式：$modeLabel · 在线节点 ${schedule.connectedPeerCount} · '
-            '可用远端协算 ${schedule.availableRemoteWorkerCount} · '
-            '任务（排队 ${schedule.queuedJobs} / 运行 ${schedule.runningJobs} / 完成 ${schedule.completedJobs}）',
+            '${_s.modeLabel}：$modeLabel · ${_s.onlinePeersLabel} ${schedule.connectedPeerCount} · '
+            '${_s.availableWorkersLabel} ${schedule.availableRemoteWorkerCount} · '
+            '${_s.jobsLabel}（${_s.queuedLabel} ${schedule.queuedJobs} / ${_s.runningLabel} ${schedule.runningJobs} / ${_s.completedLabel} ${schedule.completedJobs}）',
             style: TextStyle(
               color: Color(_palette.textSecondary),
               fontSize: 12,
@@ -1121,7 +1126,7 @@ class _CrossDeviceProjectHandoffPanelState
               schedule.fallbackReason!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              '回退说明：${schedule.fallbackReason}',
+              '${_s.fallbackNoteLabel}${schedule.fallbackReason}',
               style: TextStyle(
                 color: Color(_palette.statusWarn),
                 fontSize: 12,
@@ -1131,7 +1136,7 @@ class _CrossDeviceProjectHandoffPanelState
           if (diag != null) ...[
             const SizedBox(height: 4),
             Text(
-              '诊断快照：${diag.sessionId} · ${diag.executionMode.name}',
+              '${_s.diagSnapshotLabel}${diag.sessionId} · ${diag.executionMode.name}',
               style: TextStyle(
                 color: Color(_palette.statusInfo),
                 fontSize: 12,
@@ -1181,8 +1186,8 @@ class _CrossDeviceProjectHandoffPanelState
         children: [
           Text(
             root == null || root.isEmpty
-                ? '工程根目录：未绑定（序列化将按原始路径或回退相对路径保存）'
-                : '工程根目录：$root（已启用便携相对路径）',
+                ? _s.projectRootUnbound
+                : '${_s.projectRootBoundPrefix}$root${_s.projectRootBoundSuffix}',
             style: TextStyle(
               color: Color(_palette.textSecondary),
               fontSize: 12,
@@ -1190,7 +1195,7 @@ class _CrossDeviceProjectHandoffPanelState
           ),
           const SizedBox(height: 4),
           Text(
-            '素材总数 ${widget.session.media.length} · 离线素材 $offlineCount · 离线字幕外挂 $offlineCaptions',
+            '${_s.mediaTotalLabel} ${widget.session.media.length} · ${_s.offlineMediaLabel} $offlineCount · ${_s.offlineCaptionsLabel} $offlineCaptions',
             style: TextStyle(
               color: (offlineCount + offlineCaptions) == 0
                   ? Color(_palette.statusOk)
@@ -1254,7 +1259,7 @@ class _CrossDeviceProjectHandoffPanelState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '支持原素材 / 代理 / 仅链接三档流式归档，解包自动校验完整性（校验失败时 fail-closed 报错，不覆盖当前工程）。',
+            _s.archiveIntro,
             style: TextStyle(
               color: Color(_palette.textSecondary),
               fontSize: 12,
@@ -1295,7 +1300,7 @@ class _CrossDeviceProjectHandoffPanelState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '已解包工程就绪',
+            _s.unpackedReadyTitle,
             style: TextStyle(
               color: Color(_palette.textPrimary),
               fontSize: 13,
@@ -1305,7 +1310,7 @@ class _CrossDeviceProjectHandoffPanelState
           if (targetDir != null && targetDir.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              '解包目录：$targetDir',
+              '${_s.unpackedDirLabel}$targetDir',
               style: TextStyle(
                 color: Color(_palette.textSecondary),
                 fontSize: 11,
@@ -1337,7 +1342,7 @@ class _CrossDeviceProjectHandoffPanelState
                           EditingBayTokens.minTouch,
                         ),
                       ),
-                      child: const Text('载入到当前工作台'),
+                      child: Text(_s.loadIntoWorkbench),
                     ),
                   ),
                 ),
@@ -1366,7 +1371,7 @@ class _CrossDeviceProjectHandoffPanelState
                           EditingBayTokens.minTouch,
                         ),
                       ),
-                      child: const Text('暂不载入'),
+                      child: Text(_s.deferLoad),
                     ),
                   ),
                 ),
@@ -1450,7 +1455,7 @@ class _CrossDeviceProjectHandoffPanelState
                           Icons.link_outlined,
                           size: EditingBayTokens.iconSize,
                         ),
-                        label: const Text('去重连离线素材'),
+                        label: Text(_s.jumpToRelinkOffline),
                       ),
                     ),
                   ),
