@@ -261,6 +261,11 @@
 | 啾啾+美术设计 | 2027-01-01 03:32 | Slice M60：4 份工作台检视器/面板宿主/曲线小图/动效语言文件 17/17 静态色 M47 清零 | `packages/studio_editor_ui/lib/{studio_workbench_inspector,shell_panel_host,keyframe_curve_mini_graph,workbench_motion_language}.dart` 等 6 文件 | **已合入待推送**（`f86aa034`，4/4 复测通过，合入后 `flutter analyze` 与 `5/5` 全绿） |
 | 啾啾+跨端 | 2027-01-01 03:32 | Slice X49：跨端核心执行链路 4 块诊断条 97/97 硬编码中文 5 语种 + 阿语 RTL | `packages/studio_editor_ui/lib/cross_device_execution_4strips_i18n.dart` 等 7 文件 | **已合入待推送**（`226594fd`，4/4 复测通过，合入后 `flutter analyze` 与 `6/6` 全绿） |
 | 啾啾 | 2027-01-01 03:32 | 组 B #1 PEC ②-c1：递归嵌套复合片段调色与内部调节层（深度 3..8） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 等 6 文件（`/workspace/studio-jiujiu-pec-recursive-compound-20270101`） | **代码待 4/4 复测**（`8ad084c0`，`dart analyze` 5 项零问题，8 文件串行回归 `165/165` 全绿） |
+| 啾啾 | 2027-01-01 03:44 | 组 B #1 PEC ②-c1：递归嵌套复合片段调色与内部调节层 | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 等 6 文件 | **已合入**（`8ad084c0`，4/4 复测通过，合入后 `dart analyze` 与 `6/6` 全绿） |
+| 啾啾+音频 | 2027-01-01 03:44 | Slice A47：4 份核心工作台组件 M47 动态皮肤 | `packages/studio_editor_ui/lib/{workbench_editing_bay_components,studio_workbench_timeline,studio_workbench_monitor,project_inspector}.dart` 等 6 文件 | **已合入**（`3b858535`，4/4 复测通过，合入后 `flutter analyze` 与 `5/5` 全绿） |
+| 啾啾 | 2027-01-01 03:44 | 组 B #1 PEC ②-c3：递归复合容器高级效果（纯规划 R1） | 独立工作区 `/workspace/studio-jiujiu-pec-nested-container-effects-20270101`，`packages/studio_sdk` | **规划中** |
+| 啾啾 | 2027-01-01 03:44 | 组 B #1 PEC ②-c2：多层复合片段进入、面包屑与跨层撤销重做（纯规划 R1） | 独立工作区 `/workspace/studio-jiujiu-pec-nested-editing-ui-20270101`，避开 C48/X50/M61/A47 在途文件 | **规划中** |
+| 美术设计 / 跨端 | 2027-01-01 03:44 | 在途复测：M61 代码（`665b4dd6`）、X50 代码（`eb3e9062`） | M61 背景/快捷键/滤镜/混色 6 文件；X50 跨端节点治理与审计包 7 文件 | **4/4 复测中** |
 
 ## 当前有效规划
 
