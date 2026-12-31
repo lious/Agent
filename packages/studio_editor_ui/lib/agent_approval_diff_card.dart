@@ -8533,3 +8533,53 @@ TimelineEditPlan? _ag20BuildSetFileLutPlan({
     {'cubeText': cubeText},
   );
 }
+
+/// Public read-only wrapper for Group A #2 multi-step composer: converts
+/// existing captions in [document] to `timeline.caption.set` cue argument maps,
+/// preserving timelineRange, language, manualFields, and anchor fields.
+List<Map<String, Object?>> agentComposerCaptionArgs(ProjectDocument document) {
+  final json = document.toJson();
+  final rawList = (json['captions'] as List? ?? const []).cast<Map>();
+  final out = <Map<String, Object?>>[];
+  for (final raw in rawList) {
+    final range = (raw['timelineRange'] as Map?) ?? (raw['range'] as Map?);
+    final entry = <String, Object?>{
+      if (raw['id'] != null) 'id': raw['id'],
+      'start': range?['start'] ?? Q.of(0).toJson(),
+      'duration': range?['duration'] ?? Q.of(1).toJson(),
+      'text': raw['text'] ?? '',
+      if (raw['language'] is String && (raw['language'] as String).length >= 2)
+        'language': raw['language'],
+      if (raw['manualFields'] is List)
+        'manualFields': List<Object?>.from(raw['manualFields'] as List),
+    };
+    final rawAnchor = raw['anchor'];
+    if (rawAnchor is Map) {
+      final kind = rawAnchor['kind'] as String?;
+      final clipId = rawAnchor['clipId'] as String?;
+      final anchorRange = rawAnchor['range'];
+      if (kind == 'absolute' || kind == 'clipLocal') {
+        entry['anchorKind'] = kind;
+      }
+      if (clipId != null && clipId.isNotEmpty) {
+        entry['anchorClipId'] = clipId;
+      }
+      if (anchorRange is Map) {
+        entry['anchorRange'] = Map<String, Object?>.from(anchorRange);
+      }
+    }
+    out.add(entry);
+  }
+  return out;
+}
+
+/// Public read-only wrapper for Group A #2 multi-step composer: converts
+/// existing markers in [document] to `timeline.marker.set` argument maps,
+/// preserving colorRGBA, duration, ripple, sequenceId, and anchor fields.
+List<Map<String, Object?>> agentComposerMarkerArgs(ProjectDocument document) {
+  final json = document.toJson();
+  return <Map<String, Object?>>[
+    for (final raw in (json['markers'] as List? ?? const []).cast<Map>())
+      _markerMapToCapabilityArg(raw),
+  ];
+}

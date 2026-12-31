@@ -3,7 +3,13 @@
 /// Does not claim store / real-device / paid acceptance.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_document/studio_document.dart';
+import 'package:studio_editor_ui/agent_multistep_composer.dart';
+import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_editor_ui/workbench_session.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_agent/agent_harness.dart';
 import 'package:studio_agent/timeline_capability_router.dart';
@@ -161,6 +167,7 @@ class AgentConversationPage extends StatefulWidget {
     this.initialPlan,
     this.planBuilder,
     this.hostContextProvider,
+    this.multistepContextProvider,
     this.onPlanApplied,
   });
 
@@ -172,6 +179,7 @@ class AgentConversationPage extends StatefulWidget {
   final TimelineEditPlan Function(String prompt, BigInt expectedRevision)?
   planBuilder;
   final AgentWorkbenchHostContext Function()? hostContextProvider;
+  final AgentMultistepContext Function()? multistepContextProvider;
   final void Function(TimelinePlanResult result)? onPlanApplied;
 
   @override
@@ -196,10 +204,660 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   bool _planRejected = false;
   bool _planUndone = false;
 
+  // Group A #2 multi-step composer state
+  bool _msActive = false;
+  List<AgentMultistepStep> _msSteps = const [];
+  AgentMultistepPreview? _msPreview;
+  AgentMultistepContext? _msDraftSnapshot;
+  int _msDraftSeq = 0;
+  int _msPreviewSeq = 0;
+  int _msStepUidSeq = 0;
+  int _msCompileEpoch = 0;
+  bool _msApplied = false;
+  bool _msUndone = false;
+  BigInt? _msAppliedRevision;
+  BigInt? _msUndoneRevision;
+  String? _msAppliedProjectId;
+  int? _msAppliedGeneration;
+  String? _msBannerError;
+  bool _msNeedsRepreview = false;
+  ({int index, AgentMultistepStep step})? _msLastRemoved;
+  String? _msPendingReplacePrompt;
+  DesktopWorkbenchSession? _observedSession;
+
   @override
   void initState() {
     super.initState();
+    _attachSessionListener();
     _hydrateFromHarness();
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentConversationPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.harness != widget.harness) {
+      _detachSessionListener();
+      _attachSessionListener();
+      _msCompileEpoch++;
+      _msActive = false;
+      _msSteps = const [];
+      _msPreview = null;
+      _msDraftSnapshot = null;
+      _msApplied = false;
+      _msUndone = false;
+      _msAppliedRevision = null;
+      _msUndoneRevision = null;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+      _msLastRemoved = null;
+      _msPendingReplacePrompt = null;
+      _planBusy = false;
+    }
+  }
+
+  void _attachSessionListener() {
+    final port = widget.harness?.timelineRouter?.port;
+    if (port is WorkbenchTimelineEditPort) {
+      _observedSession = port.session;
+      _observedSession!.addListener(_onObservedSessionChanged);
+    }
+  }
+
+  void _detachSessionListener() {
+    _observedSession?.removeListener(_onObservedSessionChanged);
+    _observedSession = null;
+  }
+
+  void _onObservedSessionChanged() {
+    if (!mounted || !_msActive) return;
+    if (!_msApplied && _msSteps.isNotEmpty && !_planBusy) {
+      final live = _readLiveMultistepContext();
+      if (live != null &&
+          _msDraftSnapshot != null &&
+          (!setEquals(
+                live.sessionLockedTrackIds,
+                _msDraftSnapshot!.sessionLockedTrackIds,
+              ) ||
+              live.hasActivePanelSession !=
+                  _msDraftSnapshot!.hasActivePanelSession)) {
+        _msDraftSnapshot = AgentMultistepContext(
+          document: _msDraftSnapshot!.document,
+          revision: _msDraftSnapshot!.revision,
+          playhead: _msDraftSnapshot!.playhead,
+          selectedClipIds: _msDraftSnapshot!.selectedClipIds,
+          draftId: _msDraftSnapshot!.draftId,
+          projectGeneration: _msDraftSnapshot!.projectGeneration,
+          sessionLockedTrackIds: live.sessionLockedTrackIds,
+          hasActivePanelSession: live.hasActivePanelSession,
+          nestedActive: live.nestedActive,
+        );
+        _recompileMultistep();
+        return;
+      }
+    }
+    setState(() {});
+  }
+
+  AgentMultistepContext? _readLiveMultistepContext() {
+    if (widget.multistepContextProvider != null) {
+      return widget.multistepContextProvider!();
+    }
+    final port = widget.harness?.timelineRouter?.port;
+    if (port == null) return null;
+    final hostCtx = widget.hostContextProvider?.call();
+    if (port is WorkbenchTimelineEditPort) {
+      final sess = port.session;
+      return AgentMultistepContext(
+        document: port.current,
+        revision: port.revision,
+        playhead: Q(BigInt.from(sess.playheadUs), BigInt.from(1000000)),
+        selectedClipIds: [for (final c in sess.selected) c.id],
+        draftId: hostCtx?.draftId ?? sess.boundDraftId,
+        projectGeneration: hostCtx?.projectGeneration ?? sess.projectGeneration,
+        sessionLockedTrackIds: {
+          for (final t in sess.tracks)
+            if (t.locked) t.id,
+        },
+        hasActivePanelSession:
+            (hostCtx?.hasActivePanelSession ?? false) || sess.hasActivePanelSession,
+        nestedActive:
+            hostCtx?.nestedState != null && hostCtx!.nestedState!.layers.isNotEmpty,
+      );
+    }
+    return AgentMultistepContext(
+      document: port.current,
+      revision: port.revision,
+      playhead: Q.of(0),
+      selectedClipIds: const [],
+      draftId: hostCtx?.draftId,
+      projectGeneration: hostCtx?.projectGeneration ?? 0,
+      sessionLockedTrackIds: const {},
+      hasActivePanelSession: hostCtx?.hasActivePanelSession ?? false,
+      nestedActive:
+          hostCtx?.nestedState != null && hostCtx!.nestedState!.layers.isNotEmpty,
+    );
+  }
+
+  StudioUiLocale get _currentUiLocale {
+    final store =
+        WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared;
+    return store.locale;
+  }
+
+  bool get _canConfirmMultistep {
+    if (!_msActive ||
+        _planBusy ||
+        _msApplied ||
+        _msNeedsRepreview ||
+        _msSteps.isEmpty) {
+      return false;
+    }
+    final prev = _msPreview;
+    if (prev == null || !prev.isValid) return false;
+    final live = _readLiveMultistepContext();
+    final snap = _msDraftSnapshot;
+    if (live == null || snap == null) return false;
+    if (live.hasActivePanelSession || live.nestedActive) return false;
+    if (live.projectId != snap.projectId ||
+        live.projectGeneration != snap.projectGeneration ||
+        live.draftId != snap.draftId) {
+      return false;
+    }
+    return true;
+  }
+
+  bool get _canUndoMultistep {
+    if (!_msActive || !_msApplied || _msUndone || _planBusy) return false;
+    final live = _readLiveMultistepContext();
+    if (live == null || live.hasActivePanelSession) return false;
+    return live.revision == _msAppliedRevision &&
+        live.projectId == _msAppliedProjectId &&
+        live.projectGeneration == _msAppliedGeneration;
+  }
+
+  bool get _canRedoMultistep {
+    if (!_msActive || !_msApplied || !_msUndone || _planBusy) return false;
+    final live = _readLiveMultistepContext();
+    if (live == null || live.hasActivePanelSession) return false;
+    return live.revision == _msUndoneRevision &&
+        live.projectId == _msAppliedProjectId &&
+        live.projectGeneration == _msAppliedGeneration;
+  }
+
+  void _openEmptyMultistep() {
+    if (widget.harness == null || _planBusy) return;
+    final live = _readLiveMultistepContext();
+    if (live == null) return;
+    setState(() {
+      _msActive = true;
+      _msDraftSeq++;
+      _msDraftSnapshot = live;
+      _msSteps = const [];
+      _msPreview = const AgentMultistepPreview(stepResults: []);
+      _msApplied = false;
+      _msUndone = false;
+      _msAppliedRevision = null;
+      _msUndoneRevision = null;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+      _msLastRemoved = null;
+      _msPendingReplacePrompt = null;
+      _activePlan = null;
+      _activeResult = null;
+    });
+  }
+
+  void _openMultistepWithPrompt(String rawPrompt) {
+    final live = _readLiveMultistepContext();
+    if (live == null) return;
+    final locale = _currentUiLocale;
+    List<String> segments;
+    try {
+      segments = splitAgentMultistepSegments(rawPrompt);
+    } on FormatException catch (e) {
+      setState(() {
+        _msActive = true;
+        _msDraftSeq++;
+        _msDraftSnapshot = live;
+        _msSteps = [
+          AgentMultistepStep(
+            uid: ++_msStepUidSeq,
+            rawText: rawPrompt,
+            action: AgentMultistepAction.invalid,
+            parseError: e.message,
+          ),
+        ];
+        _msPreview = null;
+        _msApplied = false;
+        _msUndone = false;
+        _msBannerError = e.message;
+        _msNeedsRepreview = false;
+        _msPendingReplacePrompt = null;
+        _activePlan = null;
+        _activeResult = null;
+      });
+      _recompileMultistep();
+      return;
+    }
+    if (segments.length > kAgentMultistepMaxSteps) {
+      setState(() {
+        _msActive = true;
+        _msDraftSeq++;
+        _msDraftSnapshot = live;
+        _msSteps = const [];
+        _msPreview = const AgentMultistepPreview(stepResults: []);
+        _msBannerError = agentMultistepTr(locale, 'limitExceeded');
+        _msPendingReplacePrompt = null;
+      });
+      return;
+    }
+    final parsed = <AgentMultistepStep>[];
+    for (final seg in segments) {
+      parsed.add(
+        parseAgentMultistepStep(
+          uid: ++_msStepUidSeq,
+          rawText: seg,
+          precedingSteps: parsed,
+        ),
+      );
+    }
+    setState(() {
+      _msActive = true;
+      _msDraftSeq++;
+      _msDraftSnapshot = live;
+      _msSteps = parsed;
+      _msPreview = null;
+      _msApplied = false;
+      _msUndone = false;
+      _msAppliedRevision = null;
+      _msUndoneRevision = null;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+      _msLastRemoved = null;
+      _msPendingReplacePrompt = null;
+      _activePlan = null;
+      _activeResult = null;
+    });
+    _recompileMultistep();
+  }
+
+  void _addMultistepRaw(String rawText) {
+    if (_planBusy || _msApplied) return;
+    final locale = _currentUiLocale;
+    List<String> segments;
+    try {
+      segments = splitAgentMultistepSegments(rawText);
+    } on FormatException catch (e) {
+      setState(() => _msBannerError = e.message);
+      return;
+    }
+    if (segments.isEmpty) return;
+    if (_msSteps.length + segments.length > kAgentMultistepMaxSteps) {
+      setState(() => _msBannerError = agentMultistepTr(locale, 'limitExceeded'));
+      return;
+    }
+    final next = List<AgentMultistepStep>.from(_msSteps);
+    for (final seg in segments) {
+      next.add(
+        parseAgentMultistepStep(
+          uid: ++_msStepUidSeq,
+          rawText: seg,
+          precedingSteps: next,
+        ),
+      );
+    }
+    _invalidateMultistepPending();
+    setState(() {
+      _msSteps = next;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+    });
+    _recompileMultistep();
+  }
+
+  void _editMultistep(int uid, String newRaw) {
+    if (_planBusy || _msApplied) return;
+    final idx = _msSteps.indexWhere((s) => s.uid == uid);
+    if (idx < 0) return;
+    final next = List<AgentMultistepStep>.from(_msSteps);
+    next[idx] = parseAgentMultistepStep(
+      uid: uid,
+      rawText: newRaw,
+      precedingSteps: next.sublist(0, idx),
+    );
+    _invalidateMultistepPending();
+    setState(() {
+      _msSteps = next;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+    });
+    _recompileMultistep();
+  }
+
+  void _moveMultistep(int uid, int delta) {
+    if (_planBusy || _msApplied) return;
+    final idx = _msSteps.indexWhere((s) => s.uid == uid);
+    final targetIdx = idx + delta;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= _msSteps.length) return;
+    final next = List<AgentMultistepStep>.from(_msSteps);
+    final moved = next.removeAt(idx);
+    next.insert(targetIdx, moved);
+    _invalidateMultistepPending();
+    setState(() {
+      _msSteps = next;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+    });
+    _recompileMultistep();
+  }
+
+  void _removeMultistep(int uid) {
+    if (_planBusy || _msApplied) return;
+    final idx = _msSteps.indexWhere((s) => s.uid == uid);
+    if (idx < 0) return;
+    final next = List<AgentMultistepStep>.from(_msSteps);
+    final removed = next.removeAt(idx);
+    _invalidateMultistepPending();
+    setState(() {
+      _msLastRemoved = (index: idx, step: removed);
+      _msSteps = next;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+    });
+    _recompileMultistep();
+  }
+
+  void _restoreMultistep() {
+    if (_planBusy || _msApplied || _msLastRemoved == null) return;
+    if (_msSteps.length >= kAgentMultistepMaxSteps) {
+      setState(
+        () => _msBannerError = agentMultistepTr(_currentUiLocale, 'limitExceeded'),
+      );
+      return;
+    }
+    final saved = _msLastRemoved!;
+    final next = List<AgentMultistepStep>.from(_msSteps);
+    final insertAt = saved.index.clamp(0, next.length);
+    next.insert(insertAt, saved.step);
+    _invalidateMultistepPending();
+    setState(() {
+      _msLastRemoved = null;
+      _msSteps = next;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+    });
+    _recompileMultistep();
+  }
+
+  void _invalidateMultistepPending() {
+    final harness = widget.harness;
+    final oldPlanId = _msPreview?.plan?.planId;
+    if (harness != null && oldPlanId != null) {
+      harness.pendingTimelinePlans.remove(oldPlanId);
+      harness.pendingTimelinePreviews.remove(oldPlanId);
+      harness.approvedTimelineTokens.remove(oldPlanId);
+    }
+    _msPreview = null;
+  }
+
+  Future<void> _recompileMultistep({bool refreshDocument = false}) async {
+    final harness = widget.harness;
+    if (harness == null) return;
+    final epoch = ++_msCompileEpoch;
+    final live = _readLiveMultistepContext();
+    final snap = _msDraftSnapshot;
+    if (live == null || snap == null) return;
+
+    final compileCtx = refreshDocument
+        ? AgentMultistepContext(
+            document: live.document,
+            revision: live.revision,
+            playhead: snap.playhead,
+            selectedClipIds: snap.selectedClipIds,
+            draftId: live.draftId,
+            projectGeneration: live.projectGeneration,
+            sessionLockedTrackIds: live.sessionLockedTrackIds,
+            hasActivePanelSession: live.hasActivePanelSession,
+            nestedActive: live.nestedActive,
+          )
+        : AgentMultistepContext(
+            document: live.document,
+            revision: live.revision,
+            playhead: snap.playhead,
+            selectedClipIds: snap.selectedClipIds,
+            draftId: snap.draftId,
+            projectGeneration: snap.projectGeneration,
+            sessionLockedTrackIds: live.sessionLockedTrackIds,
+            hasActivePanelSession: live.hasActivePanelSession,
+            nestedActive: live.nestedActive,
+          );
+    if (refreshDocument) {
+      _msDraftSnapshot = compileCtx;
+    }
+
+    setState(() {
+      _planBusy = true;
+      _msNeedsRepreview = false;
+    });
+
+    final result = await compileAgentMultistepPreview(
+      harness: harness,
+      context: compileCtx,
+      steps: _msSteps,
+      draftSeq: _msDraftSeq,
+      previewSeq: ++_msPreviewSeq,
+      locale: _currentUiLocale,
+    );
+    if (!mounted || epoch != _msCompileEpoch || !_msActive) {
+      final staleId = result.plan?.planId;
+      if (staleId != null) {
+        harness.pendingTimelinePlans.remove(staleId);
+        harness.pendingTimelinePreviews.remove(staleId);
+        harness.approvedTimelineTokens.remove(staleId);
+      }
+      return;
+    }
+    setState(() {
+      _planBusy = false;
+      _msPreview = result;
+      if (live.hasActivePanelSession) {
+        _msBannerError = agentMultistepTr(_currentUiLocale, 'panelActive');
+      }
+    });
+  }
+
+  Future<void> _confirmMultistep() async {
+    final harness = widget.harness;
+    final preview = _msPreview;
+    final plan = preview?.plan;
+    final snap = _msDraftSnapshot;
+    if (harness == null || preview == null || plan == null || snap == null) return;
+    if (_planBusy || _msApplied) return;
+
+    final locale = _currentUiLocale;
+    final live = _readLiveMultistepContext();
+    if (live == null) return;
+
+    if (live.projectId != snap.projectId ||
+        live.projectGeneration != snap.projectGeneration ||
+        live.draftId != snap.draftId) {
+      setState(() {
+        _msBannerError = agentMultistepTr(locale, 'projectChanged');
+        _msNeedsRepreview = false;
+      });
+      return;
+    }
+    if (live.hasActivePanelSession) {
+      setState(() => _msBannerError = agentMultistepTr(locale, 'panelActive'));
+      return;
+    }
+    if (live.nestedActive) {
+      setState(() => _msBannerError = agentMultistepTr(locale, 'nestedActive'));
+      return;
+    }
+    if (live.revision != plan.expectedRevision) {
+      setState(() {
+        _msNeedsRepreview = true;
+        _msBannerError = agentMultistepTr(locale, 'revisionConflict');
+      });
+      return;
+    }
+
+    setState(() => _planBusy = true);
+    // Re-verify locks right before apply.
+    final recheck = await compileAgentMultistepPreview(
+      harness: harness,
+      context: AgentMultistepContext(
+        document: live.document,
+        revision: live.revision,
+        playhead: snap.playhead,
+        selectedClipIds: snap.selectedClipIds,
+        draftId: snap.draftId,
+        projectGeneration: snap.projectGeneration,
+        sessionLockedTrackIds: live.sessionLockedTrackIds,
+        hasActivePanelSession: live.hasActivePanelSession,
+        nestedActive: live.nestedActive,
+      ),
+      steps: _msSteps,
+      draftSeq: _msDraftSeq,
+      previewSeq: ++_msPreviewSeq,
+      locale: locale,
+    );
+    if (!mounted) return;
+    if (!recheck.isValid || recheck.plan == null) {
+      setState(() {
+        _planBusy = false;
+        _msPreview = recheck;
+        _msBannerError = recheck.errorMessage;
+      });
+      return;
+    }
+
+    final finalPlan = recheck.plan!;
+    final token = harness.pendingTimelinePlans.containsKey(finalPlan.planId)
+        ? harness.approveTimelinePlan(finalPlan.planId)
+        : harness.approveTimelinePlanDirect(finalPlan);
+    final applied = await harness.applyTimelinePlan(finalPlan, approvalToken: token);
+    if (!mounted) return;
+
+    setState(() {
+      _planBusy = false;
+      _msPreview = recheck;
+      if (applied.ok) {
+        _msApplied = true;
+        _msUndone = false;
+        _msAppliedRevision = applied.predictedRevision;
+        _msAppliedProjectId = live.projectId;
+        _msAppliedGeneration = live.projectGeneration;
+        _msBannerError = null;
+        _msNeedsRepreview = false;
+        _confirmed = true;
+        final capSummary = finalPlan.steps.map((s) => s.capabilityId).join(', ');
+        _appliedHistory.insert(
+          0,
+          AgentAppliedHistoryEntry(
+            planId: finalPlan.planId,
+            title: finalPlan.label ?? capSummary,
+            capabilitySummary: capSummary,
+            affectedEntityCount: applied.diff == null
+                ? 0
+                : applied.diff!.added.length +
+                    applied.diff!.removed.length +
+                    applied.diff!.modified.length,
+            appliedRevision: applied.predictedRevision,
+          ),
+        );
+        if (_appliedHistory.length > 10) {
+          _appliedHistory.removeRange(10, _appliedHistory.length);
+        }
+      } else {
+        if (applied.error?.code == revisionConflict) {
+          _msNeedsRepreview = true;
+          _msBannerError = agentMultistepTr(locale, 'revisionConflict');
+        } else {
+          _msBannerError = applied.error?.message ?? 'APPLY_FAILED';
+        }
+      }
+    });
+    if (applied.ok) {
+      widget.onPlanApplied?.call(applied);
+    }
+  }
+
+  Future<void> _undoMultistep() async {
+    final harness = widget.harness;
+    if (harness == null || !_canUndoMultistep) return;
+    setState(() {
+      _planBusy = true;
+      _msBannerError = null;
+    });
+    try {
+      await harness.undoTimeline();
+      if (!mounted) return;
+      final port = harness.timelineRouter?.port;
+      setState(() {
+        _planBusy = false;
+        _msUndone = true;
+        _msUndoneRevision = port?.revision;
+        if (_appliedHistory.isNotEmpty && !_appliedHistory.first.undone) {
+          _appliedHistory[0] = _appliedHistory[0].copyWith(undone: true);
+        }
+      });
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _msBannerError = _formatUndoFailure(err);
+      });
+    }
+  }
+
+  Future<void> _redoMultistep() async {
+    final harness = widget.harness;
+    if (harness == null || !_canRedoMultistep) return;
+    setState(() {
+      _planBusy = true;
+      _msBannerError = null;
+    });
+    try {
+      await harness.redoTimeline();
+      if (!mounted) return;
+      final port = harness.timelineRouter?.port;
+      setState(() {
+        _planBusy = false;
+        _msUndone = false;
+        _msAppliedRevision = port?.revision;
+        if (_appliedHistory.isNotEmpty && _appliedHistory.first.undone) {
+          _appliedHistory[0] = _appliedHistory[0].copyWith(undone: false);
+        }
+      });
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        _planBusy = false;
+        _msBannerError = _formatUndoFailure(err);
+      });
+    }
+  }
+
+  void _discardMultistep() {
+    _msCompileEpoch++;
+    _invalidateMultistepPending();
+    setState(() {
+      _msActive = false;
+      _msSteps = const [];
+      _msPreview = null;
+      _msDraftSnapshot = null;
+      _msApplied = false;
+      _msUndone = false;
+      _msAppliedRevision = null;
+      _msUndoneRevision = null;
+      _msBannerError = null;
+      _msNeedsRepreview = false;
+      _msLastRemoved = null;
+      _msPendingReplacePrompt = null;
+      _planBusy = false;
+    });
   }
 
   void _hydrateFromHarness() {
@@ -231,6 +889,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
 
   @override
   void dispose() {
+    _detachSessionListener();
     _input.dispose();
     super.dispose();
   }
@@ -516,10 +1175,22 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   int _fallbackPlanSeq = 0;
 
   void _stageProposal() {
+    if (_planBusy) return;
     final text = _input.text.trim();
     if (text.isEmpty) return;
     final harness = widget.harness;
     if (harness != null) {
+      if (isCompoundMultistepInput(text)) {
+        if (_msActive && !_msApplied && _msSteps.isNotEmpty) {
+          setState(() => _msPendingReplacePrompt = text);
+          return;
+        }
+        _openMultistepWithPrompt(text);
+        return;
+      }
+      if (_msActive) {
+        _discardMultistep();
+      }
       final port = harness.timelineRouter?.port;
       final rev = port?.revision ?? BigInt.zero;
       final plan = widget.planBuilder != null
@@ -611,6 +1282,15 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
             _planUndone = false;
             _appliedHistory.clear();
             _historyUndoError = null;
+            _msActive = false;
+            _msSteps = const [];
+            _msPreview = null;
+            _msDraftSnapshot = null;
+            _msApplied = false;
+            _msUndone = false;
+            _msBannerError = null;
+            _msNeedsRepreview = false;
+            _msPendingReplacePrompt = null;
           }),
         ),
       ],
@@ -670,6 +1350,26 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
+            if (widget.harness != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: minTouchLogicalPx,
+                  minWidth: 120,
+                ),
+                child: OutlinedButton(
+                  key: const Key('agent-multistep-toggle'),
+                  onPressed: _planBusy
+                      ? null
+                      : () {
+                          if (_msActive) {
+                            _discardMultistep();
+                          } else {
+                            _openEmptyMultistep();
+                          }
+                        },
+                  child: Text(agentMultistepTr(_currentUiLocale, 'toggle')),
+                ),
+              ),
             ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: minTouchLogicalPx,
@@ -688,7 +1388,9 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
               ),
               child: OutlinedButton(
                 key: const Key('shell-agent-confirm'),
-                onPressed: _activePlan != null && _activeResult != null
+                onPressed: _msActive
+                    ? (_canConfirmMultistep ? _confirmMultistep : null)
+                    : (_activePlan != null && _activeResult != null
                     ? (!isReadOnlyTimelinePlan(
                                 _activePlan!,
                                 catalog: widget.harness?.timelineRouter?.catalog,
@@ -701,7 +1403,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
                           : null)
                     : (_proposal == null || _confirmed
                           ? null
-                          : () => setState(() => _confirmed = true)),
+                          : () => setState(() => _confirmed = true))),
                 child: const Text('确认'),
               ),
             ),
@@ -712,7 +1414,9 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
               ),
               child: OutlinedButton(
                 key: const Key('shell-agent-reject'),
-                onPressed: _activePlan != null && _activeResult != null
+                onPressed: _msActive
+                    ? (!_planBusy ? _discardMultistep : null)
+                    : (_activePlan != null && _activeResult != null
                     ? (!_planBusy && !_planApplied && !_planRejected
                           ? _rejectPlan
                           : null)
@@ -721,7 +1425,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
                           : () => setState(() {
                               _proposal = null;
                               _confirmed = false;
-                            })),
+                            }))),
                 child: const Text('拒绝'),
               ),
             ),
@@ -734,7 +1438,37 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
 
   Widget _buildProposalBody() {
     final Widget primary;
-    if (_activePlan != null && _activeResult != null) {
+    if (_msActive) {
+      primary = AgentMultistepComposerPanel(
+        steps: _msSteps,
+        preview: _msPreview,
+        isBusy: _planBusy,
+        isApplied: _msApplied,
+        isUndone: _msUndone,
+        canConfirm: _canConfirmMultistep,
+        canUndo: _canUndoMultistep,
+        canRedo: _canRedoMultistep,
+        canRestoreRemoved: _msLastRemoved != null && !_msApplied,
+        needsRepreview: _msNeedsRepreview,
+        bannerError: _msBannerError,
+        pendingReplacePrompt: _msPendingReplacePrompt,
+        onAddSteps: _addMultistepRaw,
+        onEditStep: _editMultistep,
+        onMoveStep: _moveMultistep,
+        onRemoveStep: _removeMultistep,
+        onRestoreRemoved: _restoreMultistep,
+        onConfirm: _confirmMultistep,
+        onDiscard: _discardMultistep,
+        onRepreview: () => _recompileMultistep(refreshDocument: true),
+        onUndo: _undoMultistep,
+        onRedo: _redoMultistep,
+        onReplaceConfirm: () {
+          final nextPrompt = _msPendingReplacePrompt;
+          if (nextPrompt != null) _openMultistepWithPrompt(nextPrompt);
+        },
+        onReplaceKeep: () => setState(() => _msPendingReplacePrompt = null),
+      );
+    } else if (_activePlan != null && _activeResult != null) {
       primary = AgentTimelinePlanApprovalCard(
         plan: _activePlan!,
         result: _activeResult!,
