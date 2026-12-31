@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_governance_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_session_lease_watchdog.dart';
@@ -99,6 +100,8 @@ class CrossDevicePeerQuarantineStrip extends StatefulWidget {
 class _CrossDevicePeerQuarantineStripState
     extends State<CrossDevicePeerQuarantineStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceGovernance4StripsStrings get _strings =>
+      CrossDeviceGovernance4StripsStrings.of(context);
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
   Color get _bgRaised => Color(_palette.surfaceRaised);
@@ -153,25 +156,25 @@ class _CrossDevicePeerQuarantineStripState
       return _ResolvedQuarantineState.ok(report);
     } on ArgumentError catch (e) {
       return _ResolvedQuarantineState.error(
-        '节点隔离退避策略或输入校验失败：${e.message ?? e}',
+        '${e.message ?? e}',
       );
     }
   }
 
   (String, Color) _resolveStatusBadge(ComputeSessionPeerQuarantineReport? r) {
     if (r == null) {
-      return ('校验阻断', _red);
+      return (_strings.statusBlockedShort, _red);
     }
     if (r.manualHoldPeerIds.isNotEmpty) {
-      return ('存在人工冻结', _red);
+      return (_strings.quarantineStatusManualHold, _red);
     }
     if (r.quarantinedPeerIds.isNotEmpty) {
-      return ('隔离退避中', _amber);
+      return (_strings.quarantineStatusQuarantined, _amber);
     }
     if (r.probationPeerIds.isNotEmpty) {
-      return ('观察期受限', _sky);
+      return (_strings.quarantineStatusProbation, _sky);
     }
-    return ('全员可调度', _green);
+    return (_strings.quarantineStatusAllEligible, _green);
   }
 
   Future<void> _copySummary(ComputeSessionPeerQuarantineReport r) async {
@@ -186,7 +189,7 @@ class _CrossDevicePeerQuarantineStripState
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
-      return _buildErrorCard(_resolved.errorMessage!);
+      return _buildErrorCard('${_strings.quarantineErrorPrefix}${_resolved.errorMessage!}');
     }
     final report = _resolved.report!;
     final filteredDecisions = _applyFilter(report.decisions);
@@ -220,7 +223,7 @@ class _CrossDevicePeerQuarantineStripState
                 border: Border.all(color: _border),
               ),
               child: Text(
-                '当前准入筛选下暂无节点记录。',
+                _strings.quarantineFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
             )
@@ -245,7 +248,7 @@ class _CrossDevicePeerQuarantineStripState
     final (label, color) = _resolveStatusBadge(r);
     return Semantics(
       liveRegion: true,
-      label: '节点隔离准入状态：$label',
+      label: '${_strings.quarantineSemanticsPrefix}$label',
       child: Container(
         key: CrossDevicePeerQuarantineStrip.statusBadgeKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -284,9 +287,9 @@ class _CrossDevicePeerQuarantineStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               _buildStatusBadge(null),
-              _buildPill('节点隔离准入校验阻断', _red),
+              _buildPill(_strings.quarantineBlockedPill, _red),
               Text(
-                'Fail-Closed 保护已触发',
+                _strings.failClosedTriggered,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
@@ -323,7 +326,7 @@ class _CrossDevicePeerQuarantineStripState
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          '同会话节点隔离与准入',
+          _strings.quarantineTitle,
           style: TextStyle(
             color: _textPrimary,
             fontSize: 15,
@@ -331,16 +334,20 @@ class _CrossDevicePeerQuarantineStripState
           ),
         ),
         _buildStatusBadge(r),
-        _buildPill('会话 ${r.sessionId}', _sky),
-        _buildPill('负载 ${r.workloadId}', _textSecondary),
-        _buildPill('时钟 ${r.nowMs}ms', _textSecondary),
+        Directionality(
+          key: const Key('x50_quarantine_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: _buildPill('${_strings.sessionLabel} ${r.sessionId}', _sky),
+        ),
+        _buildPill('${_strings.workloadLabel} ${r.workloadId}', _textSecondary),
+        _buildPill('${_strings.clockLabel} ${r.nowMs}ms', _textSecondary),
         _buildPill(
-          '退避 ${p.baseCooldownMs}–${p.maxCooldownMs}ms · 观察并发≤${p.probationMaxConcurrentJobs} · 冻结阈值 ${p.maxEvacuationsBeforeManualHold}',
+          '${_strings.quarantineBackoffPrefix}${p.baseCooldownMs}–${p.maxCooldownMs}ms · ${_strings.quarantineProbationConcPrefix}${p.probationMaxConcurrentJobs} · ${_strings.quarantineHoldThresholdPrefix}${p.maxEvacuationsBeforeManualHold}',
           _amber,
         ),
         Semantics(
           button: true,
-          label: '复制隔离准入摘要',
+          label: _strings.quarantineCopySemantics,
           child: InkWell(
             key: CrossDevicePeerQuarantineStrip.copySummaryKey,
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -366,7 +373,7 @@ class _CrossDevicePeerQuarantineStripState
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      '复制隔离摘要',
+                      _strings.quarantineCopySummary,
                       style: TextStyle(
                         color: _textPrimary,
                         fontSize: 12,
@@ -389,7 +396,7 @@ class _CrossDevicePeerQuarantineStripState
               border: Border.all(color: _green),
             ),
             child: Text(
-              '已复制隔离准入摘要',
+              _strings.quarantineCopiedSummary,
               style: TextStyle(
                 color: _green,
                 fontSize: 12,
@@ -407,18 +414,18 @@ class _CrossDevicePeerQuarantineStripState
       runSpacing: 8,
       children: <Widget>[
         _buildKpiTile(
-          '可调度（含观察期）',
-          '${r.schedulablePeers.length}（正常 ${r.eligiblePeerIds.length}）',
+          _strings.quarantineKpiSchedulable,
+          '${r.schedulablePeers.length}${_strings.quarantineKpiNormalPrefix}${r.eligiblePeerIds.length}${_strings.quarantineKpiNormalSuffix}',
           _green,
         ),
-        _buildKpiTile('观察期', '${r.probationPeerIds.length}', _sky),
+        _buildKpiTile(_strings.quarantineKpiProbation, '${r.probationPeerIds.length}', _sky),
         _buildKpiTile(
-          '隔离退避中',
+          _strings.quarantineStatusQuarantined,
           '${r.quarantinedPeerIds.length}',
           r.quarantinedPeerIds.isEmpty ? _green : _amber,
         ),
         _buildKpiTile(
-          '人工冻结',
+          _strings.quarantineKpiManualHold,
           '${r.manualHoldPeerIds.length}',
           r.manualHoldPeerIds.isEmpty ? _green : _red,
         ),
@@ -469,8 +476,8 @@ class _CrossDevicePeerQuarantineStripState
           button: true,
           toggled: _showDigests,
           label: _showDigests
-              ? '收起隔离准入与看门狗 SHA-256'
-              : '展开隔离准入与看门狗 SHA-256',
+              ? _strings.quarantineCollapseSha
+              : _strings.quarantineExpandSha,
           child: InkWell(
             key: const Key('xd10_peer_quarantine_hash_toggle'),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -503,8 +510,8 @@ class _CrossDevicePeerQuarantineStripState
                   children: <Widget>[
                     Text(
                       _showDigests
-                          ? '收起隔离准入与看门狗 SHA-256'
-                          : '展开隔离准入与看门狗 SHA-256',
+                          ? _strings.quarantineCollapseSha
+                          : _strings.quarantineExpandSha,
                       style: TextStyle(
                         color: _textPrimary,
                         fontSize: 13,
@@ -536,9 +543,9 @@ class _CrossDevicePeerQuarantineStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _buildHashLine('隔离报告 quarantineSha256', r.quarantineSha256),
+                _buildHashLine(_strings.quarantineHashReportLabel, r.quarantineSha256),
                 _buildHashLine(
-                  '源看门狗 sourceWatchdogSha256',
+                  _strings.quarantineHashWatchdogLabel,
                   r.sourceWatchdogSha256,
                 ),
               ],
@@ -580,27 +587,27 @@ class _CrossDevicePeerQuarantineStripState
       children: <Widget>[
         _buildFilterChip(
           key: const Key('xd10_peer_quarantine_filter_all'),
-          label: '全部 (${r.decisions.length})',
+          label: '${_strings.allLabel} (${r.decisions.length})',
           target: _QuarantineFilter.all,
         ),
         _buildFilterChip(
           key: const Key('xd10_peer_quarantine_filter_eligible'),
-          label: '可调度 (${r.eligiblePeerIds.length})',
+          label: '${_strings.quarantineFilterEligible} (${r.eligiblePeerIds.length})',
           target: _QuarantineFilter.eligible,
         ),
         _buildFilterChip(
           key: const Key('xd10_peer_quarantine_filter_probation'),
-          label: '观察期 (${r.probationPeerIds.length})',
+          label: '${_strings.quarantineKpiProbation} (${r.probationPeerIds.length})',
           target: _QuarantineFilter.probation,
         ),
         _buildFilterChip(
           key: const Key('xd10_peer_quarantine_filter_quarantined'),
-          label: '隔离中 (${r.quarantinedPeerIds.length})',
+          label: '${_strings.quarantineFilterQuarantined} (${r.quarantinedPeerIds.length})',
           target: _QuarantineFilter.quarantined,
         ),
         _buildFilterChip(
           key: const Key('xd10_peer_quarantine_filter_manual_hold'),
-          label: '人工冻结 (${r.manualHoldPeerIds.length})',
+          label: '${_strings.quarantineKpiManualHold} (${r.manualHoldPeerIds.length})',
           target: _QuarantineFilter.manualHold,
         ),
       ],
@@ -681,18 +688,18 @@ class _CrossDevicePeerQuarantineStripState
 
   Widget _buildDecisionCard(ComputePeerAdmissionDecision d) {
     final (stateLabel, stateColor) = switch (d.state) {
-      ComputePeerAdmissionState.eligible => ('可调度', _green),
-      ComputePeerAdmissionState.probation => ('观察期', _sky),
-      ComputePeerAdmissionState.quarantined => ('隔离退避中', _amber),
-      ComputePeerAdmissionState.manualHold => ('人工冻结', _red),
+      ComputePeerAdmissionState.eligible => (_strings.quarantineStateEligible, _green),
+      ComputePeerAdmissionState.probation => (_strings.quarantineKpiProbation, _sky),
+      ComputePeerAdmissionState.quarantined => (_strings.quarantineStatusQuarantined, _amber),
+      ComputePeerAdmissionState.manualHold => (_strings.quarantineKpiManualHold, _red),
     };
     final untilLabel = d.quarantinedUntilMs == null
-        ? '冷却截止：无冷却截止'
-        : '冷却截止：${d.quarantinedUntilMs}ms（剩余 ${d.remainingCooldownMs}ms）';
+        ? _strings.quarantineCooldownNone
+        : '${_strings.quarantineCooldownPrefix}${d.quarantinedUntilMs}ms${_strings.quarantineRemainingPrefix}${d.remainingCooldownMs}${_strings.quarantineRemainingSuffix}';
 
     return Semantics(
       button: true,
-      label: '节点 ${d.peerId} $stateLabel',
+      label: '${_strings.quarantineNodePrefix}${d.peerId} $stateLabel',
       child: InkWell(
         key: Key('xd10_peer_quarantine_peer_${d.peerId}'),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -723,9 +730,9 @@ class _CrossDevicePeerQuarantineStripState
                   ),
                 ),
                 _buildPill(stateLabel, stateColor),
-                _buildPill('有效并发上限 ${d.effectiveMaxConcurrentJobs}', _sky),
+                _buildPill('${_strings.quarantineEffectiveConcPrefix}${d.effectiveMaxConcurrentJobs}', _sky),
                 Text(
-                  '连续撤离 ${d.consecutiveEvacuations} · 连续健康 ${d.consecutiveHealthyHeartbeats}',
+                  '${_strings.quarantineConsecEvacPrefix}${d.consecutiveEvacuations} · ${_strings.quarantineConsecHealthyPrefix}${d.consecutiveHealthyHeartbeats}',
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
                 Text(
@@ -745,9 +752,9 @@ class _CrossDevicePeerQuarantineStripState
       spacing: 8,
       runSpacing: 6,
       children: <Widget>[
-        _buildPill('直接 RTC 不可用（托管网络策略）', _amber),
-        _buildPill('仅限云端 Linux 本机验证', _textSecondary),
-        _buildPill('未完成六端真机验收', _textSecondary),
+        _buildPill(_strings.honestyDirectRtcUnavailable, _amber),
+        _buildPill(_strings.honestyLinuxOnlyLocal, _textSecondary),
+        _buildPill(_strings.honestySixPlatformUnverified, _textSecondary),
       ],
     );
   }

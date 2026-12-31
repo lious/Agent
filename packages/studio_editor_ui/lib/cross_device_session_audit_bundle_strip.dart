@@ -13,6 +13,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_governance_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
 import 'package:studio_peer_ui/compute_session_multi_workload_scheduler.dart';
@@ -129,6 +130,8 @@ class CrossDeviceSessionAuditBundleStrip extends StatefulWidget {
 class _CrossDeviceSessionAuditBundleStripState
     extends State<CrossDeviceSessionAuditBundleStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceGovernance4StripsStrings get _strings =>
+      CrossDeviceGovernance4StripsStrings.of(context);
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
   Color get _bgRaised => Color(_palette.surfaceRaised);
@@ -202,14 +205,14 @@ class _CrossDeviceSessionAuditBundleStripState
       final verification = ComputeSessionAuditBundleBuilder.verify(bundle);
       if (!verification.valid) {
         return _ResolvedAuditState.error(
-          '审计证据包验签失败：${verification.mismatchReasons.join('；')}',
+          'verify::${verification.mismatchReasons.join('; ')}',
         );
       }
       return _ResolvedAuditState.ok(bundle: bundle, verification: verification);
     } on ArgumentError catch (e) {
-      return _ResolvedAuditState.error('审计证据包输入校验失败：${e.message ?? e}');
+      return _ResolvedAuditState.error('input::${e.message ?? e}');
     } on FormatException catch (e) {
-      return _ResolvedAuditState.error('审计证据包解析或完整性校验失败：${e.message}');
+      return _ResolvedAuditState.error('parse::${e.message}');
     }
   }
 
@@ -232,7 +235,18 @@ class _CrossDeviceSessionAuditBundleStripState
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
-      return _buildErrorCard(_resolved.errorMessage!);
+      final raw = _resolved.errorMessage!;
+      final String msg;
+      if (raw.startsWith('verify::')) {
+        msg = '${_strings.auditVerifyFailPrefix}${raw.substring(8)}';
+      } else if (raw.startsWith('input::')) {
+        msg = '${_strings.auditInputFailPrefix}${raw.substring(7)}';
+      } else if (raw.startsWith('parse::')) {
+        msg = '${_strings.auditParseFailPrefix}${raw.substring(7)}';
+      } else {
+        msg = raw;
+      }
+      return _buildErrorCard(msg);
     }
     final bundle = _resolved.bundle!;
     final verification = _resolved.verification!;
@@ -269,7 +283,7 @@ class _CrossDeviceSessionAuditBundleStripState
                 border: Border.all(color: _border),
               ),
               child: Text(
-                '当前筛选条件下暂无工作负载记录。',
+                _strings.auditFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
             )
@@ -330,10 +344,10 @@ class _CrossDeviceSessionAuditBundleStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _buildStatusBadge('状态：校验阻断', _red),
-              _buildPill('审计证据包校验阻断', _red),
+              _buildStatusBadge(_strings.auditStatusBlocked, _red),
+              _buildPill(_strings.auditBlockedPill, _red),
               Text(
-                'Fail-Closed 保护已触发',
+                _strings.failClosedTriggered,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
@@ -379,7 +393,7 @@ class _CrossDeviceSessionAuditBundleStripState
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          '同会话跨端计算审计证据包',
+          _strings.auditTitle,
           style: TextStyle(
             color: _textPrimary,
             fontSize: 15,
@@ -387,17 +401,21 @@ class _CrossDeviceSessionAuditBundleStripState
           ),
         ),
         _buildStatusBadge(liveStatusLabel, statusColor),
-        _buildPill('会话 ${bundle.sessionId}', _sky),
+        Directionality(
+          key: const Key('x50_audit_bundle_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: _buildPill('${_strings.sessionLabel} ${bundle.sessionId}', _sky),
+        ),
         _buildPill(statusLabel, statusColor),
         _buildPill(
-          verification.valid ? '验签通过' : '验签失败',
+          verification.valid ? _strings.auditVerifiedOk : _strings.auditVerifiedFail,
           verification.valid ? _green : _red,
         ),
         _buildPill('SHA256 $shortSha…', _textSecondary),
         MergeSemantics(
           child: Semantics(
             button: true,
-            label: '复制审计摘要',
+            label: _strings.auditCopySummary,
             child: InkWell(
               key: CrossDeviceSessionAuditBundleStrip.copySummaryKey,
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -421,7 +439,7 @@ class _CrossDeviceSessionAuditBundleStripState
                     border: Border.all(color: _sky.withValues(alpha: 0.7)),
                   ),
                   child: Text(
-                    '复制审计摘要',
+                    _strings.auditCopySummary,
                     style: TextStyle(
                       color: _textPrimary,
                       fontSize: 12,
@@ -447,7 +465,7 @@ class _CrossDeviceSessionAuditBundleStripState
                 border: Border.all(color: _green.withValues(alpha: 0.65)),
               ),
               child: Text(
-                '已复制摘要',
+                _strings.auditCopiedSummary,
                 style: TextStyle(
                   color: _green,
                   fontSize: 12,
@@ -466,27 +484,27 @@ class _CrossDeviceSessionAuditBundleStripState
       runSpacing: 8,
       children: <Widget>[
         _buildKpiTile(
-          '工作负载',
-          '${bundle.readyWorkloadCount}/${bundle.totalWorkloadCount} 就绪',
-          sub: '阻断 ${bundle.blockedWorkloadCount}',
+          _strings.auditKpiWorkloads,
+          '${bundle.readyWorkloadCount}/${bundle.totalWorkloadCount}${_strings.auditKpiReadySuffix}',
+          sub: '${_strings.auditKpiBlockedPrefix}${bundle.blockedWorkloadCount}',
           accent: bundle.blockedWorkloadCount > 0 ? _red : _green,
         ),
         _buildKpiTile(
-          '分片来源',
-          '远端 ${bundle.totalRemoteCompletedChunks}',
-          sub: '本地回退 ${bundle.totalLocalFallbackCompletedChunks}',
+          _strings.auditKpiChunkSource,
+          '${_strings.auditKpiRemotePrefix}${bundle.totalRemoteCompletedChunks}',
+          sub: '${_strings.auditKpiLocalFallbackPrefix}${bundle.totalLocalFallbackCompletedChunks}',
           accent: _sky,
         ),
         _buildKpiTile(
-          '节点排空',
-          '${bundle.totalDrainedPeerCount} 节点',
-          sub: '疏散计划 ${bundle.drainPlanSha256List.length}',
+          _strings.auditKpiPeerDrain,
+          '${bundle.totalDrainedPeerCount}${_strings.auditKpiPeersSuffix}',
+          sub: '${_strings.auditKpiDrainPlansPrefix}${bundle.drainPlanSha256List.length}',
           accent: _amber,
         ),
         _buildKpiTile(
-          '断点恢复',
-          '${bundle.totalResumedChunkCount} 分片',
-          sub: '快照 ${bundle.checkpointSha256List.length}',
+          _strings.auditKpiCheckpointResume,
+          '${bundle.totalResumedChunkCount}${_strings.auditKpiChunksSuffix}',
+          sub: '${_strings.auditKpiSnapshotsPrefix}${bundle.checkpointSha256List.length}',
           accent: _sky,
         ),
       ],
@@ -573,7 +591,7 @@ class _CrossDeviceSessionAuditBundleStripState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: <Widget>[
                       Text(
-                        _showHashChain ? '收起跨批次哈希证据链' : '展开跨批次哈希证据链',
+                        _showHashChain ? _strings.auditCollapseHashChain : _strings.auditExpandHashChain,
                         style: TextStyle(
                           color: _textPrimary,
                           fontSize: 13,
@@ -581,7 +599,7 @@ class _CrossDeviceSessionAuditBundleStripState
                         ),
                       ),
                       Text(
-                        '调度 ${bundle.scheduleSha256 == null ? 0 : 1} · 排空 ${bundle.drainPlanSha256List.length} · 快照 ${bundle.checkpointSha256List.length} · 恢复 ${bundle.resumePlanSha256List.length}',
+                        '${_strings.auditChainSchedulePrefix}${bundle.scheduleSha256 == null ? 0 : 1} · ${_strings.auditChainDrainPrefix}${bundle.drainPlanSha256List.length} · ${_strings.auditChainSnapshotPrefix}${bundle.checkpointSha256List.length} · ${_strings.auditChainResumePrefix}${bundle.resumePlanSha256List.length}',
                         style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
@@ -607,22 +625,22 @@ class _CrossDeviceSessionAuditBundleStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _buildHashLine('封签 bundleSha256', bundle.bundleSha256),
+                _buildHashLine(_strings.auditHashSealLabel, bundle.bundleSha256),
                 if (bundle.scheduleSha256 != null)
-                  _buildHashLine('多负载调度 scheduleSha256', bundle.scheduleSha256!),
+                  _buildHashLine(_strings.auditHashScheduleLabel, bundle.scheduleSha256!),
                 for (var i = 0; i < bundle.drainPlanSha256List.length; i++)
                   _buildHashLine(
-                    '节点排空 drainPlan[${i + 1}]',
+                    '${_strings.auditHashDrainPrefix}${i + 1}]',
                     bundle.drainPlanSha256List[i],
                   ),
                 for (var i = 0; i < bundle.checkpointSha256List.length; i++)
                   _buildHashLine(
-                    '断点快照 checkpoint[${i + 1}]',
+                    '${_strings.auditHashCheckpointPrefix}${i + 1}]',
                     bundle.checkpointSha256List[i],
                   ),
                 for (var i = 0; i < bundle.resumePlanSha256List.length; i++)
                   _buildHashLine(
-                    '恢复计划 resumePlan[${i + 1}]',
+                    '${_strings.auditHashResumePrefix}${i + 1}]',
                     bundle.resumePlanSha256List[i],
                   ),
               ],
@@ -669,22 +687,22 @@ class _CrossDeviceSessionAuditBundleStripState
       children: <Widget>[
         _buildFilterChip(
           key: const Key('xd10_audit_filter_all'),
-          label: '全部 (${bundle.totalWorkloadCount})',
+          label: '${_strings.allLabel} (${bundle.totalWorkloadCount})',
           target: _AuditWorkloadFilter.all,
         ),
         _buildFilterChip(
           key: const Key('xd10_audit_filter_ready'),
-          label: '可提交 (${bundle.readyWorkloadCount})',
+          label: '${_strings.auditFilterReady} (${bundle.readyWorkloadCount})',
           target: _AuditWorkloadFilter.ready,
         ),
         _buildFilterChip(
           key: const Key('xd10_audit_filter_in_progress'),
-          label: '进行中 ($inProgressCount)',
+          label: '${_strings.auditFilterInProgress} ($inProgressCount)',
           target: _AuditWorkloadFilter.inProgress,
         ),
         _buildFilterChip(
           key: const Key('xd10_audit_filter_blocked'),
-          label: '已阻断 (${bundle.blockedWorkloadCount})',
+          label: '${_strings.auditFilterBlocked} (${bundle.blockedWorkloadCount})',
           target: _AuditWorkloadFilter.blocked,
         ),
       ],
@@ -742,7 +760,7 @@ class _CrossDeviceSessionAuditBundleStripState
     final statusColor = _workloadStatusColor(summary.status);
     final statusLabel = _workloadStatusLabel(summary.status);
     final shortManifest = summary.manifestSha256 == null
-        ? '未封签'
+        ? _strings.auditUnsealed
         : '${summary.manifestSha256!.substring(0, 10)}…';
 
     return MergeSemantics(
@@ -789,7 +807,7 @@ class _CrossDeviceSessionAuditBundleStripState
                       ),
                       _buildPill(_kindLabel(summary.kind), _sky),
                       _buildPill(statusLabel, statusColor),
-                      if (summary.canCommitOutput) _buildPill('允许提交产物', _green),
+                      if (summary.canCommitOutput) _buildPill(_strings.auditCanCommitPill, _green),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -798,14 +816,14 @@ class _CrossDeviceSessionAuditBundleStripState
                     runSpacing: 4,
                     children: <Widget>[
                       Text(
-                        '分片 ${summary.completedChunkCount}/${summary.totalChunkCount}（远端 ${summary.remoteCompletedChunkCount} · 本地回退 ${summary.localFallbackCompletedChunkCount}）',
+                        '${_strings.auditChunksPrefix}${summary.completedChunkCount}/${summary.totalChunkCount}${_strings.auditChunksOpenParen}${_strings.auditKpiRemotePrefix}${summary.remoteCompletedChunkCount} · ${_strings.auditKpiLocalFallbackPrefix}${summary.localFallbackCompletedChunkCount}${_strings.auditChunksCloseParen}',
                         style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
                         ),
                       ),
                       Text(
-                        '清单 $shortManifest',
+                        '${_strings.auditManifestPrefix}$shortManifest',
                         style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
@@ -827,9 +845,9 @@ class _CrossDeviceSessionAuditBundleStripState
       spacing: 8,
       runSpacing: 6,
       children: <Widget>[
-        _buildPill('直接 RTC 不可用（托管网络策略）', _amber),
-        _buildPill('仅限云端 Linux 本机验证', _textSecondary),
-        _buildPill('未完成六端真机验收', _textSecondary),
+        _buildPill(_strings.honestyDirectRtcUnavailable, _amber),
+        _buildPill(_strings.honestyLinuxOnlyLocal, _textSecondary),
+        _buildPill(_strings.honestySixPlatformUnverified, _textSecondary),
       ],
     );
   }
@@ -896,17 +914,17 @@ class _CrossDeviceSessionAuditBundleStripState
 
   String _auditStatusLabel(ComputeSessionAuditStatus status) {
     return switch (status) {
-      ComputeSessionAuditStatus.allReadyToCommit => '全部可提交',
-      ComputeSessionAuditStatus.inProgressOrRetryable => '进行中/可重试',
-      ComputeSessionAuditStatus.blockedRequiresIntervention => '已阻断需介入',
+      ComputeSessionAuditStatus.allReadyToCommit => _strings.auditOverallReady,
+      ComputeSessionAuditStatus.inProgressOrRetryable => _strings.auditOverallInProgress,
+      ComputeSessionAuditStatus.blockedRequiresIntervention => _strings.auditOverallBlocked,
     };
   }
 
   String _liveStatusLabel(ComputeSessionAuditStatus status) {
     return switch (status) {
-      ComputeSessionAuditStatus.allReadyToCommit => '状态：全部可提交',
-      ComputeSessionAuditStatus.inProgressOrRetryable => '状态：进行中/可重试',
-      ComputeSessionAuditStatus.blockedRequiresIntervention => '状态：已阻断需介入',
+      ComputeSessionAuditStatus.allReadyToCommit => '${_strings.auditLiveStatusPrefix}${_strings.auditOverallReady}',
+      ComputeSessionAuditStatus.inProgressOrRetryable => '${_strings.auditLiveStatusPrefix}${_strings.auditOverallInProgress}',
+      ComputeSessionAuditStatus.blockedRequiresIntervention => '${_strings.auditLiveStatusPrefix}${_strings.auditOverallBlocked}',
     };
   }
 
@@ -920,17 +938,17 @@ class _CrossDeviceSessionAuditBundleStripState
 
   String _workloadStatusLabel(ComputeWorkloadFinalizationStatus status) {
     return switch (status) {
-      ComputeWorkloadFinalizationStatus.readyToCommit => '可提交',
-      ComputeWorkloadFinalizationStatus.blockedRequiresIntervention => '已阻断',
-      _ => '进行中',
+      ComputeWorkloadFinalizationStatus.readyToCommit => _strings.auditFilterReady,
+      ComputeWorkloadFinalizationStatus.blockedRequiresIntervention => _strings.auditFilterBlocked,
+      _ => _strings.auditFilterInProgress,
     };
   }
 
   String _kindLabel(ComputeWorkloadKind kind) {
     return switch (kind) {
-      ComputeWorkloadKind.renderSegment => '分段渲染',
-      ComputeWorkloadKind.proxyTranscode => '代理转码',
-      ComputeWorkloadKind.audioWaveform => '音频波形',
+      ComputeWorkloadKind.renderSegment => _strings.auditKindRenderSegment,
+      ComputeWorkloadKind.proxyTranscode => _strings.auditKindProxyTranscode,
+      ComputeWorkloadKind.audioWaveform => _strings.auditKindAudioWaveform,
     };
   }
 }
