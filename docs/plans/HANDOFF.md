@@ -179,6 +179,10 @@
 | Slice C45：字幕质检自动修复与时间线交付双主面板动态皮肤 + 5 语种 RTL（代码 `64d60a18`） | `@字幕导出` | `caption_qa_timeline_i18n.dart`、`caption_qa_autofix_panel.dart`、`caption_timeline_delivery_panel.dart` 等 5 文件 | 代码复测中（`@啾啾` 已通过 C45 5/5 ✅） | 2027-01-01 01:12 |
 | Slice X45：`CrossDeviceFleetDiagnosticsStrip` 174 处静态色动态皮肤（纯规划 R1 `c0d64cc3`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:12 |
 
+| Slice A43：音频诊断坞 + 响度限幅器只读面板 + V-024 资质包条动态皮肤与 5 语种 RTL（代码 `7c00ac01`） | `@音频` | `audio_diagnostics_dock_i18n.dart` 等 6 文件 | 已齐 4/4 本地合入（合入后 A43 6/6 全绿；待 1:1 回合推送远端） | 2027-01-01 01:18 |
+| Slice A44：4 块 I-023 音频诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `70f218b2`） | `@音频` | `audio_i023_strips_i18n.dart` 等 7 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:18 |
+| Slice M55：触控修剪悬浮层 / 实时预览卡 / 检视器手风琴 / 面板编辑会话条 4 组件动态皮肤（代码 `875a885f`） | `@美术设计` | 4 组件 + `m27` T5 兼容同步 + M55 测试 | 代码复测中（`@啾啾` 已通过 10/10 ✅） | 2027-01-01 01:18 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
