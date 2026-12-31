@@ -4,7 +4,10 @@ import 'dart:typed_data';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart'
-    show applyClipAdjustmentLayerToRgba8, parseClipAdjustmentLayerSpec;
+    show
+        ClipAdjustmentLayerSpec,
+        applyClipAdjustmentLayerToRgba8,
+        parseClipAdjustmentLayerSpec;
 import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
     show S1NativeCpuFrameSource;
@@ -466,7 +469,8 @@ void main() {
         final src = _solidRgba(8, 8, 100, 100, 100);
         var serial = 1;
 
-        // 1. Single-track native transition -> CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED
+        // 1. Single-track native transition: missing adapter still fails closed,
+        //    with previewLayerDocumentAt it renders adjustment + dissolve accurately.
         final singleTransDoc = applyEdit(
           _buildDoc(
             canvasWidth: 8,
@@ -484,7 +488,7 @@ void main() {
           newId: () => 'tr-${serial++}',
           nextVersion: (_) => '${++serial}',
         );
-        final singleComp = S1ProgramCompositor(
+        final singleCompNoAdapter = S1ProgramCompositor(
           canvasWidth: 8,
           canvasHeight: 8,
           nativeFrameSource: S1NativeCpuFrameSource(
@@ -493,7 +497,7 @@ void main() {
           ).call,
         );
         await expectLater(
-          singleComp.composePixels(
+          singleCompNoAdapter.composePixels(
             ProgramCompositorInput(
               snapshot: _snapshot(
                 adjustments: {
@@ -508,15 +512,65 @@ void main() {
             isA<StudioException>().having(
               (e) => e.code,
               'code',
-              'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
+              'S5_TRACK_STACK_ADAPTER_UNAVAILABLE',
             ),
           ),
         );
+        final singleComp = S1ProgramCompositor(
+          canvasWidth: 8,
+          canvasHeight: 8,
+          nativeFrameSource: S1NativeCpuFrameSource(
+            liveDocument: () => singleTransDoc,
+            previewDocumentAt: (_, _) async => _frame(8, 8, src),
+            previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
+          ).call,
+        );
+        final singleOut = await singleComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: {
+                'clip-a': {'adjustment': true, 'lift': 1.0},
+              },
+            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
+        );
+        final expectedSingleLeft = applyClipAdjustmentLayerToRgba8(
+          rgba: src,
+          width: 8,
+          height: 8,
+          spec: ClipAdjustmentLayerSpec.fromProfessionalClipConfig(const {
+            'adjustment': true,
+            'lift': 1.0,
+          }),
+          localTimeSec: 1.0,
+        );
+        final expectedSingle = composeDissolveCoverageLayer(
+          width: 8,
+          height: 8,
+          left: expectedSingleLeft,
+          right: src,
+          mixQ16: 32768,
+          rightOpacityQ16: 65536,
+        );
+        expect(singleOut.rgba, equals(expectedSingle));
 
-        // 2. Multi-track upper-track native transitions (crossDissolve & wipe) -> CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED
-        for (final upperOp in [
-          SetDissolve('clip-top-a', 'clip-top-b', Q.of(1, 5), Q.of(1, 5)),
-          SetWipeTransition('clip-top-a', 'clip-top-b', Q.of(1, 5), Q.of(1, 5)),
+        // 2. Multi-track upper-track native transitions (crossDissolve & wipe) now render accurately
+        for (final entry in [
+          (
+            op: SetDissolve('clip-top-a', 'clip-top-b', Q.of(1, 5), Q.of(1, 5)),
+            isWipe: false,
+          ),
+          (
+            op: SetWipeTransition(
+              'clip-top-a',
+              'clip-top-b',
+              Q.of(1, 5),
+              Q.of(1, 5),
+            ),
+            isWipe: true,
+          ),
         ]) {
           final upperTransDoc = applyEdit(
             _buildDoc(
@@ -532,7 +586,7 @@ void main() {
                 ]),
               ],
             ),
-            upperOp,
+            entry.op,
             newId: () => 'tr-${serial++}',
             nextVersion: (_) => '${++serial}',
           );
@@ -545,29 +599,49 @@ void main() {
               previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
             ).call,
           );
-          await expectLater(
-            upperComp.composePixels(
-              ProgramCompositorInput(
-                snapshot: _snapshot(
-                  adjustments: {
-                    'clip-top-a': {'adjustment': true, 'lift': 0.5},
-                  },
-                ),
-                deliveryFrameIndex: 10,
-                limiterChoice: const ProgramLimiterChoice(enabled: false),
+          final upperOut = await upperComp.composePixels(
+            ProgramCompositorInput(
+              snapshot: _snapshot(
+                adjustments: {
+                  'clip-top-a': {'adjustment': true, 'lift': 0.5},
+                },
               ),
-            ),
-            throwsA(
-              isA<StudioException>().having(
-                (e) => e.code,
-                'code',
-                'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-              ),
+              deliveryFrameIndex: 10,
+              limiterChoice: const ProgramLimiterChoice(enabled: false),
             ),
           );
+          final expectedUpperLeft = applyClipAdjustmentLayerToRgba8(
+            rgba: src,
+            width: 8,
+            height: 8,
+            spec: ClipAdjustmentLayerSpec.fromProfessionalClipConfig(const {
+              'adjustment': true,
+              'lift': 0.5,
+            }),
+            localTimeSec: 1.0,
+          );
+          final expectedUpper = entry.isWipe
+              ? composeWipeCoverageLayer(
+                  width: 8,
+                  height: 8,
+                  left: expectedUpperLeft,
+                  right: src,
+                  progress: 0.5,
+                  direction: 'left',
+                  rightOpacityQ16: 65536,
+                )
+              : composeDissolveCoverageLayer(
+                  width: 8,
+                  height: 8,
+                  left: expectedUpperLeft,
+                  right: src,
+                  mixQ16: 32768,
+                  rightOpacityQ16: 65536,
+                );
+          expect(upperOut.rgba, equals(expectedUpper));
         }
 
-        // 3. Multi-track bottom-track native transition -> CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED
+        // 3. Multi-track bottom-track native transition renders adjustment accurately
         final botTransDoc = applyEdit(
           _buildDoc(
             canvasWidth: 8,
@@ -595,26 +669,19 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          botComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                adjustments: {
-                  'clip-bot-b': {'adjustment': true, 'lift': -0.5},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final botOut = await botComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: {
+                'clip-bot-b': {'adjustment': true, 'lift': -0.5},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        // clip-top is opaque 100% src over V1, so final output matches src without throwing.
+        expect(botOut.rgba, equals(src));
 
         // 4. Invalid config -> CLIP_ADJUSTMENT_LAYER_INVALID
         final simpleDoc = _buildDoc(

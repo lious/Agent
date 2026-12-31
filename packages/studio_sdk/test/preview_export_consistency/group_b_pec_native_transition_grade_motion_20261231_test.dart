@@ -1127,7 +1127,7 @@ void main() {
       throwsA(isA<StudioException>().having((e) => e.code, 'code', 'CLIP_MOTION_MASK_INVALID')),
     );
 
-    // 3) Adjustment layer and reverse/freeze still fail-closed on single & bottom transitions
+    // 3) Reverse/freeze still fail-closed on single & bottom transitions
     for (final entry in [
       (doc: singleDoc, clipId: 'clip-a'),
       (doc: dualDoc, clipId: 'clip-bot-a'),
@@ -1141,20 +1141,6 @@ void main() {
           previewIsolatedTransitionLegAt: (_, _) async => _frame(4, 4, _solidRgba(4, 4, 80, 80, 80, 255)),
           previewLayerDocumentAt: (_, _) async => _frame(4, 4, _solidRgba(4, 4, 80, 80, 80, 255)),
         ).call,
-      );
-      await expectLater(
-        comp.composePixels(
-          ProgramCompositorInput(
-            snapshot: _snapshot(
-              adjustments: {
-                entry.clipId: {'adjustment': true, 'lift': 1.0},
-              },
-            ),
-            deliveryFrameIndex: 10,
-            limiterChoice: const ProgramLimiterChoice(enabled: false),
-          ),
-        ),
-        throwsA(isA<StudioException>().having((e) => e.code, 'code', 'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED')),
       );
       await expectLater(
         comp.composePixels(

@@ -782,29 +782,32 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          singleTransComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                adjustments: {
-                  'clip-a': {'adjustment': true, 'lift': 0.0},
-                },
-                colorGrades: {
-                  'clip-a': {'creativeLut': 'warm'},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final singleGradedOut = await singleTransComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: {
+                'clip-a': {'adjustment': true, 'lift': 0.0},
+              },
+              colorGrades: {
+                'clip-a': {'creativeLut': 'warm'},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        final warmSpec = ClipColorGradeSpec.fromProfessionalClipConfig(const {
+          'creativeLut': 'warm',
+        });
+        final expectedSingleWarm = composeDissolveCoverageLayer(
+          width: 8,
+          height: 8,
+          left: applyClipColorGradeToRgba8(src, warmSpec),
+          right: src,
+          mixQ16: 32768,
+          rightOpacityQ16: 65536,
+        );
+        expect(singleGradedOut.rgba, equals(expectedSingleWarm));
 
         // 1b. Non-short-circuit check: left leg non-identity adjustment, right leg malformed adjustment config
         //     must still validate right leg and throw CLIP_ADJUSTMENT_LAYER_INVALID.
@@ -861,29 +864,21 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          botTransComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                adjustments: {
-                  'clip-bot-b': {'adjustment': true, 'lift': 0.0},
-                },
-                colorGrades: {
-                  'clip-bot-b': {'saturation': 0.0},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final botGradedOut = await botTransComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: {
+                'clip-bot-b': {'adjustment': true, 'lift': 0.0},
+              },
+              colorGrades: {
+                'clip-bot-b': {'saturation': 0.0},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        expect(botGradedOut.rgba, equals(src));
 
         // 3. Upper-track native transition with color-only adjustment
         final upperTransDoc = applyEdit(
@@ -913,29 +908,21 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          upperTransComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                adjustments: {
-                  'clip-up-a': {'adjustment': true, 'lift': 0.0},
-                },
-                colorGrades: {
-                  'clip-up-a': {'creativeLut': 'warm'},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final upperGradedOut = await upperTransComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: {
+                'clip-up-a': {'adjustment': true, 'lift': 0.0},
+              },
+              colorGrades: {
+                'clip-up-a': {'creativeLut': 'warm'},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        expect(upperGradedOut.rgba, equals(expectedSingleWarm));
 
         // 4. Nested sequence with color-only adjustment -> UNSUPPORTED_EDIT_TECHNIQUE / NEST_SNAPSHOT_EFFECT_UNSUPPORTED
         final parentJson = Map<String, dynamic>.from(
