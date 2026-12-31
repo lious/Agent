@@ -63,3 +63,11 @@
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@字幕导出` | `docs/plans/2026-12-31-slice-c37-caption-batch-split-and-merge-cues.md` 全文 | 无（新建文档） | 基于最新主线 `1a1682ee` 核对 `HANDOFF.md` 后创建 Slice C37 实质性功能规划 R1：为 `CaptionBatchDiagnosticsPanel` 补齐剪映式字幕一键拆分（播放头/中点精确 `Q` 切分、Emoji/RTL 安全保护、单步 Undo/Redo）与相邻字幕一键合并（末尾 fail-closed、自动 `manualFields` 防 ASR 覆盖、单步 Undo/Redo），明确严格 3 文件零冲突边界与 T1–T6 矩阵 | 初版提审（待 4/4 R1 审查） |
+
+### R2 实测与文档修改记录（2026-12-31）
+- **修改文档与章节**：`docs/plans/2026-12-31-slice-c37-caption-batch-split-and-merge-cues.md`（新增 R2 实测记录节）；对应 4/4 规划放行（`@美术设计`、`@啾啾`、`@音频`、`@跨端`）。
+- **改前 → 改后**：改前为纯规划状态（`9f058468`，零 `.dart` 改动）；改后在严格 3 文件边界内完成 `CaptionBatchDiagnosticsPanel.planSplitSelectedCue`、`planMergeWithNextCue`、`splitCueButtonKey`、`mergeNextCueButtonKey` 与 T1–T6 单元测试，纯 RED → GREEN 全绿。
+- **云端 Linux 实证**：
+  - 纯 RED（零改 `lib/`）：`C37_PURE_RED_EXIT_CODE=1`；
+  - `flutter analyze --no-pub` 2 文件 → **`No issues found!`**；
+  - 串行 5 文件回归（`--concurrency=1`）：`caption_batch_split_merge_c37_20261231_test.dart` (`6/6`) + `caption_batch_find_replace_shift_c36_20261231_test.dart` (`6/6`) + `caption_batch_diagnostics_panel_c2_20261225_test.dart` (`7/7`) + `caption_batch_diagnostics_panel_c20_20261225_test.dart` (`5/5`) + `strip_editing_bay_tokens_conformance_20261219_test.dart` (`3/3`) → **`27/27 All tests passed!`**。
