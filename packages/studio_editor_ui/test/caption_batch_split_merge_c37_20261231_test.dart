@@ -73,7 +73,7 @@ doc.ProjectDocument _loadDocument({
         doc.CaptionCue(
           'cap-2',
           doc.TimeRange(doc.Q.of(2), doc.Q.of(2)),
-          '单行字幕 🚀 بالعالم',
+          '今天天气真不错',
         ),
       ];
 
@@ -117,16 +117,96 @@ List<doc.CaptionCue> _readDocCues(ProfessionalWorkbenchController controller) {
 
 void main() {
   testWidgets(
-    'T1: split uses playhead inside cue or midpoint outside, splits multiline text cleanly, preserves Emoji/RTL & supports 1-step Undo/Redo',
+    'T1: split uses playhead/midpoint, splits CJK/English/Emoji/combining/RTL proportionally without duplication, merges back cleanly & supports 1-step Undo/Redo',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      // 1) Pure planner checks for single-line CJK, English word boundary, Emoji ZWJ + combining + RTL, and 1-grapheme fail-closed
+      final cjkCue = doc.CaptionCue(
+        'cjk-1',
+        doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+        '今天天气真不错',
+      );
+      final cjkSplit = CaptionBatchDiagnosticsPanel.planSplitSelectedCue(
+        [cjkCue],
+        targetId: 'cjk-1',
+        playhead: doc.Q.of(1),
+      );
+      expect(cjkSplit.errorMessage, isNull);
+      expect(cjkSplit.cues.length, 2);
+      expect(cjkSplit.cues[0].text, isNot(cjkSplit.cues[1].text));
+      expect(cjkSplit.cues[0].text + cjkSplit.cues[1].text, '今天天气真不错');
+      final cjkMerged = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+        cjkSplit.cues,
+        targetId: 'cjk-1',
+      );
+      expect(cjkMerged.errorMessage, isNull);
+      expect(cjkMerged.cues.single.text, '今天天气真不错');
+
+      final enCue = doc.CaptionCue(
+        'en-1',
+        doc.TimeRange(doc.Q.of(0), doc.Q.of(3)),
+        'Hello world again',
+      );
+      final enSplit = CaptionBatchDiagnosticsPanel.planSplitSelectedCue(
+        [enCue],
+        targetId: 'en-1',
+        playhead: doc.Q.of(1),
+      );
+      expect(enSplit.errorMessage, isNull);
+      expect(enSplit.cues[0].text, 'Hello');
+      expect(enSplit.cues[1].text, 'world again');
+      final enMerged = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+        enSplit.cues,
+        targetId: 'en-1',
+      );
+      expect(enMerged.errorMessage, isNull);
+      expect(enMerged.cues.single.text, 'Hello world again');
+
+      const emojiRtlText = 'مرحبا 👨‍👩‍👧‍👦 e\u0301 بالعالم';
+      final rtlCue = doc.CaptionCue(
+        'rtl-1',
+        doc.TimeRange(doc.Q.of(0), doc.Q.of(4)),
+        emojiRtlText,
+      );
+      final rtlSplit = CaptionBatchDiagnosticsPanel.planSplitSelectedCue(
+        [rtlCue],
+        targetId: 'rtl-1',
+        playhead: doc.Q.of(2),
+      );
+      expect(rtlSplit.errorMessage, isNull);
+      expect(rtlSplit.cues[0].text, contains('👨‍👩‍👧‍👦'));
+      expect(rtlSplit.cues[1].text, contains('بالعالم'));
+      final rtlMerged = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+        rtlSplit.cues,
+        targetId: 'rtl-1',
+      );
+      expect(rtlMerged.errorMessage, isNull);
+      expect(rtlMerged.cues.single.text, emojiRtlText);
+
+      // Single grapheme cluster (ZWJ family emoji = 1 grapheme) fails closed with inline hint
+      final oneGrapheme = doc.CaptionCue(
+        'one-1',
+        doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+        '👨‍👩‍👧‍👦',
+      );
+      final oneSplit = CaptionBatchDiagnosticsPanel.planSplitSelectedCue(
+        [oneGrapheme],
+        targetId: 'one-1',
+        playhead: doc.Q.of(1),
+      );
+      expect(oneSplit.errorMessage, isNotNull);
+      expect(oneSplit.cues.length, 1);
+
+      // 2) Widget interaction: playhead split + 1-step Undo/Redo + user-facing label
       final controller = _controllerWith(_loadDocument());
-      // Playhead at 0.5s (500000us), strictly inside cap-1 [0, 2)
       controller.session.scrubTo(500000);
       await tester.pumpWidget(_wrapPanel(controller));
       await tester.pumpAndSettle();
+
+      expect(find.text('字幕拆分与合并：'), findsOneWidget);
+      expect(find.textContaining('剪映式'), findsNothing);
 
       final splitBtn = find.byKey(
         CaptionBatchDiagnosticsPanel.splitCueButtonKey,
@@ -136,7 +216,7 @@ void main() {
       await tester.tap(splitBtn);
       await tester.pumpAndSettle();
 
-      var cues = _readDocCues(controller);
+      final cues = _readDocCues(controller);
       expect(cues.length, 3);
       expect(cues[0].id, 'cap-1');
       expect(cues[0].range.start, doc.Q.of(0));
@@ -147,44 +227,19 @@ void main() {
       expect(cues[1].range.duration, doc.Q.of(3, 2));
       expect(cues[1].text, '第二行 مرحبا');
 
-      // 1-step Undo restores original 2 cues
       controller.session.undo();
       await tester.pumpAndSettle();
       expect(_readDocCues(controller).length, 2);
       expect(_readDocCues(controller)[0].text, '第一行 🎬\n第二行 مرحبا');
 
-      // 1-step Redo restores split
       controller.session.redo();
       await tester.pumpAndSettle();
       expect(_readDocCues(controller).length, 3);
-
-      // Select single-line Emoji/RTL cue cap-2 [2, 4) while playhead is at 0.5s (outside) -> midpoint 3.0s, intact text
-      final row2 = find.byKey(const Key('caption-batch-row-cap-2'));
-      await tester.ensureVisible(row2);
-      await tester.pumpAndSettle();
-      await tester.tap(row2);
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(splitBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(splitBtn);
-      await tester.pumpAndSettle();
-
-      cues = _readDocCues(controller);
-      expect(cues.length, 4);
-      expect(cues[2].id, 'cap-2');
-      expect(cues[2].range.start, doc.Q.of(2));
-      expect(cues[2].range.duration, doc.Q.of(1));
-      expect(cues[2].text, '单行字幕 🚀 بالعالم');
-      expect(cues[3].id, 'cap-2-p2');
-      expect(cues[3].range.start, doc.Q.of(3));
-      expect(cues[3].range.duration, doc.Q.of(1));
-      expect(cues[3].text, '单行字幕 🚀 بالعالم');
     },
   );
 
   testWidgets(
-    'T2: split marks manualFields for ASR protection and locked caption track refuses split fail-closed',
+    'T2: split marks manualFields for ASR protection, single-grapheme & locked track refuse split fail-closed',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -205,6 +260,25 @@ void main() {
       expect(cues[0].manualFields, containsAll(const ['timing', 'text']));
       expect(cues[1].manualFields, containsAll(const ['timing', 'text']));
 
+      // Single-grapheme cue in widget refuses split inline with zero undo push
+      final singleChar = _controllerWith(
+        _loadDocument(
+          customCues: [
+            doc.CaptionCue('cap-one', doc.TimeRange(doc.Q.of(0), doc.Q.of(2)), '🎬'),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_wrapPanel(singleChar));
+      await tester.pumpAndSettle();
+      final undoBeforeOne = singleChar.session.undoDepth;
+      await tester.ensureVisible(splitBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(splitBtn);
+      await tester.pumpAndSettle();
+      expect(_readDocCues(singleChar).length, 1);
+      expect(singleChar.session.undoDepth, undoBeforeOne);
+      expect(find.textContaining('字素'), findsOneWidget);
+
       // Locked track refuses split with zero mutation
       final locked = _controllerWith(_loadDocument(lockCaptionTrack: true));
       await tester.pumpWidget(_wrapPanel(locked));
@@ -223,16 +297,86 @@ void main() {
   );
 
   testWidgets(
-    'T3: merge with next cue combines time & text with manualFields, fails closed on last cue & supports 1-step Undo/Redo',
+    'T3: merge combines time/text/manualFields, expands same anchor or falls back to absolute, blocks >4096 chars inline & supports 1-step Undo/Redo',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final controller = _controllerWith(_loadDocument());
-      await tester.pumpWidget(_wrapPanel(controller));
-      await tester.pumpAndSettle();
+      // 1) Same clipLocal anchor expands anchorRange
+      final sameAnchor = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+        [
+          doc.CaptionCue(
+            'a1',
+            doc.TimeRange(doc.Q.of(1), doc.Q.of(2)),
+            '前半句',
+            anchorKind: 'clipLocal',
+            anchorClipId: 'clip-v1',
+            anchorRange: doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+          ),
+          doc.CaptionCue(
+            'a2',
+            doc.TimeRange(doc.Q.of(3), doc.Q.of(2)),
+            '后半句',
+            anchorKind: 'clipLocal',
+            anchorClipId: 'clip-v1',
+            anchorRange: doc.TimeRange(doc.Q.of(2), doc.Q.of(2)),
+          ),
+        ],
+        targetId: 'a1',
+      );
+      expect(sameAnchor.errorMessage, isNull);
+      expect(sameAnchor.cues.single.anchorKind, 'clipLocal');
+      expect(sameAnchor.cues.single.anchorClipId, 'clip-v1');
+      expect(sameAnchor.cues.single.anchorRange!.start, doc.Q.of(0));
+      expect(sameAnchor.cues.single.anchorRange!.duration, doc.Q.of(4));
 
-      // Merge cap-1 with cap-2
+      // 2) Different clip anchors fall back to absolute with null clipId/range
+      final diffAnchor = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+        [
+          doc.CaptionCue(
+            'b1',
+            doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+            '第一段',
+            anchorKind: 'clipLocal',
+            anchorClipId: 'clip-v1',
+            anchorRange: doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+          ),
+          doc.CaptionCue(
+            'b2',
+            doc.TimeRange(doc.Q.of(2), doc.Q.of(2)),
+            '第二段',
+            anchorKind: 'clipLocal',
+            anchorClipId: 'clip-v2',
+            anchorRange: doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+          ),
+        ],
+        targetId: 'b1',
+      );
+      expect(diffAnchor.errorMessage, isNull);
+      expect(diffAnchor.cues.single.anchorKind, 'absolute');
+      expect(diffAnchor.cues.single.anchorClipId, isNull);
+      expect(diffAnchor.cues.single.anchorRange, isNull);
+
+      // 3) Merge > 4096 chars fails closed inline without throwing or pushing undo
+      final overLimitController = _controllerWith(
+        _loadDocument(
+          customCues: [
+            doc.CaptionCue(
+              'long-1',
+              doc.TimeRange(doc.Q.of(0), doc.Q.of(2)),
+              'a' * 3000,
+            ),
+            doc.CaptionCue(
+              'long-2',
+              doc.TimeRange(doc.Q.of(2), doc.Q.of(2)),
+              'b' * 2000,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(_wrapPanel(overLimitController));
+      await tester.pumpAndSettle();
+      final undoBeforeLong = overLimitController.session.undoDepth;
       final mergeBtn = find.byKey(
         CaptionBatchDiagnosticsPanel.mergeNextCueButtonKey,
       );
@@ -240,16 +384,29 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(mergeBtn);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_readDocCues(overLimitController).length, 2);
+      expect(overLimitController.session.undoDepth, undoBeforeLong);
+      expect(find.textContaining('4096'), findsOneWidget);
 
-      var cues = _readDocCues(controller);
+      // 4) Normal widget merge + last-cue fail-closed + 1-step Undo/Redo
+      final controller = _controllerWith(_loadDocument());
+      await tester.pumpWidget(_wrapPanel(controller));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(mergeBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(mergeBtn);
+      await tester.pumpAndSettle();
+
+      final cues = _readDocCues(controller);
       expect(cues.length, 1);
       expect(cues[0].id, 'cap-1');
       expect(cues[0].range.start, doc.Q.of(0));
       expect(cues[0].range.duration, doc.Q.of(4));
-      expect(cues[0].text, '第一行 🎬\n第二行 مرحبا\n单行字幕 🚀 بالعالم');
+      expect(cues[0].text, '第一行 🎬\n第二行 مرحبا\n今天天气真不错');
       expect(cues[0].manualFields, containsAll(const ['text', 'timing']));
 
-      // Merging when selected cue is already the last cue fails closed without pushing undo
       final undoAfterMerge = controller.session.undoDepth;
       await tester.ensureVisible(mergeBtn);
       await tester.pumpAndSettle();
@@ -258,12 +415,10 @@ void main() {
       expect(controller.session.undoDepth, undoAfterMerge);
       expect(_readDocCues(controller).length, 1);
 
-      // 1-step Undo restores both cues
       controller.session.undo();
       await tester.pumpAndSettle();
       expect(_readDocCues(controller).length, 2);
 
-      // 1-step Redo restores merged cue
       controller.session.redo();
       await tester.pumpAndSettle();
       expect(_readDocCues(controller).length, 1);

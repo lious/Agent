@@ -71,3 +71,15 @@
   - 纯 RED（零改 `lib/`）：`C37_PURE_RED_EXIT_CODE=1`；
   - `flutter analyze --no-pub` 2 文件 → **`No issues found!`**；
   - 串行 5 文件回归（`--concurrency=1`）：`caption_batch_split_merge_c37_20261231_test.dart` (`6/6`) + `caption_batch_find_replace_shift_c36_20261231_test.dart` (`6/6`) + `caption_batch_diagnostics_panel_c2_20261225_test.dart` (`7/7`) + `caption_batch_diagnostics_panel_c20_20261225_test.dart` (`5/5`) + `strip_editing_bay_tokens_conformance_20261219_test.dart` (`3/3`) → **`27/27 All tests passed!`**。
+
+### R3 规划修订记录（对应 `@啾啾` 对 `d7756be7` 的 4 点代码审查意见，2026-12-31）
+- **修改文档与章节**：`docs/plans/2026-12-31-slice-c37-caption-batch-split-and-merge-cues.md`（修订「核心设计」单行拆分、合并锚点、4096 字符上限与 UI 文案，并补录 R3 修改记录）。
+- **改前 → 改后**：
+  1. **单行字幕拆分与合并还原**：改前单行字幕拆分直接把完整原文复制到前后两条导致重复文本；改后复用 `package:material_ui/material_ui.dart` 已导出的 `Characters`（字素簇，零新增 `pubspec.yaml` 依赖、零额外第三方导入）按时间比例 `(at - start) / duration` 拆分单行文本：中文等连续文字按完整字素簇切分，含空格的英文/RTL 词组尽量吸附到最近词边界并去除分隔空格，完整保留 Emoji（含 ZWJ 组合）、组合字符与 RTL 文本；仅含 1 个字素簇时 fail-closed 返回页内提示不改文档不入撤销栈；合并时多行保留 `'\n'`、单行 CJK 连续字素无缝拼接、词间按 `' '` 拼接，使拆分后再合并可还原原文。
+  2. **合并锚点策略**：改前合并一律沿用第一条的 `anchorKind`/`anchorClipId`/`anchorRange`；改后当且仅当两条均为同一 `anchorKind`（`'clipLocal'` 或 `'source'`）且同一 `anchorClipId` 且 `anchorRange` 均非空时，扩展合并后的 `anchorRange = [min(start), max(end)]`，其余情况一律回退为 `'absolute'`（`anchorClipId: null, anchorRange: null`），并补齐同锚点与异锚点合并测试。
+  3. **合并 4096 字符上限 fail-closed**：改前未前置校验合并文本长度，`CaptionCue` 构造函数会在超 4096 字符时直接抛 `CAPTION_INVALID`；改后在 `planMergeWithNextCue` 中前置拦截 `mergedText.length > 4096`，返回页内错误提示、零异常、零文档改动、零撤销入栈。
+  4. **面向用户的界面文案**：改前界面写「剪映式字幕切分与合并：」；改后改为面向用户的「字幕拆分与合并：」。
+- **R3 云端 Linux 实证**：
+  - R3 纯 RED（先改测试、未改 `lib/`）：`C37_R3_PURE_RED_EXIT_CODE=1`（T1/T2/T3 按预期失败）；
+  - `flutter analyze --no-pub` 2 文件 → **`No issues found!`**；
+  - 串行 5 文件回归（`--concurrency=1`）：C37 (`6/6`) + C36 (`6/6`) + C2 (`7/7`) + C20 (`5/5`) + EditingBayTokens (`3/3`) → **`27/27 All tests passed!`**。

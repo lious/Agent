@@ -222,7 +222,6 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       suffix += 1;
       rightId = '$targetId-p$suffix';
     }
-    final parts = cue.split(at, rightId);
     final lines = cue.text.split('\n');
     final String leftText;
     final String rightText;
@@ -231,9 +230,47 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       leftText = lines.sublist(0, splitLine).join('\n');
       rightText = lines.sublist(splitLine).join('\n');
     } else {
-      leftText = cue.text;
-      rightText = cue.text;
+      final clusters = cue.text.characters.toList(growable: false);
+      if (clusters.length <= 1) {
+        return (
+          cues: cues,
+          rightCueId: null,
+          splitAt: null,
+          errorMessage: '当前字幕仅含 1 个字素，无法继续拆分',
+        );
+      }
+      final ratio = (at - cue.range.start) / cue.range.duration;
+      final rawIdx =
+          ((ratio.n * BigInt.from(clusters.length) +
+                  (ratio.d ~/ BigInt.two)) ~/
+              ratio.d)
+              .toInt();
+      final targetIdx = rawIdx.clamp(1, clusters.length - 1);
+      final spaceCandidates = <int>[
+        for (var i = 1; i < clusters.length - 1; i++)
+          if (clusters[i].trim().isEmpty &&
+              clusters.sublist(0, i).join().trim().isNotEmpty &&
+              clusters.sublist(i + 1).join().trim().isNotEmpty)
+            i,
+      ];
+      if (spaceCandidates.isNotEmpty) {
+        var bestSpace = spaceCandidates.first;
+        var bestDist = (bestSpace - targetIdx).abs();
+        for (final idxCandidate in spaceCandidates.skip(1)) {
+          final dist = (idxCandidate - targetIdx).abs();
+          if (dist < bestDist) {
+            bestSpace = idxCandidate;
+            bestDist = dist;
+          }
+        }
+        leftText = clusters.sublist(0, bestSpace).join().trimRight();
+        rightText = clusters.sublist(bestSpace + 1).join().trimLeft();
+      } else {
+        leftText = clusters.sublist(0, targetIdx).join();
+        rightText = clusters.sublist(targetIdx).join();
+      }
     }
+    final parts = cue.split(at, rightId);
     final leftPart = parts[0];
     final rightPart = parts[1];
     final leftCue = doc.CaptionCue(
@@ -315,13 +352,35 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         errorMessage: '合并后字幕时长无效',
       );
     }
-    final String mergedText;
-    if (first.text.isEmpty) {
-      mergedText = second.text;
-    } else if (second.text.isEmpty) {
-      mergedText = first.text;
-    } else {
-      mergedText = '${first.text}\n${second.text}';
+    final mergedText = _joinMergedCaptionText(first.text, second.text);
+    if (mergedText.length > 4096) {
+      return (
+        cues: cues,
+        mergedNextCueId: null,
+        errorMessage: '合并后字幕超过 4096 字符上限，已拦截合并',
+      );
+    }
+    var mergedAnchorKind = 'absolute';
+    String? mergedAnchorClipId;
+    doc.TimeRange? mergedAnchorRange;
+    if (first.anchorKind == second.anchorKind &&
+        (first.anchorKind == 'clipLocal' || first.anchorKind == 'source') &&
+        first.anchorClipId != null &&
+        first.anchorClipId == second.anchorClipId &&
+        first.anchorRange != null &&
+        second.anchorRange != null) {
+      final aStart = first.anchorRange!.start <= second.anchorRange!.start
+          ? first.anchorRange!.start
+          : second.anchorRange!.start;
+      final aEnd = first.anchorRange!.end >= second.anchorRange!.end
+          ? first.anchorRange!.end
+          : second.anchorRange!.end;
+      final aDuration = aEnd - aStart;
+      if (aDuration > doc.Q.of(0)) {
+        mergedAnchorKind = first.anchorKind;
+        mergedAnchorClipId = first.anchorClipId;
+        mergedAnchorRange = doc.TimeRange(aStart, aDuration);
+      }
     }
     final mergedCue = doc.CaptionCue(
       first.id,
@@ -334,9 +393,9 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         'text',
         'timing',
       },
-      anchorKind: first.anchorKind,
-      anchorClipId: first.anchorClipId,
-      anchorRange: first.anchorRange,
+      anchorKind: mergedAnchorKind,
+      anchorClipId: mergedAnchorClipId,
+      anchorRange: mergedAnchorRange,
     );
     final updated = <doc.CaptionCue>[
       ...cues.sublist(0, idx),
@@ -348,6 +407,30 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       mergedNextCueId: second.id,
       errorMessage: null,
     );
+  }
+
+  static bool _isCjkOrIdeograph(int rune) {
+    return (rune >= 0x3400 && rune <= 0x4DBF) ||
+        (rune >= 0x4E00 && rune <= 0x9FFF) ||
+        (rune >= 0xF900 && rune <= 0xFAFF) ||
+        (rune >= 0x3040 && rune <= 0x30FF) ||
+        (rune >= 0xAC00 && rune <= 0xD7AF);
+  }
+
+  static String _joinMergedCaptionText(String left, String right) {
+    if (left.isEmpty) return right;
+    if (right.isEmpty) return left;
+    if (left.contains('\n') || right.contains('\n')) {
+      return '$left\n$right';
+    }
+    if (_isCjkOrIdeograph(left.runes.last) &&
+        _isCjkOrIdeograph(right.runes.first)) {
+      return '$left$right';
+    }
+    if (left.endsWith(' ') || right.startsWith(' ')) {
+      return '$left$right';
+    }
+    return '$left $right';
   }
 
   /// Permanent anti-whitewash honesty locks included in every deterministic
@@ -1583,7 +1666,7 @@ class _CaptionBatchDiagnosticsPanelState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const Text(
-                        '剪映式字幕切分与合并：',
+                        '字幕拆分与合并：',
                         style: TextStyle(
                           color: Color(EditingBayTokens.textSecondary),
                           fontSize: 12,
