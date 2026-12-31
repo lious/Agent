@@ -150,10 +150,31 @@ class _CrossDeviceProjectHandoffPanelState
   String? _applyUnpackedError;
   bool _applyingUnpacked = false;
   bool _copiedSummary = false;
+  String? _activeAdoptJobId;
+  int _adoptSequence = 0;
+
+  void _cancelActiveAdoptJobFor(DesktopWorkbenchSession session) {
+    final jobId = _activeAdoptJobId;
+    if (jobId == null) return;
+    _activeAdoptJobId = null;
+    final status = session.backgroundScheduler.job(jobId)?.status;
+    if (status != null && status.isActive) {
+      session.professional.backgroundCoordinator.cancel(jobId);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelActiveAdoptJobFor(widget.session);
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant CrossDeviceProjectHandoffPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      _cancelActiveAdoptJobFor(oldWidget.session);
+    }
     if (oldWidget.computeSchedule != widget.computeSchedule ||
         oldWidget.computeDiagnostics != widget.computeDiagnostics ||
         oldWidget.archivePort != widget.archivePort ||
@@ -182,15 +203,16 @@ class _CrossDeviceProjectHandoffPanelState
     required int offlineCaptionCount,
     required int missingFontCount,
   }) async {
-    final text = CrossDeviceProjectHandoffPanel.buildDeterministicHandoffSummary(
-      activeStep: _activeStep,
-      schedule: schedule,
-      offlineMediaCount: offlineMediaCount,
-      offlineCaptionCount: offlineCaptionCount,
-      missingFontCount: missingFontCount,
-      hasArchivePort: widget.archivePort != null,
-      hasPendingUnpacked: _pendingUnpackedOutcome != null,
-    );
+    final text =
+        CrossDeviceProjectHandoffPanel.buildDeterministicHandoffSummary(
+          activeStep: _activeStep,
+          schedule: schedule,
+          offlineMediaCount: offlineMediaCount,
+          offlineCaptionCount: offlineCaptionCount,
+          missingFontCount: missingFontCount,
+          hasArchivePort: widget.archivePort != null,
+          hasPendingUnpacked: _pendingUnpackedOutcome != null,
+        );
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     setState(() => _copiedSummary = true);
@@ -209,6 +231,7 @@ class _CrossDeviceProjectHandoffPanelState
   }
 
   void _dismissPendingUnpacked() {
+    _cancelActiveAdoptJobFor(widget.session);
     setState(() {
       _pendingUnpackedOutcome = null;
       _applyUnpackedError = null;
@@ -250,35 +273,160 @@ class _CrossDeviceProjectHandoffPanelState
         widget.session.projectRoot?.trim() != previousRootTrimmed ||
         !identical(_pendingUnpackedOutcome, pending);
 
+    String? adoptJobId;
+    Future<UnpackedArchiveAdoptTransaction?>? inFlightAdoptFuture;
+    Future<void>? rollbackFuture;
+    Future<void> rollbackOnce(UnpackedArchiveAdoptTransaction target) =>
+        rollbackFuture ??= target.rollback();
+
     try {
       if (shouldAdopt) {
         setState(() {
           _applyingUnpacked = true;
           _applyUnpackedError = null;
         });
-        queuePersistSuspended = true;
-        await profController.suspendRenderQueuePersistence();
-        if (isStale()) return;
+        widget.session.ensureBackgroundSchedulerReady();
 
+        bool isCanceledOrStale() =>
+            isStale() ||
+            isBackgroundJobCanceledOrStale(
+              widget.session,
+              adoptJobId,
+              startDraftId: startDraftId,
+              startGeneration: startGeneration,
+            );
+
+        void cancelIfActive() {
+          final id = adoptJobId;
+          if (id == null) return;
+          if (widget.session.backgroundScheduler.job(id)?.status.isActive ==
+              true) {
+            widget.session.professional.backgroundCoordinator.cancel(id);
+          }
+        }
+
+        final nowUtc = widget.session.backgroundSchedulerClock().toUtc();
         try {
-          tx = await widget.adoptUnpackedArchive!(
-            unpackedDirectory: unpackedRoot,
-            targetProjectRoot: previousRootTrimmed,
-          );
+          tx = await widget.session.professional.backgroundCoordinator
+              .runScheduled<UnpackedArchiveAdoptTransaction>(
+                BackgroundMediaJobRequest(
+                  fingerprint:
+                      'archive:adopt:${nowUtc.microsecondsSinceEpoch}:${++_adoptSequence}',
+                  priority: MediaJobPriority.playheadDirtyPrerender,
+                  kind: BackgroundTaskKind.projectArchive,
+                  userInitiated: true,
+                  writeLocks: const {'archive:write'},
+                  estimatedBytes: 1024 * 1024,
+                  projectId: (startDraftId != null && startDraftId.isNotEmpty)
+                      ? startDraftId
+                      : null,
+                  generation: startGeneration,
+                  createdAt: nowUtc,
+                  metadata: const {
+                    'operation': 'adopt_unpacked_archive',
+                    'titleZh': '收纳解包归档到工程目录',
+                  },
+                ),
+                (context) async {
+                  adoptJobId = context.job.jobId;
+                  _activeAdoptJobId = adoptJobId;
+
+                  if (inFlightAdoptFuture == null &&
+                      (isTrueBackgroundTaskCancelReason(
+                            context.cancellationToken.reason,
+                          ) ||
+                          isCanceledOrStale())) {
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'ARCHIVE_ADOPT_CANCELLED',
+                    );
+                  }
+                  if (inFlightAdoptFuture != null) {
+                    context.reportIndeterminateProgress(
+                      stage: 'adopting_unpacked_archive',
+                    );
+                  }
+
+                  inFlightAdoptFuture ??= () async {
+                    if (!queuePersistSuspended) {
+                      queuePersistSuspended = true;
+                      await profController.suspendRenderQueuePersistence();
+                    }
+                    if (isTrueBackgroundTaskCancelReason(
+                          context.cancellationToken.reason,
+                        ) ||
+                        isCanceledOrStale()) {
+                      return null;
+                    }
+                    context.reportIndeterminateProgress(
+                      stage: 'adopting_unpacked_archive',
+                    );
+                    return widget.adoptUnpackedArchive!(
+                      unpackedDirectory: unpackedRoot,
+                      targetProjectRoot: previousRootTrimmed,
+                    );
+                  }();
+
+                  final adoptedTx = await inFlightAdoptFuture!;
+                  if (adoptedTx == null ||
+                      isTrueBackgroundTaskCancelReason(
+                        context.cancellationToken.reason,
+                      ) ||
+                      isCanceledOrStale()) {
+                    if (adoptedTx != null) {
+                      await rollbackOnce(adoptedTx);
+                    }
+                    if (!isStale()) {
+                      flushPersistAfterResume = true;
+                    }
+                    cancelIfActive();
+                    throw ScheduledTaskCanceledException(
+                      context.job.jobId,
+                      'ARCHIVE_ADOPT_CANCELLED',
+                    );
+                  }
+                  return adoptedTx;
+                },
+                supportsCooperativePause: false,
+                retryOnFailure: false,
+                onJobEnqueued: (id) {
+                  adoptJobId = id;
+                  _activeAdoptJobId = id;
+                },
+              );
+        } on ScheduledTaskCanceledException {
+          if (inFlightAdoptFuture != null) {
+            try {
+              final orphanTx = await inFlightAdoptFuture;
+              if (orphanTx != null) {
+                await rollbackOnce(orphanTx);
+              }
+            } catch (_) {}
+          }
+          if (!isStale()) {
+            flushPersistAfterResume = true;
+            if (mounted) {
+              setState(() {
+                _lastAppliedSummary = null;
+                _applyUnpackedError = '已取消解包归档收纳，已保留当前工作台状态。';
+              });
+            }
+          }
+          return;
         } catch (e) {
           flushPersistAfterResume = true;
           if (mounted) {
             setState(() {
               _lastAppliedSummary = null;
-              _applyUnpackedError =
-                  '解包素材收纳到当前工程目录失败，已保留当前工作台状态：$e';
+              _applyUnpackedError = '解包素材收纳到当前工程目录失败，已保留当前工作台状态：$e';
             });
           }
           return;
         }
 
         if (isStale()) {
-          await tx.rollback();
+          await rollbackOnce(tx);
           return;
         }
 
@@ -314,14 +462,13 @@ class _CrossDeviceProjectHandoffPanelState
           );
         }
         if (tx != null) {
-          await tx.rollback();
+          await rollbackOnce(tx);
           flushPersistAfterResume = true;
         }
         if (mounted) {
           setState(() {
             _lastAppliedSummary = null;
-            _applyUnpackedError =
-                '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
+            _applyUnpackedError = '解包工程 JSON 校验失败，已按 fail-closed 回滚并保留当前工作台状态。';
           });
         }
         return;
@@ -361,6 +508,9 @@ class _CrossDeviceProjectHandoffPanelState
         });
       }
     } finally {
+      if (adoptJobId != null && _activeAdoptJobId == adoptJobId) {
+        _activeAdoptJobId = null;
+      }
       if (queuePersistSuspended) {
         final hadSuppressed = profController.resumeRenderQueuePersistence();
         final stillSameDraft =
@@ -510,7 +660,9 @@ class _CrossDeviceProjectHandoffPanelState
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: const Color(EditingBayTokens.surfaceRaised),
-                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+                borderRadius: BorderRadius.circular(
+                  EditingBayTokens.cardRadius,
+                ),
                 border: Border.all(color: badgeColor),
               ),
               child: Text(
@@ -986,7 +1138,8 @@ class _CrossDeviceProjectHandoffPanelState
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
-                  color: migration.missingFontRefs.isNotEmpty ||
+                  color:
+                      migration.missingFontRefs.isNotEmpty ||
                           migration.offlineEntryIds.isNotEmpty
                       ? const Color(EditingBayTokens.statusWarn)
                       : const Color(EditingBayTokens.hairline),
