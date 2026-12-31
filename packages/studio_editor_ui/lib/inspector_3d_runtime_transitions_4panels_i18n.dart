@@ -1007,7 +1007,8 @@ class Inspector3dRuntimeTransitions4PanelsI18n {
     }
     const plyMalformedPrefix = 'PLY 头格式错误：';
     if (warning.startsWith(plyMalformedPrefix)) {
-      final detail = warning.substring(plyMalformedPrefix.length);
+      final rawDetail = warning.substring(plyMalformedPrefix.length);
+      final detail = _localizePlyMalformedDetail(rawDetail);
       return _pick(
         zh: warning,
         en: 'Malformed PLY header: $detail',
@@ -1263,5 +1264,108 @@ class Inspector3dRuntimeTransitions4PanelsI18n {
       );
     }
     return formatTransitionRefusal(code: code, rawMessage: rawMessage);
+  }
+
+  String _localizePlyMalformedDetail(String detail) {
+    if (detail == 'format 行不完整') {
+      return _pick(
+        zh: detail,
+        en: 'incomplete format line',
+        ja: 'format 行が不完全です',
+        es: 'línea format incompleta',
+        ar: 'سطر format غير مكتمل',
+      );
+    }
+    const unknownFmt = '未知 PLY format：';
+    if (detail.startsWith(unknownFmt)) {
+      final fmt = detail.substring(unknownFmt.length);
+      return _pick(
+        zh: detail,
+        en: 'unknown PLY format: $fmt',
+        ja: '不明な PLY format：$fmt',
+        es: 'formato PLY desconocido: $fmt',
+        ar: 'تنسيق PLY غير معروف: $fmt',
+      );
+    }
+    if (detail == 'element 行不完整') {
+      return _pick(
+        zh: detail,
+        en: 'incomplete element line',
+        ja: 'element 行が不完全です',
+        es: 'línea element incompleta',
+        ar: 'سطر element غير مكتمل',
+      );
+    }
+    final invalidCount = RegExp(
+      r'^element (.+) 计数无效：(.+)$',
+    ).firstMatch(detail);
+    if (invalidCount != null) {
+      final el = invalidCount.group(1)!;
+      final raw = invalidCount.group(2)!;
+      return _pick(
+        zh: detail,
+        en: 'invalid element $el count: $raw',
+        ja: 'element $el のカウントが無効です：$raw',
+        es: 'recuento no válido para element $el: $raw',
+        ar: 'عدد element $el غير صالح: $raw',
+      );
+    }
+    if (detail == '重复的 element vertex') {
+      return _pick(
+        zh: detail,
+        en: 'duplicate element vertex',
+        ja: 'element vertex が重複しています',
+        es: 'element vertex duplicado',
+        ar: 'عنصر element vertex مكرر',
+      );
+    }
+    if (detail == 'property 行不完整') {
+      return _pick(
+        zh: detail,
+        en: 'incomplete property line',
+        ja: 'property 行が不完全です',
+        es: 'línea property incompleta',
+        ar: 'سطر property غير مكتمل',
+      );
+    }
+    if (detail == 'property 出现在任何 element 之前') {
+      return _pick(
+        zh: detail,
+        en: 'property appears before any element',
+        ja: 'property がどの element より前に出現しています',
+        es: 'property aparece antes de cualquier element',
+        ar: 'يظهر property قبل أي element',
+      );
+    }
+    const unknownHeader = '无法识别的头行：';
+    if (detail.startsWith(unknownHeader)) {
+      final token = detail.substring(unknownHeader.length);
+      return _pick(
+        zh: detail,
+        en: 'unrecognized header line: $token',
+        ja: '認識できないヘッダ行：$token',
+        es: 'línea de cabecera no reconocida: $token',
+        ar: 'سطر ترويسة غير معروف: $token',
+      );
+    }
+    if (detail == '缺少 format 行') {
+      return _pick(
+        zh: detail,
+        en: 'missing format line',
+        ja: 'format 行がありません',
+        es: 'falta la línea format',
+        ar: 'سطر format مفقود',
+      );
+    }
+    if (detail == '缺少 element vertex') {
+      return _pick(
+        zh: detail,
+        en: 'missing element vertex',
+        ja: 'element vertex がありません',
+        es: 'falta element vertex',
+        ar: 'عنصر element vertex مفقود',
+      );
+    }
+    return detail;
   }
 }

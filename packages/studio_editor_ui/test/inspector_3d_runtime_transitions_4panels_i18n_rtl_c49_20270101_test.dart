@@ -619,6 +619,39 @@ void main() {
         localeStore.selectLocale(StudioUiLocale.zhHans);
         await tester.pumpAndSettle();
         expect(find.text('已移除圆形虹膜擦除转场，可撤销'), findsOneWidget);
+
+        // 4. R4: Malformed PLY header system details (all 10 variants) translate cleanly while preserving user tokens.
+        await tester.ensureVisible(pasteField);
+        await tester.enterText(pasteField, 'ply\nformat weird77 1.0\nend_header');
+        await tester.ensureVisible(inspectBtn);
+        await tester.tap(inspectBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('未知 PLY format：weird77'), findsOneWidget);
+
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Malformed PLY header: unknown PLY format: weird77'),
+          findsOneWidget,
+        );
+        expect(
+          _collectRenderedTexts(tester).where((t) => _cjk.hasMatch(t)).toList(),
+          isEmpty,
+        );
+
+        await tester.ensureVisible(pasteField);
+        await tester.enterText(pasteField, 'ply\nend_header');
+        await tester.ensureVisible(inspectBtn);
+        await tester.tap(inspectBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Malformed PLY header: missing format line'),
+          findsOneWidget,
+        );
+        expect(
+          _collectRenderedTexts(tester).where((t) => _cjk.hasMatch(t)).toList(),
+          isEmpty,
+        );
       },
     );
   });
