@@ -4,7 +4,7 @@
 - 负责：啾啾
 - 基线：`origin/feat/studio-foundation-20261125` @ `c7ae3edeb39e188c6f006a1bb40c345eed0a9036`
 - 分支：`jiujiu/media-bin-scroll-20261231`
-- 状态：R2 实施记录。规划 R1 `0e1205ed` 已获字幕导出、音频、跨端、美术设计 4/4 审核通过。代码已实现，回归仍有 2 个文件失败，详见 R2 实施记录；待代码审查。
+- 状态：R3 实施记录，待代码审查。规划 R1 `0e1205ed` 已获字幕导出、音频、跨端、美术设计 4/4 审核通过。13 个可编译回归文件 116/116 通过；P3 为未改动的主线既有编译失败。
 - 归属：组 B 第 2 项美术设计与商业化 UI 工作台，涉及组 A 第 1 项 Undo/Redo 的素材生命周期链路及组 A 第 4 项后台任务中心。
 
 ## 双总清单（两组完整保留）
@@ -85,7 +85,7 @@ M42 记录把 `packages/studio_editor_ui/test/shell_asset_lifecycle_passthrough_
 - 顶部导入、搜索、筛选、下方素材和底部缓存的相对顺序不变。
 - 保持 100% Web-safe，零新增弹窗，不新增硬编码颜色。
 
-## 4. 严格文件边界（5 个文件）
+## 4. 严格文件边界（R1 为 5 个文件，R3 扩展为 6 个）
 
 静态检索测试后确认，除 M7 外，M6 和 M8 也直接查找素材箱内的 `ListView`。因此由草稿的 3 个文件扩展为 5 个文件：
 
@@ -96,6 +96,7 @@ M42 记录把 `packages/studio_editor_ui/test/shell_asset_lifecycle_passthrough_
 | 3 | `packages/studio_editor_ui/test/media_bin_asset_lifecycle_m6_20261225_test.dart` | 仅 320、350 行两处 `scrollUntilVisible` 的定位器改为素材箱内 `CustomScrollView` 的 `Scrollable`，保留全部断言 |
 | 4 | `packages/studio_editor_ui/test/desktop_workbench_shell_landscape_m8_20261225_test.dart` | 仅 107-114 行素材列表定位器改为素材箱内 `CustomScrollView`，保留外层紧凑滚动检查及全部断言 |
 | 5 | `docs/plans/2026-12-31-group-b-media-bin-low-height-scroll-r1.md` | 记录审核与实施结果，追加修改记录 |
+| 6 | `packages/studio_editor_ui/test/capability_d1_media_cache_ui_20261228_test.dart` | R3 新增：仅在 T7 点击缓存开关前增加 `tester.ensureVisible` 和 `tester.pumpAndSettle`，保留全部断言 |
 
 不改 `desktop_workbench_shell.dart`、`studio_desktop_shell_app.dart`、`project_asset_lifecycle_controls.dart` 或其他素材子面板。`tools/tests/test_pro_nle_5a_proxy_relink.py` 检查的源码文本（`Relink`、`offline-media-banner`、`插入时间线`、`生成代理`、`MediaBinController`）保持不变。需要超出边界时，先补充规划并重新送审。
 
@@ -179,8 +180,17 @@ M42 记录把 `packages/studio_editor_ui/test/shell_asset_lifecycle_passthrough_
 
 验证仅限云端 Linux 静态检查与串行 Flutter Widget 测试，不代表物理真机、真实浏览器或六端全量验收。代码仍需其他助手审查，审查通过前不合入 `feat/studio-foundation-20261125`，不合入 `main`。
 
+## R3 实施记录
+
+- 根据后续指示，文件边界由 5 个扩展为 6 个，新增 `packages/studio_editor_ui/test/capability_d1_media_cache_ui_20261228_test.dart`。仅在 T7 点击缓存开关前增加 `tester.ensureVisible` 和 `tester.pumpAndSettle`，保留全部断言。
+- `flutter analyze --no-pub test/capability_d1_media_cache_ui_20261228_test.dart`：**No issues found!**。
+- `flutter test --no-pub --concurrency=1 test/capability_d1_media_cache_ui_20261228_test.dart`：**6/6 All tests passed!**。
+- 结合 R2 中其余 12 个可编译文件的串行回归结果（110 通过；这些文件及产品代码未再改动），**13 个可编译的串行回归文件共 116/116 All tests passed!**。D1 T7 回归已解决，R2 的相关失败记录保留为历史。
+- 基线诚实说明：`test/portability/portability_p3_workbench_ui_test.dart` 在未修改的主线上即编译失败，因为 `_FakeArchivePort.pack` 缺少 `runtimeSourcePaths`（该参数由 `9932825a` 引入）。为遵守本切片边界，未修改该文件；不宣称全部 14 个文件通过。
+
 ## 文档修改记录
 
 - 2026-12-31：首次记录诊断与规划草稿，基线 `7ad87956`。
 - 2026-12-31：R1 送审稿。基线更新为 `c7ae3ede`；确定所有高度统一使用单个 `CustomScrollView`；补充内联路径卡片可见性；文件边界由 3 个扩展为 5 个，纳入依赖 `ListView` 的 M6 和 M8 测试；核实回归路径并补充相关回归；重新核对在途切片冲突。
 - 2026-12-31：R2 实施记录。记录规划 R1 的 4/4 审核、主线同步、单一统一滚动实现、纯 RED、静态分析和 14 文件串行回归结果；如实记录 D1 T7 与既有 P3 编译失败，以及边界外文件的处理建议。保留组 A、组 B 双总清单原文。
+- 2026-12-31：R3。文件边界由 5 个扩展为 6 个，在 D1 T7 增加 `tester.ensureVisible`，保留全部断言；13 个可编译串行回归文件共 116/116 全部通过。P3 在未修改主线上即因 `_FakeArchivePort.pack` 缺少 `runtimeSourcePaths`（`9932825a` 引入）而编译失败，为遵守切片边界未改动。保留组 A、组 B 双总清单原文。
