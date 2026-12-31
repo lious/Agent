@@ -442,6 +442,96 @@ void main() {
     );
 
     testWidgets(
+      'T3b: unselected audio clip paste fails closed & identical repeat paste is zero-net-change preserving Redo stack',
+      (tester) async {
+        final session = _createSession();
+        addTearDown(session.dispose);
+
+        // Seed 2 keyframes on long clip, copy them to clipboard.
+        session.professional.applyDocumentEditOperation(
+          doc.CompoundEditOperation(
+            <doc.EditOperation>[
+              doc.SetGainKeyframe(_clipLongId, doc.Q.of(0), -6.25, interpolation: 'linear'),
+              doc.SetGainKeyframe(_clipLongId, doc.Q.of(1), -3.14, interpolation: 'hold'),
+            ],
+            label: 'seed-t3b',
+          ),
+        );
+        // Put 1 different keyframe on short clip, then undo it so Redo stack is non-empty!
+        session.professional.applyDocumentEditOperation(
+          doc.SetGainKeyframe(_clipShortId, doc.Q.of(0), -18.0),
+        );
+        session.undo();
+        expect(session.canRedo, isTrue);
+
+        session.selectClip(_clipLongId);
+        await tester.pumpWidget(_wrapControls(session));
+        await tester.pumpAndSettle();
+
+        await _tapVisible(
+          tester,
+          find.byKey(InspectorAudioGainKeyframeControls.copyEnvelopeKey),
+        );
+        expect(AudioGainEnvelopeClipboard.shared.hasSnapshot, isTrue);
+
+        // Case 1: Identical repeat paste on _clipLongId must be zero-net-change and preserve Redo stack!
+        final undoBeforeRepeat = session.undoDepth;
+        await _tapVisible(
+          tester,
+          find.byKey(InspectorAudioGainKeyframeControls.pasteEnvelopeKey),
+        );
+        expect(session.undoDepth, undoBeforeRepeat);
+        expect(session.canRedo, isTrue);
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(InspectorAudioGainKeyframeControls.inlineFeedbackKey),
+              )
+              .data,
+          contains('目标片段包络已一致'),
+        );
+
+        // Case 2: Clear selection (no audio clip selected -> fallback-to-first).
+        // Pasting must fail closed and NOT overwrite the first audio clip.
+        session.clearSelection();
+        await tester.pumpAndSettle();
+        final kfsBeforeUnselected = _gainKeyframesOf(
+          session.professional.nleDocument,
+          _clipLongId,
+        );
+        final undoBeforeUnselected = session.undoDepth;
+        AudioGainEnvelopeClipboard.shared.copy(
+          sourceClipId: _clipShortId,
+          keyframes: <AudioEnvelopeKeyframeEntry>[
+            AudioEnvelopeKeyframeEntry(
+              localTime: doc.Q.of(0),
+              valueDb: -42.0,
+              interpolation: 'linear',
+            ),
+          ],
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(InspectorAudioGainKeyframeControls.pasteEnvelopeKey),
+        );
+        expect(session.undoDepth, undoBeforeUnselected);
+        expect(session.canRedo, isTrue);
+        expect(
+          _gainKeyframesOf(session.professional.nleDocument, _clipLongId),
+          kfsBeforeUnselected,
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.byKey(InspectorAudioGainKeyframeControls.inlineFeedbackKey),
+              )
+              .data,
+          contains('请先选中要粘贴的目标音频片段'),
+        );
+      },
+    );
+
+    testWidgets(
       'T4: EditingBayPalette dynamic skins update panel chrome & keep default darkPro identical',
       (tester) async {
         final session = _createSession();

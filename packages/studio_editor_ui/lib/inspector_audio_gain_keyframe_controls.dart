@@ -854,15 +854,15 @@ class _InspectorAudioGainKeyframeControlsState
       });
       return;
     }
-    final target = resolution.target;
-    if (target == null) {
+    if (resolution.isFallbackToFirst || resolution.target == null) {
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+        _inlineFeedback = '请先选中要粘贴的目标音频片段';
       });
       return;
     }
+    final target = resolution.target!;
     if (target.trackLocked || target.manualGainLocked) {
       setState(() {
         _isError = true;
@@ -889,6 +889,22 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = false;
         _summaryCopied = false;
         _inlineFeedback = '包络剪贴板无可粘贴的关键帧，未写入撤销栈';
+      });
+      return;
+    }
+    final identical = target.keyframes.length == plan.keyframes.length &&
+        List<int>.generate(target.keyframes.length, (i) => i).every((i) {
+          final cur = target.keyframes[i];
+          final next = plan.keyframes[i];
+          return cur.localTime == next.localTime &&
+              (cur.valueDb - next.valueDb).abs() <= 1e-9 &&
+              cur.interpolation == next.interpolation;
+        });
+    if (identical) {
+      setState(() {
+        _isError = false;
+        _summaryCopied = false;
+        _inlineFeedback = '目标片段包络已一致，无需重复粘贴';
       });
       return;
     }
