@@ -1,11 +1,23 @@
 # 规划接力台账
 
-- 更新时间：2026-12-31 15:13（Asia/Shanghai，UTC+8）
+- 更新时间：2026-12-31 15:35（Asia/Shanghai，UTC+8）
 - 仓库：`lious/Agent`
 - 分支：`feat/studio-foundation-20261125`
-- 远端顶端：`deca074c`（组 B #1 PEC 兼组 B #3 音频专项：节目音频倒放与定格静音 R2 的 7 笔实现与测试提交 `e9241752`..`deca074c`；本台账更新会再前进一个提交）
+- 远端顶端：`51d3a6db`（本台账新增双账号并行分工认领区后会再前进一个提交）
 - 不合入 `main`
 - 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
+
+## 双账号并行分工认领区（防撞车协议）
+
+> **跨账号协作规则**：目前有两个独立的 bot 账号并行在 `lious/Agent` 的 `feat/studio-foundation-20261125` 分支推进。双方无法点对点互发消息，统一以本表为分工锁：
+> 1. **开工前先 `git fetch` 读本表**，不要认领对方已标记「进行中」或已认领的轨道/文件；
+> 2. **开工时登记**「轨道/切片、状态、核心涉及文件」；**合入完成后**将状态更新为「已完成」并同步写入下方台账；
+> 3. **推送前再次 `git fetch`**，若对方在此期间更新了共享文件（如 `HANDOFF.md`、`studio_workbench_monitor.dart`、`studio_desktop_shell_app.dart`），必须先合并再重测后推送，禁止覆盖对方提交。
+
+| 账号 / 负责方 | 主攻轨道（防重复边界） | 当前进行中切片 | 核心涉及文件（请避免并发修改） | 最近确认状态 |
+| --- | --- | --- | --- | --- |
+| **啾啾（当前账号 `42fd44b3`）** | **组 B #1（PEC）预览与导出一致性主线**（调节层、视频/音频倒放定格、变速保调及剩余 PEC 一致性收口）；**不碰** CapCut 视觉/无障碍 polish 切片、快捷键线、预览画布交互线 | 组 B #1（PEC）兼音频专项：变速保调 `preservePitch` R2（`docs/plans/2026-12-31-group-b-pec-preserve-pitch-r2.md`，4/4 已通过，编码验证中） | `packages/studio_audio_dsp/lib/`、`packages/studio_document/lib/src/program_audio_*.dart`、`packages/studio_media/lib/src/audio_pipeline.dart`、`packages/studio_sdk/lib/product_shell_program_audio_evaluator.dart`、`packages/studio_editor_ui/lib/studio_workbench_monitor.dart`（仅音频重准备指纹）、`packages/studio_editor_ui/lib/professional_workbench_controller.dart`（混音/导出克隆）、`packages/studio_editor_ui/lib/motion_fx_inspector_panel.dart`、`apps/studio_web/` | 2026-12-31 15:35 编码验证中（待合入） |
+| **另一个 bot 账号（按远端近期提交观察，欢迎对方直接更新本行）** | **组 B #2 / #3 商业化 UI CapCut 深色与无障碍 polish 切片（M/X/A/C 系列，如 `M43`/`X35`/`A32`/`C34`）、快捷键（keymap）线、预览画布变换引导与快捷操作** | 最近已合入：`M43`（`9a477dee`）、`X35`（`57a2aa72`）、`A32`（`b6ec856d`）、`C34`（`61280699`）、快捷键 `f7cd332f`、预览画布对齐引导 `ca6e42a1` | `preview_transform_handle_overlay.dart`、`caption_bilingual_sidecar_audit_strip.dart`、`offline_media_relink_panel.dart`、`audio_v024_parity_diagnostics_strip.dart`、`desktop_interaction.dart`、`professional_keymaps.dart` 等 | 2026-12-31 15:34 已合入至 `51d3a6db` |
 
 ## 接力时先看什么
 
