@@ -14,6 +14,63 @@ import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
+final class AudioEnvelopeKeyframeEntry {
+  const AudioEnvelopeKeyframeEntry({
+    required this.localTime,
+    required this.valueDb,
+    required this.interpolation,
+  });
+
+  final doc.Q localTime;
+  final double valueDb;
+  final String interpolation;
+}
+
+final class AudioEnvelopePastePlan {
+  const AudioEnvelopePastePlan({
+    required this.keyframes,
+    this.clampedTimeCount = 0,
+    this.clampedGainCount = 0,
+    this.deduplicatedCount = 0,
+  });
+
+  final List<AudioEnvelopeKeyframeEntry> keyframes;
+  final int clampedTimeCount;
+  final int clampedGainCount;
+  final int deduplicatedCount;
+}
+
+/// Process-local in-memory clipboard for copying and pasting I-009 audio volume
+/// keyframe envelopes across clips without disk I/O or schema changes.
+class AudioGainEnvelopeClipboard {
+  AudioGainEnvelopeClipboard._();
+
+  static final AudioGainEnvelopeClipboard shared = AudioGainEnvelopeClipboard._();
+
+  String? _sourceClipId;
+  List<AudioEnvelopeKeyframeEntry> _keyframes = const <AudioEnvelopeKeyframeEntry>[];
+
+  String? get sourceClipId => _sourceClipId;
+  List<AudioEnvelopeKeyframeEntry> get keyframes => _keyframes;
+  bool get hasSnapshot => _keyframes.isNotEmpty;
+
+  void copy({
+    required String sourceClipId,
+    required List<AudioEnvelopeKeyframeEntry> keyframes,
+  }) {
+    if (keyframes.isEmpty) return;
+    _sourceClipId = sourceClipId;
+    _keyframes = List<AudioEnvelopeKeyframeEntry>.unmodifiable(keyframes);
+  }
+
+  void clear() {
+    _sourceClipId = null;
+    _keyframes = const <AudioEnvelopeKeyframeEntry>[];
+  }
+
+  void resetForTest() => clear();
+}
+
 class InspectorAudioGainKeyframeControls extends StatefulWidget {
   const InspectorAudioGainKeyframeControls({
     super.key,
@@ -41,6 +98,64 @@ class InspectorAudioGainKeyframeControls extends StatefulWidget {
   static const Key nextKeyframeKey = Key('a35-audio-gain-kf-next');
   static const Key clearAllKeyframesKey = Key('a35-audio-gain-kf-clear-all');
   static const Key keyframePositionBadgeKey = Key('a35-audio-gain-kf-position-badge');
+  static const Key copyEnvelopeKey = Key('a38-audio-gain-kf-copy-envelope');
+  static const Key pasteEnvelopeKey = Key('a38-audio-gain-kf-paste-envelope');
+  static const Key inlineFeedbackKey = Key('a38-audio-gain-kf-inline-feedback');
+
+  static const double minGainDb = -96.0;
+  static const double maxGainDb = 12.0;
+
+  /// Pure planner preparing copied I-009 volume keyframes for [targetClipDuration].
+  /// Preserves exact decimal gain values within `[-96.0, +12.0] dB` (no 0.1 dB
+  /// rounding), clamps out-of-range timestamps to `[0, targetClipDuration]` on the
+  /// 48kHz audio sample grid, and deterministically keeps the last entry when
+  /// clamped timestamps collide.
+  static AudioEnvelopePastePlan planEnvelopePaste(
+    List<AudioEnvelopeKeyframeEntry> sourceKeyframes, {
+    required doc.Q targetClipDuration,
+  }) {
+    if (sourceKeyframes.isEmpty) {
+      return const AudioEnvelopePastePlan(keyframes: <AudioEnvelopeKeyframeEntry>[]);
+    }
+    final maxAllowedQ = targetClipDuration < doc.Q.of(0)
+        ? doc.Q.of(0)
+        : doc.quantizeAudioSample(targetClipDuration, doc.Rounding.floor);
+    var clampedTimeCount = 0;
+    var clampedGainCount = 0;
+    var deduplicatedCount = 0;
+
+    final byTime = <doc.Q, AudioEnvelopeKeyframeEntry>{};
+    for (final kf in sourceKeyframes) {
+      var quantized = doc.quantizeAudioSample(kf.localTime, doc.Rounding.tiesToEven);
+      if (quantized < doc.Q.of(0)) {
+        quantized = doc.Q.of(0);
+        clampedTimeCount += 1;
+      } else if (quantized > maxAllowedQ) {
+        quantized = maxAllowedQ;
+        clampedTimeCount += 1;
+      }
+      final clampedDb = kf.valueDb.clamp(minGainDb, maxGainDb).toDouble();
+      if ((clampedDb - kf.valueDb).abs() > 1e-9) {
+        clampedGainCount += 1;
+      }
+      if (byTime.containsKey(quantized)) {
+        deduplicatedCount += 1;
+      }
+      byTime[quantized] = AudioEnvelopeKeyframeEntry(
+        localTime: quantized,
+        valueDb: clampedDb,
+        interpolation: kf.interpolation == 'hold' ? 'hold' : 'linear',
+      );
+    }
+    final ordered = byTime.values.toList()
+      ..sort((a, b) => a.localTime.compareTo(b.localTime));
+    return AudioEnvelopePastePlan(
+      keyframes: List<AudioEnvelopeKeyframeEntry>.unmodifiable(ordered),
+      clampedTimeCount: clampedTimeCount,
+      clampedGainCount: clampedGainCount,
+      deduplicatedCount: deduplicatedCount,
+    );
+  }
 
   static const List<String> permanentHonestyLocks = <String>[
     'audioSampleGrid48kHz=true',
@@ -128,12 +243,16 @@ final class _ResolvedAudioClip {
     required this.startQ,
     required this.durationQ,
     required this.keyframes,
+    this.trackLocked = false,
+    this.manualGainLocked = false,
   });
 
   final String id;
   final doc.Q startQ;
   final doc.Q durationQ;
   final List<_GainKeyframeEntry> keyframes;
+  final bool trackLocked;
+  final bool manualGainLocked;
   int get keyframeCount => keyframes.length;
 }
 
@@ -277,11 +396,14 @@ _AudioSelectionResolution _resolveAudioTargetForDocument(
               ? doc.Q.fromJson(Map<String, dynamic>.from(durJson))
               : doc.Q.of(0);
       if (clip['source'] != null && clip['id'] is String) {
+        final lockedFields = (clip['lockedFields'] as List?) ?? const [];
         final resolved = _ResolvedAudioClip(
           id: clip['id'] as String,
           startQ: cursor,
           durationQ: durQ,
           keyframes: _extractGainKeyframesInRawDoc(rawDoc, clip),
+          trackLocked: track['locked'] == true,
+          manualGainLocked: lockedFields.contains('gain'),
         );
         byId[resolved.id] = resolved;
         ordered.add(resolved);
@@ -469,7 +591,10 @@ class _InspectorAudioGainKeyframeControlsState
 
   String _formatSeconds(doc.Q q) => _formatSecondsStatic(q);
 
-  ButtonStyle _buttonStyle({required bool active}) {
+  ButtonStyle _buttonStyle(
+    EditingBayPalette palette, {
+    required bool active,
+  }) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -477,17 +602,33 @@ class _InspectorAudioGainKeyframeControlsState
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? palette.accent : palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? palette.onAccent : palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? palette.accent : palette.hairline,
         ),
       ),
     );
+  }
+
+  Color _badgeColorFor(EditingBayPalette palette, int legacyColorValue) {
+    if (legacyColorValue == EditingBayTokens.statusError) {
+      return Color(palette.statusError);
+    }
+    if (legacyColorValue == EditingBayTokens.statusWarn) {
+      return Color(palette.statusWarn);
+    }
+    if (legacyColorValue == EditingBayTokens.statusOk) {
+      return Color(palette.statusOk);
+    }
+    if (legacyColorValue == EditingBayTokens.statusInfo) {
+      return Color(palette.statusInfo);
+    }
+    return Color(palette.textSecondary);
   }
 
   void _addGainKeyframe() {
@@ -654,6 +795,138 @@ class _InspectorAudioGainKeyframeControlsState
     });
   }
 
+  void _copyEnvelope() {
+    final document = widget.controller.nleDocument;
+    final resolution = _resolveAudioTarget(document);
+    if (resolution.ambiguous) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback =
+            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+      });
+      return;
+    }
+    final target = resolution.target;
+    if (target == null) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+      });
+      return;
+    }
+    if (target.keyframes.isEmpty) {
+      setState(() {
+        _isError = false;
+        _summaryCopied = false;
+        _inlineFeedback = '当前音频片段暂无音量关键帧，未写入包络剪贴板';
+      });
+      return;
+    }
+    AudioGainEnvelopeClipboard.shared.copy(
+      sourceClipId: target.id,
+      keyframes: <AudioEnvelopeKeyframeEntry>[
+        for (final kf in target.keyframes)
+          AudioEnvelopeKeyframeEntry(
+            localTime: kf.localTime,
+            valueDb: kf.valueDb,
+            interpolation: kf.interpolation,
+          ),
+      ],
+    );
+    setState(() {
+      _isError = false;
+      _summaryCopied = false;
+      _inlineFeedback = '已复制 ${target.id} 的 ${target.keyframes.length} 枚音量关键帧包络';
+    });
+  }
+
+  void _pasteEnvelope() {
+    final document = widget.controller.nleDocument;
+    final resolution = _resolveAudioTarget(document);
+    if (resolution.ambiguous) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback =
+            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+      });
+      return;
+    }
+    final target = resolution.target;
+    if (target == null) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+      });
+      return;
+    }
+    if (target.trackLocked || target.manualGainLocked) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback = 'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝粘贴包络';
+      });
+      return;
+    }
+    final clipboard = AudioGainEnvelopeClipboard.shared;
+    if (!clipboard.hasSnapshot) {
+      setState(() {
+        _isError = false;
+        _summaryCopied = false;
+        _inlineFeedback = '包络剪贴板为空，请先复制一条音频片段的音量关键帧';
+      });
+      return;
+    }
+    final plan = InspectorAudioGainKeyframeControls.planEnvelopePaste(
+      clipboard.keyframes,
+      targetClipDuration: target.durationQ,
+    );
+    if (plan.keyframes.isEmpty) {
+      setState(() {
+        _isError = false;
+        _summaryCopied = false;
+        _inlineFeedback = '包络剪贴板无可粘贴的关键帧，未写入撤销栈';
+      });
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final existing in target.keyframes)
+        doc.RemoveGainKeyframe(target.id, existing.localTime),
+      for (final kf in plan.keyframes)
+        doc.SetGainKeyframe(
+          target.id,
+          kf.localTime,
+          kf.valueDb,
+          interpolation: kf.interpolation,
+        ),
+    ];
+    final notices = <String>[];
+    if (plan.clampedTimeCount > 0) {
+      notices.add('${plan.clampedTimeCount} 枚超出片段时长已对齐到边界');
+    }
+    if (plan.deduplicatedCount > 0) {
+      notices.add('合并重叠点 ${plan.deduplicatedCount} 枚');
+    }
+    if (plan.clampedGainCount > 0) {
+      notices.add('${plan.clampedGainCount} 枚增益已钳制到 -96..+12 dB');
+    }
+    final noticeSuffix = notices.isEmpty ? '' : '（其中 ${notices.join('，')}）';
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: 'a38-paste-gain-envelope'),
+      okMessage:
+          '已粘贴 ${plan.keyframes.length} 枚音量关键帧至 ${target.id}（1 步可撤销）$noticeSuffix',
+      idPrefix: 'pro-gain-kf-paste',
+    );
+    setState(() {
+      _isError = !outcome.ok;
+      _summaryCopied = false;
+      _inlineFeedback = outcome.message;
+    });
+  }
+
   void _copySummary() {
     final document = widget.controller.nleDocument;
     final selectedIds = widget.controller.session.selected
@@ -697,6 +970,7 @@ class _InspectorAudioGainKeyframeControlsState
     return ListenableBuilder(
       listenable: widget.controller.session,
       builder: (context, _) {
+        final palette = EditingBayPalette.of(context);
         final document = widget.controller.nleDocument;
         final resolution = _resolveAudioTarget(document);
         final target = resolution.target;
@@ -737,9 +1011,9 @@ class _InspectorAudioGainKeyframeControlsState
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.canvas),
+            color: Color(palette.canvas),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            border: Border.all(color: Color(palette.hairline)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -750,10 +1024,10 @@ class _InspectorAudioGainKeyframeControlsState
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     '音频片段音量关键帧（SetGainKeyframe，[-96, 12] dB）',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -767,16 +1041,16 @@ class _InspectorAudioGainKeyframeControlsState
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
+                        color: Color(palette.surfaceRaised),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: Color(badge.colorValue),
+                          color: _badgeColorFor(palette, badge.colorValue),
                         ),
                       ),
                       child: Text(
                         badge.label,
                         style: TextStyle(
-                          color: Color(badge.colorValue),
+                          color: _badgeColorFor(palette, badge.colorValue),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -792,7 +1066,7 @@ class _InspectorAudioGainKeyframeControlsState
                         child: OutlinedButton(
                           key:
                               InspectorAudioGainKeyframeControls.copySummaryKey,
-                          style: _buttonStyle(active: _summaryCopied),
+                          style: _buttonStyle(palette, active: _summaryCopied),
                           onPressed: _copySummary,
                           child: Text(_summaryCopied ? '已复制摘要' : '复制摘要'),
                         ),
@@ -807,8 +1081,8 @@ class _InspectorAudioGainKeyframeControlsState
                   child: Text(
                     '已复制音频关键帧确定性摘要（零时钟）',
                     key: InspectorAudioGainKeyframeControls.copiedNoticeKey,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.statusOk),
+                    style: TextStyle(
+                      color: Color(palette.statusOk),
                       fontSize: 11,
                     ),
                   ),
@@ -820,8 +1094,8 @@ class _InspectorAudioGainKeyframeControlsState
                 child: Text(
                   _buildSummaryText(document, resolution, localTime),
                   key: InspectorAudioGainKeyframeControls.summaryKey,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
                     fontSize: 11,
                   ),
                 ),
@@ -842,8 +1116,8 @@ class _InspectorAudioGainKeyframeControlsState
                   ),
                   Text(
                     '${_gainDb.toStringAsFixed(1)} dB',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 11,
                     ),
                   ),
@@ -862,6 +1136,7 @@ class _InspectorAudioGainKeyframeControlsState
                         child: OutlinedButton(
                           key: preset.$3,
                           style: _buttonStyle(
+                            palette,
                             active: (_gainDb - preset.$1).abs() < 0.05,
                           ),
                           onPressed: () => setState(() {
@@ -886,7 +1161,7 @@ class _InspectorAudioGainKeyframeControlsState
                       enabled: true,
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls.interpLinearKey,
-                        style: _buttonStyle(active: _interpolation == 'linear'),
+                        style: _buttonStyle(palette, active: _interpolation == 'linear'),
                         onPressed: () => setState(() {
                           _interpolation = 'linear';
                           _summaryCopied = false;
@@ -902,7 +1177,7 @@ class _InspectorAudioGainKeyframeControlsState
                       enabled: true,
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls.interpHoldKey,
-                        style: _buttonStyle(active: _interpolation == 'hold'),
+                        style: _buttonStyle(palette, active: _interpolation == 'hold'),
                         onPressed: () => setState(() {
                           _interpolation = 'hold';
                           _summaryCopied = false;
@@ -935,7 +1210,7 @@ class _InspectorAudioGainKeyframeControlsState
                       enabled: true,
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls.removeButtonKey,
-                        style: _buttonStyle(active: false),
+                        style: _buttonStyle(palette, active: false),
                         onPressed: _removeGainKeyframe,
                         child: const Text('移除音量关键帧'),
                       ),
@@ -951,8 +1226,8 @@ class _InspectorAudioGainKeyframeControlsState
                   positionBadgeLabel,
                   style: TextStyle(
                     color: navState.matchedKeyframe != null
-                        ? const Color(EditingBayTokens.statusOk)
-                        : const Color(EditingBayTokens.textSecondary),
+                        ? Color(palette.statusOk)
+                        : Color(palette.textSecondary),
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -969,7 +1244,7 @@ class _InspectorAudioGainKeyframeControlsState
                       enabled: canPrev,
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls.prevKeyframeKey,
-                        style: _buttonStyle(active: false),
+                        style: _buttonStyle(palette, active: false),
                         onPressed: canPrev
                             ? () => _jumpToKeyframe(
                                   target,
@@ -986,7 +1261,7 @@ class _InspectorAudioGainKeyframeControlsState
                       enabled: canNext,
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls.nextKeyframeKey,
-                        style: _buttonStyle(active: false),
+                        style: _buttonStyle(palette, active: false),
                         onPressed: canNext
                             ? () => _jumpToKeyframe(
                                   target,
@@ -1004,9 +1279,45 @@ class _InspectorAudioGainKeyframeControlsState
                       child: OutlinedButton(
                         key: InspectorAudioGainKeyframeControls
                             .clearAllKeyframesKey,
-                        style: _buttonStyle(active: false),
+                        style: _buttonStyle(palette, active: false),
                         onPressed: canClearAll ? _clearAllGainKeyframes : null,
                         child: const Text('清空全部关键帧'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      child: OutlinedButton(
+                        key: InspectorAudioGainKeyframeControls.copyEnvelopeKey,
+                        style: _buttonStyle(
+                          palette,
+                          active: AudioGainEnvelopeClipboard.shared.hasSnapshot &&
+                              AudioGainEnvelopeClipboard.shared.sourceClipId ==
+                                  target?.id,
+                        ),
+                        onPressed: _copyEnvelope,
+                        child: const Text('复制包络'),
+                      ),
+                    ),
+                  ),
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      child: OutlinedButton(
+                        key: InspectorAudioGainKeyframeControls.pasteEnvelopeKey,
+                        style: _buttonStyle(palette, active: false),
+                        onPressed: _pasteEnvelope,
+                        child: const Text('粘贴包络'),
                       ),
                     ),
                   ),
@@ -1018,10 +1329,11 @@ class _InspectorAudioGainKeyframeControlsState
                   liveRegion: true,
                   child: Text(
                     _inlineFeedback!,
+                    key: InspectorAudioGainKeyframeControls.inlineFeedbackKey,
                     style: TextStyle(
                       color: _isError
-                          ? const Color(EditingBayTokens.statusError)
-                          : const Color(EditingBayTokens.statusOk),
+                          ? Color(palette.statusError)
+                          : Color(palette.statusOk),
                       fontSize: 11,
                     ),
                   ),

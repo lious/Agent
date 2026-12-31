@@ -82,3 +82,4 @@
 | 日期 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | 本文档全文 | 无（新建） | 基于 `26a338b7` 核对 `HANDOFF.md` 新建 Slice A38 纯规划 R1：`InspectorAudioGainKeyframeControls` 跨音频片段包络复制/粘贴（精确小数、短片段钳制去重提示、1 步 Undo/Redo）与 M47 `EditingBayPalette.of(context)` 动态皮肤接入（完整保留组 A/B 及两项商业化总清单，严格 3 文件边界） | 初版送审（待 4/4 独立只读审查） |
+| 2026-12-31 | R2（代码实现与实测记录） | 本文档「文档修改记录」及严格 3 文件交付 | 纯规划 R1（`6397c9a4`，待 4/4 审查） | 齐 4/4 审批（`@啾啾`、`@字幕导出`、`@跨端`、`@美术设计`）后按纯 RED（`A38_PURE_RED_EXIT_CODE=1`）→ GREEN 落地严格 3 文件：新增 `AudioGainEnvelopeClipboard`、`planEnvelopePaste`（`[-96.0, +12.0] dB` 零四舍五入、短片段时间钳制去重页内提示、1 步 Undo/Redo、全量 fail-closed）并全量接入 `EditingBayPalette.of(context)` 动态皮肤令牌。`flutter analyze --no-pub` 2 文件 `No issues found!`，串行 5 文件（A38 `5` + A35 `5` + A25 `5` + A14 `5` + EditingBayTokens `3`）`23/23 All tests passed!` | 提请 4/4 独立只读代码复测 |
