@@ -88,19 +88,11 @@ final class NativeProductShellProgramAudioEvaluator
       snapshotBytes: snapshotBytes,
       resolveBlobFile: resolveBlobFile,
     );
-    final contributions = resolveNestedProgramAudioContributions(
-      d,
+    final planned = planProductShellProgramAudioRetime(
+      projectDocument: d,
       includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
       snapshotBytes: effectiveSnapshotBytes,
-      allowGainAutomation: true,
     );
-    if (contributions.isEmpty) {
-      throw StudioException(
-        includeEmbeddedAudioInProgramAudio
-            ? 'EMBEDDED_AUDIO_REQUIRED'
-            : 'PERSISTENT_AUDIO_REQUIRED',
-      );
-    }
 
     final rawCurves = d['_clipAudioGainCurvesByClipId'];
     final clipAudioGainCurvesByClipId = <String, Map<String, dynamic>>{};
@@ -128,7 +120,9 @@ final class NativeProductShellProgramAudioEvaluator
         if (a is Map) a['id'] as String: Map<String, dynamic>.from(a),
     };
     final segments = <Map<String, dynamic>>[];
-    for (final contribution in contributions) {
+    for (final item in planned) {
+      final contribution = item.contribution;
+      final pecAudioRetime = item.pecAudioRetime;
       final rate = contribution.effectiveRate;
       final assetId = contribution.leafAssetId;
       final asset = findProgramAudioLeafAsset(
@@ -192,6 +186,7 @@ final class NativeProductShellProgramAudioEvaluator
               clipAudioGainCurvesByClipId[contribution.leafClipId] != null)
             'audioGainCurve':
                 clipAudioGainCurvesByClipId[contribution.leafClipId],
+          'pecAudioRetime': ?pecAudioRetime,
           ...nestedAudioSegmentFields(d, contribution),
         });
         continue;
@@ -231,6 +226,7 @@ final class NativeProductShellProgramAudioEvaluator
             clipAudioGainCurvesByClipId[contribution.leafClipId] != null)
           'audioGainCurve':
               clipAudioGainCurvesByClipId[contribution.leafClipId],
+        'pecAudioRetime': ?pecAudioRetime,
         ...nestedAudioSegmentFields(d, contribution),
       });
     }
@@ -416,4 +412,217 @@ Map<String, dynamic>? findProgramAudioLeafAsset({
     return null;
   }
   return liveAssetsById[contribution.leafAssetId];
+}
+
+
+/// Resolve nested program-audio contributions, validate `_clipRetimeByClipId`,
+/// enforce nested-path and native-transition fail-closed guards (§4.1 & §5),
+/// and return each contribution paired with its `pecAudioRetime` mode
+/// (`'silence'`, `'reverse'`, or `null`).
+///
+/// Called directly by [NativeProductShellProgramAudioEvaluator.prepareProgramAudio].
+List<({ResolvedNestedAudioContribution contribution, String? pecAudioRetime})>
+    planProductShellProgramAudioRetime({
+  required Map<String, dynamic> projectDocument,
+  required bool includeEmbeddedAudioInProgramAudio,
+  Map<String, List<int>>? snapshotBytes,
+}) {
+  final sequences = projectDocument['sequences'] as List?;
+  if (sequences == null || sequences.isEmpty) {
+    throw const StudioException('EMPTY_SEQUENCE');
+  }
+  final sequence = Map<String, dynamic>.from(sequences.first as Map);
+  final contributions = resolveNestedProgramAudioContributions(
+    projectDocument,
+    includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+    snapshotBytes: snapshotBytes,
+    allowGainAutomation: true,
+  );
+  if (contributions.isEmpty) {
+    throw StudioException(
+      includeEmbeddedAudioInProgramAudio
+          ? 'EMBEDDED_AUDIO_REQUIRED'
+          : 'PERSISTENT_AUDIO_REQUIRED',
+    );
+  }
+
+  final clipRetimeByClipId = _parseClipRetimeByClipId(projectDocument);
+  final resolveEffectiveClipRetime = _buildClipRetimeResolver(
+    projectDocument,
+    clipRetimeByClipId,
+  );
+  if (clipRetimeByClipId.values.any((spec) => !spec.isIdentity)) {
+    _refuseNestedProgramAudioClipRetime(
+      sequence: sequence,
+      contributions: contributions,
+      resolveEffectiveClipRetime: resolveEffectiveClipRetime,
+    );
+    _refuseTransitionProgramAudioClipRetime(
+      projectDocument: projectDocument,
+      resolveEffectiveClipRetime: resolveEffectiveClipRetime,
+    );
+  }
+
+  return [
+    for (final contribution in contributions)
+      () {
+        final effectiveRetime = contribution.isNested
+            ? ClipRetimeSpec.identity
+            : resolveEffectiveClipRetime(contribution.leafClipId);
+        final pecAudioRetime = effectiveRetime.freeze
+            ? 'silence'
+            : (effectiveRetime.reverse ? 'reverse' : null);
+        return (contribution: contribution, pecAudioRetime: pecAudioRetime);
+      }(),
+  ];
+}
+
+Map<String, ClipRetimeSpec> _parseClipRetimeByClipId(
+  Map<String, dynamic> projectDocument,
+) {
+  final rawRetimes = projectDocument['_clipRetimeByClipId'];
+  if (rawRetimes == null) return const <String, ClipRetimeSpec>{};
+  if (rawRetimes is! Map) {
+    throw const StudioException(
+      clipRetimeInvalidCode,
+      '_clipRetimeByClipId must be a Map',
+    );
+  }
+  final out = <String, ClipRetimeSpec>{};
+  for (final entry in rawRetimes.entries) {
+    final key = entry.key;
+    if (key is! String) continue;
+    try {
+      out[key] = ClipRetimeSpec.fromProfessionalClipConfig(entry.value);
+    } on ClipRetimeException catch (e) {
+      throw StudioException(e.code, e.detail ?? '');
+    }
+  }
+  return out;
+}
+
+ClipRetimeSpec Function(String clipId) _buildClipRetimeResolver(
+  Map<String, dynamic> projectDocument,
+  Map<String, ClipRetimeSpec> clipRetimeByClipId,
+) {
+  final linkGroups = <Set<String>>[];
+  final rawGroups = projectDocument['linkGroups'];
+  if (rawGroups is List) {
+    for (final rawGroup in rawGroups) {
+      if (rawGroup is! Map) continue;
+      final members = <String>{};
+      final rawMembers = rawGroup['members'];
+      if (rawMembers is List) {
+        for (final m in rawMembers) {
+          if (m is Map && m['clipId'] is String) {
+            members.add(m['clipId'] as String);
+          }
+        }
+      }
+      final anchorId = rawGroup['anchorClipId'];
+      if (anchorId is String) {
+        members.add(anchorId);
+      }
+      if (members.length >= 2) {
+        linkGroups.add(members);
+      }
+    }
+  }
+
+  return (String clipId) {
+    final own = clipRetimeByClipId[clipId];
+    if (own != null && !own.isIdentity) return own;
+    ClipRetimeSpec? inherited;
+    for (final members in linkGroups) {
+      if (!members.contains(clipId)) continue;
+      for (final otherId in members) {
+        if (otherId == clipId) continue;
+        final partner = clipRetimeByClipId[otherId];
+        if (partner == null || partner.isIdentity) continue;
+        if (inherited == null) {
+          inherited = partner;
+        } else if (inherited != partner) {
+          throw const StudioException(
+            clipRetimeInvalidCode,
+            'conflicting clip retime configs within link group',
+          );
+        }
+      }
+    }
+    return inherited ?? ClipRetimeSpec.identity;
+  };
+}
+
+void _refuseNestedProgramAudioClipRetime({
+  required Map<String, dynamic> sequence,
+  required List<ResolvedNestedAudioContribution> contributions,
+  required ClipRetimeSpec Function(String clipId) resolveEffectiveClipRetime,
+}) {
+  for (final contribution in contributions) {
+    if (!contribution.isNested) continue;
+    final pathIds = contribution.pathClipIds.isNotEmpty
+        ? contribution.pathClipIds
+        : <String>[contribution.leafClipId];
+    for (final clipId in pathIds) {
+      if (!resolveEffectiveClipRetime(clipId).isIdentity) {
+        throw const StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+        );
+      }
+    }
+  }
+  final tracks = sequence['tracks'];
+  if (tracks is! List) return;
+  for (final rawTrack in tracks) {
+    if (rawTrack is! Map) continue;
+    final items = rawTrack['items'];
+    if (items is! List) continue;
+    for (final rawItem in items) {
+      if (rawItem is! Map || rawItem['enabled'] == false) continue;
+      final source = rawItem['source'];
+      if (source is! Map || source['kind'] != 'sequence') continue;
+      final id = rawItem['id'];
+      if (id is String && !resolveEffectiveClipRetime(id).isIdentity) {
+        throw const StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+        );
+      }
+    }
+  }
+}
+
+void _refuseTransitionProgramAudioClipRetime({
+  required Map<String, dynamic> projectDocument,
+  required ClipRetimeSpec Function(String clipId) resolveEffectiveClipRetime,
+}) {
+  final transitions = projectDocument['transitions'];
+  if (transitions is List) {
+    for (final rawTr in transitions) {
+      if (rawTr is! Map || rawTr['enabled'] != true) continue;
+      final leftId = rawTr['leftClipId'];
+      final rightId = rawTr['rightClipId'];
+      if ((leftId is String && !resolveEffectiveClipRetime(leftId).isIdentity) ||
+          (rightId is String &&
+              !resolveEffectiveClipRetime(rightId).isIdentity)) {
+        throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
+      }
+    }
+  }
+  final effects = projectDocument['effects'];
+  if (effects is List) {
+    for (final rawEff in effects) {
+      if (rawEff is! Map || rawEff['enabled'] != true) continue;
+      final params = rawEff['parameters'];
+      if (params is! Map) continue;
+      final leftId = params['leftClipId'];
+      final rightId = params['rightClipId'];
+      if ((leftId is String && !resolveEffectiveClipRetime(leftId).isIdentity) ||
+          (rightId is String &&
+              !resolveEffectiveClipRetime(rightId).isIdentity)) {
+        throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
+      }
+    }
+  }
 }
