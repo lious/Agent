@@ -159,21 +159,98 @@ void main() {
       );
     });
 
-    test('piecewise timeMap + preservePitch throws CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED', () {
+    test('piecewise timeMap + preservePitch matches wsolaTimeScalePiecewiseStereoPcm, plus reverse & silence & speedCurve coexistence refusal', () {
+      final src = _sinePcm(4800);
+      final timeMap = {
+        'kind': 'piecewise',
+        'knots': [
+          {'u': Q.of(0).toJson(), 'v': Q.of(0).toJson()},
+          {'u': Q.of(1200, 48000).toJson(), 'v': Q.of(1800, 48000).toJson()},
+          {'u': Q.of(2400, 48000).toJson(), 'v': Q.of(4800, 48000).toJson()},
+        ],
+      };
+      final retime = RetimeMap.fromClipTimeMap({
+        'timeMap': timeMap,
+        'timelineRange': {
+          'start': Q.of(0).toJson(),
+          'duration': Q.of(2400, 48000).toJson(),
+        },
+      });
+      final expected = wsolaTimeScalePiecewiseStereoPcm(
+        source: src,
+        destFrames: 2400,
+        sampleRate: 48000,
+        segments: [
+          for (final s in retime.toFrameSegments(
+            srcFrames: 4800,
+            destFrames: 2400,
+            sampleRate: 48000,
+          ))
+            WsolaPiecewiseSegment(
+              srcStartFrame: s.srcStartFrame,
+              srcEndFrame: s.srcEndFrame,
+              destStartFrame: s.destStartFrame,
+              destEndFrame: s.destEndFrame,
+            ),
+        ],
+      );
+
+      final actual = mapProgramAudioSegmentStereoPcm(
+        source: src,
+        decodeFrames: 4800,
+        destFrames: 2400,
+        segment: {
+          'timeMap': timeMap,
+          'pecPreservePitch': true,
+        },
+      );
+      expect(actual, equals(expected));
+
+      // + reverse: exact stereo frame-pair reversal without L/R swap
+      final reversed = mapProgramAudioSegmentStereoPcm(
+        source: src,
+        decodeFrames: 4800,
+        destFrames: 2400,
+        segment: {
+          'timeMap': timeMap,
+          'pecPreservePitch': true,
+          'pecAudioRetime': 'reverse',
+        },
+      );
+      expect(reversed.length, 4800);
+      for (var i = 0; i < 2400; i++) {
+        final mirror = 2400 - 1 - i;
+        expect(reversed[i * 2], equals(expected[mirror * 2]));
+        expect(reversed[i * 2 + 1], equals(expected[mirror * 2 + 1]));
+      }
+
+      // + silence (freeze): fresh zero-filled buffer, no NaN propagation
+      final nanSrc = Float32List.fromList(src)..[0] = double.nan;
+      final silenced = mapProgramAudioSegmentStereoPcm(
+        source: nanSrc,
+        decodeFrames: 4800,
+        destFrames: 2400,
+        segment: {
+          'timeMap': timeMap,
+          'pecPreservePitch': true,
+          'pecAudioRetime': 'silence',
+        },
+      );
+      expect(silenced.length, 4800);
+      expect(silenced.every((v) => v == 0.0 && v.isFinite), isTrue);
+
+      // speedCurvePoints + piecewise coexistence still throws CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED
       expect(
         () => mapProgramAudioSegmentStereoPcm(
-          source: _sinePcm(4800),
+          source: src,
           decodeFrames: 4800,
           destFrames: 2400,
           segment: {
-            'timeMap': {
-              'kind': 'piecewise',
-              'knots': [
-                {'u': Q.of(0).toJson(), 'v': Q.of(0).toJson()},
-                {'u': Q.of(1200, 48000).toJson(), 'v': Q.of(1800, 48000).toJson()},
-                {'u': Q.of(2400, 48000).toJson(), 'v': Q.of(4800, 48000).toJson()},
-              ],
-            },
+            'timeMap': timeMap,
+            'speedCurvePoints': [
+              {'t': Q.of(0).toJson(), 'rate': Q.of(1).toJson()},
+              {'t': Q.of(2400, 48000).toJson(), 'rate': Q.of(2).toJson()},
+            ],
             'pecPreservePitch': true,
           },
         ),
