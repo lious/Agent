@@ -61,6 +61,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final visible = [
       for (final g in widget.groups)
         if (g.matches(_query)) g,
@@ -80,23 +81,23 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                   key: const Key('inspector-motion-search'),
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                     fontSize: 13,
                   ),
                   decoration: InputDecoration(
                     hintText: widget.searchHint,
-                    hintStyle: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    hintStyle: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 12,
                     ),
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.search,
                       size: EditingBayTokens.iconSize,
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                     ),
                     filled: true,
-                    fillColor: const Color(EditingBayTokens.surfaceRaised),
+                    fillColor: Color(palette.surfaceRaised),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 12,
@@ -105,16 +106,16 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
-                      borderSide: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      borderSide: BorderSide(
+                        color: Color(palette.hairline),
                       ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
-                      borderSide: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      borderSide: BorderSide(
+                        color: Color(palette.hairline),
                       ),
                     ),
                   ),
@@ -130,10 +131,10 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                   key: const Key('inspector-motion-search-clear'),
                   tooltip: '清空检索',
                   onPressed: _clearSearch,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.clear,
                     size: EditingBayTokens.iconSize,
-                    color: Color(EditingBayTokens.accent),
+                    color: Color(palette.accent),
                   ),
                 ),
               ),
@@ -146,8 +147,8 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
             Expanded(
               child: Text(
                 '显示 ${visible.length}/${widget.groups.length} 组',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -170,7 +171,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                           }
                         }),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(EditingBayTokens.accent),
+                  foregroundColor: Color(palette.accent),
                   minimumSize: const Size(48, 48),
                 ),
                 child: Text(anyExpanded ? '全部折叠' : '全部展开'),
@@ -184,19 +185,19 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surface),
+              color: Color(palette.surface),
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(
-                color: const Color(EditingBayTokens.hairline),
+                color: Color(palette.hairline),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '未找到匹配的检查器分组',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                     fontSize: 13,
                   ),
                 ),
@@ -209,7 +210,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                   child: TextButton(
                     onPressed: _clearSearch,
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(EditingBayTokens.accent),
+                      foregroundColor: Color(palette.accent),
                       minimumSize: const Size(48, 48),
                     ),
                     child: const Text('清空筛选'),
@@ -223,21 +224,21 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Material(
-                color: const Color(EditingBayTokens.surface),
+                color: Color(palette.surface),
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  side: const BorderSide(
-                    color: Color(EditingBayTokens.hairline),
+                  side: BorderSide(
+                    color: Color(palette.hairline),
                   ),
                 ),
                 child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Material(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
@@ -259,14 +260,14 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                                     ? Icons.chevron_right
                                     : Icons.expand_more,
                                 size: EditingBayTokens.iconSize,
-                                color: const Color(EditingBayTokens.accent),
+                                color: Color(palette.accent),
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   group.title,
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.textPrimary),
+                                  style: TextStyle(
+                                    color: Color(palette.textPrimary),
                                     fontWeight: FontWeight.w600,
                                     fontSize: 13,
                                   ),

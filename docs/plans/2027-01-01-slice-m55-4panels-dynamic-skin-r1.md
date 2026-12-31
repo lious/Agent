@@ -68,3 +68,18 @@
 | 日期 | 版本 | 作者 | 变更内容 |
 | --- | --- | --- | --- |
 | 2027-01-01 | R1 | `@美术设计` | 基于远端 `df7c5c6a` 新建 Slice M55 纯规划 R1：覆盖 `touch_trim_preview_overlay`（24）、`default_workbench_live_preview`（22）、`inspector_section_accordion`（18）、`panel_edit_session_bar`（17）共 81 处静态色 M47 动态皮肤清零，完整保留组 A / 组 B / 2026-12-31 两项商业化总清单与剪映交互对齐 |
+| 2027-01-01 | R2 | `@美术设计` | 代码实现与纯 RED → GREEN 实测收口：4 块组件 81/81 静态色清零、`DefaultWorkbenchLivePreview` 滑块显式联动 `palette.accent`、如实披露同步 M27 T5 1 行前 M47 静态字串守卫；6 文件 `flutter analyze --no-pub` 零问题、5 份测试文件串行回归 `24/24 All tests passed!`（并如实记录 `u5` T1–T5 5/5 通过、T6 为未触碰的基线 `professional_workbench_panels.dart` 既有 `Color(0x` 扫描） |
+
+## 6. R2 实测记录（云端 Linux 静态检查与串行 Flutter 测试口径）
+- **纯 RED 实测**（仅新增 `test/workbench_trim_preview_accordion_session_skin_m55_20270101_test.dart`，未改 `lib/`）：`M55_PURE_RED_EXIT_CODE=1`，`+1 -4`（T1/T2/T3/T5 均在动态皮肤/强调色/对比度/静态色守卫真失败）。
+- **GREEN 实现**：
+  1. `lib/touch_trim_preview_overlay.dart`（24 处静态色清零至 `EditingBayPalette.of(context)`）；
+  2. `lib/default_workbench_live_preview.dart`（22 处静态色清零 + 滑块 `activeColor: Color(palette.accent)` 显式联动 4 强调色预设）；
+  3. `lib/inspector_section_accordion.dart`（18 处静态色清零至 `EditingBayPalette.of(context)`）；
+  4. `lib/panel_edit_session_bar.dart`（17 处静态色 + `disabled` 清零，应用按钮前景升级为 `Color(palette.onAccent)` 保浅色/高对比浅色 AA/AAA 对比度且 `darkPro` 零回归）；
+  5. `test/touch_trim_preview_overlay_m27_20261225_test.dart`（如实披露：同步 M27 T5 1 行前 M47 静态源码字串守卫为 `EditingBayPalette.of(context)` + `palette.surface`）。
+- **GREEN 实测**：
+  - `flutter analyze --no-pub`（6 文件）：**`No issues found!`**；
+  - `flutter test --no-pub --concurrency=1`（5 份文件：`m55` 5/5 + `m27` 5/5 + `m31` 5/5 + `u2` 6/6 + `strip_editing_bay_tokens_conformance` 3/3）：**`24/24 All tests passed!`**；
+  - 另实测 `u5_panel_session_and_mask_ui_20261225_test.dart` T1–T5 全部通过（`5/5`）；其 T6 静态扫描的是本切片未触碰的基线 `lib/professional_workbench_panels.dart`（基线 `df7c5c6a` 原含 17 处 `Color(0x`），如实披露不掩饰。
+- **诚实边界**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言或主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
