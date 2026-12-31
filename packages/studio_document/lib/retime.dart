@@ -200,6 +200,58 @@ final class RetimeMap {
     );
   }
 
+  /// Quantize [knots] into contiguous integer stereo-frame segments covering
+  /// `[0, destFrames)` and monotonically spanning `[0, srcFrames]` using exact
+  /// rational [Q] + [sampleIndex] (`Rounding.tiesToEven`).
+  ///
+  /// Serves as the single source of truth shared by `studio_media` and
+  /// `studio_editor_ui` for piecewise WSOLA pitch-preserving time-scaling.
+  List<
+    ({
+      int srcStartFrame,
+      int srcEndFrame,
+      int destStartFrame,
+      int destEndFrame,
+    })
+  >
+  toFrameSegments({
+    required int srcFrames,
+    required int destFrames,
+    required int sampleRate,
+  }) {
+    if (destFrames <= 0 || srcFrames <= 0 || knots.length < 2) {
+      return const [];
+    }
+    final m = knots.length - 1;
+    final destB = List<int>.filled(m + 1, 0);
+    final srcB = List<int>.filled(m + 1, 0);
+    destB[0] = 0;
+    destB[m] = destFrames;
+    srcB[0] = 0;
+    srcB[m] = srcFrames;
+    for (var k = 1; k < m; k++) {
+      destB[k] = sampleIndex(
+        knots[k].u,
+        sampleRate,
+        Rounding.tiesToEven,
+      ).toInt().clamp(destB[k - 1], destFrames);
+      srcB[k] = sampleIndex(
+        knots[k].v,
+        sampleRate,
+        Rounding.tiesToEven,
+      ).toInt().clamp(srcB[k - 1], srcFrames);
+    }
+    return [
+      for (var k = 0; k < m; k++)
+        (
+          srcStartFrame: srcB[k],
+          srcEndFrame: srcB[k + 1],
+          destStartFrame: destB[k],
+          destEndFrame: destB[k + 1],
+        ),
+    ];
+  }
+
   Map<String, Object?> toJson() => kind == 'linear'
       ? {'kind': 'linear', 'rate': rate.toJson()}
       : {
