@@ -8,9 +8,11 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_bilingual_motion_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 /// Inline CapCut-style panel for per-cue dynamic caption motion presets
@@ -30,6 +32,7 @@ class CaptionMotionImportPanel extends StatefulWidget {
   static const Key emptyCardKey = Key('c3-motion-import-empty-card');
   static const Key copySummaryButtonKey = Key('c3-motion-import-copy-summary');
   static const Key copiedBadgeKey = Key('c3-motion-import-copied-badge');
+  static const Key honestyBadgesLtrKey = Key('c44-motion-honesty-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'sidecarOnlyNoBurnIn=true',
@@ -77,9 +80,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
   doc.CaptionFormat _importFormat = doc.CaptionFormat.srt;
   doc.CaptionSidecarImportMergeMode _mergeMode =
       doc.CaptionSidecarImportMergeMode.replaceUnlocked;
-  String? _motionStatus;
+  String Function(CaptionBilingualMotionStrings)? _motionStatusBuilder;
   bool _motionIsError = false;
-  String? _importStatus;
+  String Function(CaptionBilingualMotionStrings)? _importStatusBuilder;
   bool _importIsError = false;
   bool _copiedSummary = false;
 
@@ -97,9 +100,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
       oldWidget.controller.session.removeListener(_onSessionChanged);
       widget.controller.session.addListener(_onSessionChanged);
       _selectedCueId = null;
-      _motionStatus = null;
+      _motionStatusBuilder = null;
       _motionIsError = false;
-      _importStatus = null;
+      _importStatusBuilder = null;
       _importIsError = false;
       _copiedSummary = false;
     }
@@ -146,17 +149,27 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     return cues.first.id;
   }
 
-  void _applyMotion(String cueId, doc.CaptionMotionSpec? spec, String label) {
-    final okMsg = spec == null ? '已清除字幕 $cueId 动效' : '已应用「$label」至 $cueId';
+  void _applyMotion(
+    String cueId,
+    doc.CaptionMotionSpec? spec,
+    String presetId,
+  ) {
+    final zh = CaptionBilingualMotionStrings.forLocale(StudioUiLocale.zhHans);
+    final okMsg = spec == null
+        ? zh.motionClearedStatus(cueId)
+        : zh.motionAppliedStatus(cueId, presetId);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptionMotion(captionId: cueId, spec: spec),
       okMessage: okMsg,
       idPrefix: 'c3-motion',
     );
+    final detail = outcome.code ?? outcome.message;
     setState(() {
-      _motionStatus = outcome.ok
-          ? okMsg
-          : '动效写入被拒绝：${outcome.code ?? outcome.message}';
+      _motionStatusBuilder = outcome.ok
+          ? (s) => spec == null
+                ? s.motionClearedStatus(cueId)
+                : s.motionAppliedStatus(cueId, presetId)
+          : (s) => s.motionRejectedStatus(detail);
       _motionIsError = !outcome.ok;
       _copiedSummary = false;
     });
@@ -167,7 +180,7 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     final rawText = _importController.text;
     if (rawText.trim().isEmpty) {
       setState(() {
-        _importStatus = '请先粘贴 SRT / VTT / ASS 外挂字幕内容';
+        _importStatusBuilder = (s) => s.importEmptyError;
         _importIsError = true;
         _copiedSummary = false;
       });
@@ -182,10 +195,11 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     );
     if (!plan.ok || plan.merged == null) {
       final codes = plan.blockingIssues.map((i) => i.code).join(', ');
+      final resolvedCodes = codes.isEmpty
+          ? 'CAPTION_IMPORT_MERGE_REFUSED'
+          : codes;
       setState(() {
-        _importStatus = codes.isEmpty
-            ? '导入合并被拒绝：CAPTION_IMPORT_MERGE_REFUSED'
-            : '导入合并被拒绝：$codes';
+        _importStatusBuilder = (s) => s.importMergeRefused(resolvedCodes);
         _importIsError = true;
         _copiedSummary = false;
       });
@@ -194,26 +208,38 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     final op = automatic
         ? plan.toSetCaptions()
         : doc.SetCaptions(plan.merged!, automatic: false);
+    final imported = plan.importedCueIds.length;
     final skipped = plan.skippedCueIds.length;
     final preserved = plan.preservedManualCueIds.length;
-    final modeLabel = automatic ? 'ASR 自动安全合并' : '手动导入合并';
-    final okMsg =
-        '$modeLabel完成：新增 ${plan.importedCueIds.length} 条，保留手改 $preserved 条，跳过冲突 $skipped 条';
+    final zh = CaptionBilingualMotionStrings.forLocale(StudioUiLocale.zhHans);
+    final okMsg = zh.importCompletedStatus(
+      automatic: automatic,
+      imported: imported,
+      preserved: preserved,
+      skipped: skipped,
+    );
     final outcome = widget.controller.applyDocumentEditOperation(
       op,
       okMessage: okMsg,
       idPrefix: automatic ? 'c3-asr-merge' : 'c3-import-merge',
     );
+    final detail = outcome.code ?? outcome.message;
     setState(() {
-      _importStatus = outcome.ok
-          ? okMsg
-          : '字幕写入被拒绝：${outcome.code ?? outcome.message}';
+      _importStatusBuilder = outcome.ok
+          ? (s) => s.importCompletedStatus(
+              automatic: automatic,
+              imported: imported,
+              preserved: preserved,
+              skipped: skipped,
+            )
+          : (s) => s.importWriteRefused(detail);
       _importIsError = !outcome.ok;
       _copiedSummary = false;
     });
   }
 
   Widget _touchChip({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required bool selected,
@@ -235,19 +261,19 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             style: OutlinedButton.styleFrom(
               backgroundColor: Color(
                 selected
-                    ? EditingBayTokens.accent
-                    : EditingBayTokens.surfaceRaised,
+                    ? palette.accent
+                    : palette.surfaceRaised,
               ),
               foregroundColor: Color(
                 selected
-                    ? EditingBayTokens.onAccent
-                    : EditingBayTokens.textPrimary,
+                    ? palette.onAccent
+                    : palette.textPrimary,
               ),
               side: BorderSide(
                 color: Color(
                   selected
-                      ? EditingBayTokens.accent
-                      : EditingBayTokens.hairline,
+                      ? palette.accent
+                      : palette.hairline,
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -262,21 +288,26 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     );
   }
 
-  Widget _buildStatusBadge({required bool isEmpty, required bool hasMotion}) {
+  Widget _buildStatusBadge({
+    required EditingBayPalette palette,
+    required CaptionBilingualMotionStrings strings,
+    required bool isEmpty,
+    required bool hasMotion,
+  }) {
     final String label;
     final int tone;
     if (_motionIsError || _importIsError) {
-      label = '状态：操作异常';
-      tone = EditingBayTokens.statusError;
+      label = strings.motionStatusError;
+      tone = palette.statusError;
     } else if (isEmpty) {
-      label = '状态：无字幕';
-      tone = EditingBayTokens.textSecondary;
+      label = strings.motionStatusEmpty;
+      tone = palette.textSecondary;
     } else if (hasMotion) {
-      label = '状态：已设动效';
-      tone = EditingBayTokens.statusOk;
+      label = strings.motionStatusApplied;
+      tone = palette.statusOk;
     } else {
-      label = '状态：待设动效';
-      tone = EditingBayTokens.statusInfo;
+      label = strings.motionStatusPending;
+      tone = palette.statusInfo;
     }
 
     return Semantics(
@@ -286,7 +317,7 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
         key: CaptionMotionImportPanel.statusBadgeKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           border: Border.all(color: Color(tone)),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
@@ -303,6 +334,8 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
   }
 
   Widget _buildCopySummaryControls({
+    required EditingBayPalette palette,
+    required CaptionBilingualMotionStrings strings,
     required List<doc.CaptionCue> cues,
     required String? selectedCueId,
     required bool hasMotion,
@@ -345,17 +378,17 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                   });
                 },
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                  foregroundColor: const Color(EditingBayTokens.textPrimary),
-                  side: const BorderSide(
-                    color: Color(EditingBayTokens.hairline),
+                  backgroundColor: Color(palette.surfaceRaised),
+                  foregroundColor: Color(palette.textPrimary),
+                  side: BorderSide(
+                    color: Color(palette.hairline),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
                 ),
-                child: const Text('复制动效/导入摘要'),
+                child: Text(strings.copyMotionSummaryButton),
               ),
             ),
           ),
@@ -363,23 +396,23 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
         if (_copiedSummary)
           Semantics(
             liveRegion: true,
-            label: '已复制字幕动效与导入摘要',
+            label: strings.copiedMotionSummarySemantic,
             child: Container(
               key: CaptionMotionImportPanel.copiedBadgeKey,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.statusOk),
+                  color: Color(palette.statusOk),
                 ),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
               ),
-              child: const Text(
-                '已复制',
+              child: Text(
+                strings.copiedBadge,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.statusOk),
+                  color: Color(palette.statusOk),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -390,12 +423,12 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
     );
   }
 
-  Widget _badge(String text, int tokenColor) {
+  Widget _badge(EditingBayPalette palette, String text, int tokenColor) {
     final color = Color(tokenColor);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: color),
       ),
@@ -412,6 +445,10 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final strings = CaptionBilingualMotionStrings.of(context);
+    final motionStatusText = _motionStatusBuilder?.call(strings);
+    final importStatusText = _importStatusBuilder?.call(strings);
     final document = widget.controller.nleDocument;
     final cues = _readCues(document);
     final selectedCueId = _resolveSelectedCueId(cues);
@@ -438,9 +475,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
       key: const Key('caption-motion-import-panel'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -450,22 +487,26 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '字幕动效与外挂导入 / ASR 安全合并',
+              Text(
+                strings.motionTitle,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               _buildStatusBadge(
+                palette: palette,
+                strings: strings,
                 isEmpty: cues.isEmpty,
                 hasMotion: currentSpec != null,
               ),
               if (cues.isNotEmpty ||
                   draftText.trim().isNotEmpty ||
-                  _importStatus != null)
+                  _importStatusBuilder != null)
                 _buildCopySummaryControls(
+                  palette: palette,
+                  strings: strings,
                   cues: cues,
                   selectedCueId: selectedCueId,
                   hasMotion: currentSpec != null,
@@ -473,26 +514,32 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _badge('captionBurnIn == false', EditingBayTokens.statusInfo),
-              _badge(
-                'arbitraryAssLosslessRoundtrip == false',
-                EditingBayTokens.statusWarn,
-              ),
-              _badge(
-                'previewExportConsistent == false',
-                EditingBayTokens.statusWarn,
-              ),
-            ],
+          Directionality(
+            key: CaptionMotionImportPanel.honestyBadgesLtrKey,
+            textDirection: TextDirection.ltr,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _badge(palette, 'captionBurnIn == false', palette.statusInfo),
+                _badge(
+                  palette,
+                  'arbitraryAssLosslessRoundtrip == false',
+                  palette.statusWarn,
+                ),
+                _badge(
+                  palette,
+                  'previewExportConsistent == false',
+                  palette.statusWarn,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            '1. 剪映式字幕动效预设（入场 / 出场 / 循环 / 卡拉OK）',
+          Text(
+            strings.motionSectionHeading,
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -504,18 +551,18 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(palette.hairline),
                 ),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
               ),
-              child: const Text(
-                '当前文档暂无字幕条目，可在下方导入外挂字幕。',
+              child: Text(
+                strings.motionEmptyHint,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -527,9 +574,10 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
               children: [
                 for (final cue in cues)
                   _touchChip(
+                    palette: palette,
                     key: Key('c3-cue-chip-${cue.id}'),
                     label:
-                        '${cue.id}${cue.manualFields.isNotEmpty ? '（手改锁定）' : ''}',
+                        '${cue.id}${cue.manualFields.isNotEmpty ? strings.cueChipManualSuffix() : ''}',
                     selected: cue.id == selectedCueId,
                     onPressed: () {
                       setState(() {
@@ -543,11 +591,16 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             const SizedBox(height: 8),
             Text(
               currentSpec == null
-                  ? '当前动效：无（静态外挂）'
-                  : '当前动效：入场=${currentSpec.enter.preset} · 出场=${currentSpec.exit.preset} · 循环=${currentSpec.loop.preset} · 高亮=${currentSpec.wordHighlight.mode}',
+                  ? strings.motionSummaryNone
+                  : strings.motionSummaryActive(
+                      enter: currentSpec.enter.preset,
+                      exit: currentSpec.exit.preset,
+                      loop: currentSpec.loop.preset,
+                      highlight: currentSpec.wordHighlight.mode,
+                    ),
               key: const Key('c3-motion-summary'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(palette.textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -557,8 +610,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
               runSpacing: 8,
               children: [
                 _touchChip(
+                  palette: palette,
                   key: const Key('c3_motion_preset_fade_in'),
-                  label: '渐显入场',
+                  label: strings.presetLabel('fade_in'),
                   selected: currentSpec?.enter.preset == 'fadeIn',
                   onPressed: selectedCueId == null
                       ? null
@@ -571,12 +625,13 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                               easing: 'easeOut',
                             ),
                           ),
-                          '渐显入场',
+                          'fade_in',
                         ),
                 ),
                 _touchChip(
+                  palette: palette,
                   key: const Key('c3_motion_preset_slide_up'),
-                  label: '上滑入场',
+                  label: strings.presetLabel('slide_up'),
                   selected: currentSpec?.enter.preset == 'slideIn',
                   onPressed: selectedCueId == null
                       ? null
@@ -590,12 +645,13 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                               easing: 'easeOut',
                             ),
                           ),
-                          '上滑入场',
+                          'slide_up',
                         ),
                 ),
                 _touchChip(
+                  palette: palette,
                   key: const Key('c3_motion_preset_fade_out'),
-                  label: '渐隐出场',
+                  label: strings.presetLabel('fade_out'),
                   selected: currentSpec?.exit.preset == 'fadeOut',
                   onPressed: selectedCueId == null
                       ? null
@@ -608,12 +664,13 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                               easing: 'easeIn',
                             ),
                           ),
-                          '渐隐出场',
+                          'fade_out',
                         ),
                 ),
                 _touchChip(
+                  palette: palette,
                   key: const Key('c3_motion_preset_karaoke'),
-                  label: '卡拉OK高亮',
+                  label: strings.presetLabel('karaoke'),
                   selected: currentSpec?.wordHighlight.mode == 'karaoke',
                   onPressed: selectedCueId == null
                       ? null
@@ -624,45 +681,47 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                               mode: 'karaoke',
                             ),
                           ),
-                          '卡拉OK高亮',
+                          'karaoke',
                         ),
                 ),
                 _touchChip(
+                  palette: palette,
                   key: const Key('c3_motion_clear'),
-                  label: '清除动效',
+                  label: strings.presetLabel('clear'),
                   selected: currentSpec == null,
                   onPressed: selectedCueId == null
                       ? null
-                      : () => _applyMotion(selectedCueId, null, '清除字幕动效'),
+                      : () => _applyMotion(selectedCueId, null, 'clear'),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 8),
           _badge(
-            '格式降级提示：SRT/VTT 导出会触发 CAPTION_MOTION_DROPPED_FOR_FORMAT，仅动效 ASS 外挂保留且绝不烧录进 MP4/预览',
-            EditingBayTokens.statusInfo,
+            palette,
+            strings.formatDegradationNotice,
+            palette.statusInfo,
           ),
-          if (_motionStatus != null) ...[
+          if (motionStatusText != null) ...[
             const SizedBox(height: 6),
             Text(
-              _motionStatus!,
+              motionStatusText,
               key: const Key('c3-motion-status'),
               style: TextStyle(
                 color: Color(
                   _motionIsError
-                      ? EditingBayTokens.statusError
-                      : EditingBayTokens.statusOk,
+                      ? palette.statusError
+                      : palette.statusOk,
                 ),
                 fontSize: 12,
               ),
             ),
           ],
           const SizedBox(height: 14),
-          const Text(
-            '2. 外部 SRT / VTT / ASS 导入与 ASR 安全合并',
+          Text(
+            strings.importSectionHeading,
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -673,6 +732,7 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             runSpacing: 8,
             children: [
               _touchChip(
+                palette: palette,
                 key: const Key('c3_format_srt'),
                 label: 'SRT',
                 selected: _importFormat == doc.CaptionFormat.srt,
@@ -682,6 +742,7 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                 }),
               ),
               _touchChip(
+                palette: palette,
                 key: const Key('c3_format_vtt'),
                 label: 'WebVTT',
                 selected: _importFormat == doc.CaptionFormat.vtt,
@@ -691,6 +752,7 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                 }),
               ),
               _touchChip(
+                palette: palette,
                 key: const Key('c3_format_ass'),
                 label: 'ASS',
                 selected: _importFormat == doc.CaptionFormat.ass,
@@ -707,8 +769,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             runSpacing: 8,
             children: [
               _touchChip(
+                palette: palette,
                 key: const Key('c3_mode_replace_unlocked'),
-                label: '替换未手改',
+                label: strings.mergeModeReplaceUnlocked,
                 selected:
                     _mergeMode ==
                     doc.CaptionSidecarImportMergeMode.replaceUnlocked,
@@ -719,8 +782,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                 }),
               ),
               _touchChip(
+                palette: palette,
                 key: const Key('c3_mode_append'),
-                label: '仅追加无重叠',
+                label: strings.mergeModeAppend,
                 selected:
                     _mergeMode ==
                     doc.CaptionSidecarImportMergeMode.appendNonOverlapping,
@@ -731,8 +795,9 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
                 }),
               ),
               _touchChip(
+                palette: palette,
                 key: const Key('c3_mode_strict'),
-                label: '严格零重叠',
+                label: strings.mergeModeStrict,
                 selected:
                     _mergeMode ==
                     doc.CaptionSidecarImportMergeMode.strictNonOverlapping,
@@ -750,17 +815,17 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             controller: _importController,
             maxLines: 5,
             minLines: 3,
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+            style: TextStyle(
+              color: Color(palette.textPrimary),
               fontSize: 12,
             ),
-            decoration: const InputDecoration(
-              hintText: '在此粘贴 SRT / WebVTT / ASS 外挂字幕文本（播放头步进不会清空未提交草稿）',
+            decoration: InputDecoration(
+              hintText: strings.importFieldHint,
               hintStyle: TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                 fontSize: 12,
               ),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
               isDense: true,
             ),
           ),
@@ -771,28 +836,31 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
               runSpacing: 6,
               children: [
                 _badge(
-                  '可导入 ${previewPlan.importedCueIds.length} 条',
+                  palette,
+                  strings.previewImportableBadge(previewPlan.importedCueIds.length),
                   previewPlan.ok
-                      ? EditingBayTokens.statusOk
-                      : EditingBayTokens.statusError,
+                      ? palette.statusOk
+                      : palette.statusError,
                 ),
                 _badge(
-                  '保护手改 ${previewPlan.preservedManualCueIds.length} 条',
-                  EditingBayTokens.statusInfo,
+                  palette,
+                  strings.previewProtectedBadge(previewPlan.preservedManualCueIds.length),
+                  palette.statusInfo,
                 ),
                 if (previewPlan.skippedCueIds.isNotEmpty)
                   _badge(
-                    '跳过冲突 ${previewPlan.skippedCueIds.length} 条',
-                    EditingBayTokens.statusWarn,
+                    palette,
+                    strings.previewSkippedBadge(previewPlan.skippedCueIds.length),
+                    palette.statusWarn,
                   ),
                 if (inspectReport.hasRtl)
-                  _badge('含 RTL', EditingBayTokens.statusInfo),
+                  _badge(palette, strings.badgeHasRtl, palette.statusInfo),
                 if (inspectReport.hasEmoji)
-                  _badge('含 Emoji', EditingBayTokens.statusInfo),
+                  _badge(palette, strings.badgeHasEmoji, palette.statusInfo),
                 if (inspectReport.hasMultiline)
-                  _badge('含多行', EditingBayTokens.statusInfo),
+                  _badge(palette, strings.badgeHasMultiline, palette.statusInfo),
                 for (final issue in previewPlan.blockingIssues)
-                  _badge('阻塞：${issue.code}', EditingBayTokens.statusError),
+                  _badge(palette, strings.previewBlockingBadge(issue.code), palette.statusError),
               ],
             ),
           ],
@@ -802,29 +870,31 @@ class _CaptionMotionImportPanelState extends State<CaptionMotionImportPanel> {
             runSpacing: 8,
             children: [
               _touchChip(
+                palette: palette,
                 key: const Key('c3_import_apply_manual'),
-                label: '手动导入合并',
+                label: strings.applyManualImportButton,
                 selected: true,
                 onPressed: () => _applyImportMerge(automatic: false),
               ),
               _touchChip(
+                palette: palette,
                 key: const Key('c3_import_apply_asr'),
-                label: 'ASR 安全合并',
+                label: strings.applyAsrSafeMergeButton,
                 selected: false,
                 onPressed: () => _applyImportMerge(automatic: true),
               ),
             ],
           ),
-          if (_importStatus != null) ...[
+          if (importStatusText != null) ...[
             const SizedBox(height: 6),
             Text(
-              _importStatus!,
+              importStatusText,
               key: const Key('c3-import-status'),
               style: TextStyle(
                 color: Color(
                   _importIsError
-                      ? EditingBayTokens.statusError
-                      : EditingBayTokens.statusOk,
+                      ? palette.statusError
+                      : palette.statusOk,
                 ),
                 fontSize: 12,
               ),

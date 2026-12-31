@@ -2,7 +2,7 @@
 
 - **日期**：2026-12-31（R2 修订：2027-01-01，Asia/Shanghai，UTC+8）
 - **独立工作区 / 分支 / 基线**：`/workspace/studio-caption-c44-20261231` · `caption/c44-bilingual-motion-skin-i18n-20261231` · 基线 `8eb00c48`（含已合入 C43 `2170ac1b`；严禁自动推送、严禁合入 `main`）
-- **状态**：纯规划 R2（零 `.dart` 改动；已闭合 `@啾啾` R1 必改项与 2 条建议），待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 独立只读审查通过后再按严格纯 RED → GREEN 流程编码。
+- **状态**：R3 编码与串行回归已完成（纯 RED → GREEN），待 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 独立只读代码复测。
 
 ---
 
@@ -73,3 +73,4 @@
 | --- | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `docs/plans/2026-12-31-slice-c44-caption-bilingual-motion-skin-i18n-r1.md` 第 1–5 节 | 无文档 | 基于主线 `8eb00c48` 新建 Slice C44 纯规划 R1：清零 `caption_bilingual_export_panel.dart`（44 处）与 `caption_motion_import_panel.dart`（45 处）共 89 处静态色并接入 5 语种与阿拉伯语 RTL 守卫，确立严格 5 文件边界与 T1–T5 计划 | 首版提请 4/4 独立只读审查 |
 | R2 | 2027-01-01 | 同上 第二节（2–3）、第三节（1, 3）、第四节（T1, T3, T4） | T1 泛写「默认中文 100% 不变」与 T5「源码零 `剪映式`」冲突；未写清 `_motionStatus`/`_importStatus` 切语种重译及 Chrome 与用户字幕正文区分 | ① 明确将 `caption_motion_import_panel.dart:493` 改为 `'1. 字幕动效预设（入场 / 出场 / 循环 / 卡拉OK）'` 并登记为唯一默认中文文案例外；② 明确 `_motionStatus`/`_importStatus` 在显示层随语言热切重译；③ 明确「无残留中文」仅检查面板 Chrome，LTR 守卫仅作用于技术字段而不干扰用户中/阿字幕正文 | 闭合 `@啾啾` R1 1 项必改项与 2 条建议，提请 4/4 复核 |
+| R3 | 2027-01-01 | 同上 状态行与第五节 | 纯规划 R2（4/4 通过，未编码） | 完成严格 5 文件编码与实测：① 新建 `caption_bilingual_motion_i18n.dart`；② `caption_bilingual_export_panel.dart`（44 处静态色清零 + 5 语种 + `c44-bilingual-audit-ltr` RTL 守卫）；③ `caption_motion_import_panel.dart`（45 处静态色清零 + 5 语种 + `_motionStatus`/`_importStatus` 显示层热切重译 + 第 493 行去「剪映式」+ `c44-motion-honesty-ltr` RTL 守卫）；④ 纯 RED `C44_PURE_RED_EXIT_CODE=1`（`+0 -5`）→ GREEN `flutter analyze --no-pub` 4 文件 `No issues found!` → 7 文件串行回归 `35/35 All tests passed!`（限云端 Linux 口径） | 4/4 规划放行后按纯 RED → GREEN 实施并提请 4/4 代码复测 |

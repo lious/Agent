@@ -4,6 +4,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_bilingual_motion_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 /// ASS font fallback preset used for bilingual sidecar preflight audits.
@@ -40,6 +41,7 @@ class CaptionBilingualExportPanel extends StatefulWidget {
   static const Key emptyCardKey = Key('c7-bilingual-empty-card');
   static const Key copySummaryButtonKey = Key('c7-bilingual-copy-summary');
   static const Key copiedBadgeKey = Key('c7-bilingual-copied-badge');
+  static const Key auditPreviewLtrKey = Key('c44-bilingual-audit-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'sidecarOnlyNoBurnIn=true',
@@ -324,17 +326,18 @@ class _CaptionBilingualExportPanelState
   }
 
   Widget _buildToggleChip({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required bool selected,
     required VoidCallback onPressed,
   }) {
     final bg = selected
-        ? const Color(EditingBayTokens.accent)
-        : const Color(EditingBayTokens.surfaceRaised);
+        ? Color(palette.accent)
+        : Color(palette.surfaceRaised);
     final fg = selected
-        ? const Color(EditingBayTokens.onAccent)
-        : const Color(EditingBayTokens.textPrimary);
+        ? Color(palette.onAccent)
+        : Color(palette.textPrimary);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -353,8 +356,8 @@ class _CaptionBilingualExportPanelState
               foregroundColor: fg,
               side: BorderSide(
                 color: selected
-                    ? const Color(EditingBayTokens.accent)
-                    : const Color(EditingBayTokens.hairline),
+                    ? Color(palette.accent)
+                    : Color(palette.hairline),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -382,6 +385,8 @@ class _CaptionBilingualExportPanelState
   }
 
   Widget _buildStatusBadge({
+    required EditingBayPalette palette,
+    required CaptionBilingualMotionStrings strings,
     required bool isEmpty,
     required int blockingCount,
     required int warningCount,
@@ -389,17 +394,17 @@ class _CaptionBilingualExportPanelState
     final String label;
     final int tone;
     if (isEmpty) {
-      label = '状态：无字幕';
-      tone = EditingBayTokens.textSecondary;
+      label = strings.bilingualStatusEmpty;
+      tone = palette.textSecondary;
     } else if (blockingCount > 0) {
-      label = '状态：审计异常';
-      tone = EditingBayTokens.statusError;
+      label = strings.bilingualStatusError;
+      tone = palette.statusError;
     } else if (warningCount > 0) {
-      label = '状态：存在警告';
-      tone = EditingBayTokens.statusWarn;
+      label = strings.bilingualStatusWarn;
+      tone = palette.statusWarn;
     } else {
-      label = '状态：侧车就绪';
-      tone = EditingBayTokens.statusOk;
+      label = strings.bilingualStatusReady;
+      tone = palette.statusOk;
     }
 
     return Semantics(
@@ -409,7 +414,7 @@ class _CaptionBilingualExportPanelState
         key: CaptionBilingualExportPanel.statusBadgeKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           border: Border.all(color: Color(tone)),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
@@ -426,6 +431,8 @@ class _CaptionBilingualExportPanelState
   }
 
   Widget _buildCopySummaryControls({
+    required EditingBayPalette palette,
+    required CaptionBilingualMotionStrings strings,
     required List<doc.CaptionCue> cues,
     required _BilingualAuditBundle bundle,
     required int blockingCount,
@@ -475,17 +482,17 @@ class _CaptionBilingualExportPanelState
                   });
                 },
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                  foregroundColor: const Color(EditingBayTokens.textPrimary),
-                  side: const BorderSide(
-                    color: Color(EditingBayTokens.hairline),
+                  backgroundColor: Color(palette.surfaceRaised),
+                  foregroundColor: Color(palette.textPrimary),
+                  side: BorderSide(
+                    color: Color(palette.hairline),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
                 ),
-                child: const Text('复制审计摘要'),
+                child: Text(strings.copyAuditSummaryButton),
               ),
             ),
           ),
@@ -493,23 +500,23 @@ class _CaptionBilingualExportPanelState
         if (_copiedSummary)
           Semantics(
             liveRegion: true,
-            label: '已复制双语审计摘要',
+            label: strings.copiedBilingualSummarySemantic,
             child: Container(
               key: CaptionBilingualExportPanel.copiedBadgeKey,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.statusOk),
+                  color: Color(palette.statusOk),
                 ),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
               ),
-              child: const Text(
-                '已复制',
+              child: Text(
+                strings.copiedBadge,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.statusOk),
+                  color: Color(palette.statusOk),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -521,28 +528,31 @@ class _CaptionBilingualExportPanelState
   }
 
   String _formatAuditLine(
+    CaptionBilingualMotionStrings strings,
     String tag,
     doc.BilingualCaptionSidecarAuditReport report,
   ) {
-    final status = report.ready ? '就绪' : '拦截(${report.blockingIssues.length})';
-    final scripts = report.combinedScripts.isEmpty
-        ? '无'
-        : report.combinedScripts.join('/');
-    final fontPart = report.format == doc.CaptionFormat.ass
-        ? ' · 字体:${report.resolvedAssFontFamily ?? "未解析"}'
-              '${report.fallbackFontUsed ? "(回退)" : ""}'
-        : '';
-    final missingPart = report.missingScripts.isEmpty
-        ? ''
-        : ' · 缺字形:${report.missingScripts.join("/")}';
     final warnCount =
         report.exportWarnings.length + report.importWarnings.length;
-    return '$tag [$status] · 条数 ${report.roundtrippedCueCount}/${report.cueCount}'
-        ' · 脚本 $scripts$fontPart$missingPart · 警告 $warnCount';
+    return strings.formatAuditLine(
+      tag: tag,
+      ready: report.ready,
+      blockingCount: report.blockingIssues.length,
+      roundtrippedCueCount: report.roundtrippedCueCount,
+      cueCount: report.cueCount,
+      combinedScripts: report.combinedScripts,
+      isAss: report.format == doc.CaptionFormat.ass,
+      resolvedAssFontFamily: report.resolvedAssFontFamily,
+      fallbackFontUsed: report.fallbackFontUsed,
+      missingScripts: report.missingScripts,
+      warnCount: warnCount,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final strings = CaptionBilingualMotionStrings.of(context);
     final cues = _readSortedCues();
     final bundle = _computeAudit(cues);
     final counts = _countAuditIssues(bundle);
@@ -550,8 +560,8 @@ class _CaptionBilingualExportPanelState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        color: Color(palette.surface),
+        border: Border.all(color: Color(palette.hairline)),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
       child: Column(
@@ -562,21 +572,25 @@ class _CaptionBilingualExportPanelState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '双语字幕对照与旁路导出审计（SRT / VTT / ASS）',
+              Text(
+                strings.bilingualTitle,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               _buildStatusBadge(
+                palette: palette,
+                strings: strings,
                 isEmpty: cues.isEmpty,
                 blockingCount: counts.blockingCount,
                 warningCount: counts.warningCount,
               ),
               if (cues.isNotEmpty)
                 _buildCopySummaryControls(
+                  palette: palette,
+                  strings: strings,
                   cues: cues,
                   bundle: bundle,
                   blockingCount: counts.blockingCount,
@@ -586,11 +600,15 @@ class _CaptionBilingualExportPanelState
           ),
           const SizedBox(height: 6),
           Text(
-            '主副排列: ${_stack.name} · 副语言: $_secondaryLanguage · '
-            '副方向: ${_secondaryDirection.name} · 字幕条数: ${cues.length}',
+            strings.bilingualSummaryLine(
+              stackName: _stack.name,
+              secondaryLanguage: _secondaryLanguage,
+              secondaryDirectionName: _secondaryDirection.name,
+              cueCount: cues.length,
+            ),
             key: const Key('c7-summary'),
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+            style: TextStyle(
+              color: Color(palette.textSecondary),
               fontSize: 12,
             ),
           ),
@@ -600,8 +618,9 @@ class _CaptionBilingualExportPanelState
             runSpacing: 8,
             children: [
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-stack-secondaryBelow'),
-                label: '主上副下',
+                label: strings.stackSecondaryBelow,
                 selected: _stack == doc.BilingualStack.secondaryBelow,
                 onPressed: () => setState(() {
                   _stack = doc.BilingualStack.secondaryBelow;
@@ -609,8 +628,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-stack-primaryBelow'),
-                label: '副上主下',
+                label: strings.stackPrimaryBelow,
                 selected: _stack == doc.BilingualStack.primaryBelow,
                 onPressed: () => setState(() {
                   _stack = doc.BilingualStack.primaryBelow;
@@ -618,8 +638,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-lang-en'),
-                label: '副语 EN',
+                label: strings.secondaryLangChip('EN'),
                 selected: _secondaryLanguage == 'en',
                 onPressed: () => setState(() {
                   _secondaryLanguage = 'en';
@@ -627,8 +648,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-lang-zh'),
-                label: '副语 ZH',
+                label: strings.secondaryLangChip('ZH'),
                 selected: _secondaryLanguage == 'zh',
                 onPressed: () => setState(() {
                   _secondaryLanguage = 'zh';
@@ -636,8 +658,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-lang-ar'),
-                label: '副语 AR',
+                label: strings.secondaryLangChip('AR'),
                 selected: _secondaryLanguage == 'ar',
                 onPressed: () => setState(() {
                   _secondaryLanguage = 'ar';
@@ -645,8 +668,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-dir-auto'),
-                label: '方向 Auto',
+                label: strings.directionChip('Auto'),
                 selected: _secondaryDirection == doc.CaptionDirection.auto,
                 onPressed: () => setState(() {
                   _secondaryDirection = doc.CaptionDirection.auto;
@@ -654,8 +678,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-dir-ltr'),
-                label: '方向 LTR',
+                label: strings.directionChip('LTR'),
                 selected: _secondaryDirection == doc.CaptionDirection.ltr,
                 onPressed: () => setState(() {
                   _secondaryDirection = doc.CaptionDirection.ltr;
@@ -663,8 +688,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-dir-rtl'),
-                label: '方向 RTL',
+                label: strings.directionChip('RTL'),
                 selected: _secondaryDirection == doc.CaptionDirection.rtl,
                 onPressed: () => setState(() {
                   _secondaryDirection = doc.CaptionDirection.rtl;
@@ -672,8 +698,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-font-strictNone'),
-                label: 'ASS 无回退',
+                label: strings.assFontStrictNone,
                 selected: _fontPreset == CaptionBilingualFontPreset.strictNone,
                 onPressed: () => setState(() {
                   _fontPreset = CaptionBilingualFontPreset.strictNone;
@@ -681,8 +708,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-font-crossScriptFallback'),
-                label: 'ASS 跨脚本回退',
+                label: strings.assFontCrossScript,
                 selected:
                     _fontPreset ==
                     CaptionBilingualFontPreset.crossScriptFallback,
@@ -692,8 +720,9 @@ class _CaptionBilingualExportPanelState
                 }),
               ),
               _buildToggleChip(
+                palette: palette,
                 key: const Key('c7-font-missingRequested'),
-                label: 'ASS 缺主字体',
+                label: strings.assFontMissingRequested,
                 selected:
                     _fontPreset == CaptionBilingualFontPreset.missingRequested,
                 onPressed: () => setState(() {
@@ -712,18 +741,18 @@ class _CaptionBilingualExportPanelState
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(palette.hairline),
                   ),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                 ),
-                child: const Text(
-                  '当前时间线暂无字幕，添加字幕后可进行双语对照编辑与 SRT/VTT/ASS 旁路审计。',
+                child: Text(
+                  strings.bilingualEmptyHint,
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -736,9 +765,9 @@ class _CaptionBilingualExportPanelState
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.statusError),
+                    color: Color(palette.statusError),
                   ),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
@@ -747,8 +776,8 @@ class _CaptionBilingualExportPanelState
                 child: Text(
                   '${bundle.errorCode}: ${bundle.errorMessage ?? ""}',
                   key: const Key('c7-error-banner'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusError),
+                  style: TextStyle(
+                    color: Color(palette.statusError),
                     fontSize: 12,
                   ),
                 ),
@@ -759,25 +788,28 @@ class _CaptionBilingualExportPanelState
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(palette.hairline),
                   ),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                 ),
                 child: Text(
-                  '安全区排版 (1920x1080): '
-                  '主字号 ${bundle.layoutResult!.primaryFontSize.toStringAsFixed(1)}px · '
-                  '副字号 ${bundle.layoutResult!.secondaryFontSize.toStringAsFixed(1)}px · '
-                  '缩放 ${bundle.layoutResult!.scale.toStringAsFixed(2)}x · '
-                  '压缩=${bundle.layoutResult!.compressed} · '
-                  '钳位=${bundle.layoutResult!.clamped} · '
-                  '重叠=${bundle.layoutResult!.overlaps}',
+                  strings.safeAreaLayoutLine(
+                    primaryPx: bundle.layoutResult!.primaryFontSize
+                        .toStringAsFixed(1),
+                    secondaryPx: bundle.layoutResult!.secondaryFontSize
+                        .toStringAsFixed(1),
+                    scale: bundle.layoutResult!.scale.toStringAsFixed(2),
+                    compressed: bundle.layoutResult!.compressed,
+                    clamped: bundle.layoutResult!.clamped,
+                    overlaps: bundle.layoutResult!.overlaps,
+                  ),
                   key: const Key('c7-layout-summary'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                     fontSize: 12,
                   ),
                 ),
@@ -789,59 +821,66 @@ class _CaptionBilingualExportPanelState
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(palette.hairline),
                   ),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                 ),
-                child: Column(
+                child: Directionality(
+                  key: CaptionBilingualExportPanel.auditPreviewLtrKey,
+                  textDirection: TextDirection.ltr,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       _formatAuditLine(
+                        strings,
                         'SRT',
                         bundle.reports![doc.CaptionFormat.srt]!,
                       ),
                       key: const Key('c7-audit-srt'),
                       style: TextStyle(
                         color: bundle.reports![doc.CaptionFormat.srt]!.ready
-                            ? const Color(EditingBayTokens.statusOk)
-                            : const Color(EditingBayTokens.statusWarn),
+                            ? Color(palette.statusOk)
+                            : Color(palette.statusWarn),
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _formatAuditLine(
+                        strings,
                         'VTT',
                         bundle.reports![doc.CaptionFormat.vtt]!,
                       ),
                       key: const Key('c7-audit-vtt'),
                       style: TextStyle(
                         color: bundle.reports![doc.CaptionFormat.vtt]!.ready
-                            ? const Color(EditingBayTokens.statusOk)
-                            : const Color(EditingBayTokens.statusWarn),
+                            ? Color(palette.statusOk)
+                            : Color(palette.statusWarn),
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _formatAuditLine(
+                        strings,
                         'ASS',
                         bundle.reports![doc.CaptionFormat.ass]!,
                       ),
                       key: const Key('c7-audit-ass'),
                       style: TextStyle(
                         color: bundle.reports![doc.CaptionFormat.ass]!.ready
-                            ? const Color(EditingBayTokens.statusOk)
-                            : const Color(EditingBayTokens.statusWarn),
+                            ? Color(palette.statusOk)
+                            : Color(palette.statusWarn),
                         fontSize: 12,
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ],
@@ -851,9 +890,9 @@ class _CaptionBilingualExportPanelState
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(palette.hairline),
                   ),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
@@ -865,17 +904,17 @@ class _CaptionBilingualExportPanelState
                     Text(
                       '${cue.id} · ${_formatTimeMs(_toMs(cue.range.start))} -> '
                       '${_formatTimeMs(_toMs(cue.range.end))}'
-                      '${cue.manualFields.isNotEmpty ? " · 手改锁定(${cue.manualFields.join(",")})" : ""}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      '${cue.manualFields.isNotEmpty ? strings.manualLockSuffix(cue.manualFields.join(",")) : ""}',
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
                         fontSize: 11,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '主字幕: ${cue.text.replaceAll("\n", " / ")}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      strings.primaryCueLine(cue.text.replaceAll('\n', ' / ')),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontSize: 12,
                       ),
                     ),
@@ -884,14 +923,14 @@ class _CaptionBilingualExportPanelState
                       key: Key('c7-secondary-input-${cue.id}'),
                       controller: _secondaryControllers[cue.id],
                       onChanged: (_) => setState(() => _copiedSummary = false),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontSize: 12,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        labelText: '副字幕（双语对照草稿，仅旁路审计）',
-                        border: OutlineInputBorder(),
+                        labelText: strings.secondaryDraftInputLabel,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ],
@@ -900,12 +939,11 @@ class _CaptionBilingualExportPanelState
             ],
           ],
           const SizedBox(height: 8),
-          const Text(
-            '诚实锁: previewExportConsistent: false · styleEffectId: null（零烧录，仅旁路导出审计）'
-            ' · arbitraryAssLosslessRoundtrip: false · 仅云端 Linux Widget 口径',
-            key: Key('c7-honesty-locks'),
+          Text(
+            strings.bilingualHonestyLocksLine,
+            key: const Key('c7-honesty-locks'),
             style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(palette.textSecondary),
               fontSize: 11,
             ),
           ),
