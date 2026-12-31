@@ -710,7 +710,7 @@ class _PointerPainter extends CustomPainter {
             rect,
             Paint()
               ..color = isGhost
-                  ? const Color(EditingBayTokens.focusRing)
+                  ? Color(palette.focusRing)
                   : selection.contains(c['id'])
                   ? Color(palette.accent)
                   : Color(palette.surfaceRaised)

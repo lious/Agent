@@ -1515,10 +1515,11 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                                   ),
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     color: Color(
-                                                      EditingBayTokens
-                                                          .textPrimary,
+                                                      EditingBayPalette.of(
+                                                        context,
+                                                      ).textPrimary,
                                                     ),
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -1530,9 +1531,10 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                                     ? Icons.expand_less
                                                     : Icons.expand_more,
                                                 size: 20,
-                                                color: const Color(
-                                                  EditingBayTokens
-                                                      .textSecondary,
+                                                color: Color(
+                                                  EditingBayPalette.of(
+                                                    context,
+                                                  ).textSecondary,
                                                 ),
                                               ),
                                             ],
