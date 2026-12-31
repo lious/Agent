@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:studio_color_hdr/studio_color_hdr.dart'
@@ -1286,6 +1287,550 @@ final class S1NativeCpuFrameSource {
     );
   }
 
+  static const _upperAdjustmentGeoUnsupported = StudioException(
+    'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
+    'upper-track adjustment layer does not support Push/Slide/Zoom geometric transitions',
+  );
+
+  static double _srgbByteToLinear(int byte) {
+    final s = byte / 255.0;
+    return s <= 0.04045
+        ? s / 12.92
+        : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  static int _linearToSrgbByte(double linear) {
+    if (linear <= 0.0) return 0;
+    if (linear >= 1.0) return 255;
+    final s = linear <= 0.0031308
+        ? linear * 12.92
+        : 1.055 * math.pow(linear, 1.0 / 2.4).toDouble() - 0.055;
+    return (s * 255.0).round().clamp(0, 255);
+  }
+
+  static void _refuseUpperAdjustmentGeometricTransform2d(
+    Map<String, dynamic> docJson,
+    String clipId,
+    Q time,
+  ) {
+    final clip = _findClipById(docJson, clipId);
+    if (clip == null) return;
+    var localTime = time;
+    final range = clip['timelineRange'];
+    if (range is Map && range['start'] is Map) {
+      final clipStart = Q.fromJson(
+        Map<String, dynamic>.from(range['start'] as Map),
+      );
+      localTime = time - clipStart;
+      if (localTime < Q.of(0)) localTime = Q.of(0);
+    }
+    for (final e in admittedClipEffects(docJson, clip)) {
+      if (e['type'] != 'transform2d' || e['enabled'] == false) continue;
+      final keyframes = e['keyframes'];
+      if (keyframes is List && keyframes.isNotEmpty) {
+        throw _upperAdjustmentGeoUnsupported;
+      }
+    }
+    if (clipTransform2d(docJson, clip, localTime) != null) {
+      throw _upperAdjustmentGeoUnsupported;
+    }
+  }
+
+  /// Pre-validates upper-track Push / Slide / Zoom adjustment-layer transitions
+  /// across all non-bottom visible video tracks BEFORE any track or off-track
+  /// preview sampling occurs so Fail-Closed refusals guarantee zero sampling.
+  static void _precheckUpperAdjustmentGeometricTransitions({
+    required Map<String, dynamic> docJson,
+    required List<Map<String, dynamic>> videoTracks,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+    required Map<String, List<int>>? snapshotBytes,
+  }) {
+    if (videoTracks.length < 2) return;
+    for (var trackIndex = 1; trackIndex < videoTracks.length; trackIndex++) {
+      final track = videoTracks[trackIndex];
+      final trackId = track['id'] as String;
+      final singleJson = projectJsonWithSingleVideoTrack(
+        projectJson: docJson,
+        videoTrack: track,
+      );
+      final singleSeqs = singleJson['sequences'] as List;
+      if (singleSeqs.isNotEmpty) {
+        final rootSeqId =
+            (singleJson['rootSequenceId'] as String?) ??
+            ((singleSeqs.first as Map)['id'] as String);
+        for (final rawSeq in singleSeqs) {
+          final seqMap = rawSeq as Map;
+          if (seqMap['id'] != rootSeqId) continue;
+          final seqTracks = seqMap['tracks'] as List;
+          final vi = seqTracks.indexWhere(
+            (t) => t is Map && t['kind'] == 'video',
+          );
+          if (vi > 0) {
+            final vt = seqTracks.removeAt(vi);
+            seqTracks.insert(0, vt);
+          }
+        }
+      }
+      final singleDoc = ProjectDocument.fromJson(singleJson);
+      final singleHadCaptions =
+          ((singleDoc.toJson()['captions'] as List?)?.isNotEmpty) ?? false;
+      final graph = TimelineVideoGraph(
+        singleDoc,
+        allowSourceCanvasMismatch: true,
+        ignoreCaptionsForSampling: singleHadCaptions,
+        snapshotBytes: snapshotBytes,
+        allowOffscreenGroupOpacity: true,
+      );
+      final point = graph.sampleFrame(time);
+      if (point.isGap || point.secondary == null) continue;
+      final upperGeoAdmitted =
+          upperTrackPushAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isPushTransition: isPushTransitionPoint(point),
+          ) ||
+          upperTrackSlideAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isSlideTransition: isSlideTransitionPoint(point),
+          ) ||
+          upperTrackZoomAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isZoomTransition: isZoomTransitionPoint(point),
+          );
+      if (!upperGeoAdmitted) continue;
+      if (point.isNestedResolved || point.secondary!.isNestedResolved) continue;
+      _transitionHasNonIdentityRetime(point, snapshot);
+      final leftAdj = _clipAdjustmentLayerSpec(point.clipId, snapshot);
+      final rightAdj = _clipAdjustmentLayerSpec(
+        point.secondary!.clipId,
+        snapshot,
+      );
+      final leftEnabled = leftAdj != null && leftAdj.enabled;
+      final rightEnabled = rightAdj != null && rightAdj.enabled;
+      if (!leftEnabled && !rightEnabled) continue;
+      if (!(leftEnabled && rightEnabled)) {
+        throw _upperAdjustmentGeoUnsupported;
+      }
+      _refuseUpperAdjustmentGeometricTransform2d(docJson, point.clipId, time);
+      _refuseUpperAdjustmentGeometricTransform2d(
+        docJson,
+        point.secondary!.clipId,
+        time,
+      );
+    }
+  }
+
+  static ({int r, int g, int b}) _evalAdjustmentLegPixelWithWeight({
+    required Uint8List belowRgba,
+    required Uint8List? gradedRgba,
+    required ClipAdjustmentLayerSpec spec,
+    required int off,
+    required double weight,
+  }) {
+    var r = belowRgba[off];
+    var g = belowRgba[off + 1];
+    var b = belowRgba[off + 2];
+    final w = weight.clamp(0.0, 1.0);
+    if (w <= 1e-9) {
+      return (r: r, g: g, b: b);
+    }
+    if (gradedRgba != null) {
+      if (w >= 1.0 - 1e-9) {
+        r = gradedRgba[off];
+        g = gradedRgba[off + 1];
+        b = gradedRgba[off + 2];
+      } else {
+        final inv = 1.0 - w;
+        r = (r * inv + gradedRgba[off] * w).round().clamp(0, 255);
+        g = (g * inv + gradedRgba[off + 1] * w).round().clamp(0, 255);
+        b = (b * inv + gradedRgba[off + 2] * w).round().clamp(0, 255);
+      }
+    }
+    final effectiveStops = spec.exposureStops * w;
+    if (effectiveStops.abs() > 1e-9) {
+      final gain = math.pow(2.0, effectiveStops).toDouble();
+      r = _linearToSrgbByte(_srgbByteToLinear(r) * gain);
+      g = _linearToSrgbByte(_srgbByteToLinear(g) * gain);
+      b = _linearToSrgbByte(_srgbByteToLinear(b) * gain);
+    }
+    return (r: r, g: g, b: b);
+  }
+
+  /// Composes an upper-track Push / Slide / Zoom geometric transition between
+  /// two enabled adjustment layers. Moves/scales only the effect coverage
+  /// region (and any spatial mask); [belowRgba] pixels stay stationary.
+  static Uint8List _composeUpperAdjustmentGeometricTransitionLayer({
+    required Map<String, dynamic> outerDocJson,
+    required TimelineVideoPoint point,
+    required ClipAdjustmentLayerSpec leftAdj,
+    required ClipAdjustmentLayerSpec rightAdj,
+    required Uint8List belowRgba,
+    required Q time,
+    required int width,
+    required int height,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    if (width < 1 || height < 1) {
+      throw const StudioException('FRAME_SIZE_LIMIT');
+    }
+    final expectedBytes = width * height * 4;
+    if (belowRgba.length != expectedBytes) {
+      throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+    }
+    final leftClipId = point.clipId;
+    final rightClipId = point.secondary!.clipId;
+    final leftOpacity = point.opacityQ16.clamp(0, 65536) / 65536.0;
+    final rightOpacity =
+        point.secondary!.opacityQ16.clamp(0, 65536) / 65536.0;
+
+    // Evaluate both legs up front so Stage A LUT validation remains fail-closed
+    // even at zero opacity / zero intensity / endpoint progress.
+    final ea = _applyUpperAdjustmentLayerStackRgba(
+      belowRgba: belowRgba,
+      width: width,
+      height: height,
+      clipId: leftClipId,
+      docJson: outerDocJson,
+      time: time,
+      snapshot: snapshot,
+      adjSpec: leftAdj,
+      layerOpacity: leftOpacity,
+    );
+    final eb = _applyUpperAdjustmentLayerStackRgba(
+      belowRgba: belowRgba,
+      width: width,
+      height: height,
+      clipId: rightClipId,
+      docJson: outerDocJson,
+      time: time,
+      snapshot: snapshot,
+      adjSpec: rightAdj,
+      layerOpacity: rightOpacity,
+    );
+
+    final leftLocalSec = _clipLocalTimeSec(outerDocJson, leftClipId, time);
+    final rightLocalSec = _clipLocalTimeSec(outerDocJson, rightClipId, time);
+    final leftEvalTime =
+        leftLocalSec.isFinite && leftLocalSec > 0.0 ? leftLocalSec : 0.0;
+    final rightEvalTime =
+        rightLocalSec.isFinite && rightLocalSec > 0.0 ? rightLocalSec : 0.0;
+    final leftBaseWeight =
+        (leftAdj.evaluateIntensity(leftLocalSec).clamp(0.0, 1.0) * leftOpacity)
+            .clamp(0.0, 1.0);
+    final rightBaseWeight =
+        (rightAdj.evaluateIntensity(rightLocalSec).clamp(0.0, 1.0) *
+                rightOpacity)
+            .clamp(0.0, 1.0);
+
+    Uint8List? leftGraded;
+    Uint8List? rightGraded;
+    if (leftAdj.masks != null) {
+      final leftGradeSpec = _effectiveClipColorGradeSpec(
+        leftClipId,
+        snapshot,
+        adjustmentSpec: leftAdj,
+      );
+      if (leftGradeSpec != null && !leftGradeSpec.isIdentity) {
+        leftGraded = applyClipColorGradeToRgba8(belowRgba, leftGradeSpec);
+      }
+    }
+    if (rightAdj.masks != null) {
+      final rightGradeSpec = _effectiveClipColorGradeSpec(
+        rightClipId,
+        snapshot,
+        adjustmentSpec: rightAdj,
+      );
+      if (rightGradeSpec != null && !rightGradeSpec.isIdentity) {
+        rightGraded = applyClipColorGradeToRgba8(belowRgba, rightGradeSpec);
+      }
+    }
+
+    if (isPushTransitionPoint(point)) {
+      final push = point.push!;
+      final progress = pushSampleProgressAsDouble(push);
+      final direction = push.direction;
+      if (!progress.isFinite || progress < 0.0 || progress > 1.0) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      if (!pushTransitionDirections.contains(direction)) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      final horizontal = direction == 'left' || direction == 'right';
+      final extent = horizontal ? width : height;
+      var s = pushEvenDisplacement(p: progress, extent: extent);
+      if (direction == 'right' || direction == 'down') s = -s;
+      if (progress == 0.0) return Uint8List.fromList(ea);
+      if (progress == 1.0) return Uint8List.fromList(eb);
+
+      final out = Uint8List(expectedBytes);
+      final leftMasks = leftAdj.masks;
+      final rightMasks = rightAdj.masks;
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final src = pushSourceForPixel(
+            x: x,
+            y: y,
+            width: width,
+            height: height,
+            s: s,
+            direction: direction,
+          );
+          if (src == null) {
+            throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+          }
+          final off = (y * width + x) * 4;
+          if (!src.fromRight) {
+            if (leftMasks == null) {
+              out[off] = ea[off];
+              out[off + 1] = ea[off + 1];
+              out[off + 2] = ea[off + 2];
+            } else {
+              final cov = leftMasks
+                  .coverageAt(
+                    (src.sx + 0.5) / width,
+                    (src.sy + 0.5) / height,
+                    time: leftEvalTime,
+                  )
+                  .clamp(0.0, 1.0);
+              final px = _evalAdjustmentLegPixelWithWeight(
+                belowRgba: belowRgba,
+                gradedRgba: leftGraded,
+                spec: leftAdj,
+                off: off,
+                weight: leftBaseWeight * cov,
+              );
+              out[off] = px.r;
+              out[off + 1] = px.g;
+              out[off + 2] = px.b;
+            }
+          } else {
+            if (rightMasks == null) {
+              out[off] = eb[off];
+              out[off + 1] = eb[off + 1];
+              out[off + 2] = eb[off + 2];
+            } else {
+              final cov = rightMasks
+                  .coverageAt(
+                    (src.sx + 0.5) / width,
+                    (src.sy + 0.5) / height,
+                    time: rightEvalTime,
+                  )
+                  .clamp(0.0, 1.0);
+              final px = _evalAdjustmentLegPixelWithWeight(
+                belowRgba: belowRgba,
+                gradedRgba: rightGraded,
+                spec: rightAdj,
+                off: off,
+                weight: rightBaseWeight * cov,
+              );
+              out[off] = px.r;
+              out[off + 1] = px.g;
+              out[off + 2] = px.b;
+            }
+          }
+          out[off + 3] = belowRgba[off + 3];
+        }
+      }
+      return out;
+    }
+
+    if (isSlideTransitionPoint(point)) {
+      final slide = point.slide!;
+      final progress = slideSampleProgressAsDouble(slide);
+      final direction = slide.direction;
+      if (!progress.isFinite || progress < 0.0 || progress > 1.0) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      if (!slideTransitionDirections.contains(direction)) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      final horizontal = direction == 'left' || direction == 'right';
+      final extent = horizontal ? width : height;
+      final s = slideEvenDisplacement(p: progress, extent: extent);
+      if (progress == 0.0) return Uint8List.fromList(ea);
+      if (progress == 1.0) return Uint8List.fromList(eb);
+
+      final out = Uint8List(expectedBytes);
+      final rightMasks = rightAdj.masks;
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final src = slideSourceForPixel(
+            x: x,
+            y: y,
+            width: width,
+            height: height,
+            s: s,
+            direction: direction,
+          );
+          final off = (y * width + x) * 4;
+          if (src == null) {
+            out[off] = ea[off];
+            out[off + 1] = ea[off + 1];
+            out[off + 2] = ea[off + 2];
+          } else if (rightMasks == null) {
+            out[off] = eb[off];
+            out[off + 1] = eb[off + 1];
+            out[off + 2] = eb[off + 2];
+          } else {
+            final cov = rightMasks
+                .coverageAt(
+                  (src.sx + 0.5) / width,
+                  (src.sy + 0.5) / height,
+                  time: rightEvalTime,
+                )
+                .clamp(0.0, 1.0);
+            final px = _evalAdjustmentLegPixelWithWeight(
+              belowRgba: belowRgba,
+              gradedRgba: rightGraded,
+              spec: rightAdj,
+              off: off,
+              weight: rightBaseWeight * cov,
+            );
+            out[off] = px.r;
+            out[off + 1] = px.g;
+            out[off + 2] = px.b;
+          }
+          out[off + 3] = belowRgba[off + 3];
+        }
+      }
+      return out;
+    }
+
+    if (isZoomTransitionPoint(point)) {
+      final zoom = point.zoom!;
+      final progress = zoomSampleProgressAsDouble(zoom);
+      final mode = zoom.mode;
+      if (!progress.isFinite || progress < 0.0 || progress > 1.0) {
+        throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+      }
+      requireValidZoomMode(mode);
+      if (progress == 0.0) return Uint8List.fromList(ea);
+      if (progress == 1.0) return Uint8List.fromList(eb);
+
+      final scales = zoomTransitionScales(progress, mode);
+      final invP = 1.0 - progress;
+      final out = Uint8List(expectedBytes);
+      final leftMasks = leftAdj.masks;
+      final rightMasks = rightAdj.masks;
+      for (var y = 0; y < height; y++) {
+        for (var x = 0; x < width; x++) {
+          final off = (y * width + x) * 4;
+          final coordA = zoomTransitionSampleCoords(
+            x,
+            y,
+            width,
+            height,
+            scales.scaleA,
+          );
+          final coordB = zoomTransitionSampleCoords(
+            x,
+            y,
+            width,
+            height,
+            scales.scaleB,
+          );
+          final inA =
+              coordA.u > -1.0 &&
+              coordA.v > -1.0 &&
+              coordA.u < width &&
+              coordA.v < height;
+          final inB =
+              coordB.u > -1.0 &&
+              coordB.v > -1.0 &&
+              coordB.u < width &&
+              coordB.v < height;
+          final wA = !inA
+              ? 0.0
+              : leftBaseWeight *
+                    (leftMasks == null
+                        ? 1.0
+                        : leftMasks
+                              .coverageAt(
+                                (coordA.u + 0.5) / width,
+                                (coordA.v + 0.5) / height,
+                                time: leftEvalTime,
+                              )
+                              .clamp(0.0, 1.0));
+          final wB = !inB
+              ? 0.0
+              : rightBaseWeight *
+                    (rightMasks == null
+                        ? 1.0
+                        : rightMasks
+                              .coverageAt(
+                                (coordB.u + 0.5) / width,
+                                (coordB.v + 0.5) / height,
+                                time: rightEvalTime,
+                              )
+                              .clamp(0.0, 1.0));
+          if (wA <= 1e-9 && wB <= 1e-9) {
+            out[off] = belowRgba[off];
+            out[off + 1] = belowRgba[off + 1];
+            out[off + 2] = belowRgba[off + 2];
+            out[off + 3] = belowRgba[off + 3];
+            continue;
+          }
+          final int rA;
+          final int gA;
+          final int bA;
+          if (wA <= 1e-9) {
+            rA = belowRgba[off];
+            gA = belowRgba[off + 1];
+            bA = belowRgba[off + 2];
+          } else if (leftMasks == null) {
+            rA = ea[off];
+            gA = ea[off + 1];
+            bA = ea[off + 2];
+          } else {
+            final pxA = _evalAdjustmentLegPixelWithWeight(
+              belowRgba: belowRgba,
+              gradedRgba: leftGraded,
+              spec: leftAdj,
+              off: off,
+              weight: wA,
+            );
+            rA = pxA.r;
+            gA = pxA.g;
+            bA = pxA.b;
+          }
+          final int rB;
+          final int gB;
+          final int bB;
+          if (wB <= 1e-9) {
+            rB = belowRgba[off];
+            gB = belowRgba[off + 1];
+            bB = belowRgba[off + 2];
+          } else if (rightMasks == null) {
+            rB = eb[off];
+            gB = eb[off + 1];
+            bB = eb[off + 2];
+          } else {
+            final pxB = _evalAdjustmentLegPixelWithWeight(
+              belowRgba: belowRgba,
+              gradedRgba: rightGraded,
+              spec: rightAdj,
+              off: off,
+              weight: wB,
+            );
+            rB = pxB.r;
+            gB = pxB.g;
+            bB = pxB.b;
+          }
+          out[off] = (invP * rA + progress * rB).round().clamp(0, 255);
+          out[off + 1] = (invP * gA + progress * gB).round().clamp(0, 255);
+          out[off + 2] = (invP * bA + progress * bB).round().clamp(0, 255);
+          out[off + 3] = belowRgba[off + 3];
+        }
+      }
+      return out;
+    }
+
+    throw _upperAdjustmentGeoUnsupported;
+  }
+
   static ClipAdjustmentLayerSpec? _clipAdjustmentLayerSpec(
     String clipId,
     NormalizedTimelineSnapshot snapshot,
@@ -2460,6 +3005,13 @@ final class S1NativeCpuFrameSource {
       time: time,
       snapshot: input.snapshot,
     );
+    _precheckUpperAdjustmentGeometricTransitions(
+      docJson: docJson,
+      videoTracks: videoTracks,
+      time: time,
+      snapshot: input.snapshot,
+      snapshotBytes: snapshotBytes,
+    );
 
     for (var trackIndex = 0; trackIndex < videoTracks.length; trackIndex++) {
       final track = videoTracks[trackIndex];
@@ -2584,15 +3136,43 @@ final class S1NativeCpuFrameSource {
             point.secondary!.clipId,
             input.snapshot,
           );
-          if ((leftAdj != null && leftAdj.enabled) ||
-              (rightAdj != null && rightAdj.enabled)) {
+          final leftEnabled = leftAdj != null && leftAdj.enabled;
+          final rightEnabled = rightAdj != null && rightAdj.enabled;
+          if (leftEnabled || rightEnabled) {
             if (isPushTransitionPoint(point) ||
                 isSlideTransitionPoint(point) ||
                 isZoomTransitionPoint(point)) {
-              throw const StudioException(
-                'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-                'upper-track adjustment layer does not support Push/Slide/Zoom geometric transitions',
+              if (!(leftEnabled && rightEnabled)) {
+                throw _upperAdjustmentGeoUnsupported;
+              }
+              _refuseUpperAdjustmentGeometricTransform2d(
+                docJson,
+                point.clipId,
+                time,
               );
+              _refuseUpperAdjustmentGeometricTransform2d(
+                docJson,
+                point.secondary!.clipId,
+                time,
+              );
+              final belowRgba = layers.isEmpty
+                  ? opaqueProgramBackgroundRgba(width, height, stackBackground)
+                  : await composeCurrentStack(layers);
+              final composed = _composeUpperAdjustmentGeometricTransitionLayer(
+                outerDocJson: docJson,
+                point: point,
+                leftAdj: leftAdj,
+                rightAdj: rightAdj,
+                belowRgba: belowRgba,
+                time: time,
+                width: width,
+                height: height,
+                snapshot: input.snapshot,
+              );
+              layers
+                ..clear()
+                ..add((rgba: composed, opacityQ16: 65536));
+              continue;
             }
             final belowRgba = layers.isEmpty
                 ? opaqueProgramBackgroundRgba(width, height, stackBackground)
