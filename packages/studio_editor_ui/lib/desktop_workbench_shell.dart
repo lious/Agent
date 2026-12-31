@@ -843,7 +843,7 @@ class _TopBar extends StatelessWidget {
                                     icon: Icon(
                                       Icons.history,
                                       color: historyPanelOpen
-                                          ? const Color(EditingBayTokens.accent)
+                                          ? EditingBayPalette.of(context).accentColor
                                           : null,
                                     ),
                                   )
@@ -863,7 +863,7 @@ class _TopBar extends StatelessWidget {
                                       Icons.history,
                                       size: EditingBayTokens.iconSize,
                                       color: historyPanelOpen
-                                          ? const Color(EditingBayTokens.accent)
+                                          ? EditingBayPalette.of(context).accentColor
                                           : null,
                                     ),
                                     label: Text(workbenchTr(context, 'wb.history', {'count': '${session.undoDepth}'})),
@@ -1417,11 +1417,12 @@ class _PreviewState extends State<_Preview> {
     final session = widget.session;
     return LayoutBuilder(
       builder: (context, constraints) {
+        final palette = EditingBayPalette.of(context);
         return Column(
           children: [
             Expanded(
               child: ColoredBox(
-                color: const Color(EditingBayTokens.canvas),
+                color: palette.canvasColor,
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1452,11 +1453,9 @@ class _PreviewState extends State<_Preview> {
                                             !_showTransformHandles,
                                       ),
                                       style: TextButton.styleFrom(
-                                        foregroundColor: Color(
-                                          _showTransformHandles
-                                              ? EditingBayTokens.accent
-                                              : EditingBayTokens.textSecondary,
-                                        ),
+                                        foregroundColor: _showTransformHandles
+                                            ? palette.accentColor
+                                            : palette.textSecondaryColor,
                                         minimumSize: const Size(48, 48),
                                       ),
                                       icon: const Icon(
@@ -1489,9 +1488,7 @@ class _PreviewState extends State<_Preview> {
                                 style: (Theme.of(context).textTheme.titleLarge ??
                                         const TextStyle(fontSize: 20))
                                     .copyWith(
-                                      color: const Color(
-                                        EditingBayTokens.textPrimary,
-                                      ),
+                                      color: palette.textPrimaryColor,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
@@ -1529,11 +1526,11 @@ class _PreviewState extends State<_Preview> {
                       key: const Key('workbench-transport-ltr'),
                       child: DecoratedBox(
                       key: const Key('workbench-transport-bar'),
-                      decoration: const BoxDecoration(
-                        color: Color(EditingBayTokens.surface),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceColor,
                         border: Border(
                           top: BorderSide(
-                            color: Color(EditingBayTokens.hairline),
+                            color: palette.hairlineColor,
                             width: 1.0,
                           ),
                         ),
@@ -1596,9 +1593,7 @@ class _PreviewState extends State<_Preview> {
                                               .titleSmall ??
                                           const TextStyle(fontSize: 14))
                                       .copyWith(
-                                        color: const Color(
-                                          EditingBayTokens.textPrimary,
-                                        ),
+                                        color: palette.textPrimaryColor,
                                         fontFeatures: const [
                                           FontFeature.tabularFigures(),
                                         ],
@@ -1706,9 +1701,10 @@ class _RightRailHost extends StatelessWidget {
           onBackToExport: () => session.openExportRail(),
         );
       case WorkbenchRightRailKind.smartCaptions:
+        final palette = EditingBayPalette.of(context);
         return Material(
           key: const Key('shell-smart-captions-rail'),
-          color: const Color(EditingBayTokens.surface),
+          color: palette.surfaceColor,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1728,7 +1724,7 @@ class _RightRailHost extends StatelessWidget {
                             workbenchTr(context, 'wb.captionDescription'),
                             style: TextStyle(
                               fontSize: 11,
-                              color: Color(EditingBayTokens.textSecondary),
+                              color: palette.textSecondaryColor,
                             ),
                           ),
                         ],
@@ -2078,7 +2074,9 @@ class _Splitter extends StatelessWidget {
         child: SizedBox(
           width: vertical ? double.infinity : 12,
           height: vertical ? 12 : double.infinity,
-          child: ColoredBox(color: Color(EditingBayTokens.hairline)),
+          child: ColoredBox(
+            color: EditingBayPalette.of(context).hairlineColor,
+          ),
         ),
       ),
     );
@@ -2103,9 +2101,9 @@ class _Cheatsheet extends StatelessWidget {
             onTap: () =>
                 session.handleShortcut(DesktopShortcutId.toggleCheatsheet),
             child: ColoredBox(
-              color: const Color(
-                EditingBayTokens.canvas,
-              ).withValues(alpha: 0.72),
+              color: EditingBayPalette.of(
+                context,
+              ).canvasColor.withValues(alpha: 0.72),
               child: Center(
                 child: GestureDetector(
                   onTap: () {},

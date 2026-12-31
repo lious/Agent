@@ -11,6 +11,7 @@ import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_editor_ui/workbench_theme_switcher_panel.dart';
+import 'package:studio_editor_ui/workbench_visual_language.dart';
 
 void main() {
   setUp(() {
@@ -264,7 +265,165 @@ void main() {
         expect(code, isNot(contains('AlertDialog')), reason: rel);
         expect(code, isNot(contains('showModalBottomSheet')), reason: rel);
         expect(code, isNot(contains('剪映式')), reason: rel);
+        for (final staticColorToken in const <String>[
+          'EditingBayTokens.canvas',
+          'EditingBayTokens.surface',
+          'EditingBayTokens.surfaceRaised',
+          'EditingBayTokens.hairline',
+          'EditingBayTokens.accent',
+          'EditingBayTokens.onAccent',
+          'EditingBayTokens.textPrimary',
+          'EditingBayTokens.textSecondary',
+          'EditingBayTokens.statusError',
+        ]) {
+          expect(
+            code,
+            isNot(contains(staticColorToken)),
+            reason: '$rel must read $staticColorToken dynamically via EditingBayPalette.of(context)',
+          );
+        }
       }
     });
+
+    testWidgets(
+      'T6: lightStudio and highContrastLight update draft card, smart captions rail & compact bottom bar surfaces with WCAG contrast',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        for (final mode in const <EditingBaySkinMode>[
+          EditingBaySkinMode.lightStudio,
+          EditingBaySkinMode.highContrastLight,
+        ]) {
+          final expected = EditingBayPalette.resolve(
+            skinMode: mode,
+            accentPreset: const EditingBayThemePreferences().accentPreset,
+          );
+          final minRatio = mode == EditingBaySkinMode.highContrastLight
+              ? 7.0
+              : 4.5;
+
+          final controller = EditingBayThemeController(
+            initial: EditingBayThemePreferences(skinMode: mode),
+          );
+          addTearDown(controller.dispose);
+          final drafts = CreationDraftsController();
+
+          // 1. Creation Hub draft card surface & contrast
+          await tester.pumpWidget(
+            StudioDesktopShellApp(
+              key: ValueKey<String>('m49-r3-hub-${mode.name}'),
+              initialRoute: StudioDesktopRoute.hub,
+              initialWidth: 1280,
+              drafts: drafts,
+              themeController: controller,
+            ),
+          );
+          await tester.pump();
+
+          final draftCardFinder = find.byKey(
+            CreationHubScreen.draftCardKey(drafts.drafts.first.id),
+          );
+          expect(draftCardFinder, findsOneWidget);
+          final draftCardMaterial = tester.widget<Material>(draftCardFinder);
+          expect(
+            draftCardMaterial.color,
+            expected.surfaceColor,
+            reason: 'draft card surface must track $mode',
+          );
+          expect(
+            WorkbenchVisualAuditor.contrastRatio(
+              expected.textPrimary,
+              draftCardMaterial.color!.toARGB32(),
+            ),
+            greaterThanOrEqualTo(minRatio),
+            reason: 'draft card text contrast must pass WCAG for $mode',
+          );
+
+          // 2. Desktop workbench smart captions rail surface & contrast
+          final session = DesktopWorkbenchSession();
+          session.rightRail = WorkbenchRightRailKind.smartCaptions;
+          await tester.pumpWidget(
+            StudioDesktopShellApp(
+              key: ValueKey<String>('m49-r3-wb-${mode.name}'),
+              initialRoute: StudioDesktopRoute.workbench,
+              initialWidth: 1280,
+              drafts: drafts,
+              session: session,
+              themeController: controller,
+            ),
+          );
+          await tester.pump();
+
+          final captionsRailFinder = find.byKey(
+            const Key('shell-smart-captions-rail'),
+          );
+          expect(captionsRailFinder, findsOneWidget);
+          final captionsRailMaterial = tester.widget<Material>(
+            captionsRailFinder,
+          );
+          expect(
+            captionsRailMaterial.color,
+            expected.surfaceColor,
+            reason: 'smart captions rail surface must track $mode',
+          );
+          expect(
+            WorkbenchVisualAuditor.contrastRatio(
+              expected.textPrimary,
+              captionsRailMaterial.color!.toARGB32(),
+            ),
+            greaterThanOrEqualTo(minRatio),
+            reason: 'smart captions rail text contrast must pass WCAG for $mode',
+          );
+
+          // 3. Compact bottom toolbar surface & contrast
+          await tester.pumpWidget(
+            WorkbenchThemeHost(
+              controller: controller,
+              child: Builder(
+                builder: (ctx) => MaterialApp(
+                  theme: controller.themeData,
+                  home: Scaffold(
+                    body: CompactWorkbenchBottomBar(
+                      inspectorOpen: false,
+                      onToggleInspector: () {},
+                      onOpenExport: () {},
+                      onOpenSettings: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+
+          final bottomBarMaterial = tester.widget<Material>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('compact-workbench-bottom-bar')),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(
+            bottomBarMaterial.color,
+            expected.surfaceRaisedColor,
+            reason: 'compact bottom bar surface must track $mode',
+          );
+          expect(
+            WorkbenchVisualAuditor.contrastRatio(
+              expected.textPrimary,
+              bottomBarMaterial.color!.toARGB32(),
+            ),
+            greaterThanOrEqualTo(minRatio),
+            reason: 'compact bottom bar text contrast must pass WCAG for $mode',
+          );
+        }
+      },
+    );
   });
 }

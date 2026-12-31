@@ -65,13 +65,14 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: palette.surfaceRaisedColor,
       child: Container(
         key: const Key('compact-workbench-bottom-bar'),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: Color(EditingBayTokens.hairline)),
+            top: BorderSide(color: palette.hairlineColor),
           ),
         ),
         padding: EdgeInsets.symmetric(
@@ -105,8 +106,8 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
                 child: SizedBox(
                   width: 1,
                   height: landscapeCompact ? 24 : 30,
-                  child: const ColoredBox(
-                    color: Color(EditingBayTokens.hairline),
+                  child: ColoredBox(
+                    color: palette.hairlineColor,
                   ),
                 ),
               ),
@@ -161,9 +162,8 @@ class _BottomAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = active
-        ? const Color(EditingBayTokens.accent)
-        : const Color(EditingBayTokens.textPrimary);
+    final palette = EditingBayPalette.of(context);
+    final fg = active ? palette.accentColor : palette.textPrimaryColor;
     if (stacked) {
       return ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 54, minHeight: 50),
