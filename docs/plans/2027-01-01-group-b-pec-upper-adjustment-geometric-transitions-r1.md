@@ -335,3 +335,28 @@ outgoing 是左腿，incoming 是右腿，与 \`composeSlideCoverageLayer\` 一�
 | 版本 | 日期（UTC+8） | 修改人 | 摘要 |
 | --- | --- | --- | --- |
 | R1 | 2027-01-01 | 啾啾 | 初始纯规划：接管组 B #1 PEC 队列第 ① 项。核对当前拒绝点 \`s1_native_cpu_frame_source.dart:2589-2596\`、上轨调节层合成、Push / Slide / Zoom 既有几何函数、Web 导出 \`CLIP_ADJUSTMENT_LAYER_WEB_EXPORT_UNSUPPORTED\` 与两份旧拒绝断言。设计为只移动调节效果作用区域，下方画面静止；仅两端都已启用调节层时放行；混合腿、关键帧变换、嵌套继续 Fail-Closed。避开组 A #4 占用的 \`professional_workbench_panels.dart\`。完整保留组 A、组 B 与两项商业化总清单。 |
+| R1-Code | 2027-01-01 | 啾啾 | 按 4/4 通过的纯规划 R1 完成纯 RED → GREEN 实现与串行回归：新增 `group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart`（纯 RED 退出码 1，0/6 失败），在 `s1_native_cpu_frame_source.dart` 实现上轨双已启用调节层 Push / Slide / Zoom 效果域几何转场与采样前 Fail-Closed 预检，同步 `group_b_pec_native_transition_adjustment_layer_20261231_test.dart` 两端已启用断言，`dart analyze` 0 issues，9 份 PEC 测试 147/147 全绿。 |
+
+---
+
+## 十一、代码实现与实测实证（云端 Linux 纯 Dart CPU 口径）
+
+### 11.1 纯 RED 实证（未修改 `lib/` 前）
+- 命令：`dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart`
+- 结果：**退出码 1，0 通过 / 6 失败**：
+  - T1–T5 均在 `s1_native_cpu_frame_source.dart:2592` 抛出 `CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED`；
+  - T6 在混合腿零采样断言处失败（`Expected: <0>, Actual: <1>`），验证采样前预检缺失。
+
+### 11.2 GREEN 静态分析与串行回归实证
+- `dart analyze lib/s1_native_cpu_frame_source.dart test/preview_export_consistency/group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart test/preview_export_consistency/group_b_pec_native_transition_adjustment_layer_20261231_test.dart test/preview_export_consistency/group_b_pec_native_transition_retime_20261231_test.dart` → **`No issues found!`**（退出码 0）。
+- 串行单文件回归（`--concurrency=1 --timeout=30s`，共 9 份测试 **147/147 全绿**）：
+  - `group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart`：**6/6** ✅（含 24 fps 与 30000/1001 fps 0-LSB 预览==导出一致、Push 4 方向 + 空间蒙版随 Push 位移、Slide 4 方向无双倍调色、Zoom 缩小画外退回未调节原画不填黑、V1+V2+V3 组合轨与全量采样前 Fail-Closed `previewCalls == 0`）
+  - `group_b_pec_native_transition_adjustment_layer_20261231_test.dart`：**6/6** ✅
+  - `group_b_pec_native_transition_retime_20261231_test.dart`：**6/6** ✅（6b 现有用例均为单端启用调节层混合腿，继续断言原拒绝码与 `CLIP_RETIME_INVALID`，无需改动）
+  - `clip_adjustment_layer_compositor_pec_20261231_test.dart`：**3/3** ✅
+  - `group_b_pec_adjustment_layer_full_grade_20261231_test.dart`：**5/5** ✅
+  - `group_b_pec_audio_equal_power_program_audio_20261231_test.dart`：**6/6** ✅
+  - `group_b_pec_compound_clip_color_grade_20261231_test.dart`：**40/40** ✅
+  - `group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`：**67/67** ✅
+  - `group_b_pec_native_transition_grade_motion_20261231_test.dart`：**8/8** ✅
+- 红线核对：`lib/` 零新增 `dart:io`，零 `pubspec.yaml` / UI / Web / C++ / WASM / schema 改动。

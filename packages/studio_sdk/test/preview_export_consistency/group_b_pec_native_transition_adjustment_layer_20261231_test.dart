@@ -1243,8 +1243,10 @@ void main() {
           ],
         );
 
-        // 6a. Upper Push / Slide / Zoom with enabled adjustment (non-identity, mixed, AND identity-enabled)
-        //     must fail-closed with CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED.
+        // 6a. Upper Push / Slide / Zoom: dual enabled adjustment layers are now admitted
+        //     (moving only the effect coverage region while keeping belowRgba stationary);
+        //     single-leg mixed cases (including identity-enabled) still fail-closed with
+        //     CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED.
         for (final geoOp in [
           SetPushTransition('clip-up-a', 'clip-up-b', Q.of(1, 5), Q.of(1, 5)),
           SetSlideTransition('clip-up-a', 'clip-up-b', Q.of(1, 5), Q.of(1, 5)),
@@ -1265,11 +1267,22 @@ void main() {
               previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
             ).call,
           );
+          final dualGeoPx = await geoComp.composePixels(
+            ProgramCompositorInput(
+              snapshot: _snapshot(
+                adjustments: const {
+                  'clip-up-a': {'adjustment': true, 'lift': 1.0},
+                  'clip-up-b': {'adjustment': true, 'lift': -0.5},
+                },
+              ),
+              deliveryFrameIndex: 10,
+              limiterChoice: const ProgramLimiterChoice(enabled: false),
+            ),
+          );
+          expect(dualGeoPx.rgba.length, 8 * 8 * 4);
+          expect(dualGeoPx.rgba[3], 255);
+
           for (final adjMap in [
-            const {
-              'clip-up-a': {'adjustment': true, 'lift': 1.0},
-              'clip-up-b': {'adjustment': true, 'lift': -0.5},
-            },
             const {
               'clip-up-a': {'adjustment': true, 'lift': 0.5},
             },
