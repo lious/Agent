@@ -13,3 +13,4 @@ export 'src/format.dart';
 export 'src/locale.dart';
 export 'src/shortcuts.dart';
 export 'src/workbench_catalog.dart';
+export 'workbench_ops_catalog.dart';
