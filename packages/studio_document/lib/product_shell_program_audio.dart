@@ -505,3 +505,26 @@ void patchProductShellClipAudioGainCurves(
       ),
   };
 }
+
+/// Attach already-extracted per-clip PEC retime configs (`pecReverse` /
+/// `pecFreeze`) onto a **prepare-only** project copy under the private key
+/// `_clipRetimeByClipId`.
+///
+/// Not part of the persisted ProjectDocument schema — callers must not
+/// round-trip this copy through [ProjectDocument.fromJson]. Does not parse
+/// retime specs or reference `studio_motion_fx`.
+void patchProductShellClipRetime(
+  Map<String, dynamic> projectDocument, {
+  required Map<String, Map<String, dynamic>>? clipRetimeByClipId,
+}) {
+  if (clipRetimeByClipId == null || clipRetimeByClipId.isEmpty) {
+    projectDocument.remove('_clipRetimeByClipId');
+    return;
+  }
+  projectDocument['_clipRetimeByClipId'] = {
+    for (final entry in clipRetimeByClipId.entries)
+      entry.key: Map<String, dynamic>.from(
+        jsonDecode(jsonEncode(entry.value)) as Map,
+      ),
+  };
+}

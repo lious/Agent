@@ -102,6 +102,7 @@ final class ResolvedNestedAudioContribution {
     required this.rawLeafClip,
     this.sourceDocumentJson,
     this.automation,
+    this.pathClipIds = const <String>[],
   });
 
   final String rootTrackId;
@@ -123,6 +124,9 @@ final class ResolvedNestedAudioContribution {
   /// Composed cross-layer gain envelope in segment-relative seconds
   /// (`{'points': [...]}`), or null for a purely static gain chain.
   final Map<String, dynamic>? automation;
+
+  /// Clip IDs along the nesting path from outermost root clip to [leafClipId].
+  final List<String> pathClipIds;
 }
 
 final class ResolvedNestedExportLeaf {
@@ -1474,6 +1478,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
     required Q parentRate,
     required double parentGainSum,
     required List<_NestedGainLayer> parentLayers,
+    required List<String> parentPathClipIds,
     required int depth,
     required Set<String> visiting,
   }) {
@@ -1581,6 +1586,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           parentRate: parentRate * cRate,
           parentGainSum: parentGainSum + cGain,
           parentLayers: layers,
+          parentPathClipIds: [...parentPathClipIds, clip['id'] as String],
           depth: depth + 1,
           visiting: {...visiting, nextSeqId},
         );
@@ -1613,6 +1619,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
             rawLeafClip: clip,
             sourceDocumentJson: activeSnapshotDoc,
             automation: composed.automation,
+            pathClipIds: [...parentPathClipIds, clip['id'] as String],
           ),
         );
       }
@@ -1659,6 +1666,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
           isNested: false,
           rawLeafClip: clip,
           sourceDocumentJson: null,
+          pathClipIds: [clip['id'] as String],
         ),
       );
       continue;
@@ -1733,6 +1741,7 @@ List<ResolvedNestedAudioContribution> resolveNestedProgramAudioContributions(
       parentRate: parentRate,
       parentGainSum: parentGain,
       parentLayers: [rootLayer],
+      parentPathClipIds: [clip['id'] as String],
       depth: 2,
       visiting: {rootId, childSeqId},
     );
