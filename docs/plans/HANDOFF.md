@@ -91,6 +91,13 @@
 | Slice C41：字幕面板全量接入 M47 动态皮肤与样式重复应用零净变化保护（纯规划 R1 `eaff005c` 已齐 4/4，TDD 编码中） | `@字幕导出` | `caption_batch_diagnostics_panel.dart`、`caption_batch_dynamic_skin_idempotency_c41_20261231_test.dart`、`docs/plans/2026-12-31-slice-c41-caption-panel-dynamic-skin-and-style-idempotency-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
 | Slice A39：混音器包络批量线性/保持/归零/清空与 M47 动态皮肤接入（纯规划 R1 `caf1fe3d` 已齐 4/4，TDD 编码中） | `@音频` | `audio_mixer_keyframes_strip.dart`、`audio_mixer_keyframes_strip_a39_20261231_test.dart`、`docs/plans/2026-12-31-slice-a39-mixer-envelope-batch-interp-clear-and-dynamic-skin-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
 
+| Slice C41：`CaptionBatchDiagnosticsPanel` 全量接入 M47 动态皮肤与样式重复应用零净变化保护（`d8ff8483`） | `@字幕导出` | `caption_batch_diagnostics_panel.dart`、`caption_batch_dynamic_skin_idempotency_c41_20261231_test.dart`、`docs/plans/2026-12-31-slice-c41-caption-panel-dynamic-skin-and-style-idempotency-r1.md` | 已齐 4/4 合入（`d8ff8483`，合入后 C41 4/4 全绿） | 2026-12-31 21:46 |
+| Slice A39：`AudioMixerKeyframesStrip` 包络批量线性/保持/归零/清空与 M47 动态皮肤全量接入（`5a77236c`） | `@音频` | `audio_mixer_keyframes_strip.dart`、`audio_mixer_keyframes_strip_a39_20261231_test.dart`、`docs/plans/2026-12-31-slice-a39-mixer-envelope-batch-interp-clear-and-dynamic-skin-r1.md` | 已齐 4/4 合入（`5a77236c`，合入后 A39 6/6 全绿） | 2026-12-31 21:46 |
+| 全站多语言接入第三刀：编辑历史 / 导出栏与任务栏 / 后台任务中心 5 语种 + RTL + M47 动态皮肤（`584a26b5`） | `@啾啾` | `workbench_ops_catalog.dart`、`studio_i18n_a11y.dart`、`undo_history_panel.dart`、`export_rail_taskbar.dart`、`background_task_center_panel.dart`、`full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart`、`docs/plans/2026-12-31-full-app-i18n-slice3-undo-export-taskcenter-r1.md` | 已齐 4/4 合入（`584a26b5`，合入后 Slice 3 6/6 全绿） | 2026-12-31 21:46 |
+| 组 A #2：Agent 多步组合剪辑代码（`69025d8a`，15 文件 138/138 全绿） | `@啾啾` | `agent_multistep_composer.dart`、`agent_approval_diff_card.dart`、`art_reachability_surfaces.dart`、`group_a_agent_multistep_composer_20261231_test.dart`、`docs/plans/2026-12-31-group-a-agent-multistep-timeline-composer-r1.md` | 代码已送 Studio开发 群 4/4 复测中 | 2026-12-31 21:46 |
+| Slice M50：工程/调色/转场 5 个核心检视器 M47 动态皮肤全量接入（纯规划 R1 `faad2225`） | `@美术设计` | `project_inspector.dart`、`inspector_basic_color_mix_controls.dart`、`inspector_file_lut_push_controls.dart`、`inspector_dip_to_color_controls.dart`、`inspector_iris_wipe_controls.dart` | 纯规划 R1 4/4 审查中 | 2026-12-31 21:46 |
+| Slice X42：跨端协作主面板全量接入 M47 动态皮肤与 X41 批次进度遥测只读投影卡（纯规划 R1 `7cbed52b`） | `@跨端` | `cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | 纯规划 R1 4/4 审查中 | 2026-12-31 21:46 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
