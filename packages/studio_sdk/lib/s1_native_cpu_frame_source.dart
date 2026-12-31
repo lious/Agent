@@ -315,7 +315,6 @@ final class S1NativeCpuFrameSource {
     _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
     if (!point.isGap && point.secondary != null) {
-      _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
       _refuseNativeTransitionIfRetimed(point, input.snapshot);
     }
     final singleRetimeOverrides =
@@ -334,13 +333,22 @@ final class S1NativeCpuFrameSource {
     if (singleBackground == null) {
       throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
     }
-    final singleTransitionGradedOrMasked =
+    final singleTransitionActive =
         !point.isGap &&
         point.secondary != null &&
         !point.isNestedResolved &&
-        !point.secondary!.isNestedResolved &&
-        (_transitionHasNonIdentityColorGrade(point, input.snapshot) ||
-            _transitionHasNonIdentityMotionMask(point, input.snapshot));
+        !point.secondary!.isNestedResolved;
+    final singleHasColorGrade =
+        singleTransitionActive &&
+        _transitionHasNonIdentityColorGrade(point, input.snapshot);
+    final singleHasMotionMask =
+        singleTransitionActive &&
+        _transitionHasNonIdentityMotionMask(point, input.snapshot);
+    final singleHasAdjustmentLayer =
+        singleTransitionActive &&
+        _transitionHasNonIdentityAdjustmentLayer(point, input.snapshot);
+    final singleTransitionGradedOrMasked =
+        singleHasColorGrade || singleHasMotionMask || singleHasAdjustmentLayer;
     final singleMotionNonIdentity =
         !point.isGap &&
         !point.isNestedResolved &&
@@ -884,6 +892,29 @@ final class S1NativeCpuFrameSource {
       throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
     }
 
+    if (baseEdges) {
+      lRgba = _applyClipAdjustmentLayerRgba(
+        rgba: lRgba,
+        width: width,
+        height: height,
+        clipId: point.clipId,
+        docJson: outerDocJson,
+        time: time,
+        snapshot: snapshot,
+        layerOpacity: point.opacityQ16 / 65536.0,
+      );
+      rRgba = _applyClipAdjustmentLayerRgba(
+        rgba: rRgba,
+        width: width,
+        height: height,
+        clipId: rightPoint.clipId,
+        docJson: outerDocJson,
+        time: time,
+        snapshot: snapshot,
+        layerOpacity: rightPoint.opacityQ16 / 65536.0,
+      );
+    }
+
     if (mode == _IsolatedTransitionMode.singleBlack &&
         point.opacityQ16 != 65536) {
       lRgba = _attenuateStraightRgbaAlpha(
@@ -892,14 +923,34 @@ final class S1NativeCpuFrameSource {
       );
     }
 
+    return _dispatchNativeTransitionCoverageLayer(
+      point: point,
+      width: width,
+      height: height,
+      left: lRgba,
+      right: rRgba,
+      rightOpacityQ16: effectiveRightOpacityQ16,
+      snapshot: snapshot,
+    );
+  }
+
+  static Uint8List _dispatchNativeTransitionCoverageLayer({
+    required TimelineVideoPoint point,
+    required int width,
+    required int height,
+    required Uint8List left,
+    required Uint8List right,
+    required int rightOpacityQ16,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
     if (isCrossDissolvePoint(point)) {
       return composeDissolveCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         mixQ16: point.mixQ16,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isWipeTransitionPoint(point)) {
@@ -907,11 +958,11 @@ final class S1NativeCpuFrameSource {
       return composeWipeCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: wipeSampleProgressAsDouble(wipe),
         direction: wipe.direction,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isPushTransitionPoint(point)) {
@@ -919,11 +970,11 @@ final class S1NativeCpuFrameSource {
       return composePushCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: pushSampleProgressAsDouble(push),
         direction: push.direction,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isSlideTransitionPoint(point)) {
@@ -931,11 +982,11 @@ final class S1NativeCpuFrameSource {
       return composeSlideCoverageLayer(
         width: width,
         height: height,
-        outgoing: lRgba,
-        incoming: rRgba,
+        outgoing: left,
+        incoming: right,
         progress: slideSampleProgressAsDouble(slide),
         direction: slide.direction,
-        incomingOpacityQ16: effectiveRightOpacityQ16,
+        incomingOpacityQ16: rightOpacityQ16,
       );
     }
     if (isDipToColorTransitionPoint(point)) {
@@ -943,11 +994,11 @@ final class S1NativeCpuFrameSource {
       return composeDipToColorCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: dipToColorSampleProgressAsDouble(dip),
         colorRgb: dip.colorRgb,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isIrisWipeTransitionPoint(point)) {
@@ -955,11 +1006,11 @@ final class S1NativeCpuFrameSource {
       return composeIrisWipeCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: irisWipeSampleProgressAsDouble(iris),
         mode: iris.mode,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isClockWipeTransitionPoint(point)) {
@@ -967,11 +1018,11 @@ final class S1NativeCpuFrameSource {
       return composeClockWipeCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: clockWipeSampleProgressAsDouble(clock),
         direction: clock.direction,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isLumaWipeTransitionPoint(point)) {
@@ -979,12 +1030,12 @@ final class S1NativeCpuFrameSource {
       return composeLumaWipeCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: lumaWipeSampleProgressAsDouble(luma),
         softness: luma.softness,
         invert: luma.invert,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (isZoomTransitionPoint(point)) {
@@ -992,17 +1043,124 @@ final class S1NativeCpuFrameSource {
       return composeZoomCoverageLayer(
         width: width,
         height: height,
-        left: lRgba,
-        right: rRgba,
+        left: left,
+        right: right,
         progress: zoomSampleProgressAsDouble(zoom),
         mode: zoom.mode,
-        rightOpacityQ16: effectiveRightOpacityQ16,
+        rightOpacityQ16: rightOpacityQ16,
       );
     }
     if (_transitionHasNonIdentityColorGrade(point, snapshot)) {
       throw const StudioException('CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED');
     }
+    if (_transitionHasNonIdentityAdjustmentLayer(point, snapshot)) {
+      throw const StudioException(
+        'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
+      );
+    }
     throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
+  }
+
+  Future<Uint8List> _composeUpperAdjustmentTransitionLayer({
+    required Map<String, dynamic> singleTrackJson,
+    required Map<String, dynamic> outerDocJson,
+    required TimelineVideoPoint point,
+    required ClipAdjustmentLayerSpec? leftAdj,
+    required ClipAdjustmentLayerSpec? rightAdj,
+    required Uint8List belowRgba,
+    required Future<Uint8List> Function(
+      List<({Uint8List rgba, int opacityQ16})> currentLayers,
+    )
+    composeCurrentStack,
+    required Q time,
+    required int width,
+    required int height,
+    required NormalizedTimelineSnapshot snapshot,
+  }) async {
+    final expectedBytes = width * height * 4;
+    Future<Uint8List> evalUpperLeg(
+      TimelineVideoPoint leg,
+      ClipAdjustmentLayerSpec? legAdj,
+    ) async {
+      if (legAdj != null && legAdj.enabled) {
+        return _applyUpperAdjustmentLayerStackRgba(
+          belowRgba: belowRgba,
+          width: width,
+          height: height,
+          clipId: leg.clipId,
+          docJson: outerDocJson,
+          time: time,
+          snapshot: snapshot,
+          adjSpec: legAdj,
+          layerOpacity: leg.opacityQ16 / 65536.0,
+        );
+      }
+      final coverageSampler =
+          previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
+      if (coverageSampler == null) {
+        throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+      }
+      final legDocJson = projectJsonWithIsolatedTransitionLeg(
+        singleTrackJson,
+        leg: leg,
+        time: time,
+      );
+      final legDoc = ProjectDocument.fromJson(legDocJson);
+      final legPreview = await coverageSampler(legDoc, time);
+      var rw = legPreview.width;
+      var rh = legPreview.height;
+      var regRgba = _gradeClipRgba(
+        Uint8List.fromList(legPreview.rgba),
+        leg.clipId,
+        snapshot,
+      );
+      final motion = _applyClipMotionMaskRgba(
+        rgba: regRgba,
+        width: rw,
+        height: rh,
+        clipId: leg.clipId,
+        docJson: outerDocJson,
+        time: time,
+        snapshot: snapshot,
+      );
+      regRgba = motion.rgba;
+      if (rw != width || rh != height) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: rw,
+          sourceHeight: rh,
+          sourceRgba: regRgba,
+          outputWidth: width,
+          outputHeight: height,
+          padAlpha: 0,
+        );
+        rw = fitted.width;
+        rh = fitted.height;
+        regRgba = fitted.rgba;
+      }
+      if (rw != width || rh != height || regRgba.length != expectedBytes) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      final effectiveLegOpacityQ16 = _effectiveOpacityQ16(
+        leg.opacityQ16,
+        motion.opacityFactor,
+      );
+      return composeCurrentStack([
+        (rgba: belowRgba, opacityQ16: 65536),
+        (rgba: regRgba, opacityQ16: effectiveLegOpacityQ16),
+      ]);
+    }
+
+    final lRgba = await evalUpperLeg(point, leftAdj);
+    final rRgba = await evalUpperLeg(point.secondary!, rightAdj);
+    return _dispatchNativeTransitionCoverageLayer(
+      point: point,
+      width: width,
+      height: height,
+      left: lRgba,
+      right: rRgba,
+      rightOpacityQ16: 65536,
+      snapshot: snapshot,
+    );
   }
 
   static ClipAdjustmentLayerSpec? _clipAdjustmentLayerSpec(
@@ -1035,22 +1193,18 @@ final class S1NativeCpuFrameSource {
     return gradeSpec != null && !gradeSpec.isIdentity;
   }
 
-  static void _refuseNativeTransitionIfAdjustmentLayer(
+  static bool _transitionHasNonIdentityAdjustmentLayer(
     TimelineVideoPoint point,
     NormalizedTimelineSnapshot snapshot,
   ) {
     final secondary = point.secondary;
-    if (secondary == null) return;
+    if (secondary == null) return false;
     final left = _hasNonIdentityClipAdjustmentLayer(point.clipId, snapshot);
     final right = _hasNonIdentityClipAdjustmentLayer(
       secondary.clipId,
       snapshot,
     );
-    if (left || right) {
-      throw const StudioException(
-        'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
-      );
-    }
+    return left || right;
   }
 
   static Uint8List _applyUpperAdjustmentLayerStackRgba({
@@ -1579,7 +1733,6 @@ final class S1NativeCpuFrameSource {
         isZoomTransition: isZoomTransitionPoint(point),
       );
       if (point.secondary != null) {
-        _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
         _refuseNativeTransitionIfRetimed(point, input.snapshot);
       }
       final upperTransitionAdmitted =
@@ -1629,6 +1782,47 @@ final class S1NativeCpuFrameSource {
             isZoomTransition: isZoomTransitionPoint(point),
           );
       if (upperTransitionAdmitted) {
+        if (!point.isNestedResolved && !point.secondary!.isNestedResolved) {
+          final leftAdj = _clipAdjustmentLayerSpec(
+            point.clipId,
+            input.snapshot,
+          );
+          final rightAdj = _clipAdjustmentLayerSpec(
+            point.secondary!.clipId,
+            input.snapshot,
+          );
+          if ((leftAdj != null && leftAdj.enabled) ||
+              (rightAdj != null && rightAdj.enabled)) {
+            if (isPushTransitionPoint(point) ||
+                isSlideTransitionPoint(point) ||
+                isZoomTransitionPoint(point)) {
+              throw const StudioException(
+                'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
+                'upper-track adjustment layer does not support Push/Slide/Zoom geometric transitions',
+              );
+            }
+            final belowRgba = layers.isEmpty
+                ? opaqueProgramBackgroundRgba(width, height, stackBackground)
+                : await composeCurrentStack(layers);
+            final composed = await _composeUpperAdjustmentTransitionLayer(
+              singleTrackJson: singleJson,
+              outerDocJson: docJson,
+              point: point,
+              leftAdj: leftAdj,
+              rightAdj: rightAdj,
+              belowRgba: belowRgba,
+              composeCurrentStack: composeCurrentStack,
+              time: time,
+              width: width,
+              height: height,
+              snapshot: input.snapshot,
+            );
+            layers
+              ..clear()
+              ..add((rgba: composed, opacityQ16: 65536));
+            continue;
+          }
+        }
         final composed = await _composeIsolatedTransitionCoverageLayer(
           singleTrackJson: singleJson,
           outerDocJson: docJson,
@@ -1643,24 +1837,34 @@ final class S1NativeCpuFrameSource {
         continue;
       }
       if (point.secondary != null) {
-        _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
         _refuseNativeTransitionIfRetimed(point, input.snapshot);
-        if (!point.isNestedResolved &&
-            !point.secondary!.isNestedResolved &&
-            (_transitionHasNonIdentityColorGrade(point, input.snapshot) ||
-                _transitionHasNonIdentityMotionMask(point, input.snapshot))) {
-          final composed = await _composeIsolatedTransitionCoverageLayer(
-            singleTrackJson: singleJson,
-            outerDocJson: docJson,
-            point: point,
-            time: time,
-            width: width,
-            height: height,
-            snapshot: input.snapshot,
-            mode: _IsolatedTransitionMode.baseOpaqueBlackEdges,
+        if (!point.isNestedResolved && !point.secondary!.isNestedResolved) {
+          final hasColorGrade = _transitionHasNonIdentityColorGrade(
+            point,
+            input.snapshot,
           );
-          layers.add((rgba: composed, opacityQ16: point.opacityQ16));
-          continue;
+          final hasMotionMask = _transitionHasNonIdentityMotionMask(
+            point,
+            input.snapshot,
+          );
+          final hasAdjustmentLayer = _transitionHasNonIdentityAdjustmentLayer(
+            point,
+            input.snapshot,
+          );
+          if (hasColorGrade || hasMotionMask || hasAdjustmentLayer) {
+            final composed = await _composeIsolatedTransitionCoverageLayer(
+              singleTrackJson: singleJson,
+              outerDocJson: docJson,
+              point: point,
+              time: time,
+              width: width,
+              height: height,
+              snapshot: input.snapshot,
+              mode: _IsolatedTransitionMode.baseOpaqueBlackEdges,
+            );
+            layers.add((rgba: composed, opacityQ16: point.opacityQ16));
+            continue;
+          }
         }
       }
       final multiRetimeOverrides =
