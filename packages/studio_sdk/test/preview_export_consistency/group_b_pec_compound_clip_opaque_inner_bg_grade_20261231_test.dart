@@ -1260,7 +1260,7 @@ void main() {
         expect(out.height, 8);
       });
 
-      test('T5: masked inner adjustment layer rejected ($mode)', () async {
+      test('T5: masked inner adjustment layer renders ($mode, PEC 2-c3-b2)', () async {
         final doc = _compoundDoc(
           extraChildTracks: [
             _videoTrackJson('vt-child-adj', 1, 'seq-child', [
@@ -1268,15 +1268,19 @@ void main() {
             ]),
           ],
         );
-        await reject(
-          m(doc),
-          _snapshot(
-            grades: {'nest-1': _outerGrade},
-            adjustments: {
-              'inner-adj': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
-            },
-          ),
-        );
+        Future<Uint8List> render(Map<String, dynamic> adjustment) async {
+          final out = await _render(
+            _Sampler(leafHalf).source(() => m(doc)),
+            _snapshot(
+              grades: {'nest-1': _outerGrade},
+              adjustments: {'inner-adj': adjustment},
+            ),
+          );
+          return out.rgba;
+        }
+        final masked = await render({'adjustment': true, 'lift': 0.5, 'mask': 'circle'});
+        final full = await render({'adjustment': true, 'lift': 0.5});
+        expect(masked, isNot(orderedEquals(full)));
       });
 
       test('T5: retime on path rejected ($mode)', () async {
