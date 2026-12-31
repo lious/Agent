@@ -13,6 +13,48 @@ import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 enum _DraftInlineMode { none, menu, rename, confirmDelete }
 
 class CreationHubScreen extends StatefulWidget {
+  static const Key screenKey = Key('creation-hub-screen');
+  static const Key bottomNavKey = Key('creation-hub-bottom-nav');
+  static const Key honestyBadgeKey = Key('creation-hub-honesty-badge');
+  static const Key webBannerKey = Key('creation-hub-web-banner');
+  static const Key handoffKey = Key('creation-hub-handoff');
+  static const Key startKey = Key('creation-hub-start');
+  static const Key agentKey = Key('creation-hub-agent');
+  static const Key scenesToggleKey = Key('creation-hub-scenes-toggle');
+  static const Key draftsKey = Key('creation-hub-drafts');
+  static const Key newDraftKey = Key('creation-hub-new-draft');
+  static const Key searchKey = Key('creation-hub-search');
+  static const Key draftsEmptyKey = Key('creation-hub-drafts-empty');
+  static const Key draftsSearchEmptyKey = Key('creation-hub-drafts-search-empty');
+
+  static Key draftCardKey(String id) => Key('creation-hub-draft-$id');
+  static Key draftMenuKey(String id) => Key('creation-hub-draft-menu-$id');
+  static Key inlineDraftPanelKey(String id) =>
+      Key('creation-hub-inline-draft-panel-$id');
+
+  static const Map<String, bool> permanentHonestyLocks = <String, bool>{
+    'cloudAccountSyncClaimed': false,
+    'paidRemoteApiEnabled': false,
+    'directRtcAvailable': false,
+    'verifiedOnCloudLinuxOnly': true,
+    'sixPlatformVerified': false,
+    'previewExportConsistent': false,
+  };
+
+  static String buildDeterministicSummaryText(
+    List<CreationDraft> drafts,
+    StudioPlatformUxProfile profile,
+  ) {
+    return 'CreationHubSummary | '
+        'drafts=${drafts.length} | '
+        'storage=${profile.draftStorageLabel} | '
+        'crossDeviceHandoff=${profile.showCrossDeviceHandoff} | '
+        'verifiedOnCloudLinuxOnly=${permanentHonestyLocks['verifiedOnCloudLinuxOnly']} | '
+        'sixPlatformVerified=${permanentHonestyLocks['sixPlatformVerified']} | '
+        'previewExportConsistent=${permanentHonestyLocks['previewExportConsistent']} | '
+        'directRtcAvailable=${permanentHonestyLocks['directRtcAvailable']}';
+  }
+
   const CreationHubScreen({
     super.key,
     required this.drafts,
@@ -131,14 +173,18 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
         final compact = profile.showBottomNavigation;
         final body = _body(context);
         return KeyedSubtree(
-          key: const Key('creation-hub-screen'),
-          child: Column(
-            children: [
-              if (!compact) _desktopNav(context),
-              ?mediaToolbar,
-              Expanded(child: body),
-              if (compact) _bottomNav(context),
-            ],
+          key: CreationHubScreen.screenKey,
+          child: Material(
+            color: const Color(EditingBayTokens.canvas),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                if (!compact) _desktopNav(context),
+                ?mediaToolbar,
+                Expanded(child: body),
+                if (compact) _bottomNav(context),
+              ],
+            ),
           ),
         );
       },
@@ -147,7 +193,8 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
 
   Widget _desktopNav(BuildContext context) {
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
       child: SizedBox(
         height: 56,
         child: Row(
@@ -274,16 +321,22 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
         children: [
           Text('创作', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 4),
-          const Text(
-            'code-layer creation hub / desktop shell',
-            key: Key('creation-hub-honesty-badge'),
+          Semantics(
+            liveRegion: true,
+            child: const Text(
+              'code-layer creation hub / desktop shell',
+              key: CreationHubScreen.honestyBadgeKey,
+            ),
           ),
           if (profile.showWebBrowserDraftBanner)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                profile.draftStorageLabel,
-                key: const Key('creation-hub-web-banner'),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  profile.draftStorageLabel,
+                  key: CreationHubScreen.webBannerKey,
+                ),
               ),
             ),
           if (profile.showCrossDeviceHandoff)
@@ -310,12 +363,29 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
       required VoidCallback onPressed,
       bool primary = false,
     }) {
+      final minSize = Size(160, buttonHeight);
       final child = primary
-          ? FilledButton(key: key, onPressed: onPressed, child: Text(label))
-          : OutlinedButton(key: key, onPressed: onPressed, child: Text(label));
-      return ConstrainedBox(
-        constraints: BoxConstraints(minHeight: buttonHeight, minWidth: 160),
-        child: child,
+          ? FilledButton(
+              key: key,
+              style: FilledButton.styleFrom(minimumSize: minSize),
+              onPressed: onPressed,
+              child: Text(label),
+            )
+          : OutlinedButton(
+              key: key,
+              style: OutlinedButton.styleFrom(minimumSize: minSize),
+              onPressed: onPressed,
+              child: Text(label),
+            );
+      return MergeSemantics(
+        child: Semantics(
+          button: true,
+          enabled: true,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: buttonHeight, minWidth: 160),
+            child: child,
+          ),
+        ),
       );
     }
 
@@ -374,51 +444,84 @@ key: const Key('creation-hub-image-edit'),
             ],
           ),
           const SizedBox(height: 8),
-          TextButton(
-            key: const Key('creation-hub-scenes-toggle'),
-            onPressed: drafts.toggleScenesExpanded,
-            child: Text(drafts.scenesExpanded ? '收起场景向导' : '展开场景向导'),
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              enabled: true,
+              selected: drafts.scenesExpanded,
+              child: TextButton(
+                key: CreationHubScreen.scenesToggleKey,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(
+                    EditingBayTokens.minTouch,
+                    EditingBayTokens.minTouch,
+                  ),
+                ),
+                onPressed: drafts.toggleScenesExpanded,
+                child: Text(drafts.scenesExpanded ? '收起场景向导' : '展开场景向导'),
+              ),
+            ),
           ),
           if (drafts.scenesExpanded)
-            large
-                ? SizedBox(
-                    height: buttonHeight + 16,
-                    child: ListView(
-                      key: const Key('creation-hub-scenes-scroll'),
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final scene in officialSceneEntries)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: buttonHeight,
-                                minWidth: 140,
-                              ),
-                              child: OutlinedButton(
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Material(
+                color: const Color(EditingBayTokens.surface),
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  side: const BorderSide(
+                    color: Color(EditingBayTokens.hairline),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: large
+                      ? SizedBox(
+                          height: buttonHeight + 16,
+                          child: ListView(
+                            key: const Key('creation-hub-scenes-scroll'),
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              for (final scene in officialSceneEntries)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: buttonHeight,
+                                      minWidth: 140,
+                                    ),
+                                    child: OutlinedButton(
+                                      key: Key(
+                                        'creation-hub-scene-${sceneIdFor(scene)}',
+                                      ),
+                                      onPressed: () => onHubAction(scene),
+                                      child: Text(featureEntryTitle(scene)),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final scene in officialSceneEntries)
+                              OutlinedButton(
                                 key: Key(
                                   'creation-hub-scene-${sceneIdFor(scene)}',
                                 ),
                                 onPressed: () => onHubAction(scene),
                                 child: Text(featureEntryTitle(scene)),
                               ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final scene in officialSceneEntries)
-                        OutlinedButton(
-                          key: Key('creation-hub-scene-${sceneIdFor(scene)}'),
-                          onPressed: () => onHubAction(scene),
-                          child: Text(featureEntryTitle(scene)),
+                          ],
                         ),
-                    ],
-                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -498,11 +601,23 @@ key: const Key('creation-hub-image-edit'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              OutlinedButton(
-                key: const Key('creation-hub-new-draft'),
-                onPressed: () =>
-                    onHubAction(StudioFeatureEntry.newVideoProject),
-                child: const Text('新建草稿'),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  child: OutlinedButton(
+                    key: CreationHubScreen.newDraftKey,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                    ),
+                    onPressed: () =>
+                        onHubAction(StudioFeatureEntry.newVideoProject),
+                    child: const Text('新建草稿'),
+                  ),
+                ),
               ),
             ],
           ),
@@ -516,28 +631,40 @@ key: const Key('creation-hub-image-edit'),
           if (drafts.drafts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Column(
-                key: const Key('creation-hub-drafts-empty'),
-                children: [
-                  const Text('草稿箱是空的'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    key: const Key('creation-hub-empty-new-video'),
-                    onPressed: () =>
-                        onHubAction(StudioFeatureEntry.newVideoProject),
-                    child: const Text('新建视频工程'),
-                  ),
-                ],
+              child: Semantics(
+                liveRegion: true,
+                child: Column(
+                  key: CreationHubScreen.draftsEmptyKey,
+                  children: [
+                    const Text('草稿箱是空的'),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      key: const Key('creation-hub-empty-new-video'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          EditingBayTokens.minTouch,
+                          EditingBayTokens.minTouch,
+                        ),
+                      ),
+                      onPressed: () =>
+                          onHubAction(StudioFeatureEntry.newVideoProject),
+                      child: const Text('新建视频工程'),
+                    ),
+                  ],
+                ),
               ),
             )
           else if (visible.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Column(
-                key: const Key('creation-hub-drafts-search-empty'),
-                children: const [
-                  Text('没有匹配的草稿'),
-                ],
+              child: Semantics(
+                liveRegion: true,
+                child: const Column(
+                  key: CreationHubScreen.draftsSearchEmptyKey,
+                  children: [
+                    Text('没有匹配的草稿'),
+                  ],
+                ),
               ),
             )
           else
@@ -550,11 +677,19 @@ key: const Key('creation-hub-image-edit'),
   Widget _draftCard(BuildContext context, CreationDraft draft) {
     final showInlinePanel =
         _activeDraftId == draft.id && _inlineMode != _DraftInlineMode.none;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Card(
-        key: Key('creation-hub-draft-${draft.id}'),
-        child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Material(
+          key: CreationHubScreen.draftCardKey(draft.id),
+          color: const Color(EditingBayTokens.surface),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          ),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -591,6 +726,7 @@ key: const Key('creation-hub-image-edit'),
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -601,16 +737,19 @@ key: const Key('creation-hub-image-edit'),
     );
     return KeyedSubtree(
       key: _inlinePanelKey,
-      child: Container(
-        key: Key('creation-hub-inline-draft-panel-${draft.id}'),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
-      ),
-      child: switch (_inlineMode) {
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Material(
+          key: CreationHubScreen.inlineDraftPanelKey(draft.id),
+          color: const Color(EditingBayTokens.surfaceRaised),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: switch (_inlineMode) {
         _DraftInlineMode.none => const SizedBox.shrink(),
         _DraftInlineMode.menu => Wrap(
           spacing: 8,
@@ -736,7 +875,9 @@ key: const Key('creation-hub-image-edit'),
           ],
         ),
       },
-    ),
+          ),
+        ),
+      ),
     );
   }
 
