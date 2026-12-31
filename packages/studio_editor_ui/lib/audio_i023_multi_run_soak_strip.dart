@@ -10,6 +10,7 @@ library;
 // ignore_for_file: implementation_imports
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_i023_strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_underrun_phase_classifier.dart';
@@ -100,16 +101,18 @@ class AudioI023MultiRunSoakStrip extends StatefulWidget {
 
 class _AudioI023MultiRunSoakStripState
     extends State<AudioI023MultiRunSoakStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentPrimary = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentPass = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  AudioI023StripsStrings get _strings => AudioI023StripsStrings.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentPrimary => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentPass => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   I023PulseMultiRunSoakReport? _report;
   String? _evaluationError;
@@ -201,20 +204,8 @@ class _AudioI023MultiRunSoakStripState
     return s.affectedRunCount > 0 || s.totalUnderruns > 0;
   }
 
-  String _phaseLabel(I023PulseLifecyclePhase phase) {
-    switch (phase) {
-      case I023PulseLifecyclePhase.startup:
-        return 'startup（启动）';
-      case I023PulseLifecyclePhase.resume:
-        return 'resume（恢复）';
-      case I023PulseLifecyclePhase.seek:
-        return 'seek（定位）';
-      case I023PulseLifecyclePhase.deviceRebind:
-        return 'deviceRebind（设备重绑）';
-      case I023PulseLifecyclePhase.steadyState:
-        return 'steadyState（稳态）';
-    }
-  }
+  String _phaseLabel(I023PulseLifecyclePhase phase) =>
+      _strings.soakPhaseLabel(phase);
 
   Widget _buildBadge(
     String text,
@@ -302,7 +293,7 @@ class _AudioI023MultiRunSoakStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(color: _textMuted, fontSize: 11)),
+          Text(label, style: TextStyle(color: _textMuted, fontSize: 11)),
           const SizedBox(height: 2),
           Text(
             value,
@@ -331,8 +322,8 @@ class _AudioI023MultiRunSoakStripState
         ? _accentBlocked
         : (report!.soakGatePassed ? _accentPass : _accentBlocked);
     final statusLabel = error != null
-        ? 'Fail-Closed 输入阻断'
-        : (report!.soakGatePassed ? '多轮 Soak 门禁通过（仅 Linux 虚拟槽）' : '多轮 Soak 门禁未通过');
+        ? _strings.soakFailClosedBadge
+        : (report!.soakGatePassed ? _strings.soakPassedBadge : _strings.soakFailedBadge);
 
     final allPhases = I023PulseLifecyclePhase.values;
     final issueCount = report == null
@@ -383,8 +374,8 @@ class _AudioI023MultiRunSoakStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '固定只读诚实口径声明（不可关闭）',
+                Text(
+                  _strings.soakHonestyTitle,
                   style: TextStyle(
                     color: _accentWarn,
                     fontSize: 12,
@@ -392,13 +383,17 @@ class _AudioI023MultiRunSoakStripState
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'clockSource: $clockSource · '
-                  'physicalPresentationVerified: $physicalVerified · '
-                  'i023Closed: $i023Closed · '
-                  'verifiedOnLinuxNullSinkOnly: $linuxNullSinkOnly · '
-                  'singleRunPassIsSufficient: $singleRunSufficient',
-                  style: const TextStyle(color: _textPrimary, fontSize: 12),
+                Directionality(
+                  key: const Key('a44-soak-technical-ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'clockSource: $clockSource · '
+                    'physicalPresentationVerified: $physicalVerified · '
+                    'i023Closed: $i023Closed · '
+                    'verifiedOnLinuxNullSinkOnly: $linuxNullSinkOnly · '
+                    'singleRunPassIsSufficient: $singleRunSufficient',
+                    style: TextStyle(color: _textPrimary, fontSize: 12),
+                  ),
                 ),
               ],
             ),
@@ -410,8 +405,8 @@ class _AudioI023MultiRunSoakStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                'I-023 多轮 PulseAudio 启动/恢复 Underrun Soak 门禁诊断',
+              Text(
+                _strings.soakTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -451,13 +446,13 @@ class _AudioI023MultiRunSoakStripState
                     ),
                     backgroundColor: _bgCard,
                     foregroundColor: _textPrimary,
-                    side: const BorderSide(color: _borderColor),
+                    side: BorderSide(color: _borderColor),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 12,
                     ),
                   ),
-                      child: const Text('重新评估多轮 Soak'),
+                      child: Text(_strings.soakRerunBtn),
                     ),
                   ),
                 ),
@@ -482,20 +477,20 @@ class _AudioI023MultiRunSoakStripState
                       ),
                       backgroundColor: _bgCard,
                       foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
+                      side: BorderSide(color: _borderColor),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 12,
                       ),
                     ),
-                        child: const Text('复制 Soak 证据摘要'),
+                        child: Text(_strings.soakCopyBtn),
                       ),
                     ),
                   ),
                 ),
               if (error == null && report != null && _copiedSummary)
                 _buildBadge(
-                  '已复制证据摘要',
+                  _strings.soakCopiedNotice,
                   _accentPass,
                   key: AudioI023MultiRunSoakStrip.copiedBadgeKey,
                   liveRegion: true,
@@ -520,8 +515,8 @@ class _AudioI023MultiRunSoakStripState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Fail-Closed 评估阻断（ArgumentError）',
+                  Text(
+                    _strings.soakFailClosedHeader,
                     style: TextStyle(
                       color: _accentBlocked,
                       fontSize: 12,
@@ -531,7 +526,7 @@ class _AudioI023MultiRunSoakStripState
                   const SizedBox(height: 4),
                   Text(
                     error,
-                    style: const TextStyle(color: _textPrimary, fontSize: 12),
+                    style: TextStyle(color: _textPrimary, fontSize: 12),
                   ),
                 ],
               ),
@@ -543,29 +538,29 @@ class _AudioI023MultiRunSoakStripState
               runSpacing: 8,
               children: [
                 _buildMetricTile(
-                  '门禁结果',
+                  _strings.soakMetricGate,
                   'soakGatePassed: ${report.soakGatePassed}',
                   valueColor: report.soakGatePassed
                       ? _accentPass
                       : _accentBlocked,
                 ),
                 _buildMetricTile(
-                  '轮次进度',
+                  _strings.soakMetricProgress,
                   '${report.totalRuns} / ${report.minRequiredRuns}',
                   valueColor: report.totalRuns >= report.minRequiredRuns
                       ? _accentPass
                       : _accentBlocked,
                 ),
-                _buildMetricTile('通过轮次', '${report.passedRuns}'),
+                _buildMetricTile(_strings.soakMetricPassed, '${report.passedRuns}'),
                 _buildMetricTile(
-                  '失败轮次',
+                  _strings.soakMetricFailed,
                   '${report.failedRuns}',
                   valueColor: report.failedRuns > 0
                       ? _accentBlocked
                       : _accentPass,
                 ),
                 _buildMetricTile(
-                  '间歇失败率',
+                  _strings.soakMetricIntermittency,
                   '${(report.intermittencyRate * 100).toStringAsFixed(1)}%',
                   valueColor: report.intermittencyRate > 0
                       ? _accentWarn
@@ -588,8 +583,8 @@ class _AudioI023MultiRunSoakStripState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '失败与反粉饰阻断原因',
+                    Text(
+                      _strings.soakBlockingReasonsTitle,
                       style: TextStyle(
                         color: _accentBlocked,
                         fontSize: 12,
@@ -602,7 +597,7 @@ class _AudioI023MultiRunSoakStripState
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
                           '• $reason',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _textPrimary,
                             fontSize: 12,
                           ),
@@ -624,8 +619,8 @@ class _AudioI023MultiRunSoakStripState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '五阶段多轮 Underrun 汇总',
+                  Text(
+                    _strings.soakPhaseSummaryTitle,
                     style: TextStyle(
                       color: _textPrimary,
                       fontSize: 12,
@@ -639,17 +634,17 @@ class _AudioI023MultiRunSoakStripState
                     children: [
                       _buildFilterChip(
                         key: AudioI023MultiRunSoakStrip.filterAllKey,
-                        label: '全部阶段 (${allPhases.length})',
+                        label: _strings.soakFilterAll(allPhases.length),
                         filter: _I023SoakPhaseFilter.all,
                       ),
                       _buildFilterChip(
                         key: AudioI023MultiRunSoakStrip.filterIssuesKey,
-                        label: '仅告警阶段 ($issueCount)',
+                        label: _strings.soakFilterIssues(issueCount),
                         filter: _I023SoakPhaseFilter.issues,
                       ),
                       _buildFilterChip(
                         key: AudioI023MultiRunSoakStrip.filterCleanKey,
-                        label: '仅无欠载 ($cleanCount)',
+                        label: _strings.soakFilterClean(cleanCount),
                         filter: _I023SoakPhaseFilter.clean,
                       ),
                     ],
@@ -668,8 +663,8 @@ class _AudioI023MultiRunSoakStripState
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: _borderColor),
                       ),
-                      child: const Text(
-                        '当前筛选条件下无匹配生命周期阶段。',
+                      child: Text(
+                        _strings.soakFilterEmpty,
                         style: TextStyle(color: _textMuted, fontSize: 12),
                       ),
                       ),
@@ -707,14 +702,14 @@ class _AudioI023MultiRunSoakStripState
                               children: [
                                 Text(
                                   _phaseLabel(phase),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: _textPrimary,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
-                                  '受影响轮次: ${summary.affectedRunCount}'
+                                  '${_strings.soakPhaseMetricsLine(summary.affectedRunCount, summary.totalUnderruns, summary.maxSingleRunUnderruns)}'
                                   '${summary.affectedRunIds.isEmpty ? '' : ' (${summary.affectedRunIds.join(', ')})'}',
                                   style: TextStyle(
                                     color: hasIssue
@@ -724,7 +719,7 @@ class _AudioI023MultiRunSoakStripState
                                   ),
                                 ),
                                 Text(
-                                  '总欠载: ${summary.totalUnderruns} · 单轮峰值: ${summary.maxSingleRunUnderruns}',
+                                  '(${summary.affectedRunCount}/${report.totalRuns})',
                                   style: TextStyle(
                                     color: hasIssue ? _accentWarn : _textMuted,
                                     fontSize: 12,

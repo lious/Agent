@@ -2,7 +2,9 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_i023_strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_closure_evidence_gate.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_soak_trend_comparator.dart';
@@ -90,16 +92,18 @@ class AudioI023ClosureEvidenceGateStrip extends StatefulWidget {
 
 class _AudioI023ClosureEvidenceGateStripState
     extends State<AudioI023ClosureEvidenceGateStrip> {
-  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
-  static const Color _cardBg = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
-  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
-  static const Color _accentRed = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  AudioI023StripsStrings get _strings => AudioI023StripsStrings.of(context);
+  Color get _surfaceBg => Color(_palette.canvas);
+  Color get _cardBg => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentAmber => Color(_palette.statusWarn);
+  Color get _accentGreen => Color(_palette.statusOk);
+  Color get _accentRed => Color(_palette.statusError);
 
   _I023GateFilter _filter = _I023GateFilter.all;
   bool _copiedSummary = false;
@@ -200,8 +204,8 @@ class _AudioI023ClosureEvidenceGateStripState
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Text(
-                'I-023 关闭证据门禁与外部签核阻断审计（只读）',
+              Text(
+                _strings.gateTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -223,8 +227,8 @@ class _AudioI023ClosureEvidenceGateStripState
                     borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
                     border: Border.all(color: _accentGreen.withValues(alpha: 0.7)),
                   ),
-                  child: const Text(
-                    '已复制确定性关闭证据摘要',
+                  child: Text(
+                    _strings.gateCopiedNotice,
                     style: TextStyle(
                       color: _accentGreen,
                       fontSize: 11,
@@ -248,7 +252,7 @@ class _AudioI023ClosureEvidenceGateStripState
                         onPressed: () => _handleCopySummary(report!),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _textPrimary,
-                          side: const BorderSide(color: _borderColor),
+                          side: BorderSide(color: _borderColor),
                           backgroundColor: _cardBg,
                           minimumSize: const Size(
                             EditingBayTokens.minTouch,
@@ -256,8 +260,8 @@ class _AudioI023ClosureEvidenceGateStripState
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
-                        icon: const Icon(Icons.copy_all_outlined, size: 18),
-                        label: const Text('复制证据摘要'),
+                        icon: Icon(Icons.copy_all_outlined, size: 18),
+                        label: Text(_strings.gateCopyBtn),
                       ),
                     ),
                   ),
@@ -279,7 +283,7 @@ class _AudioI023ClosureEvidenceGateStripState
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _textPrimary,
                         disabledForegroundColor: _textSecondary,
-                        side: const BorderSide(color: _borderColor),
+                        side: BorderSide(color: _borderColor),
                         backgroundColor: _cardBg,
                         minimumSize: const Size(
                           EditingBayTokens.minTouch,
@@ -287,8 +291,8 @@ class _AudioI023ClosureEvidenceGateStripState
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
-                      icon: const Icon(Icons.verified_outlined, size: 18),
-                      label: const Text('重新校验关闭证据'),
+                      icon: Icon(Icons.verified_outlined, size: 18),
+                      label: Text(_strings.gateRecheckBtn),
                     ),
                   ),
                 ),
@@ -311,8 +315,8 @@ class _AudioI023ClosureEvidenceGateStripState
     required int blockingCount,
   }) {
     final label = failClosed
-        ? 'Fail-Closed 拦截'
-        : 'I-023 不可关闭 · 阻断 $blockingCount 项';
+        ? _strings.gateFailClosedBadge
+        : _strings.gateBlockingBadge(blockingCount);
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -325,7 +329,7 @@ class _AudioI023ClosureEvidenceGateStripState
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: _accentRed,
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -352,24 +356,29 @@ class _AudioI023ClosureEvidenceGateStripState
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.statusWarn).withValues(alpha: 0.12),
+        color: _accentAmber.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.7)),
       ),
-      child: Text(
-        '永久诚实锁：clockSource=$clockSource · pumpPolicy=$pumpPolicy · '
-        'canCloseI023=$canClose · '
-        'i023Closed=$i023Closed · '
-        'physicalPresentationVerified=$physicalVerified · '
-        'verifiedOnLinuxNullSinkOnly=$nullSinkOnly · '
-        'singleRunPassIsSufficient=$singleRunSufficient · '
-        'provesPhysicalHardwareFix=$provesHardware。'
-        'Linux null-sink 证据包仅用于发布前门槛审计，绝不能代替真实物理音频硬件验收或关闭 I-023。',
-        style: const TextStyle(
-          color: _accentAmber,
-          fontSize: 12,
-          height: 1.4,
-          fontWeight: FontWeight.w500,
+      child: Directionality(
+        key: const Key('a44-gate-technical-ltr'),
+        textDirection: TextDirection.ltr,
+        child: Text(
+          '${_strings.gateHonestyPrefix}clockSource=$clockSource · pumpPolicy=$pumpPolicy · '
+          'canCloseI023=$canClose · '
+          'i023Closed=$i023Closed · '
+          'physicalPresentationVerified=$physicalVerified · '
+          'verifiedOnLinuxNullSinkOnly=$nullSinkOnly · '
+          'singleRunPassIsSufficient=$singleRunSufficient · '
+          'provesPhysicalHardwareFix=$provesHardware'
+          '${_strings.locale == StudioUiLocale.zhHans ? '。' : '. '}'
+          '${_strings.gateHonestySuffix}',
+          style: TextStyle(
+            color: _accentAmber,
+            fontSize: 12,
+            height: 1.4,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
       ),
@@ -391,8 +400,8 @@ class _AudioI023ClosureEvidenceGateStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Fail-Closed 拦截：关闭证据输入未通过完整性校验',
+          Text(
+            _strings.gateFailClosedHeader,
             style: TextStyle(
               color: _accentRed,
               fontSize: 13,
@@ -402,7 +411,7 @@ class _AudioI023ClosureEvidenceGateStripState
           const SizedBox(height: 6),
           Text(
             errorText,
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),
@@ -474,7 +483,7 @@ class _AudioI023ClosureEvidenceGateStripState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '候选版本：${report.releaseCandidateLabel} · '
+                '${_strings.gateCandidatePrefix(report.releaseCandidateLabel)}'
                 'linuxNullSinkSoakPassed=${report.linuxNullSinkSoakPassed} · '
                 'trendVerdict=${report.trendVerdict?.name ?? 'none'}',
                 style: TextStyle(
@@ -485,16 +494,14 @@ class _AudioI023ClosureEvidenceGateStripState
               ),
               const SizedBox(height: 6),
               Text(
-                'Soak 轮次：通过 ${report.soakPassedRuns} / 总计 ${report.soakTotalRuns} '
-                '（失败 ${report.soakFailedRuns}，间歇率 '
-                '${(report.soakIntermittencyRate * 100).toStringAsFixed(1)}%） · '
+                '${_strings.gateSoakRunsLine(report.soakPassedRuns, report.soakTotalRuns, report.soakFailedRuns, (report.soakIntermittencyRate * 100).toStringAsFixed(1))} · '
                 'schema=${report.schema}',
-                style: const TextStyle(color: _textPrimary, fontSize: 12),
+                style: TextStyle(color: _textPrimary, fontSize: 12),
               ),
               const SizedBox(height: 6),
               Text(
                 'evidenceSha256=${report.evidenceSha256}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             ],
           ),
@@ -512,8 +519,8 @@ class _AudioI023ClosureEvidenceGateStripState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '剩余外部与本地阻断门禁（${report.remainingBlockingGates.length} 项，禁止跳过）：',
-                style: const TextStyle(
+                _strings.gateRemainingGatesHeader(report.remainingBlockingGates.length),
+                style: TextStyle(
                   color: _accentRed,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -526,17 +533,17 @@ class _AudioI023ClosureEvidenceGateStripState
                 children: <Widget>[
                   _buildFilterChip(
                     chipKey: AudioI023ClosureEvidenceGateStrip.filterAllKey,
-                    label: '全部 (${report.remainingBlockingGates.length})',
+                    label: _strings.gateFilterAll(report.remainingBlockingGates.length),
                     value: _I023GateFilter.all,
                   ),
                   _buildFilterChip(
                     chipKey: AudioI023ClosureEvidenceGateStrip.filterExternalKey,
-                    label: '外部/真机阻断',
+                    label: _strings.gateFilterExternal,
                     value: _I023GateFilter.external,
                   ),
                   _buildFilterChip(
                     chipKey: AudioI023ClosureEvidenceGateStrip.filterLocalKey,
-                    label: '本地 Soak/趋势阻断',
+                    label: _strings.gateFilterLocal,
                     value: _I023GateFilter.local,
                   ),
                 ],
@@ -554,8 +561,8 @@ class _AudioI023ClosureEvidenceGateStripState
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: _borderColor),
                   ),
-                  child: const Text(
-                    '当前筛选分类下暂无阻断门禁（仍不可关闭 I-023，请检查其他阻断分类）。',
+                  child: Text(
+                    _strings.gateFilterEmpty,
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
                 ),
@@ -569,14 +576,14 @@ class _AudioI023ClosureEvidenceGateStripState
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(EditingBayTokens.statusError)
+                          color: _accentRed
                               .withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(color: _accentRed.withValues(alpha: 0.65)),
                         ),
                         child: Text(
                           gate,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _accentRed,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,

@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_i023_strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 // Intentional direct pure-Dart subpath import to keep Web-safety without pulling native runtime barrels.
 // ignore: implementation_imports
@@ -91,16 +92,18 @@ class AudioI023UnderrunPhaseStrip extends StatefulWidget {
 
 class _AudioI023UnderrunPhaseStripState
     extends State<AudioI023UnderrunPhaseStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  AudioI023StripsStrings get _strings => AudioI023StripsStrings.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   I023PulseUnderrunPhaseReport? _report;
   String? _rejectionMessage;
@@ -176,20 +179,8 @@ class _AudioI023UnderrunPhaseStripState
     return bucket.unrecoveredStalls > 0 || bucket.underrunEvents > 0;
   }
 
-  String _phaseLabel(I023PulseLifecyclePhase phase) {
-    switch (phase) {
-      case I023PulseLifecyclePhase.startup:
-        return 'startup · 启动';
-      case I023PulseLifecyclePhase.resume:
-        return 'resume · 恢复';
-      case I023PulseLifecyclePhase.seek:
-        return 'seek · 跳转';
-      case I023PulseLifecyclePhase.deviceRebind:
-        return 'deviceRebind · 设备重绑';
-      case I023PulseLifecyclePhase.steadyState:
-        return 'steadyState · 稳态';
-    }
-  }
+  String _phaseLabel(I023PulseLifecyclePhase phase) =>
+      _strings.phaseLabel(phase);
 
   @override
   Widget build(BuildContext context) {
@@ -229,8 +220,8 @@ class _AudioI023UnderrunPhaseStripState
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Text(
-              '音频 I-023 Underrun 分阶段只读诊断',
+            Text(
+              _strings.phaseTitle,
               style: TextStyle(
                 color: _textPrimary,
                 fontSize: 15,
@@ -249,27 +240,31 @@ class _AudioI023UnderrunPhaseStripState
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _accentWarn.withValues(alpha: 0.7)),
                 ),
-                child: const Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
-                  children: <Widget>[
-                    Text(
-                      'clockSource: pulse-service-noninterpolated',
-                      style: TextStyle(color: _textPrimary, fontSize: 12),
-                    ),
-                    Text(
-                      'physicalPresentationVerified: false',
-                      style: TextStyle(color: _accentWarn, fontSize: 12),
-                    ),
-                    Text(
-                      'i023Closed: false',
-                      style: TextStyle(color: _accentWarn, fontSize: 12),
-                    ),
-                    Text(
-                      'verifiedOnLinuxNullSinkOnly: true',
-                      style: TextStyle(color: _textMuted, fontSize: 12),
-                    ),
-                  ],
+                child: Directionality(
+                  key: const Key('a44-phase-technical-ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      Text(
+                        'clockSource: pulse-service-noninterpolated',
+                        style: TextStyle(color: _textPrimary, fontSize: 12),
+                      ),
+                      Text(
+                        'physicalPresentationVerified: false',
+                        style: TextStyle(color: _accentWarn, fontSize: 12),
+                      ),
+                      Text(
+                        'i023Closed: false',
+                        style: TextStyle(color: _accentWarn, fontSize: 12),
+                      ),
+                      Text(
+                        'verifiedOnLinuxNullSinkOnly: true',
+                        style: TextStyle(color: _textMuted, fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -294,7 +289,7 @@ class _AudioI023UnderrunPhaseStripState
                           backgroundColor: _accentColor,
                           foregroundColor: _onAccentColor,
                         ),
-                        child: const Text('重新评估分阶段样本'),
+                        child: Text(_strings.phaseReevaluateBtn),
                       ),
                     ),
                   ),
@@ -313,9 +308,9 @@ class _AudioI023UnderrunPhaseStripState
                             minimumSize:
                                 const Size(128, EditingBayTokens.minTouch),
                             foregroundColor: _textPrimary,
-                            side: const BorderSide(color: _borderColor),
+                            side: BorderSide(color: _borderColor),
                           ),
-                          child: const Text('复制阶段摘要'),
+                          child: Text(_strings.phaseCopyBtn),
                         ),
                       ),
                     ),
@@ -334,8 +329,8 @@ class _AudioI023UnderrunPhaseStripState
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: _accentReady),
                       ),
-                      child: const Text(
-                        '已复制阶段摘要',
+                      child: Text(
+                        _strings.phaseCopiedNotice,
                         style: TextStyle(
                           color: _accentReady,
                           fontSize: 12,
@@ -363,8 +358,8 @@ class _AudioI023UnderrunPhaseStripState
                       ),
                       child: Text(
                         report.passed
-                            ? '样本评估通过（共 ${report.totalSamples} 条，新增 underrun ${report.totalNewUnderruns}）'
-                            : '检测到未恢复卡顿或超窗（新增 underrun ${report.totalNewUnderruns}）',
+                            ? _strings.phaseStatusBadge(true, report.totalSamples, report.totalNewUnderruns)
+                            : _strings.phaseStatusBadge(false, report.totalSamples, report.totalNewUnderruns),
                         style: TextStyle(
                           color: report.passed ? _accentReady : _accentBlocked,
                           fontSize: 12,
@@ -390,7 +385,7 @@ class _AudioI023UnderrunPhaseStripState
                   ),
                   child: Text(
                     rejection,
-                    style: const TextStyle(color: _accentBlocked, fontSize: 12),
+                    style: TextStyle(color: _accentBlocked, fontSize: 12),
                   ),
                 ),
               ),
@@ -403,17 +398,17 @@ class _AudioI023UnderrunPhaseStripState
                 children: <Widget>[
                   _buildFilterChip(
                     chipKey: AudioI023UnderrunPhaseStrip.filterAllKey,
-                    label: '全部阶段 (${allBuckets.length})',
+                    label: _strings.phaseFilterAll(allBuckets.length),
                     target: _PhaseFilter.all,
                   ),
                   _buildFilterChip(
                     chipKey: AudioI023UnderrunPhaseStrip.filterIssuesKey,
-                    label: '仅告警 ($issueCount)',
+                    label: _strings.phaseFilterIssues(issueCount),
                     target: _PhaseFilter.issues,
                   ),
                   _buildFilterChip(
                     chipKey: AudioI023UnderrunPhaseStrip.filterCleanKey,
-                    label: '仅洁净 ($cleanCount)',
+                    label: _strings.phaseFilterClean(cleanCount),
                     target: _PhaseFilter.clean,
                   ),
                 ],
@@ -431,8 +426,8 @@ class _AudioI023UnderrunPhaseStripState
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _borderColor),
                     ),
-                    child: const Text(
-                      '当前筛选条件下暂无匹配的生命周期阶段',
+                    child: Text(
+                      _strings.phaseFilterEmpty,
                       style: TextStyle(color: _textMuted, fontSize: 12),
                     ),
                   ),
@@ -519,7 +514,7 @@ class _AudioI023UnderrunPhaseStripState
         children: <Widget>[
           Text(
             _phaseLabel(bucket.phase),
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -527,19 +522,19 @@ class _AudioI023UnderrunPhaseStripState
           ),
           const SizedBox(height: 6),
           Text(
-            '样本数：${bucket.sampleCount}',
-            style: const TextStyle(color: _textMuted, fontSize: 12),
+            _strings.phaseSampleCount(bucket.sampleCount),
+            style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           Text(
             'Underrun：${bucket.underrunEvents}',
             style: TextStyle(color: accent, fontSize: 12),
           ),
           Text(
-            '最大恢复：${bucket.maxRecoveryMs} ms',
-            style: const TextStyle(color: _textMuted, fontSize: 12),
+            _strings.phaseMaxRecovery(bucket.maxRecoveryMs),
+            style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           Text(
-            '未恢复卡顿：${bucket.unrecoveredStalls}',
+            _strings.phaseUnrecoveredStalls(bucket.unrecoveredStalls),
             style: TextStyle(
               color: bucket.unrecoveredStalls > 0
                   ? _accentBlocked

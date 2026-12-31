@@ -2,6 +2,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_i023_strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 import 'package:studio_sdk/src/audio/i023_pulse_soak_trend_comparator.dart';
@@ -106,17 +107,19 @@ class AudioI023SoakTrendStrip extends StatefulWidget {
 }
 
 class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
-  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
-  static const Color _cardBg = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
-  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
-  static const Color _accentRed = Color(EditingBayTokens.statusError);
-  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  AudioI023StripsStrings get _strings => AudioI023StripsStrings.of(context);
+  Color get _surfaceBg => Color(_palette.canvas);
+  Color get _cardBg => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentAmber => Color(_palette.statusWarn);
+  Color get _accentGreen => Color(_palette.statusOk);
+  Color get _accentRed => Color(_palette.statusError);
+  Color get _accentBlue => Color(_palette.statusInfo);
 
   _TrendPhaseFilter _filter = _TrendPhaseFilter.all;
   bool _copiedSummary = false;
@@ -201,8 +204,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Text(
-                'I-023 多轮 Pulse Soak 趋势对比审计（只读）',
+              Text(
+                _strings.trendTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -225,7 +228,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                           : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
+                      side: BorderSide(color: _borderColor),
                       backgroundColor: _cardBg,
                       minimumSize: const Size(
                         EditingBayTokens.minTouch,
@@ -236,8 +239,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                         vertical: 12,
                       ),
                     ),
-                      icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('重新对比趋势'),
+                      icon: Icon(Icons.refresh, size: 18),
+                      label: Text(_strings.trendRecheckBtn),
                     ),
                   ),
                 ),
@@ -257,7 +260,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                     onPressed: () => _copySummary(report!),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
+                      side: BorderSide(color: _borderColor),
                       backgroundColor: _cardBg,
                       minimumSize: const Size(
                         EditingBayTokens.minTouch,
@@ -268,8 +271,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                         vertical: 12,
                       ),
                     ),
-                        icon: const Icon(Icons.copy_all_outlined, size: 18),
-                        label: const Text('复制趋势证据摘要'),
+                        icon: Icon(Icons.copy_all_outlined, size: 18),
+                        label: Text(_strings.trendCopyBtn),
                       ),
                     ),
                   ),
@@ -285,8 +288,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: _accentGreen),
                   ),
-                  child: const Text(
-                    '已复制趋势摘要',
+                  child: Text(
+                    _strings.trendCopiedNotice,
                     style: TextStyle(
                       color: _accentGreen,
                       fontSize: 12,
@@ -327,19 +330,23 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
-      child: Text(
-        '不可关闭诚实口径（仅云端 Linux null-sink 趋势对比，绝非真机硬件修复或 I-023 关闭）：'
-        'clockSource=$clockSource · '
-        'physicalPresentationVerified=$physicalVerified · '
-        'i023Closed=$closed · '
-        'verifiedOnLinuxNullSinkOnly=$linuxOnly · '
-        'singleRunPassIsSufficient=$singleSufficient · '
-        'provesPhysicalHardwareFix=$provesHw',
-        style: const TextStyle(
-          color: _accentAmber,
-          fontSize: 12,
-          height: 1.4,
-          fontWeight: FontWeight.w500,
+      child: Directionality(
+        key: const Key('a44-trend-technical-ltr'),
+        textDirection: TextDirection.ltr,
+        child: Text(
+          '${_strings.trendHonestyPrefix}'
+          'clockSource=$clockSource · '
+          'physicalPresentationVerified=$physicalVerified · '
+          'i023Closed=$closed · '
+          'verifiedOnLinuxNullSinkOnly=$linuxOnly · '
+          'singleRunPassIsSufficient=$singleSufficient · '
+          'provesPhysicalHardwareFix=$provesHw',
+          style: TextStyle(
+            color: _accentAmber,
+            fontSize: 12,
+            height: 1.4,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
       ),
@@ -361,8 +368,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Fail-Closed 拦截：趋势对比输入未通过完整性校验',
+          Text(
+            _strings.trendFailClosedHeader,
             style: TextStyle(
               color: _accentRed,
               fontSize: 13,
@@ -372,7 +379,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
           const SizedBox(height: 6),
           Text(
             errorText,
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),
@@ -488,24 +495,21 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                   ),
                   Text(
                     'schema=${report.schema}',
-                    style: const TextStyle(color: _textSecondary, fontSize: 12),
+                    style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                '${report.baselineLabel} (${report.baselineTotalRuns} runs, 间歇率 '
-                '${(report.baselineIntermittencyRate * 100).toStringAsFixed(1)}%) → '
-                '${report.candidateLabel} (${report.candidateTotalRuns} runs, 间歇率 '
-                '${(report.candidateIntermittencyRate * 100).toStringAsFixed(1)}%, '
-                'Δ=${(report.deltaIntermittencyRate * 100).toStringAsFixed(1)}%)',
-                style: const TextStyle(color: _textPrimary, fontSize: 13),
+                '${_strings.trendRunComparisonLine(report.baselineLabel, report.baselineTotalRuns, (report.baselineIntermittencyRate * 100).toStringAsFixed(1), report.candidateLabel, report.candidateTotalRuns, (report.candidateIntermittencyRate * 100).toStringAsFixed(1))} '
+                '(Δ=${(report.deltaIntermittencyRate * 100).toStringAsFixed(1)}%)',
+                style: TextStyle(color: _textPrimary, fontSize: 13),
               ),
               if (report.regressedPhases.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
-                  '退化阶段（不可被总和掩盖）：${report.regressedPhases.map((p) => p.name).join(', ')}',
-                  style: const TextStyle(
+                  _strings.trendRegressedLine(report.regressedPhases.map((p) => p.name).join(', ')),
+                  style: TextStyle(
                     color: _accentRed,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -515,15 +519,15 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
               if (report.improvedPhases.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '改善阶段：${report.improvedPhases.map((p) => p.name).join(', ')}',
-                  style: const TextStyle(color: _accentGreen, fontSize: 12),
+                  _strings.trendImprovedLine(report.improvedPhases.map((p) => p.name).join(', ')),
+                  style: TextStyle(color: _accentGreen, fontSize: 12),
                 ),
               ],
               if (report.blockingReasons.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
-                  '阻断原因：${report.blockingReasons.join(' | ')}',
-                  style: const TextStyle(color: _accentAmber, fontSize: 12),
+                  _strings.trendBlockingLine(report.blockingReasons.join(' | ')),
+                  style: TextStyle(color: _accentAmber, fontSize: 12),
                 ),
               ],
             ],
@@ -541,8 +545,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text(
-                '五阶段增量对照（I023PulseLifecyclePhase）',
+              Text(
+                _strings.trendPhaseDeltaTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
@@ -556,22 +560,22 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                 children: <Widget>[
                   _buildFilterChip(
                     key: AudioI023SoakTrendStrip.filterAllKey,
-                    label: '全部阶段 ($totalCount)',
+                    label: _strings.trendFilterAll(totalCount),
                     value: _TrendPhaseFilter.all,
                   ),
                   _buildFilterChip(
                     key: AudioI023SoakTrendStrip.filterRegressedKey,
-                    label: '仅退化 ($regressedCount)',
+                    label: _strings.trendFilterRegressed(regressedCount),
                     value: _TrendPhaseFilter.regressed,
                   ),
                   _buildFilterChip(
                     key: AudioI023SoakTrendStrip.filterImprovedKey,
-                    label: '仅改善 ($improvedCount)',
+                    label: _strings.trendFilterImproved(improvedCount),
                     value: _TrendPhaseFilter.improved,
                   ),
                   _buildFilterChip(
                     key: AudioI023SoakTrendStrip.filterUnchangedKey,
-                    label: '仅持平 ($unchangedCount)',
+                    label: _strings.trendFilterUnchanged(unchangedCount),
                     value: _TrendPhaseFilter.unchanged,
                   ),
                 ],
@@ -589,8 +593,8 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: _borderColor),
                   ),
-                  child: const Text(
-                    '当前筛选条件下无匹配阶段',
+                  child: Text(
+                    _strings.trendFilterEmpty,
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
                   ),
@@ -636,12 +640,15 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
             ),
           ),
           Text(
-            '受影响轮次 ${delta.baselineAffectedRunCount}→${delta.candidateAffectedRunCount} '
-            '(Δ${delta.deltaAffectedRunCount}) · '
-            '总 underrun ${delta.baselineTotalUnderruns}→${delta.candidateTotalUnderruns} '
-            '(Δ${delta.deltaTotalUnderruns}) · '
-            '单轮峰值 ${delta.baselineMaxSingleRunUnderruns}→${delta.candidateMaxSingleRunUnderruns}',
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            _strings.trendDeltaLine(
+              delta.baselineAffectedRunCount,
+              delta.candidateAffectedRunCount,
+              delta.baselineTotalUnderruns,
+              delta.candidateTotalUnderruns,
+              delta.baselineMaxSingleRunUnderruns,
+              delta.candidateMaxSingleRunUnderruns,
+            ),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
           Text(
             statusLabel,
