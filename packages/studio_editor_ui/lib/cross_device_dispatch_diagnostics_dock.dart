@@ -10,6 +10,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_editor_ui/cross_device_audit_handoff_comparator_strip.dart';
 import 'package:studio_editor_ui/cross_device_chunk_assembly_strip.dart';
 import 'package:studio_editor_ui/cross_device_chunk_retry_orchestrator_strip.dart';
@@ -478,6 +480,7 @@ final class CrossDeviceDispatchLiveSessionController {
 /// Inline collapsible cross-device dispatch & audit host mounted inside
 /// `DevicePairingPanel`.
 class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
+  static const technicalMetaLtrKey = Key('cross-device-dock-technical-meta-ltr');
   const CrossDeviceDispatchDiagnosticsDock({
     super.key,
     required this.sessionId,
@@ -544,28 +547,30 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
     ComputeSessionRole effectiveRole = ComputeSessionRole.standalone,
     int effectivePeerCount = 0,
     bool isLiveStreamBound = false,
+    CrossDevicePanelsStrings? strings,
   }) {
+    final s = strings ?? CrossDevicePanelsStrings.forLocale(StudioUiLocale.zhHans);
     final hasAlert =
         (data?.fleetSummary?.policyViolationCount ?? 0) > 0 ||
         data?.fleetSummary?.receiverClosed == true ||
         (data?.watchdogReport?.evacuatedPeerIds.isNotEmpty ?? false) ||
         (data?.watchdogReport?.expiredLeaseJobIds.isNotEmpty ?? false);
     if (hasAlert) {
-      return '状态：协同告警';
+      return s.dockStatusAlert;
     }
     final isLiveRunning =
         (isLiveStreamBound &&
             ((data?.hasAnyArtifact ?? false) || diagnosticsSnapshot != null)) ||
         data?.controlLoopSnapshot != null;
     if (isLiveRunning) {
-      return '状态：实时流运行';
+      return s.dockStatusLive;
     }
     final isOnline =
         (data?.peers.isNotEmpty ?? false) ||
         (data?.hasAnyArtifact ?? false) ||
         effectivePeerCount > 0;
     if (isOnline) {
-      return '状态：协同在线';
+      return s.dockStatusOnline;
     }
     final isIdleReady =
         data != null &&
@@ -573,9 +578,9 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
             effectiveRole != ComputeSessionRole.standalone ||
             diagnosticsSnapshot != null);
     if (isIdleReady) {
-      return '状态：空载就绪';
+      return s.dockStatusIdleReady;
     }
-    return '状态：单机未采集';
+    return s.dockStatusStandalone;
   }
 
   static String buildDeterministicDockSummary(
@@ -696,6 +701,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
 class _CrossDeviceDispatchDiagnosticsDockState
     extends State<CrossDeviceDispatchDiagnosticsDock> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDevicePanelsStrings get _s => CrossDevicePanelsStrings.of(context);
 
   late bool _expanded = widget.initiallyExpanded;
   bool _digestExpanded = false;
@@ -793,7 +799,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          _evidenceExpanded ? '收起调度证据 JSON' : '展开调度证据 JSON',
+                          _evidenceExpanded ? _s.evidenceCollapse : _s.evidenceExpand,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -846,7 +852,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         ),
                         SizedBox(width: 6),
                         Text(
-                          '复制调度证据 JSON',
+                          _s.copyEvidenceJson,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -875,7 +881,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                     ),
                   ),
                   child: Text(
-                    '已复制 JSON',
+                    _s.copiedJson,
                     style: TextStyle(
                       fontSize: 11,
                       color: Color(_palette.statusOk),
@@ -935,7 +941,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '执行模式 ${snap.executionMode.name} · 在线节点 ${snap.onlinePeerCount} · 可用远端 ${snap.availableRemoteWorkerCount} · GPL 阻断 ${snap.gplBlockedPeerCount}',
+            '${_s.execModeLabel} ${snap.executionMode.name} · ${_s.onlinePeersLabel} ${snap.onlinePeerCount} · ${_s.availableWorkersLabel} ${snap.availableRemoteWorkerCount} · ${_s.gplBlockedLabel} ${snap.gplBlockedPeerCount}',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -944,7 +950,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
           ),
           const SizedBox(height: 2),
           Text(
-            '作业 排队 ${snap.queuedJobs} / 运行 ${snap.runningJobs} / 完成 ${snap.completedJobs} / 取消 ${snap.cancelledJobs} · 拒绝实时事件 ${snap.rejectedLiveEventCount}${snap.lastLiveErrorCode != null ? ' · 最近错误 ${snap.lastLiveErrorCode}' : ''}',
+            '${_s.jobsLabel} ${_s.queuedLabel} ${snap.queuedJobs} / ${_s.runningLabel} ${snap.runningJobs} / ${_s.completedLabel} ${snap.completedJobs} / ${_s.cancelledLabel} ${snap.cancelledJobs} · ${_s.rejectedLiveEventsLabel} ${snap.rejectedLiveEventCount}${snap.lastLiveErrorCode != null ? ' · ${_s.lastErrorLabel} ${snap.lastLiveErrorCode}' : ''}',
             style: TextStyle(
               fontSize: 11,
               color: Color(_palette.textSecondary),
@@ -953,7 +959,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
           if (snap.fallbackReason != null && snap.fallbackReason!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
-              '回退原因：${snap.fallbackReason}',
+              '${_s.fallbackReasonLabel}${snap.fallbackReason}',
               style: TextStyle(
                 fontSize: 11,
                 color: Color(_palette.statusWarn),
@@ -1017,8 +1023,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
                   children: [
                     Text(
                       _digestExpanded
-                          ? '收起快照摘要 (SHA-256)'
-                          : '快照摘要 $shortDigest…（展开完整 64-hex）',
+                          ? _s.digestCollapse
+                          : '${_s.digestExpandPrefix}$shortDigest${_s.digestExpandSuffix}',
                       style: TextStyle(
                         fontSize: 11,
                         color: Color(_palette.textPrimary),
@@ -1050,6 +1056,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
   Widget build(BuildContext context) {
     // Register direct Theme dependency so live skin/accent switches rebuild even inside ListenableBuilder/LayoutBuilder.
     EditingBayPalette.of(context);
+    CrossDevicePanelsStrings.of(context);
     final listenable = widget.bundleListenable;
     if (listenable != null) {
       return ValueListenableBuilder<CrossDeviceDispatchLiveBundle?>(
@@ -1123,7 +1130,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '跨端 XD10 调度与审计诊断（11 项）',
+                            _s.dockTitle,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1131,11 +1138,15 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            '会话 ${widget.sessionId} · 角色 ${effectiveRole.name} · 在线远端节点 $effectivePeerCount',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(_palette.textSecondary),
+                          Directionality(
+                            key: CrossDeviceDispatchDiagnosticsDock.technicalMetaLtrKey,
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              '${_s.sessionLabel} ${widget.sessionId} · ${_s.roleLabel} ${effectiveRole.name} · ${_s.onlineRemotePeersLabel} $effectivePeerCount',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(_palette.textSecondary),
+                              ),
                             ),
                           ),
                         ],
@@ -1162,15 +1173,22 @@ class _CrossDeviceDispatchDiagnosticsDockState
                 effectiveRole: effectiveRole,
                 effectivePeerCount: effectivePeerCount,
                 isLiveStreamBound: isLiveBound,
+                strings: _s,
               );
-              final statusColor = switch (statusLabel) {
-                '状态：协同告警' => _palette.statusError,
-                '状态：实时流运行' => _palette.statusOk,
-                '状态：协同在线' => _palette.statusInfo,
-                '状态：空载就绪' => _palette.statusWarn,
-                _ => _palette.textSecondary,
-              };
-              final isStandaloneUncollected = statusLabel == '状态：单机未采集';
+              final int statusColor;
+              if (statusLabel == _s.dockStatusAlert) {
+                statusColor = _palette.statusError;
+              } else if (statusLabel == _s.dockStatusLive) {
+                statusColor = _palette.statusOk;
+              } else if (statusLabel == _s.dockStatusOnline) {
+                statusColor = _palette.statusInfo;
+              } else if (statusLabel == _s.dockStatusIdleReady) {
+                statusColor = _palette.statusWarn;
+              } else {
+                statusColor = _palette.textSecondary;
+              }
+              final isStandaloneUncollected =
+                  statusLabel == _s.dockStatusStandalone;
               final activeStripCount = d?.activeStripIds.length ?? 0;
               return Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -1262,7 +1280,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                     ),
                                     SizedBox(width: 6),
                                     Text(
-                                      '复制总坞摘要',
+                                      _s.copyDockSummary,
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
@@ -1297,7 +1315,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             ),
                           ),
                           child: Text(
-                            '已复制摘要',
+                            _s.copiedSummary,
                             style: TextStyle(
                               fontSize: 11,
                               color: Color(_palette.statusOk),
@@ -1330,7 +1348,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       ),
                     ),
                     child: Text(
-                      lock,
+                      _s.translateDiagnosticsHonestyLock(lock),
                       style: TextStyle(
                         fontSize: 11,
                         color: Color(_palette.statusWarn),
@@ -1388,7 +1406,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                   ),
                                   SizedBox(width: 6),
                                   Text(
-                                    '清空实况',
+                                    _s.resetLive,
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1429,7 +1447,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                         ),
                       ),
                       child: Text(
-                        '当前为单机本机回退或尚未采集到真实跨端分片/租约/审计遥测，不伪造远端节点或通过样例。',
+                        _s.standaloneEmptyNotice,
                         style: TextStyle(
                           fontSize: 12,
                           color: Color(_palette.textSecondary),
@@ -1596,7 +1614,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
             border: Border.all(color: Color(_palette.statusError)),
           ),
           child: Text(
-            '批次遥测已拦截（受控网络策略禁用直连 RTC，已拒绝伪造直连状态）',
+            _s.batchTelemetryBlockedRtc,
             style: TextStyle(
               color: Color(_palette.statusError),
               fontSize: 12,
@@ -1646,7 +1664,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
             border: Border.all(color: Color(_palette.statusWarn)),
           ),
           child: Text(
-            '批次进度遥测格式不完整，已按 fail-closed 隐藏。',
+            _s.batchTelemetryMalformed,
             style: TextStyle(
               color: Color(_palette.statusWarn),
               fontSize: 12,
@@ -1676,7 +1694,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '批次进度遥测（$batchOpId · 序号 #$sequence）',
+              '${_s.batchTelemetryTitlePrefix}$batchOpId${_s.batchTelemetrySeqPrefix}$sequence）',
               style: TextStyle(
                 color: Color(_palette.textPrimary),
                 fontSize: 12,
@@ -1685,7 +1703,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
             ),
             const SizedBox(height: 4),
             Text(
-              '完成 $completedChunks/$totalChunks · 在途 $inFlightChunks · 失败 $failedChunks · 取消 $cancelledChunks · 直连 RTC 禁用',
+              '${_s.batchTelemetryCompletedLabel} $completedChunks/$totalChunks · ${_s.batchTelemetryInFlightLabel} $inFlightChunks · ${_s.batchTelemetryFailedLabel} $failedChunks · ${_s.batchTelemetryCancelledLabel} $cancelledChunks · ${_s.batchTelemetryDirectRtcDisabled}',
               style: TextStyle(
                 color: Color(_palette.textSecondary),
                 fontSize: 11,
@@ -1694,7 +1712,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
             if (circuitEntries.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                '对端熔断：${circuitEntries.join(' · ')}',
+                '${_s.batchTelemetryPeerCircuitLabel}${circuitEntries.join(' · ')}',
                 style: TextStyle(
                   color: Color(_palette.textSecondary),
                   fontSize: 11,
