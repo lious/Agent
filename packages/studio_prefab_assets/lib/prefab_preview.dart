@@ -179,13 +179,40 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     }
   }
 
+  bool _setsEqual(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  bool _listsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   void didUpdateWidget(PrefabAssetBrowser oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialFilter != widget.initialFilter) {
+    final filterChanged = oldWidget.initialFilter != widget.initialFilter;
+    final nextFavs = Set<String>.from(widget.initialFavoriteIds);
+    final favsChanged = !_setsEqual(oldWidget.initialFavoriteIds, nextFavs) &&
+        !_setsEqual(_favorites, nextFavs);
+    final nextRecents = _normalizeRecents(widget.initialRecentIds);
+    final oldRecents = _normalizeRecents(oldWidget.initialRecentIds);
+    final recentsChanged = !_listsEqual(oldRecents, nextRecents) &&
+        !_listsEqual(_recentIds, nextRecents);
+    if (filterChanged || favsChanged || recentsChanged) {
       setState(() {
-        _filter = widget.initialFilter;
-        _subcategory = null;
+        if (filterChanged) {
+          _filter = widget.initialFilter;
+          _subcategory = null;
+        }
+        if (favsChanged) {
+          _favorites = nextFavs;
+        }
+        if (recentsChanged) {
+          _recentIds = nextRecents;
+        }
       });
     }
   }
