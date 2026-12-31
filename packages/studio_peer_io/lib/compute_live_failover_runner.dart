@@ -15,6 +15,46 @@ import 'package:studio_store/studio_store.dart';
 import 'compute_session.dart';
 import 'studio_peer_io.dart';
 
+/// Immutable ranked peer candidate for multi-peer same-session failover.
+final class ComputePeerFailoverCandidate {
+  const ComputePeerFailoverCandidate({
+    required this.peerId,
+    required this.client,
+    required this.invite,
+    this.operationId,
+  });
+
+  final String peerId;
+  final PeerTlsClient client;
+  final Map<String, dynamic> invite;
+  final String? operationId;
+}
+
+/// Immutable per-peer attempt record emitted in deterministic dispatch order.
+final class ComputePeerFailoverAttempt {
+  const ComputePeerFailoverAttempt({
+    required this.peerId,
+    required this.operationId,
+    required this.succeeded,
+    this.failureCode,
+    this.failureMessage,
+  });
+
+  final String peerId;
+  final String operationId;
+  final bool succeeded;
+  final String? failureCode;
+  final String? failureMessage;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'peerId': peerId,
+    'operationId': operationId,
+    'succeeded': succeeded,
+    'failureCode': failureCode,
+    'failureMessage': failureMessage,
+  };
+}
+
 /// Immutable outcome of a same-session peer compute dispatch with optional
 /// automatic local fallback.
 final class ComputeFailoverOutcome {
@@ -25,8 +65,10 @@ final class ComputeFailoverOutcome {
     required this.fellBackToLocal,
     required this.snapshot,
     this.attemptedPeerId,
+    this.succeededPeerId,
     this.peerFailureCode,
     this.peerFailureMessage,
+    this.attempts = const <ComputePeerFailoverAttempt>[],
   });
 
   final String nodeId;
@@ -34,8 +76,10 @@ final class ComputeFailoverOutcome {
   final bool executedOnPeer;
   final bool fellBackToLocal;
   final String? attemptedPeerId;
+  final String? succeededPeerId;
   final String? peerFailureCode;
   final String? peerFailureMessage;
+  final List<ComputePeerFailoverAttempt> attempts;
   final ComputeLiveScheduleSnapshot snapshot;
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -44,8 +88,10 @@ final class ComputeFailoverOutcome {
     'executedOnPeer': executedOnPeer,
     'fellBackToLocal': fellBackToLocal,
     'attemptedPeerId': attemptedPeerId,
+    'succeededPeerId': succeededPeerId,
     'peerFailureCode': peerFailureCode,
     'peerFailureMessage': peerFailureMessage,
+    'attempts': attempts.map((a) => a.toJson()).toList(growable: false),
     'directRtcAvailable': false,
     'snapshot': snapshot.toJson(),
   };
@@ -103,6 +149,7 @@ final class ComputeLiveFailoverRunner {
         executedOnPeer: true,
         fellBackToLocal: false,
         attemptedPeerId: effectivePeerId,
+        succeededPeerId: effectivePeerId,
         snapshot: emitter.bridge.snapshot,
       );
     } catch (error) {
@@ -124,6 +171,153 @@ final class ComputeLiveFailoverRunner {
         snapshot: emitter.bridge.snapshot,
       );
     }
+  }
+
+  /// Attempts to execute [nodeId] across caller-ranked [candidates] in order,
+  /// marking each peer offline on recoverable transport/runtime failure before
+  /// failing over to the next peer, and recording an ordered audit trail.
+  ///
+  /// Policy violations (`DIRECT_RTC_POLICY_DISABLED`) and invalid arguments
+  /// (`INVALID_ARGUMENT`) always fail closed immediately without trying
+  /// secondary peers or falling back to local execution.
+  Future<ComputeFailoverOutcome> runMultiPeerDigestWithFailover(
+    List<ComputePeerFailoverCandidate> candidates,
+    String nodeId, {
+    required String operationId,
+    bool allowLocalFallback = true,
+  }) async {
+    final trimmedNodeId = nodeId.trim();
+    final trimmedOperationId = operationId.trim();
+    if (trimmedNodeId.isEmpty ||
+        trimmedOperationId.isEmpty ||
+        candidates.isEmpty) {
+      throw const StudioException(
+        'INVALID_ARGUMENT',
+        'candidates, nodeId, and operationId must be non-empty.',
+      );
+    }
+
+    final seenPeerIds = <String>{};
+    final normalizedCandidates =
+        <({String peerId, String operationId, ComputePeerFailoverCandidate raw})>[];
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      final peerId = candidate.peerId.trim();
+      if (peerId.isEmpty) {
+        throw const StudioException(
+          'INVALID_ARGUMENT',
+          'Each failover candidate must have a non-empty peerId.',
+        );
+      }
+      if (!seenPeerIds.add(peerId)) {
+        throw StudioException(
+          'INVALID_ARGUMENT',
+          'Duplicate failover candidate peerId: $peerId',
+        );
+      }
+      final rawOpId = candidate.operationId;
+      final String resolvedOpId;
+      if (rawOpId != null) {
+        final trimmed = rawOpId.trim();
+        if (trimmed.isEmpty) {
+          throw const StudioException(
+            'INVALID_ARGUMENT',
+            'Candidate operationId override must be non-empty when provided.',
+          );
+        }
+        resolvedOpId = trimmed;
+      } else {
+        resolvedOpId = '$trimmedOperationId-attempt-${i + 1}';
+      }
+      normalizedCandidates.add((
+        peerId: peerId,
+        operationId: resolvedOpId,
+        raw: candidate,
+      ));
+    }
+
+    final attempts = <ComputePeerFailoverAttempt>[];
+    Object? lastRecoverableError;
+    StackTrace? lastRecoverableStack;
+    String? lastAttemptedPeerId;
+    String? lastFailureCode;
+    String? lastFailureMessage;
+
+    for (final entry in normalizedCandidates) {
+      if (entry.raw.invite['directRtcAvailable'] == true) {
+        throw const StudioException(
+          'DIRECT_RTC_POLICY_DISABLED',
+          'Direct RTC candidates are unavailable under hosted network policy.',
+        );
+      }
+
+      lastAttemptedPeerId = entry.peerId;
+      try {
+        final result = await emitter.runPeerDigestAndEmit(
+          entry.raw.client,
+          entry.raw.invite,
+          trimmedNodeId,
+          operationId: entry.operationId,
+          peerId: entry.peerId,
+        );
+        final digest = _extractDigest(result);
+        attempts.add(
+          ComputePeerFailoverAttempt(
+            peerId: entry.peerId,
+            operationId: entry.operationId,
+            succeeded: true,
+          ),
+        );
+        return ComputeFailoverOutcome(
+          nodeId: trimmedNodeId,
+          digest: digest,
+          executedOnPeer: true,
+          fellBackToLocal: false,
+          attemptedPeerId: entry.peerId,
+          succeededPeerId: entry.peerId,
+          attempts: List<ComputePeerFailoverAttempt>.unmodifiable(attempts),
+          snapshot: emitter.bridge.snapshot,
+        );
+      } catch (error, stackTrace) {
+        if (!_isRecoverablePeerTransportFailure(error)) {
+          rethrow;
+        }
+        emitter.markPeerOfflineAndEmit(entry.peerId);
+        final failureCode = _classifyFailureCode(error);
+        final failureMessage = error.toString();
+        attempts.add(
+          ComputePeerFailoverAttempt(
+            peerId: entry.peerId,
+            operationId: entry.operationId,
+            succeeded: false,
+            failureCode: failureCode,
+            failureMessage: failureMessage,
+          ),
+        );
+        lastRecoverableError = error;
+        lastRecoverableStack = stackTrace;
+        lastFailureCode = failureCode;
+        lastFailureMessage = failureMessage;
+      }
+    }
+
+    if (!allowLocalFallback) {
+      Error.throwWithStackTrace(lastRecoverableError!, lastRecoverableStack!);
+    }
+
+    final localDigest = await emitter.runLocalNodeAndEmit(trimmedNodeId);
+    return ComputeFailoverOutcome(
+      nodeId: trimmedNodeId,
+      digest: localDigest,
+      executedOnPeer: false,
+      fellBackToLocal: true,
+      attemptedPeerId: lastAttemptedPeerId,
+      succeededPeerId: null,
+      peerFailureCode: lastFailureCode,
+      peerFailureMessage: lastFailureMessage,
+      attempts: List<ComputePeerFailoverAttempt>.unmodifiable(attempts),
+      snapshot: emitter.bridge.snapshot,
+    );
   }
 
   /// Recovers a persisted [ComputeSessionCoordinator] from [repository],
