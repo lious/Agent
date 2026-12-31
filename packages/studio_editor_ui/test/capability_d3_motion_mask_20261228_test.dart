@@ -141,7 +141,7 @@ void main() {
     final freeze = tester.widget<SwitchListTile>(find.byKey(const Key('closed-legacy-freeze-disabled')));
     expect(reverse.onChanged, isNull);
     expect(freeze.onChanged, isNull);
-    expect(find.text('变速保调（该片段节目音频，恒定速率与分段 timeMap）'), findsWidgets);
+    expect(find.text('变速保调（该片段节目音频，恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线）'), findsWidgets);
     final before = jsonEncode(session.professional.nleDocument.toJson());
     session.professional.set('preservePitch', true);
     expect(jsonEncode(session.professional.nleDocument.toJson()), before);

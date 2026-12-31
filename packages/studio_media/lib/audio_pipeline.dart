@@ -71,18 +71,37 @@ Float32List mapProgramAudioSegmentStereoPcm({
   final timeMapRaw = segment['timeMap'];
   final rateRaw = segment['rate'];
   if (speedPointsRaw is List && speedPointsRaw.isNotEmpty) {
-    if (wantPreservePitch) {
-      throw const StudioException('CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED');
-    }
     final curve = SpeedCurveMap.fromPoints([
       for (final p in speedPointsRaw)
         SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
     ]);
-    pcm = mapSpeedCurveStereoPcm(
-      source: pcm,
-      destFrames: destFrames,
-      map: curve,
-    );
+    if (wantPreservePitch) {
+      final frameSegments = curve.toFrameSegments(
+        srcFrames: pcm.length ~/ 2,
+        destFrames: destFrames,
+        sampleRate: sampleRate,
+      );
+      pcm = wsolaTimeScalePiecewiseStereoPcm(
+        source: pcm,
+        destFrames: destFrames,
+        sampleRate: sampleRate,
+        segments: [
+          for (final s in frameSegments)
+            WsolaPiecewiseSegment(
+              srcStartFrame: s.srcStartFrame,
+              srcEndFrame: s.srcEndFrame,
+              destStartFrame: s.destStartFrame,
+              destEndFrame: s.destEndFrame,
+            ),
+        ],
+      );
+    } else {
+      pcm = mapSpeedCurveStereoPcm(
+        source: pcm,
+        destFrames: destFrames,
+        map: curve,
+      );
+    }
   } else if (timeMapRaw is Map) {
     final clipLike = {
       'timeMap': Map<String, dynamic>.from(timeMapRaw),
