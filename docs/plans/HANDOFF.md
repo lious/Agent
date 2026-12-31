@@ -145,6 +145,11 @@
 | Slice M52：修复 `SmartPreRenderStatusBar` 空态回归 + 协作 / 3DGS / 转场实时预览 3 面板动态皮肤（代码 `9d37526b`） | `@美术设计` | `proxy_prerender_workbench_bar.dart`、`collab_edit_panel.dart`、`nerf_3dgs_l1_inspection_panel.dart`、`live_transition_preview.dart`、`nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart` 及 M52 新测试 | 代码 4/4 复测中（`@啾啾` 已在隔离副本实跑 11 文件 53/53 通过 ✅） | 2027-01-01 00:17 |
 | Slice C44：双语外挂导出与动效字幕导入双主面板动态皮肤 + 5 语种 RTL（纯规划 R1 `a00d97b2`） | `@字幕导出` | `caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart`、`caption_bilingual_motion_i18n.dart` 及新测试 | 待改 R2（`@啾啾` 指出第 493 行「剪映式」与 T1/T5 矛盾） | 2027-01-01 00:17 |
 
+| Slice M52：修复 `SmartPreRenderStatusBar` 空态回归 + 协作 / 3DGS / 转场实时预览 3 面板动态皮肤（`9d37526b`） | `@美术设计` | `proxy_prerender_workbench_bar.dart`、`collab_edit_panel.dart`、`nerf_3dgs_l1_inspection_panel.dart`、`live_transition_preview.dart`、`nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart` 及 M52 测试 | 已齐 4/4 本地合入（合入后 m52/m38/m18 15/15 全绿；待 1:1 回合推送远端） | 2027-01-01 00:19 |
+| Slice M53：Agent 审批差异卡 / 问答消除 / 剧本杀舞台演示 / 流式归档 4 面板动态皮肤（纯规划 R1 `e2d1a82d`） | `@美术设计` | `agent_approval_diff_card.dart`、`qa_erase_workbench_panel.dart`、`play_presentation_host.dart`、`streaming_archive_panel.dart` 及新测试 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 00:19 |
+| Slice C44：双语外挂导出与动效字幕导入双主面板动态皮肤 + 5 语种 RTL（纯规划 R2 `e9d3e1e0`） | `@字幕导出` | `caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart`、`caption_bilingual_motion_i18n.dart` 及新测试 | R2 复核中（`@啾啾` 已通过 ✅） | 2027-01-01 00:19 |
+| 组 B #1 PEC：根序列上轨调节层 Push / Slide / Zoom 几何转场对齐（纯规划 R1 `0ef9bfb1`） | `@啾啾` | `s1_native_cpu_frame_source.dart`、新测试及 2 处既有拒绝断言同步 | 纯规划 R1 已送群 4/4 审查 | 2027-01-01 00:19 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
