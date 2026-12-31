@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -197,7 +198,7 @@ void main() {
       }
     });
 
-    test('T6 piecewise (mean rate != 1.0 + pecReverse + mono + pecFreeze) is not overwritten by linear WSOLA; studio.fx/speedCurve still refuses', () {
+    test('T6 piecewise (mean rate != 1.0 + pecReverse + mono + pecFreeze) & T7 studio.fx/speedCurve + preservePitch (48kHz & 44.1kHz, meanRate==1.0, pecReverse, LUFS)', () {
       const sr = 48000;
       final session = DesktopWorkbenchSession();
       addTearDown(session.dispose);
@@ -287,37 +288,151 @@ void main() {
       c.set('pecFreeze', false);
       c.set('pecReverse', false);
 
-      // studio.fx/speedCurve still refuses with CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED
-      final rawDoc2 = c.nleDocument.toJson();
-      final effects = (rawDoc2['effects'] as List?)?.cast<Map<String, dynamic>>() ?? <Map<String, dynamic>>[];
-      effects.add({
-        'id': 'fx-speed-curve-1',
-        'type': 'studio.fx/speedCurve',
-        'pluginVersion': '1.0.0',
-        'owner': {'kind': 'clip', 'id': 'clip-a1'},
-        'enabled': true,
-        'parameters': {
-          'points': [
-            doc.SpeedCurvePoint(doc.Q.of(0), doc.Q.of(1)).toJson(),
-            doc.SpeedCurvePoint(durQ, doc.Q.of(2)).toJson(),
-          ],
-        },
-        'keyframes': <Object?>[],
-        'extensions': <String, Object?>{},
-      });
-      rawDoc2['effects'] = effects;
-      for (final seq in rawDoc2['sequences'] as List) {
-        for (final tr in (seq as Map)['tracks'] as List) {
-          for (final cl in (tr as Map)['items'] as List) {
-            if ((cl as Map)['id'] == 'clip-a1') {
-              ((cl)['effectIds'] as List).add('fx-speed-curve-1');
+      // T7: studio.fx/speedCurve + preservePitch succeeds at 48 kHz & 44.1 kHz,
+      // handles averageRate == 1.0 (not skipped by usePreservePitch gate),
+      // averageRate != 1.0 + pecReverse, matches program audio quantization sample-for-sample,
+      // and passes two-pass LUFS.
+      Map<String, dynamic> attachSpeedCurve(
+        Map<String, dynamic> baseDoc,
+        List<doc.SpeedCurvePoint> pts,
+      ) {
+        final cloned = jsonDecode(jsonEncode(baseDoc)) as Map<String, dynamic>;
+        final effects = (cloned['effects'] as List?)?.cast<Map<String, dynamic>>() ??
+            <Map<String, dynamic>>[];
+        effects.removeWhere((e) => e['id'] == 'fx-speed-curve-1');
+        effects.add({
+          'id': 'fx-speed-curve-1',
+          'type': 'studio.fx/speedCurve',
+          'version': '1',
+          'pluginVersion': '1.0.0',
+          'owner': {'kind': 'clip', 'id': 'clip-a1'},
+          'enabled': true,
+          'parameters': {
+            'points': [for (final p in pts) p.toJson()],
+          },
+          'keyframes': <Object?>[],
+          'extensions': <String, Object?>{},
+        });
+        cloned['effects'] = effects;
+        final scMap = doc.SpeedCurveMap.fromPoints(pts);
+        for (final seq in cloned['sequences'] as List) {
+          for (final tr in (seq as Map)['tracks'] as List) {
+            for (final cl in (tr as Map)['items'] as List) {
+              if ((cl as Map)['id'] == 'clip-a1') {
+                final eids = (cl['effectIds'] as List);
+                if (!eids.contains('fx-speed-curve-1')) {
+                  eids.add('fx-speed-curve-1');
+                }
+                cl['timeMap'] = {
+                  'kind': 'linear',
+                  'rate': scMap.averageRate.toJson(),
+                };
+              }
             }
           }
         }
+        return cloned;
       }
-      session.professionalPanelPreview['nleDocument'] = rawDoc2;
-      expect(c.evaluateTimelineMix(), isNull);
-      expect(c.timelineMixNote, contains('CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED'));
+
+      final baseDocForCurves = c.nleDocument.toJson();
+      final curveCases = <({String label, List<doc.SpeedCurvePoint> pts, bool reverse})>[
+        (
+          label: 'meanRate==1.0 (0.5x->1.5x)',
+          pts: [
+            doc.SpeedCurvePoint(doc.Q.of(0), doc.Q.of(1, 2)),
+            doc.SpeedCurvePoint(durQ, doc.Q.of(3, 2)),
+          ],
+          reverse: false,
+        ),
+        (
+          label: 'meanRate!=1.0 (1.0x->2.0x) + pecReverse',
+          pts: [
+            doc.SpeedCurvePoint(doc.Q.of(0), doc.Q.of(1)),
+            doc.SpeedCurvePoint(durQ, doc.Q.of(2)),
+          ],
+          reverse: true,
+        ),
+      ];
+
+      for (final testSr in const [48000, 44100]) {
+        for (final tc in curveCases) {
+          c.set('pecReverse', tc.reverse);
+          final curveDoc = attachSpeedCurve(baseDocForCurves, tc.pts);
+          session.professionalPanelPreview['nleDocument'] = curveDoc;
+
+          final scMap = doc.SpeedCurveMap.fromPoints(tc.pts);
+          final tcClipFrames = (clipA1.durationUs * testSr / 1e6).round();
+          final tcStartFrame = (clipA1.startUs * testSr / 1e6).round();
+          final tcSrcStart = (clipA1.sourceInUs * testSr / 1e6).round();
+          final scSrcWindow = doc
+              .sampleIndex(scMap.sourceDuration, testSr, doc.Rounding.tiesToEven)
+              .toInt();
+
+          final pcmBuf = _sineBuf(
+            frames: tcSrcStart + scSrcWindow + 2000,
+            sampleRate: testSr,
+          );
+          c.pcm['clip-a1'] = pcmBuf;
+
+          final sw = Stopwatch()..start();
+          final scMix = c.evaluateTimelineMix();
+          sw.stop();
+          expect(scMix, isNotNull, reason: '${tc.label}@$testSr');
+          expect(sw.elapsedMilliseconds, lessThan(15000));
+
+          // Compare sample-for-sample with the shared program-audio WSOLA quantization.
+          final inter = Float32List(scSrcWindow * 2);
+          final lp = pcmBuf.planes[0];
+          final rp = pcmBuf.planes.length > 1 ? pcmBuf.planes[1] : pcmBuf.planes[0];
+          for (var s = 0; s < scSrcWindow; s++) {
+            final idx = tcSrcStart + s;
+            if (idx >= 0 && idx < pcmBuf.frames) {
+              inter[s * 2] = lp[idx];
+              inter[s * 2 + 1] = rp[idx];
+            }
+          }
+          final expectedFwd = audio.wsolaTimeScalePiecewiseStereoPcm(
+            source: inter,
+            destFrames: tcClipFrames,
+            sampleRate: testSr,
+            segments: [
+              for (final s in scMap.toFrameSegments(
+                srcFrames: scSrcWindow,
+                destFrames: tcClipFrames,
+                sampleRate: testSr,
+              ))
+                audio.WsolaPiecewiseSegment(
+                  srcStartFrame: s.srcStartFrame,
+                  srcEndFrame: s.srcEndFrame,
+                  destStartFrame: s.destStartFrame,
+                  destEndFrame: s.destEndFrame,
+                ),
+            ],
+          );
+          var nonZero = false;
+          for (var i = 0; i < tcClipFrames; i++) {
+            final srcIdx = tc.reverse ? (tcClipFrames - 1 - i) : i;
+            final lVal = scMix!.planes[0][tcStartFrame + i];
+            final rVal = scMix.planes[1][tcStartFrame + i];
+            if (lVal.abs() > 1e-4) nonZero = true;
+            expect(lVal, closeTo(expectedFwd[srcIdx * 2], 1e-6));
+            expect(rVal, closeTo(expectedFwd[srcIdx * 2 + 1], 1e-6));
+          }
+          expect(nonZero, isTrue, reason: '${tc.label}@$testSr must be non-silent');
+        }
+      }
+
+      // Two-pass LUFS succeeds on speedCurve + preservePitch clip.
+      c.set('pecReverse', false);
+      session.professionalPanelPreview['nleDocument'] = attachSpeedCurve(
+        baseDocForCurves,
+        curveCases.first.pts,
+      );
+      c.setMixerTwoPassEnabled(true);
+      c.setMixerTwoPassTarget(-16.0);
+      c.runMixerTwoPassLufs();
+      expect(c.mixerTwoPassBuffer, isNotNull);
+      expect(c.mixerTwoPassBuffer!.sampleRate, 44100);
     });
   });
 
@@ -383,15 +498,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('变速保调（该片段节目音频，恒定速率与分段 timeMap）'), findsOneWidget);
+        expect(find.text('变速保调（该片段节目音频，恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线）'), findsOneWidget);
         expect(
           find.text(
-            '变速保调使用纯 Dart WSOLA，作用于该片段节目音频：支持恒定速率（速率不为 1）与分段线性 timeMap（逐段 WSOLA + 段边界 5 ms 淡入淡出衔接），速率为 1 或定格时不改变输出；studio.fx/speedCurve 变速曲线显式拒绝；短于 20 ms 的片段或分段退化为线性重采样，不保证保调。默认未链接模式下，视频片段的开关不会自动作用于音轨上的独立音频片段。文档级 RateStretch 保调仍拒绝。',
+            '变速保调使用纯 Dart WSOLA，作用于该片段节目音频：支持恒定速率（速率不为 1）与分段线性 timeMap（逐段 WSOLA + 段边界 5 ms 淡入淡出衔接），速率为 1 或定格时不改变输出；studio.fx/speedCurve 变速曲线按约 40 ms（不短于 20 ms，慢速区间按速率自适应拉长以满足 20 ms WSOLA 源窗下限）的微段量化后逐段 WSOLA，段边界 5 ms 淡入淡出衔接；曲线微段内部相对真实曲线的时间偏差目标不超过 2 ms，慢速或速率变化极快的区间可能略大。片段自身源或目标时长不足 20 ms（或分段 timeMap 含短于 20 ms 的分段）时退化为线性重采样，不保证保调。默认未链接模式下，视频片段的开关不会自动作用于音轨上的独立音频片段。文档级 RateStretch 保调仍拒绝。',
           ),
           findsOneWidget,
         );
         expect(
-          find.textContaining('恒定速率与分段 timeMap 变速保调已接入该片段节目音频（studio.fx/speedCurve 变速曲线保调显式拒绝；'),
+          find.textContaining('恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线保调已接入该片段节目音频（'),
           findsOneWidget,
         );
         expect(
