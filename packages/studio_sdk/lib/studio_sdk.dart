@@ -9,6 +9,8 @@ export 'frame_proxy.dart' show TimelinePreviewFrame;
 import 'preview_cache.dart';
 export 'preview_cache.dart';
 export 's1_native_cpu_frame_source.dart';
+import 'clip_retime_source_override.dart';
+export 'clip_retime_source_override.dart';
 export 'caption_shaper_coverage.dart';
 import 'caption_shaper_coverage.dart';
 export 'explicit_source_caption_crop_preview.dart';
@@ -2411,7 +2413,7 @@ final class StudioWorkspace {
     }
     final source = await previewAssetSource(
       assetId,
-      point.sourceTime,
+      resolveClipRetimeSourceTime(point.clipId, point.sourceTime),
       assetDocument: assetDocument,
       layerCoverage: true,
     );
@@ -2781,7 +2783,7 @@ final class StudioWorkspace {
     }
     final source = await previewAssetSource(
       assetId,
-      point.sourceTime,
+      resolveClipRetimeSourceTime(point.clipId, point.sourceTime),
       assetDocument: assetDocument,
       layerCoverage: true,
     );
@@ -3192,7 +3194,7 @@ final class StudioWorkspace {
     }
     final source = await previewAssetSource(
       assetId,
-      point.sourceTime,
+      resolveClipRetimeSourceTime(point.clipId, point.sourceTime),
       assetDocument: assetDocument,
       layerCoverage: true,
     );
@@ -3869,7 +3871,7 @@ final class StudioWorkspace {
     final effectiveAssetDoc = layerDoc ?? (assetDocument ?? document);
     final result = await previewAssetSource(
       point.assetId!,
-      point.sourceTime,
+      resolveClipRetimeSourceTime(point.clipId, point.sourceTime),
       assetDocument: effectiveAssetDoc,
       opacityQ16: point.opacityQ16 == 65536 ? null : point.opacityQ16,
       transform2d: point.transform2d,

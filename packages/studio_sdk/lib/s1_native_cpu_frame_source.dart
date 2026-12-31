@@ -8,12 +8,15 @@ import 'package:studio_motion_fx/studio_motion_fx.dart'
         ClipAdjustmentLayerSpec,
         ClipMotionMaskException,
         ClipMotionMaskSpec,
+        ClipRetimeException,
+        ClipRetimeSpec,
         applyClipAdjustmentLayerToRgba8,
         applyClipMotionMaskToRgba8;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaIntoOutput;
 
+import 'clip_retime_source_override.dart';
 import 'preview_cache.dart';
 
 export 'package:studio_color_hdr/studio_color_hdr.dart' show ClipColorGradeSpec;
@@ -22,7 +25,9 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
         ClipAdjustmentLayerException,
         ClipAdjustmentLayerSpec,
         ClipMotionMaskException,
-        ClipMotionMaskSpec;
+        ClipMotionMaskSpec,
+        ClipRetimeException,
+        ClipRetimeSpec;
 
 /// Real S1 program-frame source: [TimelineVideoGraph] sampling + native
 /// `sm_preview` CPU compose of timeline media (same node as Foundation export).
@@ -300,12 +305,24 @@ final class S1NativeCpuFrameSource {
     // sampleFrame aligns presentation to the same delivery grid as export.
     final pointLayers = graph.sampleLayersAt(time);
     _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
+    _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
     if (!point.isGap && point.secondary != null) {
       _refuseNativeTransitionIfGraded(point, input.snapshot);
       _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
       _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
+      _refuseNativeTransitionIfRetimed(point, input.snapshot);
     }
+    final singleRetimeOverrides =
+        (!point.isGap && !point.isNestedResolved && point.secondary == null)
+        ? _computeClipRetimeSourceOverride(
+            docJson: docJson,
+            clipId: point.clipId,
+            fps: fps,
+            time: time,
+            snapshot: input.snapshot,
+          )
+        : const <String, Q>{};
     final singleBackground = parseOpaqueSequenceBackgroundRgba(
       seq['backgroundRGBA'],
     );
@@ -336,7 +353,10 @@ final class S1NativeCpuFrameSource {
           ),
         );
       }
-      final preview = await previewDocumentAt(sampleDoc, time);
+      final preview = await runWithClipRetimeSourceOverride(
+        singleRetimeOverrides,
+        () => previewDocumentAt(sampleDoc, time),
+      );
       width = preview.width;
       height = preview.height;
       rgba = Uint8List.fromList(preview.rgba);
@@ -396,7 +416,10 @@ final class S1NativeCpuFrameSource {
       width = cw;
       height = ch;
     } else {
-      final preview = await previewDocumentAt(doc, time);
+      final preview = await runWithClipRetimeSourceOverride(
+        singleRetimeOverrides,
+        () => previewDocumentAt(doc, time),
+      );
       width = preview.width;
       height = preview.height;
       rgba = Uint8List.fromList(preview.rgba);
@@ -480,7 +503,10 @@ final class S1NativeCpuFrameSource {
               ),
             );
           }
-          final layer = await layerSample(layerDoc, time);
+          final layer = await runWithClipRetimeSourceOverride(
+            singleRetimeOverrides,
+            () => layerSample(layerDoc, time),
+          );
           var lw = layer.width;
           var lh = layer.height;
           var lrgba = Uint8List.fromList(layer.rgba);
@@ -691,6 +717,195 @@ final class S1NativeCpuFrameSource {
     );
   }
 
+  static ClipRetimeSpec? _clipRetimeSpec(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final retimes = snapshot.clipRetimeByClipId;
+    if (retimes == null || retimes.isEmpty) return null;
+    final raw = retimes[clipId];
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return ClipRetimeSpec.fromProfessionalClipConfig(raw);
+    } on ClipRetimeException catch (error) {
+      throw StudioException(error.code);
+    }
+  }
+
+  static bool _hasNonIdentityClipRetime(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipRetimeSpec(clipId, snapshot);
+    return spec != null && !spec.isIdentity;
+  }
+
+  static void _refuseNativeTransitionIfRetimed(
+    TimelineVideoPoint point,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final secondary = point.secondary;
+    if (secondary == null) return;
+    if (_hasNonIdentityClipRetime(point.clipId, snapshot) ||
+        _hasNonIdentityClipRetime(secondary.clipId, snapshot)) {
+      throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
+    }
+  }
+
+  static void _refuseRootNestedSequenceClipIfRetimed(
+    Map<String, dynamic> docJson,
+    FrameRate fps,
+    Q time,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final retimes = snapshot.clipRetimeByClipId;
+    if (retimes == null || retimes.isEmpty) return;
+    final tq = fps.quantize(time, Rounding.floor);
+    final sequences = docJson['sequences'];
+    if (sequences is! List || sequences.isEmpty) return;
+    final rootSeqId = docJson['rootSequenceId'] as String?;
+    Map? rootSeq;
+    for (final rawSeq in sequences) {
+      if (rawSeq is! Map) continue;
+      if (rootSeqId == null || rawSeq['id'] == rootSeqId) {
+        rootSeq = rawSeq;
+        break;
+      }
+    }
+    rootSeq ??= sequences.first as Map?;
+    final tracks = rootSeq?['tracks'];
+    if (tracks is! List) return;
+    for (final rawTrack in tracks) {
+      if (rawTrack is! Map || rawTrack['kind'] != 'video') continue;
+      final items = rawTrack['items'];
+      if (items is! List) continue;
+      for (final rawItem in items) {
+        if (rawItem is! Map || rawItem['enabled'] == false) continue;
+        final source = rawItem['source'];
+        if (source is! Map || source['kind'] != 'sequence') continue;
+        final range = rawItem['timelineRange'];
+        if (range is! Map || range['start'] is! Map || range['duration'] is! Map) {
+          continue;
+        }
+        final start = Q.fromJson(
+          Map<String, dynamic>.from(range['start'] as Map),
+        );
+        final duration = Q.fromJson(
+          Map<String, dynamic>.from(range['duration'] as Map),
+        );
+        if (tq < start || tq >= start + duration) continue;
+        final id = rawItem['id'];
+        if (id is String && _hasNonIdentityClipRetime(id, snapshot)) {
+          throw const StudioException(
+            'UNSUPPORTED_EDIT_TECHNIQUE',
+            'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+          );
+        }
+      }
+    }
+  }
+
+  /// Exact rational source-time remapping for a retimed clip at delivery [time].
+  ///
+  /// Formula:
+  /// - `tFirst = T0`
+  /// - `tLast = fps.quantize(T0 + D, Rounding.floor)` (minus `delta` if `== T0 + D`)
+  /// - `F(tq) = sourceRange.start + clipSourceOffsetAt(clip, tq - T0, project)`
+  /// - Freeze wins when both freeze and reverse are true: `F(tFirst)`
+  /// - Reverse: `F(tFirst + tLast - tq)`
+  static Q computeClipRetimeSourceTime({
+    required Map<String, dynamic> docJson,
+    required Map<String, dynamic> clip,
+    required FrameRate fps,
+    required Q time,
+    required ClipRetimeSpec spec,
+  }) {
+    final range = clip['timelineRange'] as Map;
+    final t0 = Q.fromJson(Map<String, dynamic>.from(range['start'] as Map));
+    final dur = Q.fromJson(Map<String, dynamic>.from(range['duration'] as Map));
+    final sourceRange = clip['sourceRange'] as Map;
+    final sourceStart = Q.fromJson(
+      Map<String, dynamic>.from(sourceRange['start'] as Map),
+    );
+    final tq = fps.quantize(time, Rounding.floor);
+    final delta = fps.frameTime(BigInt.one);
+    final tFirst = t0;
+    final tEnd = t0 + dur;
+    var tLast = fps.quantize(tEnd, Rounding.floor);
+    if (tLast == tEnd) {
+      tLast = tLast - delta;
+    }
+    if (tLast < tFirst) {
+      tLast = tFirst;
+    }
+    final Q targetTimelineTime;
+    if (spec.freeze) {
+      targetTimelineTime = tFirst;
+    } else if (spec.reverse) {
+      targetTimelineTime = tFirst + tLast - tq;
+    } else {
+      targetTimelineTime = tq;
+    }
+    return sourceStart +
+        clipSourceOffsetAt(
+          clip,
+          targetTimelineTime - t0,
+          project: docJson,
+        );
+  }
+
+  static Map<String, dynamic>? _findClipById(
+    Map<String, dynamic> docJson,
+    String clipId,
+  ) {
+    final sequences = docJson['sequences'];
+    if (sequences is! List) return null;
+    for (final rawSeq in sequences) {
+      if (rawSeq is! Map) continue;
+      final tracks = rawSeq['tracks'];
+      if (tracks is! List) continue;
+      for (final rawTrack in tracks) {
+        if (rawTrack is! Map) continue;
+        final items = rawTrack['items'];
+        if (items is! List) continue;
+        for (final rawItem in items) {
+          if (rawItem is Map && rawItem['id'] == clipId) {
+            return Map<String, dynamic>.from(rawItem);
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  static Map<String, Q> _computeClipRetimeSourceOverride({
+    required Map<String, dynamic> docJson,
+    required String clipId,
+    required FrameRate fps,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final spec = _clipRetimeSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return const <String, Q>{};
+    final clip = _findClipById(docJson, clipId);
+    if (clip == null) return const <String, Q>{};
+    final source = clip['source'];
+    if (source is Map && source['kind'] == 'sequence') {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+      );
+    }
+    final targetSourceTime = computeClipRetimeSourceTime(
+      docJson: docJson,
+      clip: clip,
+      fps: fps,
+      time: time,
+      spec: spec,
+    );
+    return <String, Q>{clipId: targetSourceTime};
+  }
+
   static void _refuseNestedSnapshotEffects(
     List<TimelineVideoPoint> layers,
     NormalizedTimelineSnapshot snapshot,
@@ -703,7 +918,8 @@ final class S1NativeCpuFrameSource {
       for (final id in ids) {
         if (_hasNonIdentityClipColorGrade(id, snapshot) ||
             _hasNonIdentityClipMotionMask(id, snapshot) ||
-            _hasNonIdentityClipAdjustmentLayer(id, snapshot)) {
+            _hasNonIdentityClipAdjustmentLayer(id, snapshot) ||
+            _hasNonIdentityClipRetime(id, snapshot)) {
           throw const StudioException(
             'UNSUPPORTED_EDIT_TECHNIQUE',
             'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
@@ -934,6 +1150,12 @@ final class S1NativeCpuFrameSource {
       );
       final pointLayers = graph.sampleLayersAt(time);
       _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
+      _refuseRootNestedSequenceClipIfRetimed(
+        singleJson,
+        fps,
+        time,
+        input.snapshot,
+      );
       final point = graph.sampleFrame(time);
       if (point.isGap) continue;
       final isCrossDissolve = isCrossDissolvePoint(point);
@@ -953,6 +1175,7 @@ final class S1NativeCpuFrameSource {
       );
       if (point.secondary != null) {
         _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
+        _refuseNativeTransitionIfRetimed(point, input.snapshot);
       }
       if (upperTrackDissolveAdmitted(
         visibleVideoTracks: videoTracks,
@@ -2055,7 +2278,18 @@ final class S1NativeCpuFrameSource {
         _refuseNativeTransitionIfGraded(point, input.snapshot);
         _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
         _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
+        _refuseNativeTransitionIfRetimed(point, input.snapshot);
       }
+      final multiRetimeOverrides =
+          (!point.isNestedResolved && point.secondary == null)
+          ? _computeClipRetimeSourceOverride(
+              docJson: singleJson,
+              clipId: point.clipId,
+              fps: fps,
+              time: time,
+              snapshot: input.snapshot,
+            )
+          : const <String, Q>{};
       if (trackIndex > 0 &&
           point.secondary == null &&
           !point.isNestedResolved) {
@@ -2091,7 +2325,10 @@ final class S1NativeCpuFrameSource {
           ),
         );
       }
-      final preview = await sampleLayer(previewDoc, time);
+      final preview = await runWithClipRetimeSourceOverride(
+        multiRetimeOverrides,
+        () => sampleLayer(previewDoc, time),
+      );
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
