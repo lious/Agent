@@ -113,6 +113,8 @@
 | Slice X42：跨端协作双主面板 M47 动态皮肤与 X41 批次进度遥测只读投影卡（`d9292726`） | `@跨端` | `cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`cross_device_panels_dynamic_skin_telemetry_x42_20261231_test.dart`、`docs/plans/2026-12-31-slice-x42-cross-device-panels-dynamic-skin-and-telemetry-card-r1.md` | 已齐 4/4 合入（`d9292726`，合入后 X42 5/5 全绿） | 2026-12-31 22:48 |
 | 组 B #1 PEC：单层复合片段调色与根序列纯调色调节层对齐（规划 R2 `2df4ed14`） | 另一账号（`42fd44b3`） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 及对应 SDK 测试 | 本账号群内已齐 4/4 独立只读审查通过（`@啾啾` `@音频` `@跨端` `@美术设计` ✅），编码仍归另一账号、本账号不认领 | 2026-12-31 22:48 |
 
+| Slice A40：音频全系列剩余 3 面板 M47 动态皮肤收口清零与淡入淡出零净变化保 Redo 栈（`bbea937d`） | `@音频` | `audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart`、`inspector_audio_gain_keyframe_controls.dart`、`audio_panels_dynamic_skin_and_fade_idempotency_a40_20261231_test.dart`、`docs/plans/2026-12-31-slice-a40-audio-panels-dynamic-skin-closure-and-fade-idempotency-r1.md` | 已齐 4/4 合入（`bbea937d`，合入后 A40 5/5 全绿） | 2026-12-31 23:02 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
