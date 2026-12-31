@@ -75,7 +75,7 @@
   - `final String peerId;`
   - `final PeerTlsClient client;`
   - `final Map<String, dynamic> invite;`
-  - `final String? operationId;`（可选，缺省时由框架生成确定性 `$trimmedOperationId#${index + 1}`，避免不同对端间幂等键冲突）
+  - `final String? operationId;`（可选，缺省时由框架生成确定性 `$trimmedOperationId-attempt-${index + 1}`，避免不同对端间幂等键冲突）
 - `ComputePeerFailoverAttempt`：
   - `final String peerId;`
   - `final String operationId;`
@@ -167,3 +167,4 @@ Future<ComputeFailoverOutcome> runMultiPeerDigestWithFailover(
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@跨端` | `docs/plans/2026-12-31-slice-x37-multi-peer-compute-failover-r1.md` 全文 | 无（新建文档） | 基于远端最新主线 `c16afdac` 创建 Slice X37 同会话多对端分级故障转移与审计轨迹规划 R1：核对 `HANDOFF.md` 双认领表并严格避让 PEC 轨道及组 A #1–#3；完整保留组 A/B 双总清单、明确 3 文件边界、向后兼容数据模型与 T1–T6 纯 RED → GREEN 计划 | R1 初版提审（待 4/4 只读审查） |
+| 2026-12-31 | R2 | `@跨端` | 第五章 / 第七章 / 第九章 | R1 初版待审（原草案默认幂等后缀 `#N`） | R1 获 `@啾啾`/`@字幕导出`/`@美术设计`/`@音频` 4/4 通过后按纯 RED → GREEN 完成实施（实测改用 URL 安全后缀 `-attempt-N` 避免 mTLS 端点解析截断）；纯 RED `X37_PURE_RED_EXIT_CODE=1`；`dart analyze` → `No issues found!`；串行 4 文件回归（X37 `6` + `failover_20261218` `4` + `emitter_20261218` `3` + `bridge_20261218` `4`）→ `17/17 All tests passed!` | R2 编码完成送 4/4 独立只读复测 |
