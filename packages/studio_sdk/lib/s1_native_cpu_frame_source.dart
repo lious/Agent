@@ -314,6 +314,19 @@ final class S1NativeCpuFrameSource {
     _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
     _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
+    final singleCompoundPlan = _admitCompoundGradeTrack(
+      layers: pointLayers,
+      point: point,
+      docJson: docJson,
+      fps: fps,
+      time: time,
+      snapshot: input.snapshot,
+      rootAdjustmentAbove: false,
+      rootAdjustmentTransitionAbove: false,
+    );
+    if (singleCompoundPlan != null && previewLayerDocumentAt == null) {
+      throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
+    }
     final singleRetimeOverrides =
         (!point.isGap && !point.isNestedResolved && point.secondary == null)
         ? _computeClipRetimeSourceOverride(
@@ -363,7 +376,45 @@ final class S1NativeCpuFrameSource {
     late int height;
     late Uint8List rgba;
 
-    if (singleTransitionGradedOrMasked) {
+    if (singleCompoundPlan != null) {
+      final layer = await previewLayerDocumentAt!(doc, time);
+      var lw = layer.width;
+      var lh = layer.height;
+      var lrgba = Uint8List.fromList(layer.rgba);
+      lrgba = _gradeCompoundPathRgba(lrgba, singleCompoundPlan, input.snapshot);
+      final cw = graph.previewWidth;
+      final ch = graph.previewHeight;
+      if (lw != cw || lh != ch) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: lw,
+          sourceHeight: lh,
+          sourceRgba: lrgba,
+          outputWidth: cw,
+          outputHeight: ch,
+          padAlpha: 0,
+        );
+        lw = fitted.width;
+        lh = fitted.height;
+        lrgba = fitted.rgba;
+      }
+      if (lw != cw || lh != ch || lrgba.length != cw * ch * 4) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      final contentLayers = pointLayers
+          .where((l) => l.isNestedResolved && !l.isBackground)
+          .toList();
+      final nestedOpacityQ16 = contentLayers.isNotEmpty
+          ? contentLayers.single.opacityQ16
+          : point.opacityQ16;
+      rgba = await _stackOverBackground(
+        width: cw,
+        height: ch,
+        backgroundRgba8: singleBackground,
+        layers: [(rgba: lrgba, opacityQ16: nestedOpacityQ16)],
+      );
+      width = cw;
+      height = ch;
+    } else if (singleTransitionGradedOrMasked) {
       final cw = graph.previewWidth;
       final ch = graph.previewHeight;
       final black = _isOpaqueBlack(singleBackground);
@@ -1506,6 +1557,442 @@ final class S1NativeCpuFrameSource {
     return <String, Q>{clipId: targetSourceTime};
   }
 
+  static const StudioException _nestSnapshotEffectUnsupported = StudioException(
+    'UNSUPPORTED_EDIT_TECHNIQUE',
+    'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+  );
+
+  static Map<String, dynamic>? _compoundRootSequence(
+    Map<String, dynamic> docJson,
+  ) {
+    final sequences = docJson['sequences'];
+    if (sequences is! List || sequences.isEmpty) return null;
+    final rootSeqId = docJson['rootSequenceId'] as String?;
+    for (final raw in sequences) {
+      if (raw is! Map) continue;
+      if (rootSeqId == null || raw['id'] == rootSeqId) {
+        return Map<String, dynamic>.from(raw);
+      }
+    }
+    final first = sequences.first;
+    return first is Map ? Map<String, dynamic>.from(first) : null;
+  }
+
+  static Map<String, dynamic>? _compoundSequenceById(
+    Map<String, dynamic> docJson,
+    String id,
+  ) {
+    final sequences = docJson['sequences'];
+    if (sequences is! List) return null;
+    for (final raw in sequences) {
+      if (raw is Map && raw['id'] == id) return Map<String, dynamic>.from(raw);
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _compoundClipInSequence(
+    Map<String, dynamic> seq,
+    String clipId,
+  ) {
+    final tracks = seq['tracks'];
+    if (tracks is! List) return null;
+    for (final rawTrack in tracks) {
+      if (rawTrack is! Map) continue;
+      final items = rawTrack['items'];
+      if (items is! List) continue;
+      for (final rawItem in items) {
+        if (rawItem is Map && rawItem['id'] == clipId) {
+          return Map<String, dynamic>.from(rawItem);
+        }
+      }
+    }
+    return null;
+  }
+
+  static Q _compoundRangeField(
+    Map<String, dynamic> clip,
+    String range,
+    String field,
+  ) => Q.fromJson(
+    Map<String, dynamic>.from((clip[range] as Map)[field] as Map),
+  );
+
+  static List<String> _compoundLayerPath(TimelineVideoPoint layer) =>
+      layer.pathClipIds.isNotEmpty
+      ? layer.pathClipIds
+      : <String>[layer.clipId];
+
+  static bool _compoundPathHasColorGrade(
+    List<TimelineVideoPoint> layers,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    for (final layer in layers) {
+      if (!layer.isNestedResolved) continue;
+      for (final id in _compoundLayerPath(layer)) {
+        if (_hasNonIdentityClipColorGrade(id, snapshot)) return true;
+      }
+    }
+    return false;
+  }
+
+  /// Path clips may only carry document opacity / transform2d. Any other
+  /// enabled document effect, non-unit document speed, speed curve, snapshot
+  /// motion/mask, retime or enabled adjustment attached to the path refuses.
+  static void _refuseCompoundPathUnsupportedEffects(
+    Map<String, dynamic> docJson,
+    Iterable<String> pathIds,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final ids = pathIds.toSet();
+    final effects = docJson['effects'];
+    if (effects is List) {
+      for (final raw in effects) {
+        if (raw is! Map || raw['enabled'] == false) continue;
+        final owner = raw['owner'];
+        if (owner is! Map || owner['kind'] != 'clip') continue;
+        final id = owner['id'];
+        if (id is! String || !ids.contains(id)) continue;
+        final type = raw['type'];
+        if (type == 'opacity' || type == 'transform2d') continue;
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+    for (final id in ids) {
+      if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+          _hasNonIdentityClipRetime(id, snapshot) ||
+          _hasNonIdentityClipAdjustmentLayer(id, snapshot)) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+      final adj = _clipAdjustmentLayerSpec(id, snapshot);
+      if (adj != null && adj.enabled) throw _nestSnapshotEffectUnsupported;
+      final clip = _findClipById(docJson, id);
+      if (clip == null) continue;
+      final tm = clip['timeMap'];
+      if (tm is Map) {
+        if (tm['kind'] != 'linear') throw _nestSnapshotEffectUnsupported;
+        final rate = tm['rate'];
+        if (rate is Map &&
+            Q.fromJson(Map<String, dynamic>.from(rate)) != Q.of(1)) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+      }
+      if (speedCurveMapForClip(docJson, clip) != null) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+  }
+
+  /// Inner adjustment layers: an enabled adjustment attached to any clip of
+  /// the child sequence refuses when the new logic is entered.
+  static void _refuseCompoundInnerAdjustmentLayers(
+    Map<String, dynamic> childSeq,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final tracks = childSeq['tracks'];
+    if (tracks is! List) return;
+    for (final rawTrack in tracks) {
+      if (rawTrack is! Map) continue;
+      final items = rawTrack['items'];
+      if (items is! List) continue;
+      for (final rawItem in items) {
+        if (rawItem is! Map) continue;
+        final id = rawItem['id'];
+        if (id is! String) continue;
+        final adj = _clipAdjustmentLayerSpec(id, snapshot);
+        if (adj != null && adj.enabled) throw _nestSnapshotEffectUnsupported;
+      }
+    }
+  }
+
+  static void _validateCompoundGradeLut(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _effectiveClipColorGradeSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return;
+    applyClipColorGradeToRgba8(Uint8List(4), spec);
+  }
+
+  /// Runs existing G first (invalid LUT throws even on a fully transparent
+  /// frame), then restores original alpha == 0 pixels so transparent padding
+  /// is never polluted.
+  static Uint8List _gradeCompoundPathClipRgba(
+    Uint8List rgba,
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _effectiveClipColorGradeSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return rgba;
+    final graded = applyClipColorGradeToRgba8(rgba, spec);
+    final out = Uint8List.fromList(graded);
+    for (var i = 3; i < rgba.length && i < out.length; i += 4) {
+      if (rgba[i] == 0) {
+        out[i - 3] = rgba[i - 3];
+        out[i - 2] = rgba[i - 2];
+        out[i - 1] = rgba[i - 1];
+        out[i] = 0;
+      }
+    }
+    return out;
+  }
+
+  /// Inner-to-outer: I[1] = G[leaf](X0); I[0] = G[compound](I[1]).
+  static Uint8List _gradeCompoundPathRgba(
+    Uint8List rgba,
+    ({String compoundId, String? leafId}) plan,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    var out = rgba;
+    final leaf = plan.leafId;
+    if (leaf != null) {
+      out = _gradeCompoundPathClipRgba(out, leaf, snapshot);
+    }
+    return _gradeCompoundPathClipRgba(out, plan.compoundId, snapshot);
+  }
+
+  /// Admission for one root track (R2 §3.1, §3.2, §4). Returns the path-grade
+  /// plan when this track's nested compound needs the new coverage path.
+  static ({String compoundId, String? leafId})? _admitCompoundGradeTrack({
+    required List<TimelineVideoPoint> layers,
+    required TimelineVideoPoint point,
+    required Map<String, dynamic> docJson,
+    required FrameRate fps,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+    required bool rootAdjustmentAbove,
+    required bool rootAdjustmentTransitionAbove,
+  }) {
+    final nested = layers.where((l) => l.isNestedResolved).toList();
+    if (nested.isEmpty) return null;
+    final pathGrade = _compoundPathHasColorGrade(nested, snapshot);
+    if (!pathGrade && !rootAdjustmentAbove) return null;
+
+    if (point.secondary != null || nested.any((l) => l.secondary != null)) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'NEST_TRANSITION_UNSUPPORTED',
+      );
+    }
+    if (rootAdjustmentTransitionAbove) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'NEST_TRANSITION_UNSUPPORTED',
+      );
+    }
+
+    final content = nested.where((l) => !l.isBackground).toList();
+    if (content.length > 1) throw _nestSnapshotEffectUnsupported;
+    for (final layer in nested) {
+      if (layer.pathClipIds.length > 2) throw _nestSnapshotEffectUnsupported;
+      if (layer.isBackground) {
+        if (layer.pathClipIds.length != 1) throw _nestSnapshotEffectUnsupported;
+      } else if (layer.pathClipIds.length != 2) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+
+    final compoundId = _compoundLayerPath(nested.first).first;
+    for (final layer in nested) {
+      if (_compoundLayerPath(layer).first != compoundId) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+
+    final rootSeq = _compoundRootSequence(docJson);
+    if (rootSeq == null) throw _nestSnapshotEffectUnsupported;
+    final compound = _compoundClipInSequence(rootSeq, compoundId);
+    if (compound == null) throw _nestSnapshotEffectUnsupported;
+    final source = compound['source'];
+    if (source is! Map || source['kind'] != 'sequence') {
+      throw _nestSnapshotEffectUnsupported;
+    }
+
+    final hasSnapshotDoc = nested.any((l) => l.sourceDocumentJson != null);
+    if (hasSnapshotDoc && pathGrade) throw _nestSnapshotEffectUnsupported;
+
+    final hasInnerBackground = nested.any((l) => l.isBackground);
+    if (hasInnerBackground && pathGrade) throw _nestSnapshotEffectUnsupported;
+
+    final t = fps.quantize(time, Rounding.floor);
+    final c0Start = _compoundRangeField(compound, 'timelineRange', 'start');
+    final c0Dur = _compoundRangeField(compound, 'timelineRange', 'duration');
+    final l0 = t - c0Start;
+    if (l0 < Q.of(0) || l0 >= c0Dur) throw _nestSnapshotEffectUnsupported;
+
+    Map<String, dynamic>? childSeq;
+    if (!hasSnapshotDoc && source['id'] is String) {
+      childSeq = _compoundSequenceById(docJson, source['id'] as String);
+    }
+
+    String? leafId;
+    if (content.isNotEmpty) {
+      final leaf = content.single;
+      leafId = leaf.pathClipIds[1];
+      if (!hasSnapshotDoc) {
+        if (childSeq == null) throw _nestSnapshotEffectUnsupported;
+        final leafClip = _compoundClipInSequence(childSeq, leafId);
+        if (leafClip == null) throw _nestSnapshotEffectUnsupported;
+        final u1 = _compoundRangeField(compound, 'sourceRange', 'start') + l0;
+        final l1 =
+            u1 - _compoundRangeField(leafClip, 'timelineRange', 'start');
+        final l1Dur = _compoundRangeField(
+          leafClip,
+          'timelineRange',
+          'duration',
+        );
+        if (l1 < Q.of(0) || l1 >= l1Dur) throw _nestSnapshotEffectUnsupported;
+        if (leaf.leafLocalTime == null || l1 != leaf.leafLocalTime) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+      }
+    }
+    if (childSeq != null) {
+      _refuseCompoundInnerAdjustmentLayers(childSeq, snapshot);
+    }
+
+    final pathIds = <String>{compoundId, ?leafId};
+    _refuseCompoundPathUnsupportedEffects(docJson, pathIds, snapshot);
+
+    for (final id in pathIds) {
+      _validateCompoundGradeLut(id, snapshot);
+    }
+
+    if (!pathGrade) return null;
+    return (compoundId: compoundId, leafId: leafId);
+  }
+
+  /// Builds the same single-track sampling copy used by the multi-track loop.
+  static Map<String, dynamic> _compoundSingleTrackJson(
+    Map<String, dynamic> docJson,
+    Map<String, dynamic> track,
+  ) {
+    final singleJson = projectJsonWithSingleVideoTrack(
+      projectJson: docJson,
+      videoTrack: track,
+    );
+    final singleSeqs = singleJson['sequences'] as List;
+    if (singleSeqs.isNotEmpty) {
+      final rootSeqId =
+          (singleJson['rootSequenceId'] as String?) ??
+          ((singleSeqs.first as Map)['id'] as String);
+      for (final rawSeq in singleSeqs) {
+        final seqMap = rawSeq as Map;
+        if (seqMap['id'] != rootSeqId) continue;
+        final seqTracks = seqMap['tracks'] as List;
+        final vi = seqTracks.indexWhere(
+          (t) => t is Map && t['kind'] == 'video',
+        );
+        if (vi > 0) {
+          final vt = seqTracks.removeAt(vi);
+          seqTracks.insert(0, vt);
+        }
+      }
+    }
+    return singleJson;
+  }
+
+  TimelineVideoGraph _compoundGraphFor(Map<String, dynamic> singleJson) {
+    final singleDoc = ProjectDocument.fromJson(singleJson);
+    final singleHadCaptions =
+        ((singleDoc.toJson()['captions'] as List?)?.isNotEmpty) ?? false;
+    return TimelineVideoGraph(
+      singleDoc,
+      allowSourceCanvasMismatch: true,
+      ignoreCaptionsForSampling: singleHadCaptions,
+      snapshotBytes: snapshotBytes,
+      allowOffscreenGroupOpacity: true,
+    );
+  }
+
+  /// Root upper-track adjustment layers above [trackIndex] (visible tracks,
+  /// order ascending). Looks at the full root document via per-track graphs.
+  ({bool active, bool transitioning}) _compoundRootAdjustmentAbove({
+    required Map<String, dynamic> docJson,
+    required List<Map<String, dynamic>> videoTracks,
+    required int trackIndex,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    var active = false;
+    var transitioning = false;
+    for (var j = trackIndex + 1; j < videoTracks.length; j++) {
+      final graph = _compoundGraphFor(
+        _compoundSingleTrackJson(docJson, videoTracks[j]),
+      );
+      final p = graph.sampleFrame(time);
+      if (p.isGap) continue;
+      final ids = <String>[p.clipId, if (p.secondary != null) p.secondary!.clipId];
+      for (final id in ids) {
+        final adj = _clipAdjustmentLayerSpec(id, snapshot);
+        if (adj == null || !adj.enabled) continue;
+        if (p.secondary != null) transitioning = true;
+        if (!_hasNonIdentityClipAdjustmentLayer(id, snapshot)) continue;
+        active = true;
+        final masks = adj.masks;
+        if (masks != null && masks.entries.isNotEmpty) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+        if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+            _hasNonIdentityClipRetime(id, snapshot)) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+        // Validate the adjustment grade LUT before any sampling.
+        final gradeSpec = _effectiveClipColorGradeSpec(
+          id,
+          snapshot,
+          adjustmentSpec: adj,
+        );
+        if (gradeSpec != null && !gradeSpec.isIdentity) {
+          applyClipColorGradeToRgba8(Uint8List(4), gradeSpec);
+        }
+      }
+    }
+    return (active: active, transitioning: transitioning);
+  }
+
+  /// Multi-track unified pre-check, run before any track is sampled.
+  Map<int, ({String compoundId, String? leafId})> _precheckCompoundGradesMultiTrack({
+    required Map<String, dynamic> docJson,
+    required List<Map<String, dynamic>> videoTracks,
+    required FrameRate fps,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final plans = <int, ({String compoundId, String? leafId})>{};
+    for (var i = 0; i < videoTracks.length; i++) {
+      final singleJson = _compoundSingleTrackJson(docJson, videoTracks[i]);
+      final graph = _compoundGraphFor(singleJson);
+      final layers = graph.sampleLayersAt(time);
+      if (!layers.any((l) => l.isNestedResolved)) continue;
+      _refuseNestedSnapshotEffects(layers, snapshot);
+      _refuseRootNestedSequenceClipIfRetimed(singleJson, fps, time, snapshot);
+      final above = _compoundRootAdjustmentAbove(
+        docJson: docJson,
+        videoTracks: videoTracks,
+        trackIndex: i,
+        time: time,
+        snapshot: snapshot,
+      );
+      final plan = _admitCompoundGradeTrack(
+        layers: layers,
+        point: graph.sampleFrame(time),
+        docJson: docJson,
+        fps: fps,
+        time: time,
+        snapshot: snapshot,
+        rootAdjustmentAbove: above.active,
+        rootAdjustmentTransitionAbove: above.transitioning && above.active,
+      );
+      if (plan != null) {
+        if (previewLayerDocumentAt == null) {
+          throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
+        }
+        plans[i] = plan;
+      }
+    }
+    return plans;
+  }
+
   static void _refuseNestedSnapshotEffects(
     List<TimelineVideoPoint> layers,
     NormalizedTimelineSnapshot snapshot,
@@ -1516,8 +2003,7 @@ final class S1NativeCpuFrameSource {
           ? layer.pathClipIds
           : <String>[layer.clipId];
       for (final id in ids) {
-        if (_hasNonIdentityClipColorGrade(id, snapshot) ||
-            _hasNonIdentityClipMotionMask(id, snapshot) ||
+        if (_hasNonIdentityClipMotionMask(id, snapshot) ||
             _hasNonIdentityClipAdjustmentLayer(id, snapshot) ||
             _hasNonIdentityClipRetime(id, snapshot)) {
           throw const StudioException(
@@ -1708,6 +2194,13 @@ final class S1NativeCpuFrameSource {
       }
     }
     final layers = <({Uint8List rgba, int opacityQ16})>[];
+    final compoundPlans = _precheckCompoundGradesMultiTrack(
+      docJson: docJson,
+      videoTracks: videoTracks,
+      fps: fps,
+      time: time,
+      snapshot: input.snapshot,
+    );
 
     for (var trackIndex = 0; trackIndex < videoTracks.length; trackIndex++) {
       final track = videoTracks[trackIndex];
@@ -1965,15 +2458,27 @@ final class S1NativeCpuFrameSource {
           ),
         );
       }
+      final compoundPlan = compoundPlans[trackIndex];
       final preview = await runWithClipRetimeSourceOverride(
         multiRetimeOverrides,
-        () => sampleLayer(previewDoc, time),
+        () => compoundPlan != null
+            ? previewLayerDocumentAt!(previewDoc, time)
+            : sampleLayer(previewDoc, time),
       );
       var tw = preview.width;
       var th = preview.height;
       var rgba = Uint8List.fromList(preview.rgba);
       var effectiveOpacityQ16 =
           point.isNestedResolved ? 65536 : point.opacityQ16;
+      if (compoundPlan != null) {
+        rgba = _gradeCompoundPathRgba(rgba, compoundPlan, input.snapshot);
+        final contentLayers = pointLayers
+            .where((l) => l.isNestedResolved && !l.isBackground)
+            .toList();
+        effectiveOpacityQ16 = contentLayers.isNotEmpty
+            ? contentLayers.single.opacityQ16
+            : point.opacityQ16;
+      }
       if (point.secondary == null && !point.isNestedResolved) {
         rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
         final motionResult = _applyClipMotionMaskRgba(
@@ -1991,7 +2496,19 @@ final class S1NativeCpuFrameSource {
           motionResult.opacityFactor,
         );
       }
-      if (point.assetId != null) {
+      if (compoundPlan != null && (tw != width || th != height)) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: tw,
+          sourceHeight: th,
+          sourceRgba: rgba,
+          outputWidth: width,
+          outputHeight: height,
+          padAlpha: 0,
+        );
+        tw = fitted.width;
+        th = fitted.height;
+        rgba = fitted.rgba;
+      } else if (point.assetId != null) {
         final assets = singleDoc.toJson()['assets'] as List;
         final asset =
             assets.cast<Map>().where((a) => a['id'] == point.assetId);
