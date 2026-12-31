@@ -109,6 +109,28 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     'caption-batch-import-apply-button',
   );
   static const Key importResultKey = Key('caption-batch-import-result');
+  static const Key stylePresetStandardKey = Key(
+    'caption-batch-style-preset-standard',
+  );
+  static const Key stylePresetHighContrastKey = Key(
+    'caption-batch-style-preset-high-contrast',
+  );
+  static const Key stylePresetTopNoteKey = Key(
+    'caption-batch-style-preset-top-note',
+  );
+  static const Key styleApplySelectedButtonKey = Key(
+    'caption-batch-style-apply-selected',
+  );
+  static const Key styleApplyAllButtonKey = Key(
+    'caption-batch-style-apply-all',
+  );
+  static const Key styleClearAllButtonKey = Key(
+    'caption-batch-style-clear-all',
+  );
+  static const Key styleAuditSummaryKey = Key(
+    'caption-batch-style-audit-summary',
+  );
+  static const Key styleResultKey = Key('caption-batch-style-result');
 
   /// Pure batch find & replace planner. Matched cues are updated via
   /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
@@ -719,6 +741,9 @@ class _CaptionBatchDiagnosticsPanelState
       doc.CaptionSidecarImportMergeMode.appendNonOverlapping;
   String? _importResultText;
   bool _importResultIsError = false;
+  String _selectedStylePresetId = 'standard';
+  String? _styleResultText;
+  bool _styleResultIsError = false;
   String? _selectedCueId;
   String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
@@ -1437,6 +1462,213 @@ class _CaptionBatchDiagnosticsPanelState
         child: button,
       ),
     );
+  }
+
+  Map<String, Object?> _currentStylePresetParams() {
+    switch (_selectedStylePresetId) {
+      case 'high_contrast':
+        return const <String, Object?>{
+          'presetId': 'high_contrast',
+          'fontFamily': 'DejaVu Sans',
+          'fontSize': 54.0,
+          'outlinePx': 3.0,
+          'shadowPx': 1.5,
+          'alignment': 2,
+          'primaryColor': '#FFE066',
+          'outlineColor': '#000000',
+        };
+      case 'top_note':
+        return const <String, Object?>{
+          'presetId': 'top_note',
+          'fontFamily': 'DejaVu Sans',
+          'fontSize': 36.0,
+          'outlinePx': 1.5,
+          'shadowPx': 0.0,
+          'alignment': 8,
+          'primaryColor': '#FFFFFF',
+          'outlineColor': '#000000',
+        };
+      default:
+        return const <String, Object?>{
+          'presetId': 'standard',
+          'fontFamily': 'DejaVu Sans',
+          'fontSize': 48.0,
+          'outlinePx': 2.0,
+          'shadowPx': 0.0,
+          'alignment': 2,
+          'primaryColor': '#FFFFFF',
+          'outlineColor': '#000000',
+        };
+    }
+  }
+
+  String _currentStylePresetLabel() {
+    switch (_selectedStylePresetId) {
+      case 'high_contrast':
+        return '醒目黄字高对比';
+      case 'top_note':
+        return '顶部注释小字';
+      default:
+        return '标准高清白字黑边';
+    }
+  }
+
+  void _setStyleResult(String message, {required bool isError}) {
+    setState(() {
+      _copiedSummary = false;
+      _styleResultText = message;
+      _styleResultIsError = isError;
+      _statusMessage = message;
+      _statusIsError = isError;
+    });
+  }
+
+  String _formatStyleWriteError(String? code, String message) {
+    if (code == 'FIELD_LOCKED') {
+      return '字幕轨已锁定，请先解锁字幕轨后再修改样式';
+    }
+    return '样式更新未完成：$message';
+  }
+
+  void _applyStyleToSelected() {
+    final targetId = _selectedCueId;
+    final cues = _readCues(widget.controller.nleDocument.toJson());
+    if (targetId == null || !cues.any((c) => c.id == targetId)) {
+      _setStyleResult('当前没有可应用样式的字幕', isError: true);
+      return;
+    }
+    final label = _currentStylePresetLabel();
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptionStyle(
+        captionId: targetId,
+        parameters: _currentStylePresetParams(),
+      ),
+      okMessage: '已将样式「$label」应用到当前字幕',
+      idPrefix: 'caption_batch_style_selected',
+    );
+    if (outcome.ok) {
+      _setStyleResult(outcome.message, isError: false);
+    } else {
+      _setStyleResult(
+        _formatStyleWriteError(outcome.code, outcome.message),
+        isError: true,
+      );
+    }
+  }
+
+  void _applyStyleToAll() {
+    final cues = _readCues(widget.controller.nleDocument.toJson());
+    if (cues.isEmpty) {
+      _setStyleResult('当前工程没有字幕，无法批量应用样式', isError: true);
+      return;
+    }
+    final params = _currentStylePresetParams();
+    final label = _currentStylePresetLabel();
+    final ops = <doc.EditOperation>[
+      for (final c in cues)
+        doc.SetCaptionStyle(captionId: c.id, parameters: params),
+    ];
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops),
+      okMessage: '已将样式「$label」批量应用到全部 ${cues.length} 条字幕',
+      idPrefix: 'caption_batch_style_all',
+    );
+    if (outcome.ok) {
+      _setStyleResult(outcome.message, isError: false);
+    } else {
+      _setStyleResult(
+        _formatStyleWriteError(outcome.code, outcome.message),
+        isError: true,
+      );
+    }
+  }
+
+  void _clearAllCaptionStyles() {
+    final cues = _readCues(widget.controller.nleDocument.toJson());
+    if (cues.isEmpty) {
+      _setStyleResult('当前字幕均未设置样式，无需清除', isError: true);
+      return;
+    }
+    final projectJson = widget.controller.nleDocument.toJson();
+    final styledIds = <String>[
+      for (final c in cues)
+        if (doc.readProjectCaptionStyle(projectJson, c.id) != null) c.id,
+    ];
+    if (styledIds.isEmpty) {
+      _setStyleResult('当前字幕均未设置样式，无需清除', isError: true);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final id in styledIds) doc.RemoveCaptionStyle(captionId: id),
+    ];
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops),
+      okMessage: '已清除 ${styledIds.length} 条字幕的样式设置',
+      idPrefix: 'caption_batch_style_clear_all',
+    );
+    if (outcome.ok) {
+      _setStyleResult(outcome.message, isError: false);
+    } else {
+      _setStyleResult(
+        _formatStyleWriteError(outcome.code, outcome.message),
+        isError: true,
+      );
+    }
+  }
+
+  String _buildStyleSubsetAuditSummary(
+    List<doc.CaptionCue> cues,
+    bool isNonIntegerFps,
+  ) {
+    final params = _currentStylePresetParams();
+    final label = _currentStylePresetLabel();
+    final sampleText = cues.map((c) => c.text).join('\n');
+    final hasMultiline = cues.any((c) => c.text.contains('\n'));
+    final hasRtl = RegExp(r'[֐-ࣿ]').hasMatch(sampleText);
+    final hasEmoji = sampleText.runes.any((r) => r >= 0x1F300);
+    final alignment = params['alignment'] as int? ?? 2;
+    final profile = doc.CaptionStyleProfileInput(
+      fontFamily: params['fontFamily'] as String,
+      fontSize: params['fontSize'] as double,
+      hasOutlineOrShadow: true,
+      hasCustomAlignment: alignment != 2,
+      hasRtlText: hasRtl,
+      hasEmoji: hasEmoji,
+      hasMultiline: hasMultiline,
+      usesNonIntegerFrameRate: isNonIntegerFps,
+      sampleText: sampleText,
+    );
+    final report = doc.auditCaptionStyleSubsetCompatibility(
+      profile: profile,
+      formats: const <doc.CaptionFormat>[
+        doc.CaptionFormat.srt,
+        doc.CaptionFormat.vtt,
+        doc.CaptionFormat.ass,
+      ],
+      assFontPolicy: widget.assFontPolicy,
+    );
+    final lines = <String>[
+      '当前预设「$label」跨格式兼容审计（只读，不宣称任意 ASS 无损往返）：',
+    ];
+    for (final item in report.formats) {
+      final fmtName = switch (item.format) {
+        doc.CaptionFormat.srt => 'SRT',
+        doc.CaptionFormat.vtt => 'WebVTT',
+        doc.CaptionFormat.ass => 'ASS',
+      };
+      final status = !item.ready
+          ? '需补齐字体策略（阻断 ${item.blockingIssues.length} 项）'
+          : item.droppedCapabilities.isNotEmpty
+          ? '丢弃 ${item.droppedCapabilities.length} 项样式能力'
+          : item.degradedCapabilities.isNotEmpty
+          ? '降级 ${item.degradedCapabilities.length} 项能力'
+          : '可按子集导出（保留 ${item.preservedCapabilities.length} 项）';
+      final fallbackNote = item.fallbackFontUsed
+          ? '，已启用字体回退 ${item.resolvedAssFontFamily ?? ''}'
+          : '';
+      lines.add('• $fmtName：$status$fallbackNote');
+    }
+    return lines.join('\n');
   }
 
   @override
@@ -2387,6 +2619,128 @@ class _CaptionBatchDiagnosticsPanelState
                       style: TextStyle(
                         color: Color(
                           _importResultIsError
+                              ? EditingBayTokens.statusError
+                              : EditingBayTokens.statusOk,
+                        ),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Slice C40: Caption style presets (studio.caption_style.v1) & real-time SRT/VTT/ASS subset audit
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.surfaceRaised),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(
+                color: const Color(EditingBayTokens.hairline),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '字幕样式预设与跨格式兼容审计（仅存旁挂样式 · 零烧录）',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.stylePresetStandardKey,
+                      label: '标准高清白字黑边',
+                      primary: _selectedStylePresetId == 'standard',
+                      selected: _selectedStylePresetId == 'standard',
+                      onPressed: () {
+                        setState(() {
+                          _selectedStylePresetId = 'standard';
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel
+                          .stylePresetHighContrastKey,
+                      label: '醒目黄字高对比',
+                      primary: _selectedStylePresetId == 'high_contrast',
+                      selected: _selectedStylePresetId == 'high_contrast',
+                      onPressed: () {
+                        setState(() {
+                          _selectedStylePresetId = 'high_contrast';
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.stylePresetTopNoteKey,
+                      label: '顶部注释小字',
+                      primary: _selectedStylePresetId == 'top_note',
+                      selected: _selectedStylePresetId == 'top_note',
+                      onPressed: () {
+                        setState(() {
+                          _selectedStylePresetId = 'top_note';
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel
+                          .styleApplySelectedButtonKey,
+                      label: '应用到当前字幕',
+                      onPressed: _applyStyleToSelected,
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.styleApplyAllButtonKey,
+                      label: '批量应用到全部字幕',
+                      primary: true,
+                      onPressed: _applyStyleToAll,
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.styleClearAllButtonKey,
+                      label: '清除全部样式',
+                      onPressed: _clearAllCaptionStyles,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _buildStyleSubsetAuditSummary(cues, fps.den != 1),
+                  key: CaptionBatchDiagnosticsPanel.styleAuditSummaryKey,
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                  ),
+                ),
+                if (_styleResultText != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _styleResultText!,
+                      key: CaptionBatchDiagnosticsPanel.styleResultKey,
+                      style: TextStyle(
+                        color: Color(
+                          _styleResultIsError
                               ? EditingBayTokens.statusError
                               : EditingBayTokens.statusOk,
                         ),
