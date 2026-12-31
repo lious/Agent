@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/multidevice_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 
@@ -64,16 +65,13 @@ class ComputeScheduleStatusCard extends StatefulWidget {
   final VoidCallback? onManualRefresh;
   final VoidCallback? onSummaryCopied;
 
-  static String _roleLabel(ComputeSessionRole role) => switch (role) {
-    ComputeSessionRole.coordinator => '协调端 (coordinator)',
-    ComputeSessionRole.worker => '工作端 (worker)',
-    ComputeSessionRole.standalone => '单机 (standalone)',
-  };
+
 
   static ({String label, int colorToken}) _overviewStatus(
     ComputeSessionScheduleSnapshot snapshot,
     ComputeLiveDiagnosticsState? liveDiagnostics, {
     EditingBayPalette? palette,
+    Multidevice4PanelsI18n i18n = Multidevice4PanelsI18n.zhHans,
   }) {
     final p = palette ??
         EditingBayPalette.resolve(
@@ -81,19 +79,19 @@ class ComputeScheduleStatusCard extends StatefulWidget {
           accentPreset: EditingBayAccentPreset.iceBlue,
         );
     if (liveDiagnostics?.hasActiveAlert == true) {
-      return (label: '调度状态：实时告警', colorToken: p.statusError);
+      return (label: i18n.computeStatusAlert, colorToken: p.statusError);
     }
     if (snapshot.isPeerOffload && snapshot.runningJobs > 0) {
-      return (label: '调度状态：跨端计算中', colorToken: p.statusOk);
+      return (label: i18n.computeStatusComputing, colorToken: p.statusOk);
     }
     if (snapshot.isPeerOffload) {
-      return (label: '调度状态：协同就绪', colorToken: p.statusOk);
+      return (label: i18n.computeStatusReady, colorToken: p.statusOk);
     }
     if (snapshot.localRole != ComputeSessionRole.standalone &&
         snapshot.fallbackReason != null) {
-      return (label: '调度状态：本机回退', colorToken: p.statusWarn);
+      return (label: i18n.computeStatusFallback, colorToken: p.statusWarn);
     }
-    return (label: '调度状态：单机待命', colorToken: p.textSecondary);
+    return (label: i18n.computeStatusStandby, colorToken: p.textSecondary);
   }
 
   static String buildDeterministicSummaryText(
@@ -102,7 +100,7 @@ class ComputeScheduleStatusCard extends StatefulWidget {
   }) {
     final mode = snapshot.isPeerOffload ? 'peerOffload' : 'localFallback';
     final lines = <String>[
-      'XD10 跨设备算力调度摘要',
+      Multidevice4PanelsI18n.zhHansComputeSummaryTitle,
       'sessionId: ${snapshot.sessionId}',
       'localRole: ${snapshot.localRole.name}',
       'executionMode: $mode',
@@ -234,6 +232,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
 
   @override
   Widget build(BuildContext context) {
+    final i18n = Multidevice4PanelsI18n.of(context);
     final snapshot = widget.snapshot;
     final liveDiagnostics = widget.liveDiagnostics;
     final isOffload = snapshot.isPeerOffload;
@@ -243,6 +242,8 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
     final overview = ComputeScheduleStatusCard._overviewStatus(
       snapshot,
       liveDiagnostics,
+      palette: _palette,
+      i18n: i18n,
     );
     final overviewColor = Color(overview.colorToken);
     final cardRadius = BorderRadius.circular(EditingBayTokens.cardRadius);
@@ -279,7 +280,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'XD10 跨设备算力调度（只读）',
+                          i18n.computeCardTitle,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -331,9 +332,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                             border: Border.all(color: modeColor),
                           ),
                           child: Text(
-                            isOffload
-                                ? 'peerOffload · 跨设备协同分担'
-                                : 'localFallback · 本机回退执行',
+                            i18n.computeExecutionModeLabel(isOffload),
                             style: TextStyle(
                               fontSize: 11,
                               color: modeColor,
@@ -347,13 +346,42 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text(
-                '会话: ${snapshot.sessionId} · 角色: ${ComputeScheduleStatusCard._roleLabel(snapshot.localRole)} · '
-                '已连节点: ${snapshot.connectedPeerCount} · 可用远端工作节点: ${snapshot.availableRemoteWorkerCount}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(_palette.textSecondary),
-                ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    i18n.computeSessionLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(_palette.textSecondary),
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('x52_compute_schedule_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      snapshot.sessionId,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(_palette.textSecondary),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    i18n.computeMetaSummary(
+                      role: snapshot.localRole,
+                      connectedPeerCount: snapshot.connectedPeerCount,
+                      availableRemoteWorkerCount:
+                          snapshot.availableRemoteWorkerCount,
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(_palette.textSecondary),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Container(
@@ -374,35 +402,35 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   runSpacing: 6,
                   children: [
                     Text(
-                      '排队: ${snapshot.queuedJobs}',
+                      i18n.computeQueued(snapshot.queuedJobs),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
-                      '运行中: ${snapshot.runningJobs}',
+                      i18n.computeRunning(snapshot.runningJobs),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
-                      '已完成: ${snapshot.completedJobs}',
+                      i18n.computeCompleted(snapshot.completedJobs),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
-                      '已取消: ${snapshot.cancelledJobs}',
+                      i18n.computeCancelled(snapshot.cancelledJobs),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
-                      '总计: ${snapshot.totalJobs}',
+                      i18n.computeTotal(snapshot.totalJobs),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -422,7 +450,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                     _actionButton(
                       key: ComputeScheduleStatusCard.refreshButtonKey,
                       icon: Icons.refresh,
-                      label: '手动刷新',
+                      label: i18n.computeManualRefresh,
                       onPressed: () {
                         _resetCopiedIfNeeded();
                         widget.onManualRefresh?.call();
@@ -431,7 +459,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   _actionButton(
                     key: ComputeScheduleStatusCard.copySummaryButtonKey,
                     icon: Icons.copy,
-                    label: '复制调度摘要',
+                    label: i18n.computeCopySummary,
                     selected: _copied,
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: summaryText));
@@ -457,7 +485,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                           ),
                         ),
                         child: Text(
-                          '已复制摘要',
+                          i18n.computeCopiedBadge,
                           style: TextStyle(
                             fontSize: 11,
                             color: Color(_palette.statusOk),
@@ -480,7 +508,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                     ),
                   ),
                   child: Text(
-                    '回退原因: ${snapshot.fallbackReason!}',
+                    i18n.computeFallbackReason(snapshot.fallbackReason!),
                     style: TextStyle(
                       fontSize: 12,
                       color: Color(_palette.statusWarn),
@@ -509,10 +537,16 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                       children: [
                         Text(
                           liveDiagnostics.hasActiveAlert
-                              ? '已隔离非法/越权实时事件（累计拦截 ${liveDiagnostics.rejectedEventCount} 次，直连 RTC 仍按策略关闭）：'
-                                    '${liveDiagnostics.lastErrorCode}'
-                                    '${liveDiagnostics.lastErrorMessage != null && liveDiagnostics.lastErrorMessage!.isNotEmpty ? ' · ${liveDiagnostics.lastErrorMessage}' : ''}'
-                              : '累计已隔离非法/越权实时事件 ${liveDiagnostics.rejectedEventCount} 次（上次有效调度快照已受保护，直连 RTC 仍按策略关闭）。',
+                              ? i18n.computeActiveAlert(
+                                  rejectedCount:
+                                      liveDiagnostics.rejectedEventCount,
+                                  errorCode: liveDiagnostics.lastErrorCode,
+                                  errorMessage:
+                                      liveDiagnostics.lastErrorMessage,
+                                )
+                              : i18n.computeIsolatedSummary(
+                                  liveDiagnostics.rejectedEventCount,
+                                ),
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(_palette.statusError),
@@ -528,7 +562,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                                 key:
                                     ComputeScheduleStatusCard.clearErrorButtonKey,
                                 icon: Icons.clear,
-                                label: '清除提示',
+                                label: i18n.computeClearAlert,
                                 onPressed: liveDiagnostics.hasActiveAlert
                                     ? () {
                                         _resetCopiedIfNeeded();
@@ -567,7 +601,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'directRtcAvailable: false · 托管网络策略下直连 RTC 不可用，不提供直连重试或绕过。(${snapshot.directRtcPolicyReason})',
+                          i18n.computeDirectRtcPolicyNotice(snapshot.directRtcPolicyReason),
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(_palette.textSecondary),

@@ -13,6 +13,7 @@ import 'package:studio_document/studio_document.dart';
 import 'ai_project_writeback.dart';
 
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/multidevice_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class ProjectCommandCollabPort implements CollabProjectPort {
@@ -171,12 +172,12 @@ final class EditorCollabEditController extends ChangeNotifier {
   bool catchUpHistoryTruncated = false;
   Map<String, Object?>? truncatedCatchUpSnapshot;
   Map<String, Object?>? truncatedCatchUpSnapshotRef;
-  String syncPathLabel = '仅本机列表，未接网络同步';
+  String syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathLocalOnly;
 
   void attachLedger(CollabLedger value) {
     ledger = value;
     if (submitToPeer == null && catchUpFromPeer == null) {
-      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+      syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathLedgerOnly;
     }
     notifyListeners();
   }
@@ -195,13 +196,13 @@ final class EditorCollabEditController extends ChangeNotifier {
     fetchPlayEventById = fetchPlayById;
     if (onPlayEnvelope != null) this.onPlayEnvelope = onPlayEnvelope;
     if (pushSubscribed) {
-      syncPathLabel = '已接订阅推送（优先）；断线后补齐';
+      syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathPushSubscribed;
     } else if (submit != null || catchUp != null) {
-      syncPathLabel = '已接推送/补齐同步路径';
+      syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathPushCatchUp;
     } else if (ledger != null) {
-      syncPathLabel = '已接本机账本；网络推送/补齐需配对后的 peer 桥';
+      syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathLedgerOnly;
     } else {
-      syncPathLabel = '仅本机列表，未接网络同步';
+      syncPathLabel = Multidevice4PanelsI18n.zhHansSyncPathLocalOnly;
     }
     notifyListeners();
   }
@@ -565,17 +566,21 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
     );
   }
 
-  Widget _buildStatusBadge(EditingBayPalette palette, List<ProposalRecord> conflicts) {
+  Widget _buildStatusBadge(
+    EditingBayPalette palette,
+    Multidevice4PanelsI18n i18n,
+    List<ProposalRecord> conflicts,
+  ) {
     final String label;
     final int tone;
     if (conflicts.isNotEmpty) {
-      label = '有冲突 ${conflicts.length}';
+      label = i18n.collabStatusConflicts(conflicts.length);
       tone = palette.statusError;
     } else if (widget.controller.holdsWriterLease) {
-      label = '持有写租约';
+      label = i18n.collabStatusHoldsLease;
       tone = palette.statusOk;
     } else {
-      label = '只读待租约';
+      label = i18n.collabStatusReadOnly;
       tone = palette.statusWarn;
     }
     return Material(
@@ -723,6 +728,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Multidevice4PanelsI18n.of(context);
     final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
@@ -750,7 +756,18 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text('Cross-device edit proposals', style: TextStyle(color: Color(palette.textPrimary))),
-                  _buildStatusBadge(palette, conflicts),
+                  _buildStatusBadge(palette, i18n, conflicts),
+                  Directionality(
+                    key: const Key('x52_collab_edit_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${controller.deviceId} · rev:${controller.revision}',
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               subtitle: Text(
@@ -767,7 +784,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       _buildFilterChip(
       palette: palette,
                         chipKey: const Key('collab-filter-all'),
-                        label: '全部',
+                        label: i18n.collabFilterAll,
                         selected: _filter == CollabPanelFilter.all,
                         onTap: () => _selectFilter(CollabPanelFilter.all),
                       ),
@@ -775,7 +792,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       _buildFilterChip(
       palette: palette,
                         chipKey: const Key('collab-filter-conflicts'),
-                        label: '冲突(${conflicts.length})',
+                        label: i18n.collabFilterConflicts(conflicts.length),
                         selected: _filter == CollabPanelFilter.conflicts,
                         onTap: () => _selectFilter(CollabPanelFilter.conflicts),
                       ),
@@ -783,7 +800,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       _buildFilterChip(
       palette: palette,
                         chipKey: const Key('collab-filter-sync'),
-                        label: '状态与同步',
+                        label: i18n.collabFilterSync,
                         selected: _filter == CollabPanelFilter.sync,
                         onTap: () => _selectFilter(CollabPanelFilter.sync),
                       ),
@@ -792,7 +809,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         key: const Key('collab-copy-summary'),
                         style: _actionButtonStyle(palette, ),
                         onPressed: _copySummary,
-                        child: const Text('复制协作摘要'),
+                        child: Text(i18n.collabCopySummary),
                       ),
                     ],
                   ),
@@ -817,7 +834,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         padding:
                             EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         child: Text(
-                          '已复制协作摘要',
+                          i18n.collabCopiedBadge,
                           style: TextStyle(
                             color: Color(palette.statusOk),
                             fontSize: 12,
@@ -837,7 +854,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
+                          i18n.collabPersistedLabel(widget.persisted),
                           style: TextStyle(
                             color: Color(palette.textPrimary),
                             fontSize: 13,
@@ -846,9 +863,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.usingMemoryPort
-                              ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
-                              : '已绑定当前工程端口',
+                          i18n.collabPortBindingLabel(widget.usingMemoryPort),
                           style: TextStyle(
                             color: Color(palette.textSecondary),
                             fontSize: 12,
@@ -867,7 +882,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '截断历史的快照',
+                            i18n.collabTruncatedTitle,
                             style: TextStyle(
                               color: Color(palette.statusWarn),
                               fontSize: 13,
@@ -876,9 +891,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            controller.truncatedCatchUpSnapshot != null
-                                ? '这是截断前的协作状态，不是已应用的编辑。'
-                                : '正文尚未取回。这不是已应用的编辑。',
+                            i18n.collabTruncatedBody(controller.truncatedCatchUpSnapshot != null),
                             style: TextStyle(
                               color: Color(palette.textSecondary),
                               fontSize: 12,
@@ -894,7 +907,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '同步路径',
+                          i18n.collabSyncPathTitle,
                           style: TextStyle(
                             color: Color(palette.textPrimary),
                             fontSize: 13,
@@ -903,7 +916,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          controller.syncPathLabel,
+                          i18n.localizeSyncPathLabel(controller.syncPathLabel),
                           style: TextStyle(
                             color: Color(palette.textSecondary),
                             fontSize: 12,
@@ -915,20 +928,20 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                   _buildActionRowCard(
       palette: palette,
                     rowKey: const Key('collab-submit-local'),
-                    title: '提交本机提案',
+                    title: i18n.collabSubmitLocalTitle,
                     action: OutlinedButton(
                       key: const Key('collab-submit-button'),
                       style: _actionButtonStyle(palette, primary: true),
                       onPressed: () => controller.submitTitleProposal(
                         'Collaborative title ${controller.revision}',
                       ),
-                      child: const Text('提交'),
+                      child: Text(i18n.collabSubmitButton),
                     ),
                   ),
                   _buildActionRowCard(
       palette: palette,
                     rowKey: const Key('collab-receive-remote'),
-                    title: '待接收远端提案: ${controller.remoteInbox.length}',
+                    title: i18n.collabRemoteInboxTitle(controller.remoteInbox.length),
                     action: OutlinedButton(
                       key: const Key('collab-receive-button'),
                       style: _actionButtonStyle(palette, ),
@@ -936,7 +949,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                               controller.catchUpFromPeer == null
                           ? null
                           : () => controller.receiveNextRemote(),
-                      child: const Text('接收'),
+                      child: Text(i18n.collabReceiveButton),
                     ),
                   ),
                   _buildActionRowCard(
@@ -1056,7 +1069,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
       palette: palette,
                       cardKey: const Key('collab-filter-empty'),
                       child: Text(
-                        '当前无待解决冲突，可切换「全部」或「状态与同步」查看会话状态。',
+                        i18n.collabNoConflictsHint,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 12,

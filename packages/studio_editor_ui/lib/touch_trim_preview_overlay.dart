@@ -11,6 +11,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
+import 'package:studio_editor_ui/multidevice_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 class TouchTrimPreviewOverlay extends StatelessWidget {
@@ -23,11 +24,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
   final TouchTrimPreviewController controller;
   final ValueChanged<EditOperation>? onCommitOperation;
 
-  static String _modeLabel(TouchTrimMode mode) => switch (mode) {
-    TouchTrimMode.slip => 'Slip 滑移',
-    TouchTrimMode.roll => 'Roll 滚动',
-    TouchTrimMode.slide => 'Slide 滑动',
-  };
+
 
   static String _formatDelta(Q delta) {
     final seconds = delta.d == BigInt.zero
@@ -37,15 +34,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
     return '$sign${seconds.toStringAsFixed(2)}s';
   }
 
-  static String _refusalHint(String code) => switch (code) {
-    'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' => '变速曲线片段需恒定速率方可修剪',
-    'GESTURE_IN_PROGRESS' => '当前有其他触控手势进行中，已取消/阻止修剪',
-    'TRACK_LOCKED' => '目标轨道已锁定，无法修剪',
-    'FIELD_LOCKED' => '目标字段已锁定，无法修剪',
-    'NOT_ADJACENT' => '相邻片段未紧邻，无法执行该修剪',
-    'INVALID_TRIM_TARGET' => '修剪目标参数不完整',
-    _ => '当前修剪操作被拒绝',
-  };
+
 
   void _handleCommit() {
     final op = controller.commitTrimPreview();
@@ -57,6 +46,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Multidevice4PanelsI18n.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -70,9 +60,10 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
             ? (isLegal ? palette.statusOk : palette.statusError)
             : palette.statusError;
         final Color statusColor = Color(statusToken);
-        final String statusText = snap.isPreviewing
-            ? (isLegal ? '预览合法' : '预览受阻')
-            : '操作已拒';
+        final String statusText = i18n.touchTrimStatusText(
+          isPreviewing: snap.isPreviewing,
+          isLegal: isLegal,
+        );
         final IconData statusIcon = snap.isPreviewing
             ? (isLegal ? Icons.check_circle_outline : Icons.block_outlined)
             : Icons.error_outline;
@@ -161,7 +152,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            '${_modeLabel(snap.mode!)} · ${isLegal ? '合法' : '受阻'}',
+                            '${i18n.touchTrimModeLabel(snap.mode!)} · ${i18n.touchTrimLegalFlag(isLegal)}',
                             softWrap: true,
                             style: TextStyle(
                               color: Color(palette.textPrimary),
@@ -188,14 +179,33 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                         color: Color(palette.hairline),
                       ),
                     ),
-                    child: Text(
-                      '位移 ${_formatDelta(snap.delta)}',
-                      softWrap: true,
-                      style: TextStyle(
-                        color: Color(palette.textPrimary),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          i18n.touchTrimDeltaPrefix,
+                          softWrap: true,
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Directionality(
+                          key: const Key('x52_touch_trim_technical_ltr'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            _formatDelta(snap.delta),
+                            softWrap: true,
+                            style: TextStyle(
+                              color: Color(palette.textPrimary),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -235,7 +245,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    '失步 ${badges[i]}',
+                                    i18n.touchTrimOutOfSync(badges[i]),
                                     softWrap: true,
                                     style: TextStyle(
                                       color: Color(palette.statusWarn),
@@ -280,7 +290,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
-                              '${snap.refusalCode!} · ${_refusalHint(snap.refusalCode!)}',
+                              '${snap.refusalCode!} · ${i18n.touchTrimRefusalHint(snap.refusalCode!)}',
                               softWrap: true,
                               style: TextStyle(
                                 color: Color(palette.statusError),
@@ -324,7 +334,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                         Icons.check,
                         size: EditingBayTokens.iconSize,
                       ),
-                      label: const Text('应用修剪'),
+                      label: Text(i18n.touchTrimApply),
                     ),
                   ),
                 Semantics(
@@ -358,7 +368,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                       Icons.close,
                       size: EditingBayTokens.iconSize,
                     ),
-                    label: Text(snap.isPreviewing ? '取消' : '关闭'),
+                    label: Text(i18n.touchTrimDismiss(snap.isPreviewing)),
                   ),
                 ),
               ],

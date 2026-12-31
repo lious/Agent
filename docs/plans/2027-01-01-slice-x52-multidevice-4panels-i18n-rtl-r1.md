@@ -51,3 +51,9 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初版纯规划：锁定跨端算力调度卡 / 多端协作面板 / Web 响应式状态横幅 / 触控修剪悬浮层 4 块多端核心界面 80 行中文 5 语种 + 阿语 RTL 方案、严格 7 文件零冲突边界与 T1–T6 纯 RED → GREEN 验收计划 |
+
+### R2 实测与修改记录（2027-01-01）
+- **纯 RED 实证（零 `lib/` 改动前）**：`X52_PURE_RED_EXIT_CODE=1`（`+1 -5`，T2/T3/T4/T5/T6 真实失败，零编译错误）。
+- **GREEN 实现**：新增 `lib/multidevice_4panels_i18n.dart`（直读 `WorkbenchLocaleScope.maybeOf(context)`、零 `runtimeType.toString()`、Web-safe），4 份目标面板非注释中文全部清零，接入 4 处常驻纯技术 LTR 守卫（`x52_compute_schedule_technical_ltr` / `x52_collab_edit_technical_ltr` / `x52_web_banner_technical_ltr` / `x52_touch_trim_technical_ltr`），T2 已覆盖点击「复制协作摘要」后不重按直接热切 5 语断言。
+- **静态检查**：`flutter analyze --no-pub` 6 项 → `No issues found!`。
+- **串行回归（`--concurrency=1`）**：14 套件（`x52` `6/6` + `x11` `5/5` + `x32` `5/5` + `collab_edit_panel` `2/2` + `x15` `5/5` + `collab_snapshot_ref_fetch` `5/5` + `m27` `5/5` + `touch_trim_preview_overlay_20261218` `5/5` + `windows_web_platform_ux_20261219` `3/3` + `m52` `5/5` + `m55` `5/5` + `m57` `5/5` + `m58` `5/5` + `m62` `5/5`）→ **66/66 All tests passed!**。
