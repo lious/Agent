@@ -138,4 +138,68 @@ void main() {
     expect(clipSourceOffsetAt(clip, Q.of(3)), Q.of(3));
     expect(clipSourceOffsetAt(clip, Q.of(-1)), Q.of(-1));
   });
+
+  group('T1: RetimeMap.toFrameSegments single source of truth', () {
+    test('multi-segment rational knots at 48kHz and 44.1kHz preserve exact frame sum and monotonic bounds', () {
+      final map = RetimeMap.piecewise(
+        knots: [
+          RetimeKnot(Q.of(0), Q.of(0)),
+          RetimeKnot(Q.of(1, 3), Q.of(1, 6)),
+          RetimeKnot(Q.of(2, 3), Q.of(1, 2)),
+          RetimeKnot(Q.of(1), Q.of(1)),
+        ],
+      );
+      for (final sr in [48000, 44100]) {
+        final srcFrames = sr;
+        final destFrames = sr;
+        final segs = map.toFrameSegments(
+          srcFrames: srcFrames,
+          destFrames: destFrames,
+          sampleRate: sr,
+        );
+        expect(segs.length, 3);
+        expect(segs.first.destStartFrame, 0);
+        expect(segs.last.destEndFrame, destFrames);
+        expect(segs.first.srcStartFrame, 0);
+        expect(segs.last.srcEndFrame, srcFrames);
+        var sumDest = 0;
+        for (var i = 0; i < segs.length; i++) {
+          final s = segs[i];
+          expect(s.destStartFrame, lessThanOrEqualTo(s.destEndFrame));
+          expect(s.srcStartFrame, lessThanOrEqualTo(s.srcEndFrame));
+          expect(s.srcStartFrame, greaterThanOrEqualTo(0));
+          expect(s.srcEndFrame, lessThanOrEqualTo(srcFrames));
+          if (i > 0) {
+            expect(s.destStartFrame, segs[i - 1].destEndFrame);
+            expect(s.srcStartFrame, segs[i - 1].srcEndFrame);
+          }
+          sumDest += s.destEndFrame - s.destStartFrame;
+        }
+        expect(sumDest, destFrames);
+      }
+    });
+
+    test('single-segment and zero-length degenerations are safe', () {
+      final linear = RetimeMap.linear(rate: Q.of(2), duration: Q.of(1));
+      final single = linear.toFrameSegments(
+        srcFrames: 96000,
+        destFrames: 48000,
+        sampleRate: 48000,
+      );
+      expect(single.length, 1);
+      expect(single.single.srcStartFrame, 0);
+      expect(single.single.srcEndFrame, 96000);
+      expect(single.single.destStartFrame, 0);
+      expect(single.single.destEndFrame, 48000);
+
+      expect(
+        linear.toFrameSegments(srcFrames: 0, destFrames: 48000, sampleRate: 48000),
+        isEmpty,
+      );
+      expect(
+        linear.toFrameSegments(srcFrames: 96000, destFrames: 0, sampleRate: 48000),
+        isEmpty,
+      );
+    });
+  });
 }
