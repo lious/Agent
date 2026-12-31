@@ -730,4 +730,335 @@ void main() {
       expect(planned.length, 2);
     });
   });
+
+  group('T4 & T5: piecewise timeMap + preservePitch end-to-end PEC & nested/transition fail-closed guards', () {
+    Map<String, dynamic> piecewiseClip({
+      required String id,
+      required String trackId,
+      required String assetId,
+      int startNum = 0,
+      int startDen = 1,
+    }) => {
+      'id': id,
+      'trackId': trackId,
+      'enabled': true,
+      'muted': false,
+      'source': {'kind': 'asset', 'id': assetId, 'version': '1'},
+      'timeMap': {
+        'kind': 'piecewise',
+        'interpolation': 'linear',
+        'knots': [
+          {'u': _q(0), 'v': _q(0)},
+          {'u': _q(1, 20), 'v': _q(1, 40)}, // 0.5x
+          {'u': _q(1, 10), 'v': _q(1, 10)}, // 1.5x (overall 1.0x)
+        ],
+      },
+      'timelineRange': {'start': _q(startNum, startDen), 'duration': _q(1, 10)},
+      'sourceRange': {'start': _q(0), 'duration': _q(1, 10)},
+      'effectIds': <String>[],
+    };
+
+    test('T4: piecewise + preservePitch flows through planProductShellProgramAudioRetime + nestedAudioSegmentFields + mapProgramAudioSegmentStereoPcm (standalone, linkGroup, embedded, audio.gainDb) with zero caption side effects', () {
+      final base = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'name': 'V1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1'),
+                ],
+              },
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1'),
+                ],
+              },
+            ],
+            'captions': [
+              {
+                'id': 'cap-1',
+                'text': 'Hello',
+                'start': _q(0),
+                'end': _q(1, 10),
+              },
+            ],
+          },
+        ],
+        linkGroups: [
+          {'id': 'lg-1', 'anchorClipId': 'clip-v1', 'members': [{'clipId': 'clip-v1'}, {'clipId': 'clip-a1'}]},
+        ],
+      );
+
+      // LinkGroup inheritance from clip-v1 -> clip-a1 + audio.gainDb curve on forward clip-local time
+      final inheritedDoc = _withRetime(base, const {
+        'clip-v1': {'preservePitch': true},
+      });
+      inheritedDoc['_clipAudioGainCurvesByClipId'] = {
+        'clip-a1': KeyframeTrack(
+          property: 'audio.gainDb',
+          keys: [
+            BezierKeyframe(time: 0.0, value: -12.0),
+            BezierKeyframe(time: 0.1, value: 0.0),
+          ],
+        ).toJson(),
+      };
+      final planned = planProductShellProgramAudioRetime(
+        projectDocument: inheritedDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(planned.length, 1);
+      expect(planned.single.contribution.leafClipId, 'clip-a1');
+      expect(planned.single.pecPreservePitch, isTrue);
+
+      final segFields = nestedAudioSegmentFields(
+        inheritedDoc,
+        planned.single.contribution,
+      );
+      expect(segFields['timeMap'], isA<Map>());
+      expect((segFields['timeMap'] as Map)['kind'], 'piecewise');
+
+      final out = _runPipeline(
+        projectDocument: inheritedDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': _sineStereo(4800)},
+        sampleCount: 4800,
+      );
+      expect(out.length, 9600);
+      expect(out.every((v) => v.isFinite), isTrue);
+      // Forward gainDb ramp (-12 dB -> 0 dB): start RMS quieter than end RMS
+      double rms(int startFrame, int endFrame) {
+        var sum = 0.0;
+        for (var i = startFrame; i < endFrame; i++) {
+          final v = out[i * 2];
+          sum += v * v;
+        }
+        return math.sqrt(sum / (endFrame - startFrame));
+      }
+      expect(rms(200, 1000), lessThan(rms(3800, 4600) * 0.6));
+
+      // Captions untouched
+      final seq0 = (inheritedDoc['sequences'] as List).first as Map;
+      expect((seq0['captions'] as List).length, 1);
+
+      // Embedded audio mode on video-only clip
+      final videoOnlyBase = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'name': 'V1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1'),
+                ],
+              },
+            ],
+          },
+        ],
+      );
+      final embeddedDoc = _withRetime(videoOnlyBase, const {
+        'clip-v1': {'preservePitch': true},
+      });
+      final embeddedPlanned = planProductShellProgramAudioRetime(
+        projectDocument: embeddedDoc,
+        includeEmbeddedAudioInProgramAudio: true,
+      );
+      expect(
+        embeddedPlanned.any(
+          (p) => p.contribution.leafClipId == 'clip-v1' && p.pecPreservePitch,
+        ),
+        isTrue,
+      );
+
+      // LinkGroup explicit partner conflict (clip-v1=true vs clip-v2=false) throws CLIP_RETIME_INVALID
+      final conflictBase = jsonDecode(jsonEncode(base)) as Map<String, dynamic>;
+      ((conflictBase['linkGroups'] as List).first as Map)['members'] = [
+        {'clipId': 'clip-v1'},
+        {'clipId': 'clip-v2'},
+        {'clipId': 'clip-a1'},
+      ];
+      final conflictDoc = _withRetime(conflictBase, const {
+        'clip-v1': {'preservePitch': true},
+        'clip-v2': {'pecReverse': true, 'preservePitch': false},
+      });
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: conflictDoc,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_INVALID')),
+      );
+    });
+
+    test('T5: piecewise + preservePitch-only refuses in nested sequence and on native transition endpoints (direct & linkGroup)', () {
+      // Nested sequence refusal
+      final nestedBase = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  _clip(
+                    id: 'clip-nest',
+                    trackId: 'A1',
+                    assetId: 'seq-sub',
+                    rateNum: 1,
+                    rateDen: 1,
+                    sourceKind: 'sequence',
+                  ),
+                ],
+              },
+            ],
+          },
+          {
+            'id': 'seq-sub',
+            'version': '1',
+            'name': 'Sub',
+            'duration': _q(1, 10),
+            'tracks': [
+              {
+                'id': 'A-sub',
+                'kind': 'audio',
+                'name': 'A-sub',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-inner', trackId: 'A-sub', assetId: 'asset-a1'),
+                ],
+              },
+            ],
+          },
+        ],
+      );
+      final nestedDoc = _withRetime(nestedBase, const {
+        'clip-inner': {'preservePitch': true},
+      });
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: nestedDoc,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(isA<StudioException>().having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')),
+      );
+
+      // Native transition endpoint refusal (direct & inherited via linkGroup)
+      final transBase = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'name': 'V1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1', startNum: 0, startDen: 1),
+                ],
+              },
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  piecewiseClip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', startNum: 0, startDen: 1),
+                  _clip(id: 'clip-a2', trackId: 'A1', assetId: 'asset-a2', startNum: 1, startDen: 10, rateNum: 1, rateDen: 1),
+                ],
+              },
+            ],
+          },
+        ],
+        linkGroups: [
+          {'id': 'lg-1', 'anchorClipId': 'clip-v1', 'members': [{'clipId': 'clip-v1'}, {'clipId': 'clip-a1'}]},
+        ],
+        transitions: [
+          {
+            'id': 'tr-1',
+            'enabled': true,
+            'trackId': 'A1',
+            'leftClipId': 'clip-a1',
+            'rightClipId': 'clip-a2',
+            'duration': _q(1, 50),
+            'kind': 'crossfade',
+          },
+        ],
+      );
+
+      for (final retimeMap in [
+        const {'clip-a1': {'preservePitch': true}},
+        const {'clip-v1': {'preservePitch': true}},
+      ]) {
+        final doc = _withRetime(transBase, retimeMap);
+        expect(
+          () => planProductShellProgramAudioRetime(
+            projectDocument: doc,
+            includeEmbeddedAudioInProgramAudio: false,
+          ),
+          throwsA(
+            isA<StudioException>().having(
+              (e) => e.code,
+              'code',
+              'CLIP_RETIME_TRANSITION_UNSUPPORTED',
+            ),
+          ),
+        );
+      }
+    });
+  });
 }
