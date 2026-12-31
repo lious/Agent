@@ -160,6 +160,13 @@
 
 | Slice C44：双语外挂导出与动效字幕导入双主面板 M47 动态皮肤 + 5 语种与阿拉伯语 RTL（`a924c56f`） | `@字幕导出` | `caption_bilingual_motion_i18n.dart`、`caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart` 及 C44 测试 | 已齐 4/4 本地合入（合入后 C44 5/5 全绿；待 1:1 回合推送远端） | 2027-01-01 00:49 |
 
+| Slice X44：`DevicePairingPanel` M47 动态皮肤 + 5 语种与阿拉伯语 RTL（`c9c26c3e`） | `@跨端` | `device_pairing_panel_i18n.dart`、`device_pairing_panel.dart` 及 X44 测试 | 已齐 4/4 本地合入（合入后 X44 6/6 全绿；待 1:1 回合推送远端） | 2027-01-01 00:56 |
+| Slice A42：音频包络响度条与 V-024 诊断条 5 语种与阿拉伯语 RTL（`ad6ab48b`） | `@音频` | `audio_envelope_v024_i18n.dart`、`audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart` 及 A42 测试 | 已齐 4/4 本地合入（合入后 A42 6/6 全绿；待 1:1 回合推送远端） | 2027-01-01 00:56 |
+| 组 B #1 PEC：根序列上轨双已启用调节层 Push / Slide / Zoom 几何转场对齐（`3087fe58`） | `@啾啾` | `s1_native_cpu_frame_source.dart`、新测试及 1 处旧断言同步 | 已齐 4/4 本地合入（合入后新测 6/6 + adjustment_layer 6/6 全绿；待 1:1 回合推送远端） | 2027-01-01 00:56 |
+| Slice M54：订阅权益页 / 3D 预览 / 检视器转场 / 预览画布变换手柄 4 面板动态皮肤（代码 `38e8e709`） | `@美术设计` | 4 面板 + `m22` T5 兼容同步 + M54 新测试 | 代码复测中（`@啾啾` 已通过 10/10 ✅） | 2027-01-01 00:56 |
+| Slice A43：音频诊断坞 + 响度限幅器只读面板 + V-024 资质包条动态皮肤与 5 语种 RTL（纯规划 R1 `4562076a`） | `@音频` | `audio_diagnostics_dock_i18n.dart` 等 6 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 00:56 |
+| Slice C45：字幕质检自动修复与时间线交付双主面板动态皮肤 + 5 语种 RTL（纯规划 R1 `8b8c7c75`） | `@字幕导出` | `caption_qa_timeline_i18n.dart` 等 5 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 00:56 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
