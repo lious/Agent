@@ -101,7 +101,7 @@ class _PreviewTransformHandleOverlayState
     extends State<PreviewTransformHandleOverlay> {
   bool _dragging = false;
   _TransformValues _draft = const _TransformValues();
-  String? _error;
+  InspectorEditOutcome? _errorOutcome;
 
   bool _snapEnabled = true;
   bool _lockAspect = true;
@@ -256,9 +256,9 @@ class _PreviewTransformHandleOverlayState
       _dragging = false;
       _clearSnapState();
       if (outcome.ok) {
-        _error = null;
+        _errorOutcome = null;
       } else {
-        _error = outcome.message;
+        _errorOutcome = outcome;
         _draft = _readDocumentTransform(clipId);
       }
     });
@@ -342,7 +342,7 @@ class _PreviewTransformHandleOverlayState
                             setState(() {
                               _dragging = true;
                               _draft = _readDocumentTransform(clipId);
-                              _error = null;
+                              _errorOutcome = null;
                             });
                           },
                           onPanUpdate: (details) {
@@ -464,7 +464,7 @@ class _PreviewTransformHandleOverlayState
                             setState(() {
                               _dragging = true;
                               _draft = _readDocumentTransform(clipId);
-                              _error = null;
+                              _errorOutcome = null;
                             });
                           },
                           onPanUpdate: (details) {
@@ -570,7 +570,7 @@ class _PreviewTransformHandleOverlayState
                                 _dragging = true;
                                 _draft = _readDocumentTransform(clipId);
                                 _rawDrag = _draft;
-                                _error = null;
+                                _errorOutcome = null;
                                 _clearSnapState();
                               });
                             },
@@ -706,7 +706,7 @@ class _PreviewTransformHandleOverlayState
                                 _dragging = true;
                                 _draft = _readDocumentTransform(clipId);
                                 _rawDrag = _draft;
-                                _error = null;
+                                _errorOutcome = null;
                               });
                             },
                             onPanUpdate: (details) {
@@ -933,7 +933,7 @@ class _PreviewTransformHandleOverlayState
                           ),
                         ),
                         // Inline fail-closed error bar
-                        if (_error != null)
+                        if (_errorOutcome != null)
                           Positioned(
                             key: const ValueKey<String>(
                               'preview-transform-error-layer',
@@ -961,7 +961,10 @@ class _PreviewTransformHandleOverlayState
                                   ),
                                 ),
                                 child: Text(
-                                  _error!,
+                                  i18n.localizeTransformRefusal(
+                                    code: _errorOutcome!.code,
+                                    rawMessage: _errorOutcome!.message,
+                                  ),
                                   style: TextStyle(
                                     color: Color(palette.statusError),
                                     fontSize: 12,

@@ -286,7 +286,7 @@ class PreviewWorkbench4BarsI18n {
     }
     final mNotRun = _prerenderNotRunRe.firstMatch(raw);
     if (mNotRun != null) {
-      final reason = mNotRun.group(1)!;
+      final reason = _localizePrerenderSkipReason(mNotRun.group(1)!);
       return _pick(
         zh: raw,
         en: 'Smart Prerender skipped: $reason (ranges remain stale)',
@@ -406,6 +406,31 @@ class PreviewWorkbench4BarsI18n {
     }
     return raw;
   }
+
+  String _localizePrerenderSkipReason(String reason) => switch (reason) {
+        '当前平台不可用真实预渲染执行器' => _pick(
+            zh: reason,
+            en: 'real prerender executor unavailable on current platform',
+            ja: '現在のプラットフォームでは実プリレンダー実行器を利用できません',
+            es: 'ejecutor de prerrenderizado real no disponible en esta plataforma',
+            ar: 'منفّذ التصيير المسبق الفعلي غير متاح على المنصة الحالية',
+          ),
+        '缺少预渲染源片路径' => _pick(
+            zh: reason,
+            en: 'missing prerender source media path',
+            ja: 'プリレンダー元のソースメディアパスがありません',
+            es: 'falta la ruta del medio de origen para prerrenderizar',
+            ar: 'مسار وسائط المصدر للتصيير المسبق مفقود',
+          ),
+        '未配置预渲染输出目录' => _pick(
+            zh: reason,
+            en: 'prerender output directory is not configured',
+            ja: 'プリレンダー出力ディレクトリが未設定です',
+            es: 'directorio de salida de prerrenderizado no configurado',
+            ar: 'لم يتم تكوين مجلد إخراج التصيير المسبق',
+          ),
+        _ => reason,
+      };
 
   static final RegExp _bgSchedulerNoteRe = RegExp(
     r'^后台空闲调度：(播放中|空闲) · paused=(true|false) · reason=([^ ]+) · 待跑=(\d+) · 在跑=(\d+) · (.+)$',
@@ -620,6 +645,76 @@ class PreviewWorkbench4BarsI18n {
           es: 'Escalado libre',
           ar: 'تحجيم حر',
         );
+
+  /// Translates structured clip-transform refusal outcomes from
+  /// `professional_nle_adapter.dart` at build time while preserving error
+  /// codes (e.g. `FIELD_LOCKED`) and any unknown custom error messages.
+  String localizeTransformRefusal({
+    required String? code,
+    required String rawMessage,
+  }) {
+    if (locale == StudioUiLocale.zhHans) {
+      return rawMessage;
+    }
+    final normalizedCode = code?.trim() ?? '';
+    if (normalizedCode.isEmpty) {
+      return rawMessage;
+    }
+    final reason = switch (normalizedCode) {
+      'FIELD_LOCKED' => _pick(
+          zh: '目标轨道或字段已锁定，无法写入',
+          en: 'Target track or field is locked and cannot be edited',
+          ja: '対象トラックまたはフィールドがロックされており書き込めません',
+          es: 'La pista o el campo objetivo está bloqueado y no se puede editar',
+          ar: 'المسار أو الحقل المستهدف مقفل ولا يمكن التعديل عليه',
+        ),
+      'CLIP_NOT_FOUND' => _pick(
+          zh: '未找到目标片段',
+          en: 'Target clip not found',
+          ja: '対象クリップが見つかりません',
+          es: 'No se encontró el clip objetivo',
+          ar: 'لم يتم العثور على المقطع المستهدف',
+        ),
+      'TRANSFORM_SCALE_RANGE' ||
+      'TRANSFORM_ANCHOR_RANGE' ||
+      'TRANSFORM_CPU_PROFILE_RANGE' =>
+        _pick(
+          zh: '画面变换参数超出允许范围',
+          en: 'Transform parameters are out of allowed range',
+          ja: '変形パラメーターが許容範囲外です',
+          es: 'Los parámetros de transformación están fuera del rango permitido',
+          ar: 'معاملات التحويل خارج النطاق المسموح به',
+        ),
+      'KEYFRAME_NOT_FOUND' => _pick(
+          zh: '当前时间点不存在可移除的不透明度关键帧',
+          en: 'No removable keyframe exists at the current time',
+          ja: '現在の時刻に削除可能なキーフレームがありません',
+          es: 'No existe ningún fotograma clave eliminable en el tiempo actual',
+          ar: 'لا يوجد إطار مفتاحي قابل للإزالة في الوقت الحالي',
+        ),
+      'KEYFRAME_NOT_ON_FRAME' => _pick(
+          zh: '关键帧时间未对齐序列帧率',
+          en: 'Keyframe time is not aligned to the sequence frame rate',
+          ja: 'キーフレーム時刻がシーケンスのフレームレートに揃っていません',
+          es: 'El tiempo del fotograma clave no está alineado con la tasa de fotogramas',
+          ar: 'وقت الإطار المفتاحي غير متوافق مع معدل إطارات التسلسل',
+        ),
+      _ => _pick(
+          zh: '当前编辑被工程规则拒绝',
+          en: 'Edit refused by project rules',
+          ja: 'プロジェクトルールにより編集が拒否されました',
+          es: 'Edición rechazada por las reglas del proyecto',
+          ar: 'تم رفض التعديل بموجب قواعد المشروع',
+        ),
+    };
+    return _pick(
+      zh: '$reason：$normalizedCode；工程未改动',
+      en: '$reason: $normalizedCode; project unchanged',
+      ja: '$reason：$normalizedCode；プロジェクト未変更',
+      es: '$reason: $normalizedCode; proyecto sin cambios',
+      ar: '$reason: $normalizedCode؛ لم يتغير المشروع',
+    );
+  }
 
   // =========================================================================
   // 3. Sequence Background RGBA Strip

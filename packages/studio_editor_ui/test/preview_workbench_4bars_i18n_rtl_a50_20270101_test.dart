@@ -19,12 +19,12 @@ import 'professional/project_fixture.dart';
 
 final RegExp _cjkRegex = RegExp(r'[\u4e00-\u9fff]');
 
-doc.ProjectDocument _buildTransformDoc() {
+doc.ProjectDocument _buildTransformDoc({bool lockVideoTrack = false}) {
   final raw = jsonDecode(projectFixture) as Map<String, dynamic>;
   final seq = (raw['sequences'] as List).first as Map<String, dynamic>;
   final tracks = (seq['tracks'] as List).cast<Map<String, dynamic>>();
   final videoTrack = tracks.firstWhere((t) => t['kind'] == 'video');
-  videoTrack['locked'] = false;
+  videoTrack['locked'] = lockVideoTrack;
   final videoTemplate =
       jsonDecode(jsonEncode((videoTrack['items'] as List).first))
           as Map<String, dynamic>;
@@ -481,6 +481,135 @@ void main() {
             reason: '$path still has non-comment CJK on lines: $cjkLines',
           );
         }
+      },
+    );
+
+    testWidgets(
+      'T7: R3 prerender skipped reasons & locked-track transform refusal hot-switch bidirectionally with zero CJK in en/es/ar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final session = DesktopWorkbenchSession();
+        addTearDown(session.dispose);
+        session.professional.bindNleDocument(
+          _buildTransformDoc(lockVideoTrack: true),
+        );
+        session.selectClip('clip-v1');
+        final bgDoc = _buildBgDoc();
+        final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.zhHans);
+        addTearDown(localeStore.dispose);
+
+        await tester.pumpWidget(
+          _buildAll4Bars(
+            session: session,
+            bgDoc: bgDoc,
+            onEmitBgOp: (_) {},
+            localeStore: localeStore,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Seed demo ranges & trigger default unavailable-executor skip in zh-CN
+        session.seedDemoPreRenderSegments();
+        await session.runDirtyPreRenders();
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('当前平台不可用真实预渲染执行器'),
+          findsOneWidget,
+        );
+
+        // 2. Tap Rotate 90° on locked video track to trigger FIELD_LOCKED refusal in zh-CN
+        await tester.tap(
+          find.byKey(PreviewTransformHandleOverlay.rotate90ButtonKey),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(PreviewTransformHandleOverlay.errorKey), findsOneWidget);
+        expect(find.textContaining('FIELD_LOCKED'), findsOneWidget);
+        expect(find.textContaining('目标轨道或字段已锁定'), findsOneWidget);
+
+        // 3. Hot-switch to English WITHOUT re-tapping — both dynamic notices live-translate with zero CJK!
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('real prerender executor unavailable on current platform'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('FIELD_LOCKED'), findsOneWidget);
+        expect(
+          find.textContaining('Target track or field is locked'),
+          findsOneWidget,
+        );
+        for (final t in _collectAllVisibleTexts(tester)) {
+          expect(
+            _cjkRegex.hasMatch(t),
+            isFalse,
+            reason: 'Unexpected CJK in English mode after skip+locked refusal: "$t"',
+          );
+        }
+
+        // 4. Hot-switch to Spanish & Arabic — zero CJK & FIELD_LOCKED preserved
+        for (final loc in [StudioUiLocale.es, StudioUiLocale.ar]) {
+          localeStore.selectLocale(loc);
+          await tester.pumpAndSettle();
+          expect(find.textContaining('FIELD_LOCKED'), findsOneWidget);
+          for (final t in _collectAllVisibleTexts(tester)) {
+            expect(
+              _cjkRegex.hasMatch(t),
+              isFalse,
+              reason: 'Unexpected CJK in $loc mode after skip+locked refusal: "$t"',
+            );
+          }
+        }
+
+        // 5. Bidirectional switch back to Simplified Chinese restores zh-CN copy
+        localeStore.selectLocale(StudioUiLocale.zhHans);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('当前平台不可用真实预渲染执行器'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('目标轨道或字段已锁定'), findsOneWidget);
+
+        // 6. Verify remaining 2 system skip reasons translate while custom reason stays verbatim
+        session.proxyPrerenderNote = '智能预渲染未执行：缺少预渲染源片路径（脏区保持 stale）';
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('missing prerender source media path'),
+          findsOneWidget,
+        );
+
+        session.proxyPrerenderNote = '智能预渲染未执行：未配置预渲染输出目录（脏区保持 stale）';
+        await tester.pumpWidget(
+          _buildAll4Bars(
+            session: session,
+            bgDoc: bgDoc,
+            onEmitBgOp: (_) {},
+            localeStore: localeStore,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('prerender output directory is not configured'),
+          findsOneWidget,
+        );
+
+        session.proxyPrerenderNote = '智能预渲染未执行：CustomExecutorNote#9（脏区保持 stale）';
+        await tester.pumpWidget(
+          _buildAll4Bars(
+            session: session,
+            bgDoc: bgDoc,
+            onEmitBgOp: (_) {},
+            localeStore: localeStore,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('CustomExecutorNote#9'), findsOneWidget);
       },
     );
   });
