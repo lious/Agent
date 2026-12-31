@@ -4,6 +4,7 @@
 /// aligned with CapCut (剪映) timeline interaction semantics.
 library;
 
+import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 
 import 'timeline_capability_catalog.dart';
@@ -768,6 +769,15 @@ void registerA2TimelineCapabilities(TimelineCapabilityCatalog catalog) {
                   const ['absolute', 'clipLocal'],
                 ),
                 'anchorClipId': TimelineParamSchema.id(),
+                'anchor': TimelineParamSchema.object(
+                  properties: {
+                    'kind': TimelineParamSchema.enumValue(
+                      const ['absolute', 'clipLocal'],
+                    ),
+                    'clipId': TimelineParamSchema.id(),
+                  },
+                  required: const ['kind'],
+                ),
                 'colorRGBA': TimelineParamSchema.array(
                   TimelineParamSchema.number(min: 0.0, max: 1.0),
                   minItems: 4,
@@ -793,6 +803,33 @@ void registerA2TimelineCapabilities(TimelineCapabilityCatalog catalog) {
           final color = raw['colorRGBA'] != null
               ? (raw['colorRGBA'] as List).cast<num>()
               : const <num>[1, 0.8, 0.2, 1];
+          final flatKind = raw['anchorKind'] as String?;
+          final flatClipId = raw['anchorClipId'] as String?;
+          final hasFlatAnchor = flatKind != null || flatClipId != null;
+          final nestedAnchor = raw['anchor'] as Map?;
+          final nestedKind = nestedAnchor?['kind'] as String?;
+          final nestedClipId = nestedAnchor?['clipId'] as String?;
+          if (hasFlatAnchor && nestedAnchor != null) {
+            final effectiveFlatKind =
+                flatKind ?? (flatClipId != null ? 'clipLocal' : 'absolute');
+            final effectiveNestedKind = nestedKind ?? 'absolute';
+            if (effectiveFlatKind != effectiveNestedKind ||
+                flatClipId != nestedClipId) {
+              throw const StudioException('MARKER_ANCHOR_CONFLICT', 'anchor');
+            }
+          }
+          final String resolvedAnchorKind;
+          final String? resolvedAnchorClipId;
+          if (hasFlatAnchor) {
+            resolvedAnchorKind = flatKind ?? 'absolute';
+            resolvedAnchorClipId = flatClipId;
+          } else if (nestedAnchor != null) {
+            resolvedAnchorKind = nestedKind ?? 'absolute';
+            resolvedAnchorClipId = nestedClipId;
+          } else {
+            resolvedAnchorKind = 'absolute';
+            resolvedAnchorClipId = null;
+          }
           markers.add(
             TimelineMarker(
               id,
@@ -803,8 +840,8 @@ void registerA2TimelineCapabilities(TimelineCapabilityCatalog catalog) {
                   ? _readQ(raw['duration'])
                   : Q.of(0),
               ripple: raw['ripple'] as bool? ?? false,
-              anchorKind: raw['anchorKind'] as String? ?? 'absolute',
-              anchorClipId: raw['anchorClipId'] as String?,
+              anchorKind: resolvedAnchorKind,
+              anchorClipId: resolvedAnchorClipId,
               colorRGBA: color,
             ),
           );
