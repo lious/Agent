@@ -546,7 +546,7 @@ void main() {
     expect(find.byKey(const Key('pro-color-pec-honesty')), findsOneWidget);
     expect(
       find.text(
-        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（含单轨与多轨原生转场；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
+        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（含单轨与多轨原生转场及上层调节图层；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
       ),
       findsOneWidget,
     );
