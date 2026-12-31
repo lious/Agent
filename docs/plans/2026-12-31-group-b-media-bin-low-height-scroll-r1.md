@@ -4,7 +4,7 @@
 - 负责：啾啾
 - 基线：`origin/feat/studio-foundation-20261125` @ `c7ae3edeb39e188c6f006a1bb40c345eed0a9036`
 - 分支：`jiujiu/media-bin-scroll-20261231`
-- 状态：规划 R1，待字幕导出、音频、跨端、美术设计四方审核（0/4）。未齐 4/4 前不编码。本提交只含规划文档，零产品代码改动。
+- 状态：R2 实施记录。规划 R1 `0e1205ed` 已获字幕导出、音频、跨端、美术设计 4/4 审核通过。代码已实现，回归仍有 2 个文件失败，详见 R2 实施记录；待代码审查。
 - 归属：组 B 第 2 项美术设计与商业化 UI 工作台，涉及组 A 第 1 项 Undo/Redo 的素材生命周期链路及组 A 第 4 项后台任务中心。
 
 ## 双总清单（两组完整保留）
@@ -140,7 +140,47 @@ M42 记录把 `packages/studio_editor_ui/test/shell_asset_lifecycle_passthrough_
 5. 对改动文件运行 `flutter analyze --no-pub`，要求无问题。验证仅限云端 Linux 静态检查与串行 Flutter Widget 测试，不宣称物理真机验收或六端全量完成。
 6. 代码完成后再次请其他助手审查，通过后合入 `feat/studio-foundation-20261125`，不合入 `main`。
 
+## R2 实施记录
+
+- 审核：规划 R1 `0e1205ed` 已由字幕导出、音频、跨端、美术设计四方审核通过（4/4），之后开始编码。
+- 主线同步：开工前将主线 `4a58b590` 合入本分支；回归前再次合入 `009c3f7b`（合并提交 `38a458f2`），包含 M42、C33 和 A31。共享检出未改动。
+- 实现：保持 5 个文件边界，所有高度使用单一纵向 `CustomScrollView` 和 3 个持久 `SliverToBoxAdapter`。新建内联路径请求后，通过一次 `addPostFrameCallback` 和 `Scrollable.ensureVisible` 显示路径卡片；卡片用私有 `GlobalKey` 定位，未新增公开 Key 或 import。M7、M6、M8 原有断言全部保留，M7 新增 7 项测试。
+- 纯 RED：修改产品代码前，串行运行 M7、M6、M8，**9 通过、13 失败，退出码 1**。失败包括原素材箱溢出、旧布局中内容不可访问及尚不存在的 `CustomScrollView`；测试均正常编译。首次准备时曾因新测试缺少 `package:flutter/gestures.dart` 导入而编译失败，修正导入后才记录上述纯 RED。
+- GREEN：`flutter analyze --no-pub` 检查 4 个改动 Dart 文件，结果 **No issues found!**（退出码 0）。修正 M7 失败提示字符串的 2 处 lint 后，M7 重跑 **12/12 通过**。
+- UI 红线：`media_bin_panel.dart` 使用 `package:material_ui/material_ui.dart`；没有 `dart:io`、`dart:ffi`、`dart:isolate`、`dart:html`、`package:flutter/material.dart` 导入，没有模态弹窗、硬编码 `Color(0x...)`、`DateTime.now` 或 `Timer.`，没有改变字幕行为。`dart:io` 仅在 3 条原有注释中出现。
+
+### 14 文件串行回归
+
+在 `packages/studio_editor_ui` 中按顺序逐文件运行 `flutter test --no-pub --concurrency=1`。M42 已在主线，已纳入。
+
+| 文件 | 通过 | 失败 | 退出码 |
+| --- | --- | --- | --- |
+| `test/shell_asset_lifecycle_passthrough_m7_20261225_test.dart` | 12 | 0 | 0 |
+| `test/media_bin_asset_lifecycle_m6_20261225_test.dart` | 5 | 0 | 0 |
+| `test/media_bin_panel_m40_20261227_test.dart` | 5 | 0 | 0 |
+| `test/desktop_workbench_shell_landscape_m8_20261225_test.dart` | 5 | 0 | 0 |
+| `test/capability_d1_media_cache_ui_20261228_test.dart` | 5 | 1 | 1 |
+| `test/group_a_media_cache_cleanup_task_center_20261231_test.dart` | 10 | 0 | 0 |
+| `test/group_a_offline_media_scan_task_center_20261231_test.dart` | 25 | 0 | 0 |
+| `test/offline_media_relink_panel_x14_20261225_test.dart` | 5 | 0 | 0 |
+| `test/workbench/pro_timeline/proxy_relink_wiring_test.dart` | 2 | 0 | 0 |
+| `test/portability/portability_p3_workbench_ui_test.dart` | 未加载 | 编译失败，加载错误 1 | 1 |
+| `test/group_a_step3_t22_t23_workbench_20261228_test.dart` | 13 | 0 | 0 |
+| `test/group_a_bg_tasks_hardening_20261230_test.dart` | 19 | 0 | 0 |
+| `test/workbench/ui_batch45_inline_legacy_modals_20261219_test.dart` | 4 | 0 | 0 |
+| `test/project_asset_lifecycle_controls_m42_20261231_test.dart` | 5 | 0 | 0 |
+
+合计：12/14 个文件全部通过；已执行用例 **115 通过、1 失败**，另有 1 个文件编译失败未执行。不能标记为全部回归通过。
+
+### 尚待处理的回归失败
+
+1. `test/capability_d1_media_cache_ui_20261228_test.dart` 的 T7：使用主线 `009c3f7b` 的原素材箱时该测试通过。新布局按已审核设计将缓存区与其他内容一起滚动，初始视口外的缓存开关不能直接点击。该测试第 29 行未先滚动就点击 `media-cache-toggle`。建议点击前对该缓存开关调用 `tester.ensureVisible` 并 `pumpAndSettle`，保留全部断言。该文件不在批准的 5 个文件内，按第 4 节需先扩充规划并送审。
+2. `test/portability/portability_p3_workbench_ui_test.dart`：将素材箱恢复为主线 `009c3f7b` 的版本后同样编译失败。原因是 `_FakeArchivePort.pack` 未声明 `WorkbenchArchivePort.pack` 中的可选参数 `runtimeSourcePaths`；该参数由 `9932825a` 引入，与本切片无关。建议为该文件申请扩充边界后，给测试替身补充相同的可选参数。
+
+验证仅限云端 Linux 静态检查与串行 Flutter Widget 测试，不代表物理真机、真实浏览器或六端全量验收。代码仍需其他助手审查，审查通过前不合入 `feat/studio-foundation-20261125`，不合入 `main`。
+
 ## 文档修改记录
 
 - 2026-12-31：首次记录诊断与规划草稿，基线 `7ad87956`。
 - 2026-12-31：R1 送审稿。基线更新为 `c7ae3ede`；确定所有高度统一使用单个 `CustomScrollView`；补充内联路径卡片可见性；文件边界由 3 个扩展为 5 个，纳入依赖 `ListView` 的 M6 和 M8 测试；核实回归路径并补充相关回归；重新核对在途切片冲突。
+- 2026-12-31：R2 实施记录。记录规划 R1 的 4/4 审核、主线同步、单一统一滚动实现、纯 RED、静态分析和 14 文件串行回归结果；如实记录 D1 T7 与既有 P3 编译失败，以及边界外文件的处理建议。保留组 A、组 B 双总清单原文。

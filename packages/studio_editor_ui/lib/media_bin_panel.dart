@@ -276,6 +276,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   final _pathInput = TextEditingController();
   Completer<String?>? _pathCompleter;
   String? _pendingPathTitle;
+  final GlobalKey _pathCardRevealKey = GlobalKey();
 
 
   MediaCacheQuotaPort? get _quota =>
@@ -652,6 +653,18 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       _pendingPathTitle = title;
       _pathCompleter = completer;
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !identical(_pathCompleter, completer) ||
+          completer.isCompleted ||
+          _pendingPathTitle == null) {
+        return;
+      }
+      final cardContext = _pathCardRevealKey.currentContext;
+      if (cardContext != null && cardContext.mounted) {
+        Scrollable.ensureVisible(cardContext);
+      }
+    });
     final value = await completer.future;
     return value?.trim().isEmpty == true ? null : value;
   }
@@ -965,261 +978,274 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
           final canCollect =
               !busy &&
               (widget.collectMedia ?? widget.session.mediaCollector) != null;
-          return Column(
+          return CustomScrollView(
             key: MediaBinPanel.panelKey,
-            children: [
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Semantics(
-                    key: MediaBinPanel.statusBadgeKey,
-                    liveRegion: true,
-                    child: Material(
-                      color: const Color(EditingBayTokens.surfaceRaised),
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: radius,
-                        side: BorderSide(
-                          color: Color(
-                            offlineMedia > 0
-                                ? EditingBayTokens.statusError
-                                : EditingBayTokens.hairline,
-                          ),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          '素材 $totalMedia · 离线 $offlineMedia · ${proxyLabel(widget.session.proxyMode)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(
-                              offlineMedia > 0
-                                  ? EditingBayTokens.statusError
-                                  : EditingBayTokens.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  MergeSemantics(
-                    child: Semantics(
-                      button: true,
-                      enabled: canImport,
-                      child: TextButton(
-                        key: MediaBinPanel.importButtonKey,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(
-                            EditingBayTokens.minTouch,
-                            EditingBayTokens.minTouch,
-                          ),
-                        ),
-                        onPressed: canImport ? _import : null,
-                        child: const Text('导入媒体'),
-                      ),
-                    ),
-                  ),
-                  if (widget.session.hasUncollectedExternalMedia) ...[
-                    const Text(
-                      '有素材未收纳',
-                      key: Key('media-bin-uncollected-notice'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    MergeSemantics(
-                      child: Semantics(
-                        button: true,
-                        enabled: canCollect,
-                        child: TextButton(
-                          key: const Key('media-bin-collect-external'),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(
-                              EditingBayTokens.minTouch,
-                              EditingBayTokens.minTouch,
-                            ),
-                          ),
-                          onPressed: canCollect ? _collectExternalMedia : null,
-                          child: const Text('收纳工程素材'),
-                        ),
-                      ),
-                    ),
-                  ],
-                  MergeSemantics(
-                    child: Semantics(
-                      button: true,
-                      enabled: canRefresh,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(
-                            EditingBayTokens.minTouch,
-                            EditingBayTokens.minTouch,
-                          ),
-                        ),
-                        onPressed: canRefresh
-                            ? () => _refresh(userInitiated: true)
-                            : null,
-                        child: const Text('检测离线'),
-                      ),
-                    ),
-                  ),
-                  DropdownButton<MediaBinType>(
-                    hint: const Text('全部类型'),
-                    value: filter.type,
-                    items: [
-                      const DropdownMenuItem<MediaBinType>(
-                        value: null,
-                        child: Text('全部类型'),
-                      ),
-                      for (final t in MediaBinType.values)
-                        DropdownMenuItem(value: t, child: Text(t.name)),
-                    ],
-                    onChanged: (v) => setState(() => filter.type = v),
-                  ),
-                  DropdownButton<MediaBinStatus>(
-                    hint: const Text('全部状态'),
-                    value: filter.status,
-                    items: [
-                      const DropdownMenuItem<MediaBinStatus>(
-                        value: null,
-                        child: Text('全部状态'),
-                      ),
-                      for (final t in MediaBinStatus.values)
-                        DropdownMenuItem(value: t, child: Text(t.name)),
-                    ],
-                    onChanged: (v) => setState(() => filter.status = v),
-                  ),
-                ],
-              ),
-              if (widget.probe == null)
-                const Text(
-                  '此平台未配置媒体文件适配器；不伪造导入/重连',
-                  style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
-                ),
-              TextField(
-                key: MediaBinPanel.searchFieldKey,
-                decoration: const InputDecoration(labelText: '搜索素材'),
-                onChanged: (v) => setState(() => filter.query = v),
-              ),
-              TextField(
-                decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
-                onChanged: (v) => setState(
-                  () => filter.tags = v
-                      .split(',')
-                      .map((v) => v.trim())
-                      .where((v) => v.isNotEmpty)
-                      .toSet(),
-                ),
-              ),
-              if (message != null)
-                Semantics(
-                  key: MediaBinPanel.messageKey,
-                  liveRegion: true,
-                  child: Text(
-                    message!,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.statusWarn),
-                    ),
-                  ),
-                ),
-              if (busy)
-                const Text(
-                  '处理中 / generating',
-                  style: TextStyle(color: Color(EditingBayTokens.statusInfo)),
-                ),
-              Expanded(
-                child: ListView(
+            scrollDirection: Axis.vertical,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_pendingPathTitle != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 4,
-                        ),
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Semantics(
+                        key: MediaBinPanel.statusBadgeKey,
+                        liveRegion: true,
                         child: Material(
-                          key: MediaBinPanel.pathInlineCardKey,
                           color: const Color(EditingBayTokens.surfaceRaised),
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
                             borderRadius: radius,
-                            side: const BorderSide(
-                              color: Color(EditingBayTokens.hairline),
+                            side: BorderSide(
+                              color: Color(
+                                offlineMedia > 0
+                                    ? EditingBayTokens.statusError
+                                    : EditingBayTokens.hairline,
+                              ),
                             ),
                           ),
                           child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _pendingPathTitle!,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(EditingBayTokens.textPrimary),
-                                  ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              '素材 $totalMedia · 离线 $offlineMedia · ${proxyLabel(widget.session.proxyMode)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(
+                                  offlineMedia > 0
+                                      ? EditingBayTokens.statusError
+                                      : EditingBayTokens.textSecondary,
                                 ),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  key: MediaBinPanel.pathFieldKey,
-                                  controller: _pathInput,
-                                  decoration: const InputDecoration(
-                                    labelText: '本地文件路径 / 适配器 URI',
-                                  ),
-                                  onSubmitted: _finishPathPrompt,
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  alignment: WrapAlignment.end,
-                                  spacing: 8,
-                                  children: [
-                                    MergeSemantics(
-                                      child: Semantics(
-                                        button: true,
-                                        enabled: true,
-                                        child: TextButton(
-                                          style: TextButton.styleFrom(
-                                            minimumSize: const Size(
-                                              EditingBayTokens.minTouch,
-                                              EditingBayTokens.minTouch,
-                                            ),
-                                          ),
-                                          onPressed: () => _finishPathPrompt(null),
-                                          child: const Text('取消'),
-                                        ),
-                                      ),
-                                    ),
-                                    MergeSemantics(
-                                      child: Semantics(
-                                        button: true,
-                                        enabled: true,
-                                        child: FilledButton(
-                                          key: MediaBinPanel.pathConfirmKey,
-                                          style: FilledButton.styleFrom(
-                                            minimumSize: const Size(
-                                              EditingBayTokens.minTouch,
-                                              EditingBayTokens.minTouch,
-                                            ),
-                                          ),
-                                          onPressed: () =>
-                                              _finishPathPrompt(_pathInput.text),
-                                          child: const Text('确认'),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
+                      ),
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          enabled: canImport,
+                          child: TextButton(
+                            key: MediaBinPanel.importButtonKey,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(
+                                EditingBayTokens.minTouch,
+                                EditingBayTokens.minTouch,
+                              ),
+                            ),
+                            onPressed: canImport ? _import : null,
+                            child: const Text('导入媒体'),
+                          ),
+                        ),
+                      ),
+                      if (widget.session.hasUncollectedExternalMedia) ...[
+                        const Text(
+                          '有素材未收纳',
+                          key: Key('media-bin-uncollected-notice'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        MergeSemantics(
+                          child: Semantics(
+                            button: true,
+                            enabled: canCollect,
+                            child: TextButton(
+                              key: const Key('media-bin-collect-external'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(
+                                  EditingBayTokens.minTouch,
+                                  EditingBayTokens.minTouch,
+                                ),
+                              ),
+                              onPressed: canCollect ? _collectExternalMedia : null,
+                              child: const Text('收纳工程素材'),
+                            ),
+                          ),
+                        ),
+                      ],
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          enabled: canRefresh,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(
+                                EditingBayTokens.minTouch,
+                                EditingBayTokens.minTouch,
+                              ),
+                            ),
+                            onPressed: canRefresh
+                                ? () => _refresh(userInitiated: true)
+                                : null,
+                            child: const Text('检测离线'),
+                          ),
+                        ),
+                      ),
+                      DropdownButton<MediaBinType>(
+                        hint: const Text('全部类型'),
+                        value: filter.type,
+                        items: [
+                          const DropdownMenuItem<MediaBinType>(
+                            value: null,
+                            child: Text('全部类型'),
+                          ),
+                          for (final t in MediaBinType.values)
+                            DropdownMenuItem(value: t, child: Text(t.name)),
+                        ],
+                        onChanged: (v) => setState(() => filter.type = v),
+                      ),
+                      DropdownButton<MediaBinStatus>(
+                        hint: const Text('全部状态'),
+                        value: filter.status,
+                        items: [
+                          const DropdownMenuItem<MediaBinStatus>(
+                            value: null,
+                            child: Text('全部状态'),
+                          ),
+                          for (final t in MediaBinStatus.values)
+                            DropdownMenuItem(value: t, child: Text(t.name)),
+                        ],
+                        onChanged: (v) => setState(() => filter.status = v),
+                      ),
+                    ],
+                  ),
+                  if (widget.probe == null)
+                    const Text(
+                      '此平台未配置媒体文件适配器；不伪造导入/重连',
+                      style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+                    ),
+                  TextField(
+                    key: MediaBinPanel.searchFieldKey,
+                    decoration: const InputDecoration(labelText: '搜索素材'),
+                    onChanged: (v) => setState(() => filter.query = v),
+                  ),
+                  TextField(
+                    decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
+                    onChanged: (v) => setState(
+                      () => filter.tags = v
+                          .split(',')
+                          .map((v) => v.trim())
+                          .where((v) => v.isNotEmpty)
+                          .toSet(),
+                    ),
+                  ),
+                  if (message != null)
+                    Semantics(
+                      key: MediaBinPanel.messageKey,
+                      liveRegion: true,
+                      child: Text(
+                        message!,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusWarn),
+                        ),
+                      ),
+                    ),
+                  if (busy)
+                    const Text(
+                      '处理中 / generating',
+                      style: TextStyle(color: Color(EditingBayTokens.statusInfo)),
+                    ),
+                  ],
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_pendingPathTitle != null)
+                      KeyedSubtree(
+                        key: _pathCardRevealKey,
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 6,
+                              horizontal: 4,
+                            ),
+                            child: Material(
+                              key: MediaBinPanel.pathInlineCardKey,
+                              color: const Color(EditingBayTokens.surfaceRaised),
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: radius,
+                                side: const BorderSide(
+                                  color: Color(EditingBayTokens.hairline),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _pendingPathTitle!,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(EditingBayTokens.textPrimary),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    TextField(
+                                      key: MediaBinPanel.pathFieldKey,
+                                      controller: _pathInput,
+                                      decoration: const InputDecoration(
+                                        labelText: '本地文件路径 / 适配器 URI',
+                                      ),
+                                      onSubmitted: _finishPathPrompt,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      alignment: WrapAlignment.end,
+                                      spacing: 8,
+                                      children: [
+                                        MergeSemantics(
+                                          child: Semantics(
+                                            button: true,
+                                            enabled: true,
+                                            child: TextButton(
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(
+                                                  EditingBayTokens.minTouch,
+                                                  EditingBayTokens.minTouch,
+                                                ),
+                                              ),
+                                              onPressed: () => _finishPathPrompt(null),
+                                              child: const Text('取消'),
+                                            ),
+                                          ),
+                                        ),
+                                        MergeSemantics(
+                                          child: Semantics(
+                                            button: true,
+                                            enabled: true,
+                                            child: FilledButton(
+                                              key: MediaBinPanel.pathConfirmKey,
+                                              style: FilledButton.styleFrom(
+                                                minimumSize: const Size(
+                                                  EditingBayTokens.minTouch,
+                                                  EditingBayTokens.minTouch,
+                                                ),
+                                              ),
+                                              onPressed: () =>
+                                                  _finishPathPrompt(_pathInput.text),
+                                              child: const Text('确认'),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       ),
                     OfflineMediaRelinkPanel(
                       session: widget.session,
@@ -1483,7 +1509,14 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                   ],
                 ),
               ),
-              _mediaCacheSection(),
+              SliverToBoxAdapter(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _mediaCacheSection(),
+                  ],
+                ),
+              ),
             ],
           );
         },
