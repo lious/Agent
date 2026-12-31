@@ -8,9 +8,24 @@ import 'workbench_session.dart';
 /// Lists files inside a directory (host injected; UI stays free of dart:io).
 typedef DirectoryFileLister = Future<List<String>> Function(String directory);
 
+/// Entry returned by a host-injected recursive directory scanner.
+final class RelinkScanEntry {
+  const RelinkScanEntry({required this.path, this.sha256, this.bytes});
+  final String path;
+  final String? sha256; // 'sha256:<hex>', or null when not computed
+  final int? bytes;
+}
+
+/// Host-injected recursive directory scanner (UI stays free of dart:io).
+typedef RecursiveDirectoryScanner = Future<List<RelinkScanEntry>> Function(
+  String directory, {
+  required bool computeSha256,
+});
+
 /// In-page offline media panel (CapCut / 剪映 style): marks offline media,
-/// offers single 重新链接, 批量同目录重链, 替换素材, category filters, and
-/// deterministic offline manifest copy, all inline (no dialogs).
+/// offers single 重新链接, 批量同目录重链, 按文件夹递归搜索重连, 替换素材,
+/// category filters, and deterministic offline manifest copy, all inline
+/// (no dialogs).
 class OfflineMediaRelinkPanel extends StatefulWidget {
   const OfflineMediaRelinkPanel({
     super.key,
@@ -18,12 +33,16 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
     this.probe,
     this.listDirectoryFiles,
     this.onSummaryCopied,
+    this.recursiveDirectoryScanner,
+    this.onLocateMissingMedia,
   });
 
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
   final DirectoryFileLister? listDirectoryFiles;
   final ValueChanged<String>? onSummaryCopied;
+  final RecursiveDirectoryScanner? recursiveDirectoryScanner;
+  final ValueChanged<String>? onLocateMissingMedia;
 
   static const Key panelKey = Key('offline-relink-panel');
   static const Key titleKey = Key('offline-relink-title');
@@ -49,6 +68,20 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
       Key('offline-replace-$mediaId');
   static Key captionKeyFor(String captionId) =>
       Key('offline-caption-$captionId');
+  static const Key recursiveRelinkButtonKey = Key('offline-recursive-relink');
+  static const Key recursiveVerifyHashKey = Key(
+    'offline-recursive-verify-hash',
+  );
+  static const Key recursivePreviewKey = Key('offline-recursive-preview');
+  static const Key recursiveApplyButtonKey = Key('offline-recursive-apply');
+  static Key recursiveMatchKeyFor(String mediaId) =>
+      Key('offline-recursive-match-$mediaId');
+  static Key recursiveUnmatchedKeyFor(String mediaId) =>
+      Key('offline-recursive-unmatched-$mediaId');
+  static Key recursiveIncludeKeyFor(String mediaId) =>
+      Key('offline-recursive-include-$mediaId');
+  static Key locateButtonKeyFor(String mediaId) =>
+      Key('offline-locate-$mediaId');
 
   static const String permanentHonestyLocks =
       'directRtcAvailable=false; sixPlatformVerified=false; '
@@ -84,7 +117,56 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
       _OfflineMediaRelinkPanelState();
 }
 
-enum _PathAction { relink, replace, batchDirectory }
+enum _PathAction { relink, replace, batchDirectory, recursiveDirectory }
+
+final class _RecursiveMatchItem {
+  _RecursiveMatchItem({
+    required this.mediaId,
+    required this.mediaName,
+    required this.candidatePath,
+    required this.relativePath,
+    required this.reason,
+    required this.multipleNameMatches,
+  });
+
+  final String mediaId;
+  final String mediaName;
+  final String candidatePath;
+  final String relativePath;
+  final String reason;
+  final bool multipleNameMatches;
+  bool included = true;
+}
+
+final class _RecursiveUnmatchedItem {
+  const _RecursiveUnmatchedItem({
+    required this.mediaId,
+    required this.mediaName,
+    required this.reason,
+  });
+
+  final String mediaId;
+  final String mediaName;
+  final String reason;
+}
+
+final class _RecursiveRelinkPreview {
+  const _RecursiveRelinkPreview({
+    required this.directory,
+    required this.verifyHash,
+    required this.startDraftId,
+    required this.startGeneration,
+    required this.matches,
+    required this.unmatched,
+  });
+
+  final String directory;
+  final bool verifyHash;
+  final String? startDraftId;
+  final int startGeneration;
+  final List<_RecursiveMatchItem> matches;
+  final List<_RecursiveUnmatchedItem> unmatched;
+}
 
 enum _OfflineFilter { all, media, captions }
 
@@ -97,6 +179,29 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   bool _messageIsError = false;
   bool _copiedSummary = false;
   bool _busy = false;
+  bool _recursiveVerifyHash = true;
+  _RecursiveRelinkPreview? _recursivePreview;
+
+  static String _baseName(String path) {
+    final normalized = path.replaceAll(String.fromCharCode(92), '/');
+    final idx = normalized.lastIndexOf('/');
+    return idx < 0 ? normalized : normalized.substring(idx + 1);
+  }
+
+  static String _relativeToRoot(String root, String fullPath) {
+    final normRoot = root.replaceAll(String.fromCharCode(92), '/');
+    final normFull = fullPath.replaceAll(String.fromCharCode(92), '/');
+    final prefix = normRoot.endsWith('/') ? normRoot : '$normRoot/';
+    if (normFull.startsWith(prefix)) {
+      return normFull.substring(prefix.length);
+    }
+    return normFull;
+  }
+
+  static String _normalizeSha256(String raw) {
+    final trimmed = raw.trim().toLowerCase();
+    return trimmed.startsWith('sha256:') ? trimmed.substring(7) : trimmed;
+  }
 
   @override
   void didUpdateWidget(covariant OfflineMediaRelinkPanel oldWidget) {
@@ -127,6 +232,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     setState(() {
       _action = action;
       _targetId = id;
+      _recursivePreview = null;
       _message = null;
       _messageIsError = false;
       _copiedSummary = false;
@@ -138,6 +244,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     setState(() {
       _action = null;
       _targetId = null;
+      _recursivePreview = null;
       _copiedSummary = false;
     });
   }
@@ -617,6 +724,140 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           final report = session.commitBatchRelinkOfflineMedia(prepared);
           message =
               '批量重链完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+        case _PathAction.recursiveDirectory:
+          final scanner = widget.recursiveDirectoryScanner;
+          if (scanner == null) {
+            message = '此平台未配置递归目录扫描适配器；无法按文件夹递归搜索重连';
+            isError = true;
+            break;
+          }
+          final verifyHash = _recursiveVerifyHash;
+          final scanned = await scanner(value, computeSha256: verifyHash);
+          if (!mounted ||
+              session.boundDraftId != startDraftId ||
+              session.projectGeneration != startGeneration) {
+            message = session.boundDraftId != startDraftId
+                ? '草稿已切换，本次递归搜索已取消'
+                : '工程已变更，本次递归搜索结果已丢弃';
+            isError = true;
+            return;
+          }
+          final byName = <String, List<RelinkScanEntry>>{};
+          for (final item in scanned) {
+            final base = _baseName(item.path);
+            if (base.isEmpty) continue;
+            byName.putIfAbsent(base, () => <RelinkScanEntry>[]).add(item);
+          }
+          final matches = <_RecursiveMatchItem>[];
+          final unmatched = <_RecursiveUnmatchedItem>[];
+          for (final entry in session.media.where((e) => e.offline)) {
+            final candidateNames = <String>{
+              entry.name,
+              _baseName(entry.source.uri),
+            };
+            final seenPaths = <String>{};
+            final candidates = <RelinkScanEntry>[];
+            for (final name in candidateNames) {
+              for (final item in byName[name] ?? const <RelinkScanEntry>[]) {
+                if (seenPaths.add(item.path)) {
+                  candidates.add(item);
+                }
+              }
+            }
+            candidates.sort((a, b) => a.path.compareTo(b.path));
+            if (candidates.isEmpty) {
+              unmatched.add(
+                _RecursiveUnmatchedItem(
+                  mediaId: entry.id,
+                  mediaName: entry.name,
+                  reason: '未找到同名文件',
+                ),
+              );
+              continue;
+            }
+            RelinkScanEntry? matchedEntry;
+            var matchReason = '';
+            var multipleNameMatches = false;
+            if (verifyHash) {
+              final expectedHash = _normalizeSha256(entry.source.sourceHash);
+              for (final cand in candidates) {
+                if (cand.sha256 != null && cand.sha256!.trim().isNotEmpty) {
+                  if (_normalizeSha256(cand.sha256!) == expectedHash) {
+                    matchedEntry = cand;
+                    matchReason = 'SHA-256 校验通过';
+                    break;
+                  }
+                } else {
+                  try {
+                    final probed = await probe(cand.path);
+                    const OfflineRelinkService().relink(entry, probed);
+                    matchedEntry = cand;
+                    matchReason = 'Probe 哈希与规格校验通过';
+                    break;
+                  } catch (_) {
+                    // Try next candidate
+                  }
+                }
+              }
+            } else {
+              for (final cand in candidates) {
+                try {
+                  final probed = await probe(cand.path);
+                  if (!probed.offline && probed.type == entry.type) {
+                    matchedEntry = cand;
+                    multipleNameMatches = candidates.length > 1;
+                    matchReason = multipleNameMatches
+                        ? '同名多项，按名称匹配'
+                        : '按名称与类型匹配';
+                    break;
+                  }
+                } catch (_) {
+                  // Try next candidate
+                }
+              }
+            }
+            if (!mounted ||
+                session.boundDraftId != startDraftId ||
+                session.projectGeneration != startGeneration) {
+              message = session.boundDraftId != startDraftId
+                  ? '草稿已切换，本次递归搜索已取消'
+                  : '工程已变更，本次递归搜索结果已丢弃';
+              isError = true;
+              return;
+            }
+            if (matchedEntry != null) {
+              matches.add(
+                _RecursiveMatchItem(
+                  mediaId: entry.id,
+                  mediaName: entry.name,
+                  candidatePath: matchedEntry.path,
+                  relativePath: _relativeToRoot(value, matchedEntry.path),
+                  reason: matchReason,
+                  multipleNameMatches: multipleNameMatches,
+                ),
+              );
+            } else {
+              unmatched.add(
+                _RecursiveUnmatchedItem(
+                  mediaId: entry.id,
+                  mediaName: entry.name,
+                  reason: verifyHash ? 'SHA-256 或规格校验不匹配' : '类型不匹配或文件不可用',
+                ),
+              );
+            }
+          }
+          _recursivePreview = _RecursiveRelinkPreview(
+            directory: value,
+            verifyHash: verifyHash,
+            startDraftId: startDraftId,
+            startGeneration: startGeneration,
+            matches: matches,
+            unmatched: unmatched,
+          );
+          message =
+              '递归搜索完成：匹配 ${matches.length} 个，仍缺失 ${unmatched.length} 个（尚未修改工程，请确认后重连）';
+          // Keep preview open; do not clear _recursivePreview
+          return;
       }
       _action = null;
       _targetId = null;
@@ -629,6 +870,108 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       message = session.boundDraftId != startDraftId
           ? '草稿已切换，本次操作已取消'
           : _describe(e);
+      isError = true;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _message = message;
+          _messageIsError = isError;
+        });
+      }
+    }
+  }
+
+  Future<void> _applyRecursivePreview() async {
+    final preview = _recursivePreview;
+    final probe = widget.probe;
+    if (preview == null || probe == null || _busy) return;
+    final session = widget.session;
+    if (session.boundDraftId != preview.startDraftId ||
+        session.projectGeneration != preview.startGeneration) {
+      setState(() {
+        _recursivePreview = null;
+        _action = null;
+        _message = '工程已切换或变更，已放弃本次递归重连预览';
+        _messageIsError = true;
+      });
+      return;
+    }
+    final selected = [
+      for (final m in preview.matches)
+        if (m.included) m,
+    ];
+    if (selected.isEmpty) {
+      setState(() {
+        _message = '未勾选任何待重连素材';
+        _messageIsError = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _message = null;
+      _messageIsError = false;
+      _copiedSummary = false;
+    });
+
+    String? message;
+    var isError = false;
+    try {
+      final selectedPaths = [for (final m in selected) m.candidatePath];
+      final entryByPath = <String, MediaBinEntry>{};
+      if (!preview.verifyHash) {
+        final offlineById = {for (final e in session.media) if (e.offline) e.id: e};
+        for (final m in selected) {
+          final target = offlineById[m.mediaId];
+          if (target != null) {
+            entryByPath[m.candidatePath] = target;
+          }
+        }
+      }
+      Future<MediaBinEntry> effectiveProbe(String path) async {
+        final probed = await probe(path);
+        if (preview.verifyHash) return probed;
+        final target = entryByPath[path];
+        if (target == null || probed.offline || probed.type != target.type) {
+          return probed;
+        }
+        return probed.copyWith(
+          source: MediaCacheSource(
+            assetId: probed.source.assetId,
+            sourceHash: target.source.sourceHash,
+            uri: probed.source.uri,
+            durationUs: target.source.durationUs,
+            sampleRate: target.source.sampleRate,
+            channels: target.source.channels,
+          ),
+        );
+      }
+
+      final prepared = await session.prepareBatchRelinkOfflineMedia(
+        candidatePaths: selectedPaths,
+        probe: effectiveProbe,
+        isCancelled: () =>
+            !mounted ||
+            session.boundDraftId != preview.startDraftId ||
+            session.projectGeneration != preview.startGeneration,
+      );
+      if (!mounted ||
+          session.boundDraftId != preview.startDraftId ||
+          session.projectGeneration != preview.startGeneration) {
+        message = '工程已切换或变更，本次递归重连已取消';
+        isError = true;
+        return;
+      }
+      final report = session.commitBatchRelinkOfflineMedia(prepared);
+      message =
+          '递归重连完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+      _recursivePreview = null;
+      _action = null;
+      _targetId = null;
+    } catch (e) {
+      message = _describe(e);
       isError = true;
     } finally {
       if (mounted) {
@@ -876,6 +1219,24 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                 ),
                               ),
                             ),
+                            if (widget.onLocateMissingMedia != null)
+                              MergeSemantics(
+                                child: Semantics(
+                                  button: true,
+                                  enabled: !_busy,
+                                  child: TextButton(
+                                    key: OfflineMediaRelinkPanel
+                                        .locateButtonKeyFor(e.id),
+                                    style: _touch,
+                                    onPressed: _busy
+                                        ? null
+                                        : () => widget.onLocateMissingMedia!(
+                                            e.id,
+                                          ),
+                                    child: const Text('在时间线中定位'),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -910,7 +1271,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                       ),
                     ),
                   ),
-                if (action != null)
+                if (action != null && _recursivePreview == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Material(
@@ -946,10 +1307,60 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                     '替换素材 $targetName（本地路径 / URI）',
                                   _PathAction.batchDirectory =>
                                     '批量同目录重链（目录路径）',
+                                  _PathAction.recursiveDirectory =>
+                                    '按文件夹递归搜索重连（目录路径）',
                                 },
                               ),
                               onSubmitted: (_) => _confirm(),
                             ),
+                            if (action == _PathAction.recursiveDirectory)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: MergeSemantics(
+                                  child: Semantics(
+                                    toggled: _recursiveVerifyHash,
+                                    enabled: !_busy,
+                                    child: InkWell(
+                                      key: OfflineMediaRelinkPanel
+                                          .recursiveVerifyHashKey,
+                                      onTap: _busy
+                                          ? null
+                                          : () => setState(() {
+                                              _recursiveVerifyHash =
+                                                  !_recursiveVerifyHash;
+                                            }),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight: EditingBayTokens.minTouch,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Checkbox(
+                                              value: _recursiveVerifyHash,
+                                              onChanged: _busy
+                                                  ? null
+                                                  : (v) => setState(() {
+                                                      _recursiveVerifyHash =
+                                                          v ?? true;
+                                                    }),
+                                            ),
+                                            const Text(
+                                              '校验 SHA-256（推荐）',
+                                              style: TextStyle(
+                                                color: Color(
+                                                  EditingBayTokens.textPrimary,
+                                                ),
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             const SizedBox(height: 4),
                             Wrap(
                               alignment: WrapAlignment.end,
@@ -987,7 +1398,144 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                             MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       onPressed: _busy ? null : _confirm,
-                                      child: const Text('确认'),
+                                      child: Text(
+                                        action == _PathAction.recursiveDirectory
+                                            ? '搜索'
+                                            : '确认',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_recursivePreview != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Material(
+                      key: OfflineMediaRelinkPanel.recursivePreviewKey,
+                      color: const Color(EditingBayTokens.surface),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: const BorderSide(
+                          color: Color(EditingBayTokens.accent),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '递归匹配预览（${_recursivePreview!.directory}）',
+                              style: const TextStyle(
+                                color: Color(EditingBayTokens.textPrimary),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            for (final m in _recursivePreview!.matches)
+                              Row(
+                                key: OfflineMediaRelinkPanel
+                                    .recursiveMatchKeyFor(m.mediaId),
+                                children: [
+                                  Checkbox(
+                                    key: OfflineMediaRelinkPanel
+                                        .recursiveIncludeKeyFor(m.mediaId),
+                                    value: m.included,
+                                    onChanged: _busy
+                                        ? null
+                                        : (v) => setState(() {
+                                            m.included = v ?? false;
+                                          }),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      '${m.mediaName} → ${m.relativePath}（${m.reason}）',
+                                      style: const TextStyle(
+                                        color: Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            for (final u in _recursivePreview!.unmatched)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  '仍缺失 · ${u.mediaName}（${u.reason}）',
+                                  key: OfflineMediaRelinkPanel
+                                      .recursiveUnmatchedKeyFor(u.mediaId),
+                                  style: const TextStyle(
+                                    color: Color(EditingBayTokens.statusWarn),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 6,
+                              children: [
+                                MergeSemantics(
+                                  child: Semantics(
+                                    button: true,
+                                    enabled: !_busy,
+                                    child: TextButton(
+                                      key: OfflineMediaRelinkPanel
+                                          .cancelButtonKey,
+                                      style: _touch,
+                                      onPressed: _busy ? null : _cancel,
+                                      child: const Text('取消'),
+                                    ),
+                                  ),
+                                ),
+                                MergeSemantics(
+                                  child: Semantics(
+                                    button: true,
+                                    enabled:
+                                        !_busy &&
+                                        _recursivePreview!.matches.any(
+                                          (m) => m.included,
+                                        ),
+                                    child: FilledButton(
+                                      key: OfflineMediaRelinkPanel
+                                          .recursiveApplyButtonKey,
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(
+                                          EditingBayTokens.minTouch,
+                                          EditingBayTokens.minTouch,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed:
+                                          _busy ||
+                                              !_recursivePreview!.matches.any(
+                                                (m) => m.included,
+                                              )
+                                          ? null
+                                          : _applyRecursivePreview,
+                                      child: Text(
+                                        '确认重连 ${_recursivePreview!.matches.where((m) => m.included).length} 个',
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1107,6 +1655,39 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     ),
                   ),
                 ),
+                if (visibleMedia.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        MergeSemantics(
+                          child: Semantics(
+                            button: true,
+                            enabled:
+                                !_busy &&
+                                hasProbe &&
+                                widget.recursiveDirectoryScanner != null,
+                            child: TextButton(
+                              key: OfflineMediaRelinkPanel
+                                  .recursiveRelinkButtonKey,
+                              style: _touch,
+                              onPressed:
+                                  _busy ||
+                                      !hasProbe ||
+                                      widget.recursiveDirectoryScanner == null
+                                  ? null
+                                  : () =>
+                                        _open(_PathAction.recursiveDirectory),
+                              child: const Text('按文件夹递归搜索重连'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_message != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
