@@ -1254,7 +1254,9 @@ void main() {
       );
       final innerSnap = _snapshot(
         grades: {'nest-1': _outerGrade},
-        adjustments: {'inner-adj': {'adjustment': true, 'lift': 0.5}},
+        adjustments: {
+          'inner-adj': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
+        },
       );
       await expectReject(doc: inner, snapshot: innerSnap, matcher: _nestReject, reason: 'inner adj single');
       await expectReject(doc: asMulti(inner), snapshot: innerSnap, matcher: _nestReject, reason: 'inner adj multi');

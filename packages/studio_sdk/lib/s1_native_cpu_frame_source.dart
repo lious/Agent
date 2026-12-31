@@ -51,19 +51,47 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
-/// Per-leaf plan for the inner offscreen compound compositor (PEC 2-a).
-typedef _CompoundLeafPlan = ({
-  String leafId,
-  String trackId,
-  int opacityQ16,
-});
+/// Ordered inner step for the offscreen compound compositor (PEC 2-b).
+/// Future PEC 2-c extends this sealed hierarchy with a recursive nested step.
+sealed class _CompoundInnerStep {
+  const _CompoundInnerStep();
+}
+
+final class _CompoundInnerLeafStep extends _CompoundInnerStep {
+  const _CompoundInnerLeafStep({
+    required this.leafId,
+    required this.trackId,
+    required this.opacityQ16,
+  });
+
+  final String leafId;
+  final String trackId;
+  final int opacityQ16;
+}
+
+final class _CompoundInnerAdjustmentStep extends _CompoundInnerStep {
+  const _CompoundInnerAdjustmentStep({
+    required this.clipId,
+    required this.trackId,
+    required this.opacityQ16,
+    required this.localTime,
+    required this.spec,
+  });
+
+  final String clipId;
+  final String trackId;
+  final int opacityQ16;
+  final Q localTime;
+  final ClipAdjustmentLayerSpec spec;
+}
 
 /// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null when the
-/// offscreen inner compositor is used (multi-leaf or non-transparent inner bg).
+/// offscreen inner compositor is used (multi-leaf, inner adjustment layer, or
+/// non-transparent inner bg).
 typedef _CompoundGradePlan = ({
   String compoundId,
   String? leafId,
-  List<_CompoundLeafPlan> leaves,
+  List<_CompoundInnerStep> innerSteps,
   List<int>? innerBackgroundRgba8,
   int outerOpacityQ16,
   String? childSeqId,
@@ -330,7 +358,6 @@ final class S1NativeCpuFrameSource {
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     // sampleFrame aligns presentation to the same delivery grid as export.
     final pointLayers = graph.sampleLayersAt(time);
-    _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
     _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
     final singleCompoundPlan = _admitCompoundGradeTrack(
@@ -342,6 +369,13 @@ final class S1NativeCpuFrameSource {
       snapshot: input.snapshot,
       rootAdjustmentAbove: false,
       rootAdjustmentTransitionAbove: false,
+    );
+    _refuseNestedSnapshotEffects(
+      pointLayers,
+      input.snapshot,
+      allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(
+        singleCompoundPlan,
+      ),
     );
     if (singleCompoundPlan != null && previewLayerDocumentAt == null) {
       throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
@@ -2272,26 +2306,157 @@ final class S1NativeCpuFrameSource {
     }
   }
 
-  /// Inner adjustment layers: an enabled adjustment attached to any clip of
-  /// the child sequence refuses when the new logic is entered.
-  static void _refuseCompoundInnerAdjustmentLayers(
-    Map<String, dynamic> childSeq,
+  /// Returns true when any active single-level nested content layer carries an
+  /// enabled adjustment layer (malformed configs throw immediately).
+  static bool _compoundHasActiveInnerAdjustment(
+    List<TimelineVideoPoint> nested,
     NormalizedTimelineSnapshot snapshot,
   ) {
+    for (final layer in nested) {
+      if (layer.isBackground || layer.pathClipIds.length != 2) continue;
+      final adj = _clipAdjustmentLayerSpec(layer.pathClipIds[1], snapshot);
+      if (adj != null && adj.enabled) return true;
+    }
+    return false;
+  }
+
+  /// Visible video track index map for [childSeq] sorted by (order, id)
+  /// ascending, matching nest_render_projection.dart _visibleVideoTracksSorted.
+  static Map<String, int> _visibleChildVideoTrackOrder(
+    Map<String, dynamic> childSeq,
+  ) {
     final tracks = childSeq['tracks'];
-    if (tracks is! List) return;
-    for (final rawTrack in tracks) {
-      if (rawTrack is! Map) continue;
-      final items = rawTrack['items'];
-      if (items is! List) continue;
-      for (final rawItem in items) {
-        if (rawItem is! Map) continue;
-        final id = rawItem['id'];
-        if (id is! String) continue;
-        final adj = _clipAdjustmentLayerSpec(id, snapshot);
-        if (adj != null && adj.enabled) throw _nestSnapshotEffectUnsupported;
+    if (tracks is! List) return const {};
+    final visible = <({String id, int order})>[];
+    for (final raw in tracks) {
+      if (raw is! Map) continue;
+      if (raw['kind'] != 'video' || raw['muted'] == true) continue;
+      final id = raw['id'];
+      final order = raw['order'];
+      if (id is! String || order is! num) continue;
+      visible.add((id: id, order: order.toInt()));
+    }
+    visible.sort((a, b) {
+      final c = a.order.compareTo(b.order);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+    return <String, int>{
+      for (var i = 0; i < visible.length; i++) visible[i].id: i,
+    };
+  }
+
+  /// Validates an inner upper-track pure-grading adjustment clip (PEC 2-b).
+  static void _validateCompoundInnerAdjustmentClip({
+    required Map<String, dynamic> docJson,
+    required Map<String, dynamic> clip,
+    required String clipId,
+    required Q localTime,
+    required ClipAdjustmentLayerSpec adjSpec,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final masks = adjSpec.masks;
+    if (masks != null && masks.entries.isNotEmpty) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+    if (_hasNonIdentityClipMotionMask(clipId, snapshot) ||
+        _hasNonIdentityClipRetime(clipId, snapshot)) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+    final effects = docJson['effects'];
+    if (effects is List) {
+      for (final raw in effects) {
+        if (raw is! Map || raw['enabled'] == false) continue;
+        final owner = raw['owner'];
+        if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clipId) {
+          continue;
+        }
+        final type = raw['type'];
+        if (type == 'opacity' || type == 'transform2d') continue;
+        throw _nestSnapshotEffectUnsupported;
       }
     }
+    _refuseOpaqueInnerOuterTransform(docJson, clip, localTime);
+    final tm = clip['timeMap'];
+    if (tm is Map) {
+      if (tm['kind'] != 'linear') throw _nestSnapshotEffectUnsupported;
+      final rate = tm['rate'];
+      if (rate is Map &&
+          Q.fromJson(Map<String, dynamic>.from(rate)) != Q.of(1)) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+    if (speedCurveMapForClip(docJson, clip) != null) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+    final gradeSpec = _effectiveClipColorGradeSpec(
+      clipId,
+      snapshot,
+      adjustmentSpec: adjSpec,
+    );
+    if (gradeSpec != null && !gradeSpec.isIdentity) {
+      applyClipColorGradeToRgba8(Uint8List(4), gradeSpec);
+    }
+  }
+
+  static Set<String> _admittedInnerAdjustmentIds(_CompoundGradePlan? plan) {
+    if (plan == null || plan.innerSteps.isEmpty) return const <String>{};
+    final out = <String>{};
+    for (final step in plan.innerSteps) {
+      if (step is _CompoundInnerAdjustmentStep) out.add(step.clipId);
+    }
+    return out;
+  }
+
+  /// Applies an inner upper-track pure-grading adjustment step directly onto
+  /// [innerRgba] using child-sequence local time, preserving alpha == 0 pixels.
+  static Uint8List _applyInnerAdjustmentStepRgba({
+    required Uint8List innerRgba,
+    required int width,
+    required int height,
+    required _CompoundInnerAdjustmentStep step,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final localTimeSec = _secondsFromQ(step.localTime);
+    final layerOpacity = step.opacityQ16 / 65536.0;
+    var current = innerRgba;
+    final gradeSpec = _effectiveClipColorGradeSpec(
+      step.clipId,
+      snapshot,
+      adjustmentSpec: step.spec,
+    );
+    if (gradeSpec != null && !gradeSpec.isIdentity) {
+      final graded = applyClipColorGradeToRgba8(innerRgba, gradeSpec);
+      current = blendClipAdjustmentLayerRgba8(
+        baseRgba: innerRgba,
+        targetRgba: graded,
+        width: width,
+        height: height,
+        spec: step.spec,
+        localTimeSec: localTimeSec,
+        layerOpacity: layerOpacity,
+      );
+    }
+    if (step.spec.exposureStops.abs() > 1e-9) {
+      current = applyClipAdjustmentLayerToRgba8(
+        rgba: current,
+        width: width,
+        height: height,
+        spec: step.spec,
+        localTimeSec: localTimeSec,
+        layerOpacity: layerOpacity,
+      );
+    }
+    if (identical(current, innerRgba)) return innerRgba;
+    final out = Uint8List.fromList(current);
+    for (var i = 3; i < innerRgba.length && i < out.length; i += 4) {
+      if (innerRgba[i] == 0) {
+        out[i - 3] = innerRgba[i - 3];
+        out[i - 2] = innerRgba[i - 2];
+        out[i - 1] = innerRgba[i - 1];
+        out[i] = 0;
+      }
+    }
+    return out;
   }
 
   static void _validateCompoundGradeLut(
@@ -2355,7 +2520,11 @@ final class S1NativeCpuFrameSource {
     final nested = layers.where((l) => l.isNestedResolved).toList();
     if (nested.isEmpty) return null;
     final pathGrade = _compoundPathHasColorGrade(nested, snapshot);
-    if (!pathGrade && !rootAdjustmentAbove) return null;
+    final hasInnerAdjustment = _compoundHasActiveInnerAdjustment(
+      nested,
+      snapshot,
+    );
+    if (!pathGrade && !hasInnerAdjustment && !rootAdjustmentAbove) return null;
 
     if (point.secondary != null || nested.any((l) => l.secondary != null)) {
       throw const StudioException(
@@ -2397,11 +2566,14 @@ final class S1NativeCpuFrameSource {
     }
 
     final hasSnapshotDoc = nested.any((l) => l.sourceDocumentJson != null);
-    if (hasSnapshotDoc && pathGrade) throw _nestSnapshotEffectUnsupported;
+    if (hasSnapshotDoc && (pathGrade || hasInnerAdjustment)) {
+      throw _nestSnapshotEffectUnsupported;
+    }
 
     final hasInnerBackground = nested.any((l) => l.isBackground);
     final useInnerCompositor =
-        pathGrade && (hasInnerBackground || content.length > 1);
+        hasInnerAdjustment ||
+        (pathGrade && (hasInnerBackground || content.length > 1));
 
     final t = fps.quantize(time, Rounding.floor);
     final c0Start = _compoundRangeField(compound, 'timelineRange', 'start');
@@ -2415,14 +2587,17 @@ final class S1NativeCpuFrameSource {
     }
 
     final u1 = _compoundRangeField(compound, 'sourceRange', 'start') + l0;
+    final trackOrderById = childSeq != null
+        ? _visibleChildVideoTrackOrder(childSeq)
+        : const <String, int>{};
     final leafIds = <String>[];
-    final seenLeafIds = <String>{};
-    final leafRecords =
-        <({String leafId, String trackId, Map<String, dynamic> clip, Q l1})>[];
-    for (final leaf in content) {
-      final id = leaf.pathClipIds[1];
-      if (!seenLeafIds.add(id)) throw _nestSnapshotEffectUnsupported;
-      leafIds.add(id);
+    final seenIds = <String>{};
+    final innerSteps = <_CompoundInnerStep>[];
+    for (final layer in content) {
+      final id = layer.pathClipIds[1];
+      if (!seenIds.add(id)) throw _nestSnapshotEffectUnsupported;
+      final adj = _clipAdjustmentLayerSpec(id, snapshot);
+      final isInnerAdj = adj != null && adj.enabled;
       if (!hasSnapshotDoc) {
         if (childSeq == null) throw _nestSnapshotEffectUnsupported;
         final located = _compoundClipAndTrackInSequence(childSeq, id);
@@ -2435,19 +2610,46 @@ final class S1NativeCpuFrameSource {
           'duration',
         );
         if (l1 < Q.of(0) || l1 >= l1Dur) throw _nestSnapshotEffectUnsupported;
-        if (leaf.leafLocalTime == null || l1 != leaf.leafLocalTime) {
+        if (layer.leafLocalTime == null || l1 != layer.leafLocalTime) {
           throw _nestSnapshotEffectUnsupported;
         }
-        leafRecords.add((
-          leafId: id,
-          trackId: located.trackId,
-          clip: located.clip,
-          l1: l1,
-        ));
+        final opQ16 = clipOpacityQ16(docJson, located.clip, l1);
+        if (isInnerAdj) {
+          final trackOrder = trackOrderById[located.trackId];
+          if (trackOrder == null || trackOrder == 0) {
+            throw _nestSnapshotEffectUnsupported;
+          }
+          _validateCompoundInnerAdjustmentClip(
+            docJson: docJson,
+            clip: located.clip,
+            clipId: id,
+            localTime: l1,
+            adjSpec: adj,
+            snapshot: snapshot,
+          );
+          innerSteps.add(
+            _CompoundInnerAdjustmentStep(
+              clipId: id,
+              trackId: located.trackId,
+              opacityQ16: opQ16,
+              localTime: l1,
+              spec: adj,
+            ),
+          );
+        } else {
+          leafIds.add(id);
+          innerSteps.add(
+            _CompoundInnerLeafStep(
+              leafId: id,
+              trackId: located.trackId,
+              opacityQ16: opQ16,
+            ),
+          );
+        }
+      } else {
+        if (isInnerAdj) throw _nestSnapshotEffectUnsupported;
+        leafIds.add(id);
       }
-    }
-    if (childSeq != null) {
-      _refuseCompoundInnerAdjustmentLayers(childSeq, snapshot);
     }
 
     final pathIds = <String>{compoundId, ...leafIds};
@@ -2457,20 +2659,20 @@ final class S1NativeCpuFrameSource {
       _validateCompoundGradeLut(id, snapshot);
     }
 
-    if (!pathGrade) return null;
+    if (!pathGrade && !hasInnerAdjustment) return null;
     if (!useInnerCompositor) {
       return (
         compoundId: compoundId,
         leafId: leafIds.isEmpty ? null : leafIds.single,
-        leaves: const <_CompoundLeafPlan>[],
+        innerSteps: const <_CompoundInnerStep>[],
         innerBackgroundRgba8: null,
         outerOpacityQ16: 65536,
         childSeqId: null,
       );
     }
 
-    // Unified offscreen inner compositor path (multi-leaf or non-transparent
-    // inner background).
+    // Unified offscreen inner compositor path (multi-leaf, inner adjustment
+    // layer, or non-transparent inner background).
     if (childSeq == null || hasSnapshotDoc) {
       throw _nestSnapshotEffectUnsupported;
     }
@@ -2492,19 +2694,11 @@ final class S1NativeCpuFrameSource {
     // Outer clip's OWN transform2d (not the leaf-composed layer transform).
     _refuseOpaqueInnerOuterTransform(docJson, compound, l0);
 
-    final leaves = <_CompoundLeafPlan>[
-      for (final rec in leafRecords)
-        (
-          leafId: rec.leafId,
-          trackId: rec.trackId,
-          opacityQ16: clipOpacityQ16(docJson, rec.clip, rec.l1),
-        ),
-    ];
     final outerOpacityQ16 = _outerCompoundOpacityQ16(docJson, compound, l0);
     return (
       compoundId: compoundId,
       leafId: null,
-      leaves: leaves,
+      innerSteps: innerSteps,
       innerBackgroundRgba8: innerBackgroundRgba8,
       outerOpacityQ16: outerOpacityQ16,
       childSeqId: childSeqId,
@@ -2611,7 +2805,7 @@ final class S1NativeCpuFrameSource {
   }) async {
     final expectedBytes = outputWidth * outputHeight * 4;
     final background = plan.innerBackgroundRgba8!;
-    final inner = Uint8List(expectedBytes);
+    var inner = Uint8List(expectedBytes);
     if (background[0] != 0 ||
         background[1] != 0 ||
         background[2] != 0 ||
@@ -2624,7 +2818,18 @@ final class S1NativeCpuFrameSource {
       }
     }
 
-    for (final leaf in plan.leaves) {
+    for (final step in plan.innerSteps) {
+      if (step is _CompoundInnerAdjustmentStep) {
+        inner = _applyInnerAdjustmentStepRgba(
+          innerRgba: inner,
+          width: outputWidth,
+          height: outputHeight,
+          step: step,
+          snapshot: snapshot,
+        );
+        continue;
+      }
+      final leaf = step as _CompoundInnerLeafStep;
       // Step 1: isolate a single-track, single-clip copy of the child sequence
       // with transparent inner background.
       final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
@@ -2872,7 +3077,6 @@ final class S1NativeCpuFrameSource {
       final graph = _compoundGraphFor(singleJson);
       final layers = graph.sampleLayersAt(time);
       if (!layers.any((l) => l.isNestedResolved)) continue;
-      _refuseNestedSnapshotEffects(layers, snapshot);
       _refuseRootNestedSequenceClipIfRetimed(singleJson, fps, time, snapshot);
       final above = _compoundRootAdjustmentAbove(
         docJson: docJson,
@@ -2891,6 +3095,11 @@ final class S1NativeCpuFrameSource {
         rootAdjustmentAbove: above.active,
         rootAdjustmentTransitionAbove: above.transitioning && above.active,
       );
+      _refuseNestedSnapshotEffects(
+        layers,
+        snapshot,
+        allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(plan),
+      );
       if (plan != null) {
         if (previewLayerDocumentAt == null) {
           throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
@@ -2903,16 +3112,18 @@ final class S1NativeCpuFrameSource {
 
   static void _refuseNestedSnapshotEffects(
     List<TimelineVideoPoint> layers,
-    NormalizedTimelineSnapshot snapshot,
-  ) {
+    NormalizedTimelineSnapshot snapshot, {
+    Set<String> allowedInnerAdjustmentIds = const <String>{},
+  }) {
     for (final layer in layers) {
       if (!layer.isNestedResolved) continue;
       final ids = layer.pathClipIds.isNotEmpty
           ? layer.pathClipIds
           : <String>[layer.clipId];
       for (final id in ids) {
+        final allowAdj = allowedInnerAdjustmentIds.contains(id);
         if (_hasNonIdentityClipMotionMask(id, snapshot) ||
-            _hasNonIdentityClipAdjustmentLayer(id, snapshot) ||
+            (!allowAdj && _hasNonIdentityClipAdjustmentLayer(id, snapshot)) ||
             _hasNonIdentityClipRetime(id, snapshot)) {
           throw const StudioException(
             'UNSUPPORTED_EDIT_TECHNIQUE',
@@ -3157,7 +3368,13 @@ final class S1NativeCpuFrameSource {
         allowOffscreenGroupOpacity: true,
       );
       final pointLayers = graph.sampleLayersAt(time);
-      _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
+      _refuseNestedSnapshotEffects(
+        pointLayers,
+        input.snapshot,
+        allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(
+          compoundPlans[trackIndex],
+        ),
+      );
       _refuseRootNestedSequenceClipIfRetimed(
         singleJson,
         fps,
