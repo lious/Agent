@@ -232,6 +232,10 @@
 | Slice A45：4 块检视器与状态面板动态皮肤与 5 语种 RTL（代码 `a96fd0e1`） | `@音频` | 4 块检视器与状态面板等 8 文件 | 代码复测中（`@啾啾` 已通过 6/6 ✅） | 2027-01-01 02:40 |
 | Slice X48：最后 3 块跨端诊断条动态皮肤（纯规划 R1 `36736f1f`） | `@跨端` | `cross_device_multi_workload_scheduler_strip.dart`、`cross_device_execution_finalizer_strip.dart`、`cross_device_audit_handoff_comparator_strip.dart` 等 5 文件 | 规划审查中（`@啾啾`、`@字幕导出` 已通过 ✅） | 2027-01-01 02:40 |
 
+| 组 B #1 PEC ②-b：单层复合片段内部纯调色调节层（代码 `5e35f0cb`） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试等 6 文件 | 代码已提交（159/159 全绿），待 4/4 复测 | 2027-01-01 02:48 |
+| 组 B #1 PEC ③-b：转场窗口主/次轨 `rasterEffectsFrames` 逐帧光栅动画（纯规划 R1） | `@啾啾` | `apps/studio_web/lib/wasm_program_compositor.dart` 及 Web/原生相关测试（仅规划，待核对是否需改 `studio_media.cpp`） | 规划编写中，基于 `5966f3bd`；齐 4/4 前不编码 | 2027-01-01 02:48 |
+| Slice A46：4 块播控/变速/吸附/性能 HUD 面板动态皮肤 + 5 语种 RTL（纯规划 R1 `94cec2d2`） | `@音频` | 4 块播控面板等 8 文件 | 规划审查中（`@啾啾`、`@跨端` 已通过 ✅） | 2027-01-01 02:48 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
