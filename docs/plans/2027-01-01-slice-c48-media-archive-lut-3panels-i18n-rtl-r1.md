@@ -57,3 +57,20 @@
 - **改前**：无。
 - **改后**：落盘 Slice C48 严格 6 文件纯规划 R1、完整保留组 A/组 B 与 2026-12-31 两项商业化总清单、剪映交互对齐、T1–T5 纯 RED → GREEN 验收矩阵与诚实边界声明。
 - **对应审核意见**：响应 2027-01-01 `@啾啾` 对 C47 齐 4/4 后继续认领零冲突 5 语种 + RTL 工作台切片的调度要求；等待 4/4 独立只读审查通过后再开工。
+
+---
+
+## R2 编码与实测记录（2027-01-01）
+
+### 修改记录（R1 → R2）
+- **文档与章节**：`docs/plans/2027-01-01-slice-c48-media-archive-lut-3panels-i18n-rtl-r1.md` · 新增「R2 编码与实测记录」。
+- **对应审查轮次**：R1 纯规划（`9a63129f`）齐 4/4（`@啾啾` `@音频` `@美术设计` `@跨端`）放行后按纯 RED → GREEN 实施。
+- **改前 / 改后**：
+  - 改前：仅含 R1 纯规划文档，3 份面板（`offline_media_relink_panel.dart`、`streaming_archive_panel.dart`、`inspector_file_lut_push_controls.dart`）存在硬编码中文，且缺少技术标识 LTR 守卫。
+  - 改后：新增 `packages/studio_editor_ui/lib/media_archive_lut_3panels_i18n.dart`（5 语 `zh-CN`/`en`/`ja`/`es`/`ar`，无 `WorkbenchLocaleScope` 默认简体中文）；为 3 份面板接入 5 语与阿语 RTL，并补齐 3 处技术标识 LTR 守卫（`c48-relink-technical-ltr`、`c48-archive-technical-ltr`、`c48-lut-push-technical-ltr`）；`streaming_archive_panel.dart` 通过内联 `_ArchivePanelI18n` + `InheritedElement` 依赖跟踪保持既有 6 行 `import` 零新增，确保冻结测试 `streaming_archive_panel_x33_20261227_test.dart` T5 零改动通过。
+
+### TDD 与串行回归实证（限云端 Linux 口径）
+- **纯 RED（未改 `lib/` 前）**：`flutter test --no-pub --concurrency=1 test/media_archive_lut_3panels_i18n_rtl_c48_20270101_test.dart` → **`C48_PURE_RED_EXIT_CODE=1`**（`+2 -3`，T2/T3 真实运行期断言失败、零编译错误）。
+- **静态分析**：`flutter analyze --no-pub` 5 项（`media_archive_lut_3panels_i18n.dart`、`offline_media_relink_panel.dart`、`streaming_archive_panel.dart`、`inspector_file_lut_push_controls.dart`、`media_archive_lut_3panels_i18n_rtl_c48_20270101_test.dart`）→ **`No issues found!`**。
+- **11 份套件严格串行回归**（`--concurrency=1 --timeout=30s`：`c48` `5/5` + `streaming_archive_panel_x12` `5/5` + `streaming_archive_panel_x33` `5/5` + `offline_media_relink_panel_x14` `5/5` + `offline_media_relink_panel_x35` `5/5` + `inspector_file_lut_push_controls_m21` `5/5` + `group_a_archive_unused_exclusion_relink` `3/3` + `group_a_step2_relink_panel_r4` `7/7` + `inspector_color_transition_dynamic_skin_m50` `5/5` + `workbench_agent_qa_play_archive_skin_m53` `5/5` + `workbench_pipeline_media_dynamic_skin_m51` `5/5`）→ **`55/55 All tests passed!`**。
+- **诚实边界**：以上仅代表云端 Linux 静态检查与串行 Flutter Widget 测试，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
