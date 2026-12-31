@@ -4,6 +4,10 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'workbench_editing_bay_theme.dart';
+import 'workbench_settings_progress_ux_3panels_i18n.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart' as ix;
 
 /// Product UX kinds the shell is designed for.
@@ -195,14 +199,21 @@ final class StudioPlatformUxProfile {
   bool get windowControlsOnTrailingEdge =>
       kind != StudioPlatformUxKind.macOSDesktop;
 
-  String get platformDisplayLabel => switch (kind) {
-    StudioPlatformUxKind.macOSDesktop => 'macOS 桌面',
-    StudioPlatformUxKind.windowsDesktop => 'Windows 桌面',
-    StudioPlatformUxKind.linuxDesktop => 'Linux 桌面',
-    StudioPlatformUxKind.webDesktop => 'Web 桌面',
-    StudioPlatformUxKind.mobileCompact =>
-      isWebHost ? 'Web 紧凑视口' : '移动端紧凑视口',
-  };
+  String get platformDisplayLabel =>
+      localizedPlatformDisplayLabel(StudioUiLocale.zhHans);
+
+  String localizedPlatformDisplayLabel(StudioUiLocale locale) =>
+      M64PlatformUxI18n(locale).platformLabelByName(
+        kind.name,
+        isWebHost: isWebHost,
+      );
+
+  String localizedDraftStorageLabel(StudioUiLocale locale) {
+    final i18n = M64PlatformUxI18n(locale);
+    if (showLocalDraftDirectory) return i18n.draftStorageLocalDirectory();
+    if (isWebHost) return i18n.draftStorageBrowserIndexedDb();
+    return i18n.draftStorageDeviceLocal();
+  }
 
   /// Resolves a profile from the host, optional test overrides, and width.
   /// A width below [mobileCompactBreakpoint] (or iOS / Android) always
@@ -264,7 +275,7 @@ final class StudioPlatformUxProfile {
           showWebBrowserDraftBanner: false,
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
-          draftStorageLabel: '本地草稿目录',
+          draftStorageLabel: M64PlatformUxI18n.zhHans.draftStorageLocalDirectory(),
         );
       case StudioPlatformUxKind.windowsDesktop:
         return StudioPlatformUxProfile(
@@ -281,7 +292,7 @@ final class StudioPlatformUxProfile {
           showWebBrowserDraftBanner: false,
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
-          draftStorageLabel: '本地草稿目录',
+          draftStorageLabel: M64PlatformUxI18n.zhHans.draftStorageLocalDirectory(),
           isWebHost: false,
         );
       case StudioPlatformUxKind.linuxDesktop:
@@ -299,7 +310,7 @@ final class StudioPlatformUxProfile {
           showWebBrowserDraftBanner: false,
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: false,
-          draftStorageLabel: '本地草稿目录',
+          draftStorageLabel: M64PlatformUxI18n.zhHans.draftStorageLocalDirectory(),
         );
       case StudioPlatformUxKind.webDesktop:
         final platform =
@@ -317,7 +328,7 @@ final class StudioPlatformUxProfile {
           showWebBrowserDraftBanner: true,
           showCrossDeviceHandoff: true,
           stowNativeOnlyCapabilitiesInSettings: true,
-          draftStorageLabel: '浏览器草稿（IndexedDB）',
+          draftStorageLabel: M64PlatformUxI18n.zhHans.draftStorageBrowserIndexedDb(),
           isWebHost: true,
         );
       case StudioPlatformUxKind.mobileCompact:
@@ -337,48 +348,81 @@ final class StudioPlatformUxProfile {
           showWebBrowserDraftBanner: webHost,
           showCrossDeviceHandoff: false,
           stowNativeOnlyCapabilitiesInSettings: true,
-          draftStorageLabel: webHost ? '浏览器草稿（IndexedDB）' : '本机草稿',
+          draftStorageLabel: webHost ? M64PlatformUxI18n.zhHans.draftStorageBrowserIndexedDb() : M64PlatformUxI18n.zhHans.draftStorageDeviceLocal(),
           isWebHost: webHost,
         );
     }
   }
 }
 
-String featureEntryTitle(StudioFeatureEntry entry) => switch (entry) {
-  StudioFeatureEntry.newVideoProject => '开始创作（视频剪辑）',
-  StudioFeatureEntry.imageEditErase => '图像编辑与擦除',
-  StudioFeatureEntry.aiScriptToFilm => 'AI 脚本成片',
-  StudioFeatureEntry.sceneMarketing => '营销推广',
-  StudioFeatureEntry.sceneDisplay => '产品展示',
-  StudioFeatureEntry.sceneStory => '故事短片',
-  StudioFeatureEntry.sceneScript => '脚本创作',
-  StudioFeatureEntry.toolCaptions => '智能字幕',
-  StudioFeatureEntry.toolAudio => '音频分离与响度',
-  StudioFeatureEntry.toolErase => '抠图与局部擦除',
-  StudioFeatureEntry.toolHdr => '画质 / HDR 色彩',
-  StudioFeatureEntry.toolTemplates => '模板玩法',
-  StudioFeatureEntry.toolPreview3d => '3D 预览',
-  StudioFeatureEntry.toolCharacters => '人物',
-  StudioFeatureEntry.drafts => '我的草稿箱',
-  StudioFeatureEntry.agentConversation => 'Agent 对话',
-  StudioFeatureEntry.castCrew => '剧组',
-  StudioFeatureEntry.murderMystery => '剧本杀',
-  StudioFeatureEntry.aiExecution => 'AI 执行工作台',
-  StudioFeatureEntry.audioLoudness => '音频响度与限幅',
-  StudioFeatureEntry.hdrColor => 'HDR 色彩',
-  StudioFeatureEntry.preview3d => '3D 预览',
-  StudioFeatureEntry.qaErase => 'QA 与局部擦除',
-  StudioFeatureEntry.collabConflict => '跨端协作冲突',
-  StudioFeatureEntry.modelPacks => '模型包管理',
-  StudioFeatureEntry.hwCodec => '硬件编解码诊断',
-  StudioFeatureEntry.subscription => '订阅与付费墙',
-  StudioFeatureEntry.cloudQuota => '云端额度与任务队列',
-  StudioFeatureEntry.localeA11y => '多语言 / RTL / 无障碍',
-  StudioFeatureEntry.releaseCompliance => '发布合规预检',
-  StudioFeatureEntry.devicePairing => '设备配对',
-  StudioFeatureEntry.crewPlay => '剧组',
-  StudioFeatureEntry.mysteryPlay => '剧本杀',
-};
+String featureEntryTitle(StudioFeatureEntry entry) =>
+    localizedFeatureEntryTitle(entry, StudioUiLocale.zhHans);
+
+String localizedFeatureEntryTitle(
+  StudioFeatureEntry entry,
+  StudioUiLocale locale,
+) => M64PlatformUxI18n(locale).featureEntryTitleByName(entry.name);
+
+/// Inline platform UX status strip with dynamic 5-locale labels, dynamic
+/// M47 palette tokens, and a permanent pure-technical LTR token guard.
+class StudioPlatformUxSummaryStrip extends StatelessWidget {
+  const StudioPlatformUxSummaryStrip({
+    super.key,
+    required this.profile,
+  });
+
+  final StudioPlatformUxProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final i18n = M64PlatformUxI18n.of(context);
+    final modifier = profile.usesMetaModifier ? 'Cmd' : 'Ctrl';
+    return Material(
+      key: const Key('m64_platform_ux_summary_strip'),
+      color: Color(palette.surfaceRaised),
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              profile.localizedPlatformDisplayLabel(i18n.locale),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              profile.localizedDraftStorageLabel(i18n.locale),
+              style: TextStyle(
+                color: Color(palette.textSecondary),
+                fontSize: 12,
+              ),
+            ),
+            Directionality(
+              key: const Key('m64_platform_ux_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text(
+                '${profile.kind.name} · $modifier',
+                style: TextStyle(
+                  color: Color(palette.accent),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 const officialSceneEntries = <StudioFeatureEntry>[
   StudioFeatureEntry.sceneMarketing,
