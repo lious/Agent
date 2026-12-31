@@ -268,7 +268,8 @@ void main() {
       expect(src, isNot(contains('showModalBottomSheet')));
       expect(src, isNot(contains('DateTime.now')));
       expect(src, isNot(contains('Timer.')));
-      expect(src, contains('EditingBayTokens.surface'));
+      expect(src, contains('EditingBayPalette.of(context)'));
+      expect(src, contains('palette.surface'));
       expect(src, contains('EditingBayTokens.minTouch'));
     },
   );

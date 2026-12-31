@@ -64,3 +64,16 @@
 | 版本 | 日期 | 修改内容 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初稿：认领订阅权益页 / 3D 预览面板 / 检视器转场控件 / 预览画布变换手柄 4 面板共 106 处静态色 M47 动态皮肤清零（直映 `palette.statusInfo`、覆盖四强调色预设 `iceBlue`/`emerald`/`amber`/`coral`） |
+
+## 6. R2 实测记录（云端 Linux 静态检查与串行 Flutter 测试口径）
+- **纯 RED 实测**（仅新增 `test/workbench_paywall_3d_transition_overlay_skin_m54_20270101_test.dart`，未改 `lib/`）：`M54_PURE_RED_EXIT_CODE=1`，`+1 -4`（T1/T2/T3/T5 均按预期在 `lightStudio` / `accent` / 静态色残留断言失败）。
+- **GREEN 实现**：
+  1. `lib/subscription_paywall.dart`（30 处静态色清零，全动态 `EditingBayPalette.of(context)`，不引入真实计费/付费 API，保留 simulated 诚实锁）；
+  2. `lib/preview_3d_panel.dart`（28 处静态色清零 + `_WireframePainter` 动态 `palette` 与 `shouldRepaint` + 标题文字显式 `Color(palette.textPrimary)`）；
+  3. `lib/inspector_remaining_transitions_controls.dart`（24 处静态色清零，动态皮肤与强调色实时响应）；
+  4. `lib/preview_transform_handle_overlay.dart`（24 处静态色清零，选择框/角点/边中点/旋转柄/吸附参考线/HUD 全动态皮肤）；
+  5. `test/inspector_remaining_transitions_controls_m22_20261225_test.dart`（如实披露：同步 M22 T5 1 行前 M47 静态字符串守卫为 `EditingBayPalette.of(context)` + `palette.surface`）。
+- **GREEN 实测**：
+  - `flutter analyze --no-pub`（6 文件）：**`No issues found!`**；
+  - `flutter test --no-pub --concurrency=1`（8 份测试文件：`m54` 5/5 + `m33` 5/5 + `subscription_paywall_panel` 3/3 + `m16` 5/5 + `m22` 5/5 + `overlay_20261219` 4/4 + `overlay_guides_20261231` 7/7 + `strip_editing_bay_tokens_conformance` 3/3）：**`37/37 All tests passed!`**。
+- **诚实边界**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言或主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。

@@ -265,6 +265,7 @@ class _PreviewTransformHandleOverlayState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: widget.controller.session,
       builder: (context, _) {
@@ -387,9 +388,9 @@ class _PreviewTransformHandleOverlayState
                               width: 12,
                               height: 12,
                               decoration: BoxDecoration(
-                                color: const Color(EditingBayTokens.accent),
+                                color: Color(palette.accent),
                                 border: Border.all(
-                                  color: const Color(EditingBayTokens.onAccent),
+                                  color: Color(palette.onAccent),
                                   width: 1.5,
                                 ),
                                 borderRadius: BorderRadius.circular(3),
@@ -426,8 +427,8 @@ class _PreviewTransformHandleOverlayState
                               style: TextButton.styleFrom(
                                 foregroundColor: Color(
                                   toggled == false
-                                      ? EditingBayTokens.textSecondary
-                                      : EditingBayTokens.accent,
+                                      ? palette.textSecondary
+                                      : palette.accent,
                                 ),
                                 minimumSize: const Size(48, 48),
                                 padding: const EdgeInsets.symmetric(
@@ -493,9 +494,9 @@ class _PreviewTransformHandleOverlayState
                               width: horizontal ? 8 : 18,
                               height: horizontal ? 18 : 8,
                               decoration: BoxDecoration(
-                                color: const Color(EditingBayTokens.accent),
+                                color: Color(palette.accent),
                                 border: Border.all(
-                                  color: const Color(EditingBayTokens.onAccent),
+                                  color: Color(palette.onAccent),
                                   width: 1.5,
                                 ),
                                 borderRadius: BorderRadius.circular(3),
@@ -520,10 +521,10 @@ class _PreviewTransformHandleOverlayState
                               child: CustomPaint(
                                 key: PreviewTransformHandleOverlay
                                     .guideCenterXKey,
-                                painter: const _SnapGuidesPainter(
+                                painter: _SnapGuidesPainter(
                                   vertical: true,
                                   horizontal: false,
-                                  color: Color(EditingBayTokens.focusRing),
+                                  color: Color(palette.focusRing),
                                 ),
                               ),
                             ),
@@ -537,10 +538,10 @@ class _PreviewTransformHandleOverlayState
                               child: CustomPaint(
                                 key: PreviewTransformHandleOverlay
                                     .guideCenterYKey,
-                                painter: const _SnapGuidesPainter(
+                                painter: _SnapGuidesPainter(
                                   vertical: false,
                                   horizontal: true,
-                                  color: Color(EditingBayTokens.focusRing),
+                                  color: Color(palette.focusRing),
                                 ),
                               ),
                             ),
@@ -605,7 +606,7 @@ class _PreviewTransformHandleOverlayState
                               key: const Key('preview-transform-selection-box'),
                               decoration: BoxDecoration(
                                 border: Border.all(
-                                  color: const Color(EditingBayTokens.accent),
+                                  color: Color(palette.accent),
                                   width: 1.5,
                                 ),
                               ),
@@ -615,8 +616,8 @@ class _PreviewTransformHandleOverlayState
                                   height: 16,
                                   child: CustomPaint(
                                     painter: _CrosshairPainter(
-                                      color: const Color(
-                                        EditingBayTokens.accent,
+                                      color: Color(
+                                        palette.accent,
                                       ),
                                     ),
                                   ),
@@ -728,25 +729,25 @@ class _PreviewTransformHandleOverlayState
                                   width: 24,
                                   height: 24,
                                   decoration: BoxDecoration(
-                                    color: const Color(EditingBayTokens.accent),
+                                    color: Color(palette.accent),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: const Color(
-                                        EditingBayTokens.onAccent,
+                                      color: Color(
+                                        palette.onAccent,
                                       ),
                                       width: 1.5,
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.rotate_right,
                                     size: 14,
-                                    color: Color(EditingBayTokens.onAccent),
+                                    color: Color(palette.onAccent),
                                   ),
                                 ),
                                 Container(
                                   width: 1.5,
                                   height: 10,
-                                  color: const Color(EditingBayTokens.accent),
+                                  color: Color(palette.accent),
                                 ),
                               ],
                             ),
@@ -766,16 +767,16 @@ class _PreviewTransformHandleOverlayState
                             ),
                             child: Material(
                               key: const Key('preview-transform-hud'),
-                              color: const Color(
-                                EditingBayTokens.surfaceRaised,
+                              color: Color(
+                                palette.surfaceRaised,
                               ),
                               clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
                                   EditingBayTokens.cardRadius,
                                 ),
-                                side: const BorderSide(
-                                  color: Color(EditingBayTokens.hairline),
+                                side: BorderSide(
+                                  color: Color(palette.hairline),
                                 ),
                               ),
                               child: Padding(
@@ -798,9 +799,9 @@ class _PreviewTransformHandleOverlayState
                                         '缩放 ${(active.scaleX * 100).round()}%'
                                         '${(active.scaleX - active.scaleY).abs() > 0.005 ? '×${(active.scaleY * 100).round()}%' : ''}  '
                                         '旋转 ${active.rotationDeg.round()}°',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: Color(
-                                            EditingBayTokens.textPrimary,
+                                            palette.textPrimary,
                                           ),
                                           fontSize: 12,
                                         ),
@@ -821,8 +822,8 @@ class _PreviewTransformHandleOverlayState
                                             const _TransformValues(),
                                           ),
                                           style: TextButton.styleFrom(
-                                            foregroundColor: const Color(
-                                              EditingBayTokens.accent,
+                                            foregroundColor: Color(
+                                              palette.accent,
                                             ),
                                             minimumSize: const Size(48, 48),
                                           ),
@@ -881,23 +882,23 @@ class _PreviewTransformHandleOverlayState
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(
-                                              EditingBayTokens.surface,
+                                            color: Color(
+                                              palette.surface,
                                             ),
                                             borderRadius: BorderRadius.circular(
                                               EditingBayTokens.cardRadius,
                                             ),
                                             border: Border.all(
-                                              color: const Color(
-                                                EditingBayTokens.accent,
+                                              color: Color(
+                                                palette.accent,
                                               ),
                                             ),
                                           ),
                                           child: Text(
                                             badgeText,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: Color(
-                                                EditingBayTokens.accent,
+                                                palette.accent,
                                               ),
                                               fontSize: 12,
                                             ),
@@ -928,20 +929,20 @@ class _PreviewTransformHandleOverlayState
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(EditingBayTokens.surface),
+                                  color: Color(palette.surface),
                                   borderRadius: BorderRadius.circular(
                                     EditingBayTokens.cardRadius,
                                   ),
                                   border: Border.all(
-                                    color: const Color(
-                                      EditingBayTokens.statusError,
+                                    color: Color(
+                                      palette.statusError,
                                     ),
                                   ),
                                 ),
                                 child: Text(
                                   _error!,
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.statusError),
+                                  style: TextStyle(
+                                    color: Color(palette.statusError),
                                     fontSize: 12,
                                   ),
                                 ),
