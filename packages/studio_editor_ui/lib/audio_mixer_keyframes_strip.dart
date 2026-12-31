@@ -18,6 +18,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/audio_workbench_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 enum _MixerTrackFilter { all, audio, visual }
@@ -1211,6 +1212,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
 
   @override
   Widget build(BuildContext context) {
+    final i18n = AudioWorkbenchStrings.of(context);
     final palette = EditingBayPalette.of(context);
     final document = widget.controller.nleDocument;
     final tracks = _readTracks(document);
@@ -1276,7 +1278,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              _badge(
+              Directionality(
+                key: const Key('a41-mixer-technical-ltr'),
+                textDirection: TextDirection.ltr,
+                child: _badge(
                 key: AudioMixerKeyframesStrip.statusBadgeKey,
                 label: statusSummary,
                 colorToken: target.ambiguousSelection
@@ -1284,9 +1289,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     : palette.statusInfo,
                 liveRegion: true,
               ),
+              ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.copySummaryKey,
-                label: '复制混音摘要',
+                label: i18n.copyMixSummary,
                 onPressed: () => _copyMixerSummary(deterministicSummary),
                 background: Color(palette.surfaceRaised),
                 foreground: Color(palette.textPrimary),
@@ -1294,7 +1300,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               if (_copiedSummary)
                 _badge(
                   key: AudioMixerKeyframesStrip.copiedBadgeKey,
-                  label: '已复制混音摘要',
+                  label: i18n.copiedMixSummary,
                   colorToken: palette.statusOk,
                   liveRegion: true,
                 ),
@@ -1467,7 +1473,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       ),
                     _touchButton(
                       key: AudioMixerKeyframesStrip.muteKey(track.id),
-                      label: track.muted ? 'M 静音中' : 'M 静音',
+                      label: track.muted ? i18n.muteActive : i18n.muteIdle,
                       onPressed: () =>
                           _toggleTrackMuteSolo(track, toggleMute: true),
                       background: track.muted
@@ -1482,7 +1488,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     ),
                     _touchButton(
                       key: AudioMixerKeyframesStrip.soloKey(track.id),
-                      label: track.solo ? 'S 独奏中' : 'S 独奏',
+                      label: track.solo ? i18n.soloActive : i18n.soloIdle,
                       onPressed: () =>
                           _toggleTrackMuteSolo(track, toggleMute: false),
                       background: track.solo
@@ -1623,7 +1629,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       children: [
                         _touchButton(
                           key: AudioMixerKeyframesStrip.prevKeyframeKey,
-                          label: '‹ 上一个关键帧',
+                          label: i18n.prevKeyframe,
                           onPressed: prevKf == null
                               ? null
                               : () => _jumpToKeyframe(target, prevKf),
@@ -1634,7 +1640,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.nextKeyframeKey,
-                          label: '下一个关键帧 ›',
+                          label: i18n.nextKeyframe,
                           onPressed: nextKf == null
                               ? null
                               : () => _jumpToKeyframe(target, nextKf),
@@ -1645,14 +1651,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.snapToPlayheadKey,
-                          label: '对齐播放头',
+                          label: i18n.alignPlayhead,
                           onPressed: () => _snapToPlayhead(target),
                           background: Color(palette.surfaceRaised),
                           foreground: Color(palette.textPrimary),
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.resetGain0DbKey,
-                          label: '0 dB 复位',
+                          label: i18n.resetZeroDb,
                           onPressed: _resetGainToZeroDb,
                           background: Color(palette.surfaceRaised),
                           foreground: Color(palette.textPrimary),
@@ -1670,35 +1676,35 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               children: [
                 _touchButton(
                   key: AudioMixerKeyframesStrip.timeStepMinusKey,
-                  label: '时间 -0.5s',
+                  label: i18n.timeMinusHalfSec,
                   onPressed: () => _stepTime(-1, selectedClip.duration),
                   background: Color(palette.surfaceRaised),
                   foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.timeStepPlusKey,
-                  label: '时间 +0.5s',
+                  label: i18n.timePlusHalfSec,
                   onPressed: () => _stepTime(1, selectedClip.duration),
                   background: Color(palette.surfaceRaised),
                   foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.gainStepMinusKey,
-                  label: '音量 -3 dB',
+                  label: i18n.gainMinus3Db,
                   onPressed: () => _stepGain(-3.0),
                   background: Color(palette.surfaceRaised),
                   foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.gainStepPlusKey,
-                  label: '音量 +3 dB',
+                  label: i18n.gainPlus3Db,
                   onPressed: () => _stepGain(3.0),
                   background: Color(palette.surfaceRaised),
                   foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpLinearKey,
-                  label: '线性 linear',
+                  label: i18n.interpLinearChip,
                   onPressed: () => setState(() {
                     _interpolation = 'linear';
                     _copiedSummary = false;
@@ -1712,7 +1718,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpHoldKey,
-                  label: '保持 hold',
+                  label: i18n.interpHoldChip,
                   onPressed: () => setState(() {
                     _interpolation = 'hold';
                     _copiedSummary = false;
@@ -1733,7 +1739,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               children: [
                 _touchButton(
                   key: AudioMixerKeyframesStrip.addKeyframeKey,
-                  label: '◆ 添加/更新关键帧',
+                  label: i18n.addOrUpdateKeyframe,
                   onPressed: () => _addOrUpdateKeyframe(target),
                   background: Color(palette.accent),
                   foreground: Color(palette.onAccent),
@@ -1741,7 +1747,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.removeKeyframeKey,
-                  label: '移除当前关键帧',
+                  label: i18n.removeCurrentKeyframe,
                   onPressed: () => _removeKeyframe(target),
                   background: Color(palette.surfaceRaised),
                   foreground: Color(palette.textPrimary),
@@ -1801,7 +1807,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             children: [
               _touchButton(
                 key: AudioMixerKeyframesStrip.unmuteAllAudioKey,
-                label: '取消全部静音',
+                label: i18n.unmuteAll,
                 onPressed: () => _batchResetAudioTracks(
                   tracks,
                   clearMute: true,
@@ -1812,7 +1818,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.clearAllSoloKey,
-                label: '取消全部独奏',
+                label: i18n.unsoloAll,
                 onPressed: () => _batchResetAudioTracks(
                   tracks,
                   clearMute: false,
@@ -1823,7 +1829,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchOffsetMinus3DbKey,
-                label: '关键帧整体 -3.0 dB',
+                label: i18n.shiftAllMinus3Db,
                 onPressed: () => _applyBatchKeyframeOffset(
                   target,
                   deltaDb: -3.0,
@@ -1833,7 +1839,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchOffsetPlus3DbKey,
-                label: '关键帧整体 +3.0 dB',
+                label: i18n.shiftAllPlus3Db,
                 onPressed: () => _applyBatchKeyframeOffset(
                   target,
                   deltaDb: 3.0,
@@ -1850,7 +1856,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             children: [
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchInterpLinearKey,
-                label: '全部线性',
+                label: i18n.allLinear,
                 onPressed: () => _applyBatchKeyframeInterpolation(
                   target,
                   interpolation: 'linear',
@@ -1860,7 +1866,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchInterpHoldKey,
-                label: '全部保持',
+                label: i18n.allHold,
                 onPressed: () => _applyBatchKeyframeInterpolation(
                   target,
                   interpolation: 'hold',
@@ -1870,14 +1876,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchResetZeroDbKey,
-                label: '全部归零 0 dB',
+                label: i18n.allZeroDb,
                 onPressed: () => _applyBatchKeyframeZeroReset(target),
                 background: Color(palette.surfaceRaised),
                 foreground: Color(palette.textPrimary),
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchClearAllKey,
-                label: '清空全部关键帧',
+                label: i18n.clearAllKeyframes,
                 onPressed: () => _applyBatchKeyframeClear(target),
                 background: Color(palette.surfaceRaised),
                 foreground: Color(palette.statusError),

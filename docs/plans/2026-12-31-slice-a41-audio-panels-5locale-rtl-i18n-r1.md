@@ -66,3 +66,19 @@
 
 ## 文档修改记录
 - **R1（2026-12-31）**：新建 `docs/plans/2026-12-31-slice-a41-audio-panels-5locale-rtl-i18n-r1.md`（第 1–5 节）；改前无文档，改后确立 Slice A41 纯规划基线（严格 5 文件边界，待 4/4 审查通过后按纯 RED → GREEN 开工）。
+
+---
+
+## R2 实施与云端 Linux 实测记录（2026-12-31）
+- **修改记录**：
+  - 对应轮次：R1（`53b8b931`）获 4/4（`@啾啾`、`@跨端`、`@字幕导出`、`@美术设计`）放行后，按严格纯 RED → GREEN TDD 实施，并采纳 `@啾啾` 建议将 A38/A39 既有测试纳入串行回归。
+  - 修改文件与内容（严格 5 文件）：
+    1. `packages/studio_editor_ui/lib/audio_workbench_i18n.dart`（新建）：纯 Dart Web-safe 强类型 5 语种（`zh-CN`/`en`/`ja`/`es`/`ar`）目录，复用 `WorkbenchLocaleScope.maybeOf(context)`，默认 `zh-CN` 逐字兼容既有中文文案，不触碰共享 barrel。
+    2. `packages/studio_editor_ui/lib/audio_mixer_keyframes_strip.dart`：接入 `AudioWorkbenchStrings.of(context)` 实现 5 语种热切换，并为技术状态徽章区增加 `Directionality(key: Key('a41-mixer-technical-ltr'), textDirection: TextDirection.ltr)` 守卫；保留全部既有 Widget Key、A39 批量操作、M47 动态皮肤及 `SetAudioTrackState`/`syncLock` 红线。
+    3. `packages/studio_editor_ui/lib/inspector_audio_gain_keyframe_controls.dart`：接入 `AudioWorkbenchStrings.of(context)` 实现 5 语种热切换，并为 dB/时码/片段 ID 摘要区增加 `Directionality(key: Key('a41-inspector-technical-ltr'), textDirection: TextDirection.ltr)` 守卫；保留全部既有 Widget Key、A38 包络复制/粘贴与 M47 动态皮肤。
+    4. `packages/studio_editor_ui/test/audio_panels_i18n_rtl_a41_20261231_test.dart`（新建）：T1–T5 覆盖默认 `zh-CN` 兼容、5 语种热切保选中与 Undo/Redo 栈、阿拉伯语 RTL + 技术字段 LTR 守卫、RTL × 浅色/高对比浅色 × 三视口零溢出及 Web-safe / 零静态色红线守卫。
+    5. `docs/plans/2026-12-31-slice-a41-audio-panels-5locale-rtl-i18n-r1.md`：补录本 R2 实测与修改记录。
+- **验证实证（仅限云端 Linux 静态检查与串行 Flutter 测试口径）**：
+  - 纯 RED（零改 `lib/`）：`A41_PURE_RED_EXIT_CODE=1`（`+2 -3`）；
+  - `flutter analyze --no-pub` 4 文件：`No issues found!`；
+  - 串行 5 文件回归（`--concurrency=1`）：A41 (`5/5`) + A40 (`5/5`) + A39 (`6/6`) + A38 (`6/6`) + `strip_editing_bay_tokens_conformance` (`3/3`) = **`25/25 All tests passed!`**。

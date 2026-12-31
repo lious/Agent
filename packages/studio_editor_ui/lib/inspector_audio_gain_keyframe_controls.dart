@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/audio_workbench_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 final class AudioEnvelopeKeyframeEntry {
@@ -985,6 +986,7 @@ class _InspectorAudioGainKeyframeControlsState
       listenable: widget.controller.session,
       builder: (context, _) {
         final palette = EditingBayPalette.of(context);
+    final i18n = AudioWorkbenchStrings.of(context);
         final document = widget.controller.nleDocument;
         final resolution = _resolveAudioTarget(document);
         final target = resolution.target;
@@ -1082,7 +1084,7 @@ class _InspectorAudioGainKeyframeControlsState
                               InspectorAudioGainKeyframeControls.copySummaryKey,
                           style: _buttonStyle(palette, active: _summaryCopied),
                           onPressed: _copySummary,
-                          child: Text(_summaryCopied ? '已复制摘要' : '复制摘要'),
+                          child: Text(_summaryCopied ? i18n.copiedSummary : i18n.copySummary),
                         ),
                       ),
                     ),
@@ -1105,13 +1107,17 @@ class _InspectorAudioGainKeyframeControlsState
               const SizedBox(height: 4),
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  _buildSummaryText(document, resolution, localTime),
+                child: Directionality(
+                  key: const Key('a41-inspector-technical-ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    _buildSummaryText(document, resolution, localTime),
                   key: InspectorAudioGainKeyframeControls.summaryKey,
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 11,
                   ),
+                ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1180,7 +1186,7 @@ class _InspectorAudioGainKeyframeControlsState
                           _interpolation = 'linear';
                           _summaryCopied = false;
                         }),
-                        child: const Text('线性'),
+                        child: Text(i18n.interpLinearShort),
                       ),
                     ),
                   ),
@@ -1196,7 +1202,7 @@ class _InspectorAudioGainKeyframeControlsState
                           _interpolation = 'hold';
                           _summaryCopied = false;
                         }),
-                        child: const Text('定格'),
+                        child: Text(i18n.interpHoldShort),
                       ),
                     ),
                   ),
@@ -1214,7 +1220,7 @@ class _InspectorAudioGainKeyframeControlsState
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         onPressed: _addGainKeyframe,
-                        child: const Text('写入音量关键帧'),
+                        child: Text(i18n.writeGainKeyframe),
                       ),
                     ),
                   ),
@@ -1226,7 +1232,7 @@ class _InspectorAudioGainKeyframeControlsState
                         key: InspectorAudioGainKeyframeControls.removeButtonKey,
                         style: _buttonStyle(palette, active: false),
                         onPressed: _removeGainKeyframe,
-                        child: const Text('移除音量关键帧'),
+                        child: Text(i18n.removeGainKeyframe),
                       ),
                     ),
                   ),
@@ -1265,7 +1271,7 @@ class _InspectorAudioGainKeyframeControlsState
                                   navState.prevKeyframe!,
                                 )
                             : null,
-                        child: const Text('‹ 上一个关键帧'),
+                        child: Text(i18n.prevKeyframe),
                       ),
                     ),
                   ),
@@ -1282,7 +1288,7 @@ class _InspectorAudioGainKeyframeControlsState
                                   navState.nextKeyframe!,
                                 )
                             : null,
-                        child: const Text('下一个关键帧 ›'),
+                        child: Text(i18n.nextKeyframe),
                       ),
                     ),
                   ),
@@ -1295,7 +1301,7 @@ class _InspectorAudioGainKeyframeControlsState
                             .clearAllKeyframesKey,
                         style: _buttonStyle(palette, active: false),
                         onPressed: canClearAll ? _clearAllGainKeyframes : null,
-                        child: const Text('清空全部关键帧'),
+                        child: Text(i18n.clearAllKeyframes),
                       ),
                     ),
                   ),
@@ -1319,7 +1325,7 @@ class _InspectorAudioGainKeyframeControlsState
                                   target?.id,
                         ),
                         onPressed: _copyEnvelope,
-                        child: const Text('复制包络'),
+                        child: Text(i18n.copyEnvelope),
                       ),
                     ),
                   ),
@@ -1331,7 +1337,7 @@ class _InspectorAudioGainKeyframeControlsState
                         key: InspectorAudioGainKeyframeControls.pasteEnvelopeKey,
                         style: _buttonStyle(palette, active: false),
                         onPressed: _pasteEnvelope,
-                        child: const Text('粘贴包络'),
+                        child: Text(i18n.pasteEnvelope),
                       ),
                     ),
                   ),
