@@ -5,6 +5,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/preview_workbench_4bars_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
@@ -117,8 +118,8 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = PreviewWorkbench4BarsI18n.of(context);
     final decision = session.currentPlaybackDecision();
-    final sourceLabel = decision.usingProxy ? '代理' : '母版';
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < 600;
     final tight = width < 1200;
@@ -129,9 +130,10 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
         _editingBayFilterChip(
       palette: palette,
           chipKey: const Key('prefer-proxy-preview-toggle'),
-          label: compact
-              ? (session.preferProxyForEdit ? '代理' : '母版')
-              : (session.preferProxyForEdit ? '优先代理预览' : '母版预览'),
+          label: i18n.proxyToggleLabel(
+            compact: compact,
+            preferProxy: session.preferProxyForEdit,
+          ),
           selected: session.preferProxyForEdit,
           onSelected: session.setPreferProxyForEdit,
         ),
@@ -142,7 +144,7 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
             liveRegion: true,
             child: Text(
               key: const Key('prefer-proxy-playback-source'),
-              '编辑回放：$sourceLabel · 导出始终高分母版',
+              i18n.playbackSourceNotice(decision.usingProxy),
               style: TextStyle(
                 color: Color(palette.textSecondary),
                 fontSize: 12,
@@ -155,7 +157,7 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
           _barActionButton(
       palette: palette,
             buttonKey: const Key('high-res-proxy-generate'),
-            label: session.proxyBusy ? '代理生成中…' : '生成高分代理',
+            label: i18n.generateHighResProxyButton(session.proxyBusy),
             emphasize: true,
             onPressed: session.proxyBusy
                 ? null
@@ -203,61 +205,87 @@ class SmartPreRenderStatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = PreviewWorkbench4BarsI18n.of(context);
     final valid = session.preRenderValidCount;
     final stale = session.preRenderStaleCount;
     final isEmptySegments = session.preRenderSegments.isEmpty;
-    final note = session.proxyPrerenderNote ??
-        (isEmptySegments
-            ? '当前无预渲染区段'
-            : '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区');
+    final rawNote = session.proxyPrerenderNote;
+    final note = rawNote != null
+        ? i18n.localizeProxyPrerenderNote(rawNote)
+        : (isEmptySegments
+            ? i18n.prerenderEmptyState()
+            : i18n.prerenderSummaryNote(valid, stale));
 
     final counters = Wrap(
       spacing: 8,
       runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        Directionality(
+          key: const Key('a50_proxy_prerender_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text(
+            'proxy · prerender',
+            style: TextStyle(
+              color: Color(palette.textSecondary),
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
         if (isEmptySegments)
           Text(
-            '当前无预渲染区段',
+            i18n.prerenderEmptyState(),
             key: const Key('smart-prerender-empty-state'),
             style: TextStyle(
               color: Color(palette.textSecondary),
               fontSize: 12,
             ),
           ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(
-              Icons.bolt,
-              size: 18,
-              color: Color(palette.statusOk),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.bolt,
+                  size: 18,
+                  color: Color(palette.statusOk),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  key: const Key('smart-prerender-valid-count'),
+                  i18n.prerenderValidCount(valid),
+                  style: TextStyle(
+                    color: Color(palette.statusOk),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            Text(
-              key: const Key('smart-prerender-valid-count'),
-              '绿 $valid',
-              style: TextStyle(
-                color: Color(palette.statusOk),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              Icons.warning_amber,
-              size: 18,
-              color: Color(palette.statusError),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              key: const Key('smart-prerender-stale-count'),
-              '红 $stale',
-              style: TextStyle(
-                color: Color(palette.statusError),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.warning_amber,
+                  size: 18,
+                  color: Color(palette.statusError),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  key: const Key('smart-prerender-stale-count'),
+                  i18n.prerenderStaleCount(stale),
+                  style: TextStyle(
+                    color: Color(palette.statusError),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -283,7 +311,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
         _barActionButton(
       palette: palette,
           buttonKey: const Key('smart-prerender-run-dirty'),
-          label: session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区',
+          label: i18n.prerenderRunDirtyButton(session.prerenderBusy),
           emphasize: true,
           onPressed: session.prerenderBusy
               ? null
@@ -292,7 +320,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
         _barActionButton(
       palette: palette,
           buttonKey: const Key('smart-prerender-seed-demo'),
-          label: '示例区段',
+          label: i18n.prerenderSeedDemoButton(),
           onPressed: session.seedDemoPreRenderSegments,
         ),
       ],
@@ -374,8 +402,11 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
-    final note =
-        session.backgroundSchedulerNote ?? '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
+    final i18n = PreviewWorkbench4BarsI18n.of(context);
+    final rawNote = session.backgroundSchedulerNote;
+    final note = rawNote != null
+        ? i18n.localizeBackgroundSchedulerNote(rawNote)
+        : i18n.bgSchedulerDefaultNote();
 
     final statusHeader = Semantics(
       key: statusBadgeKey,
@@ -412,20 +443,20 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
         _editingBayFilterChip(
       palette: palette,
           chipKey: const Key('p10-bg-scheduler-playing-toggle'),
-          label: session.backgroundSchedulerSimPlaying ? '模拟播放中' : '模拟空闲',
+          label: i18n.bgSchedulerSimToggle(session.backgroundSchedulerSimPlaying),
           selected: session.backgroundSchedulerSimPlaying,
           onSelected: session.setBackgroundSchedulerSimPlaying,
         ),
         _barActionButton(
       palette: palette,
           buttonKey: const Key('p10-bg-scheduler-seed'),
-          label: '示例作业',
+          label: i18n.bgSchedulerSeedButton(),
           onPressed: session.seedDemoBackgroundSchedulerJobs,
         ),
         _barActionButton(
       palette: palette,
           buttonKey: const Key('p10-bg-scheduler-refresh'),
-          label: '刷新调度',
+          label: i18n.bgSchedulerRefreshButton(),
           emphasize: true,
           onPressed: session.refreshBackgroundSchedulerStatus,
         ),

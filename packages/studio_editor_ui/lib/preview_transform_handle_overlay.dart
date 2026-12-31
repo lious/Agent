@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'preview_workbench_4bars_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 class PreviewTransformHandleOverlay extends StatefulWidget {
@@ -100,7 +101,7 @@ class _PreviewTransformHandleOverlayState
     extends State<PreviewTransformHandleOverlay> {
   bool _dragging = false;
   _TransformValues _draft = const _TransformValues();
-  String? _error;
+  InspectorEditOutcome? _errorOutcome;
 
   bool _snapEnabled = true;
   bool _lockAspect = true;
@@ -164,17 +165,17 @@ class _PreviewTransformHandleOverlayState
     return (best, best);
   }
 
-  String? get _snapBadgeText {
+  String? _snapBadgeText(PreviewWorkbench4BarsI18n i18n) {
     final angle = _snappedAngleDeg;
     if (angle != null) {
       final shown = angle == angle.roundToDouble()
           ? angle.round().toString()
           : angle.toStringAsFixed(1);
-      return '已吸附 $shown°';
+      return i18n.snapAngleBadge(shown);
     }
-    if (_snappedCenterX && _snappedCenterY) return '已居中 XY';
-    if (_snappedCenterX) return '已居中 X';
-    if (_snappedCenterY) return '已居中 Y';
+    if (_snappedCenterX || _snappedCenterY) {
+      return i18n.snapCenterBadge(x: _snappedCenterX, y: _snappedCenterY);
+    }
     return null;
   }
 
@@ -255,9 +256,9 @@ class _PreviewTransformHandleOverlayState
       _dragging = false;
       _clearSnapState();
       if (outcome.ok) {
-        _error = null;
+        _errorOutcome = null;
       } else {
-        _error = outcome.message;
+        _errorOutcome = outcome;
         _draft = _readDocumentTransform(clipId);
       }
     });
@@ -341,7 +342,7 @@ class _PreviewTransformHandleOverlayState
                             setState(() {
                               _dragging = true;
                               _draft = _readDocumentTransform(clipId);
-                              _error = null;
+                              _errorOutcome = null;
                             });
                           },
                           onPanUpdate: (details) {
@@ -401,7 +402,8 @@ class _PreviewTransformHandleOverlayState
                       );
                     }
 
-                    final badgeText = _dragging ? _snapBadgeText : null;
+                    final i18n = PreviewWorkbench4BarsI18n.of(context);
+                    final badgeText = _dragging ? _snapBadgeText(i18n) : null;
 
                     Widget hudButton({
                       required Key key,
@@ -462,7 +464,7 @@ class _PreviewTransformHandleOverlayState
                             setState(() {
                               _dragging = true;
                               _draft = _readDocumentTransform(clipId);
-                              _error = null;
+                              _errorOutcome = null;
                             });
                           },
                           onPanUpdate: (details) {
@@ -568,7 +570,7 @@ class _PreviewTransformHandleOverlayState
                                 _dragging = true;
                                 _draft = _readDocumentTransform(clipId);
                                 _rawDrag = _draft;
-                                _error = null;
+                                _errorOutcome = null;
                                 _clearSnapState();
                               });
                             },
@@ -704,7 +706,7 @@ class _PreviewTransformHandleOverlayState
                                 _dragging = true;
                                 _draft = _readDocumentTransform(clipId);
                                 _rawDrag = _draft;
-                                _error = null;
+                                _errorOutcome = null;
                               });
                             },
                             onPanUpdate: (details) {
@@ -794,11 +796,13 @@ class _PreviewTransformHandleOverlayState
                                         vertical: 4,
                                       ),
                                       child: Text(
-                                        'X ${active.tx.toStringAsFixed(2)}  '
-                                        'Y ${active.ty.toStringAsFixed(2)}  '
-                                        '缩放 ${(active.scaleX * 100).round()}%'
-                                        '${(active.scaleX - active.scaleY).abs() > 0.005 ? '×${(active.scaleY * 100).round()}%' : ''}  '
-                                        '旋转 ${active.rotationDeg.round()}°',
+                                        i18n.transformHudReadout(
+                                          tx: active.tx,
+                                          ty: active.ty,
+                                          scaleX: active.scaleX,
+                                          scaleY: active.scaleY,
+                                          rotationDeg: active.rotationDeg,
+                                        ),
                                         style: TextStyle(
                                           color: Color(
                                             palette.textPrimary,
@@ -827,15 +831,15 @@ class _PreviewTransformHandleOverlayState
                                             ),
                                             minimumSize: const Size(48, 48),
                                           ),
-                                          child: const Text('复位'),
+                                          child: Text(i18n.transformResetButton()),
                                         ),
                                       ),
                                     ),
                                     hudButton(
                                       key: PreviewTransformHandleOverlay
                                           .snapToggleButtonKey,
-                                      label: '磁吸',
-                                      tooltip: _snapEnabled ? '磁吸已开启' : '磁吸已关闭',
+                                      label: i18n.transformSnapButton(),
+                                      tooltip: i18n.transformSnapTooltip(_snapEnabled),
                                       toggled: _snapEnabled,
                                       onPressed: () => setState(() {
                                         _snapEnabled = !_snapEnabled;
@@ -846,7 +850,7 @@ class _PreviewTransformHandleOverlayState
                                       key: PreviewTransformHandleOverlay
                                           .rotate90ButtonKey,
                                       label: '90°',
-                                      tooltip: '顺时针旋转 90°',
+                                      tooltip: i18n.transformRotate90Tooltip(),
                                       onPressed: () {
                                         final current = _readDocumentTransform(
                                           clipId,
@@ -864,8 +868,8 @@ class _PreviewTransformHandleOverlayState
                                     hudButton(
                                       key: PreviewTransformHandleOverlay
                                           .aspectLockButtonKey,
-                                      label: _lockAspect ? '等比' : '自由',
-                                      tooltip: _lockAspect ? '等比缩放已锁定' : '自由缩放',
+                                      label: i18n.transformAspectButton(_lockAspect),
+                                      tooltip: i18n.transformAspectTooltip(_lockAspect),
                                       toggled: _lockAspect,
                                       onPressed: () => setState(() {
                                         _lockAspect = !_lockAspect;
@@ -911,8 +915,25 @@ class _PreviewTransformHandleOverlayState
                             ),
                           ),
                         ),
+                        Positioned(
+                          bottom: 4,
+                          left: 8,
+                          child: IgnorePointer(
+                            child: Directionality(
+                              key: const Key('a50_preview_transform_technical_ltr'),
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                'x/y · scale · deg',
+                                style: TextStyle(
+                                  color: Color(palette.textSecondary),
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                         // Inline fail-closed error bar
-                        if (_error != null)
+                        if (_errorOutcome != null)
                           Positioned(
                             key: const ValueKey<String>(
                               'preview-transform-error-layer',
@@ -940,7 +961,10 @@ class _PreviewTransformHandleOverlayState
                                   ),
                                 ),
                                 child: Text(
-                                  _error!,
+                                  i18n.localizeTransformRefusal(
+                                    code: _errorOutcome!.code,
+                                    rawMessage: _errorOutcome!.message,
+                                  ),
                                   style: TextStyle(
                                     color: Color(palette.statusError),
                                     fontSize: 12,
