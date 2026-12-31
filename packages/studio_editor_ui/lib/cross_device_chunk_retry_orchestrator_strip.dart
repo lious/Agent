@@ -92,18 +92,19 @@ class CrossDeviceChunkRetryOrchestratorStrip extends StatefulWidget {
 
 class _CrossDeviceChunkRetryOrchestratorStripState
     extends State<CrossDeviceChunkRetryOrchestratorStrip> {
-  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
-  static const Color _cardBg = Color(EditingBayTokens.surface);
-  static const Color _surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accent = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
-  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
-  static const Color _accentRed = Color(EditingBayTokens.statusError);
-  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceBg => Color(_palette.canvas);
+  Color get _cardBg => Color(_palette.surface);
+  Color get _surfaceRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accent => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentAmber => Color(_palette.statusWarn);
+  Color get _accentGreen => Color(_palette.statusOk);
+  Color get _accentRed => Color(_palette.statusError);
+  Color get _accentBlue => Color(_palette.statusInfo);
 
   late int _maxAttemptsPerChunk;
   late bool _excludeFailedPeers;
@@ -214,7 +215,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        const Text(
+        Text(
           'XD10 失败分片重试与故障节点避让编排条',
           style: TextStyle(
             color: _textPrimary,
@@ -251,7 +252,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
               style: OutlinedButton.styleFrom(
                 backgroundColor: _surfaceRaised,
                 foregroundColor: _textPrimary,
-                side: const BorderSide(color: _borderColor),
+                side: BorderSide(color: _borderColor),
                 shape: RoundedRectangleBorder(
                   borderRadius:
                       BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -263,7 +264,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
-              child: const Text('复制重试编排摘要', style: TextStyle(fontSize: 12)),
+              child: Text('复制重试编排摘要', style: TextStyle(fontSize: 12)),
             ),
           ),
           if (_copiedSummary)
@@ -276,7 +277,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                     BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(color: _accentGreen.withValues(alpha: 0.65)),
               ),
-              child: const Text(
+              child: Text(
                 '已复制重试编排摘要',
                 style: TextStyle(
                   color: _accentGreen,
@@ -298,7 +299,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.statusWarn).withValues(alpha: 0.12),
+        color: _accentAmber.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
@@ -307,7 +308,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
         'directRtcAvailable=$directRtc · '
         'verifiedOnLinuxOnly=$linuxOnly · '
         'schema=${ComputeChunkRetryPlan.schemaId}',
-        style: const TextStyle(
+        style: TextStyle(
           color: _accentAmber,
           fontSize: 12,
           height: 1.4,
@@ -357,7 +358,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             style: OutlinedButton.styleFrom(
               foregroundColor: _textPrimary,
               backgroundColor: _cardBg,
-              side: const BorderSide(color: _borderColor),
+              side: BorderSide(color: _borderColor),
               shape: RoundedRectangleBorder(
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -367,12 +368,12 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                 EditingBayTokens.minTouch,
               ),
             ),
-            child: const Text('−'),
+            child: Text('−'),
           ),
         ),
         Text(
           '最大尝试次数: $_maxAttemptsPerChunk',
-          style: const TextStyle(
+          style: TextStyle(
             color: _textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -392,7 +393,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             style: OutlinedButton.styleFrom(
               foregroundColor: _textPrimary,
               backgroundColor: _cardBg,
-              side: const BorderSide(color: _borderColor),
+              side: BorderSide(color: _borderColor),
               shape: RoundedRectangleBorder(
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -451,14 +452,14 @@ class _CrossDeviceChunkRetryOrchestratorStripState
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.statusError).withValues(alpha: 0.12),
+        color: _accentRed.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _accentRed.withValues(alpha: 0.7)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             'Fail-Closed 拦截：重试编排输入校验失败',
             style: TextStyle(
               color: _accentRed,
@@ -469,7 +470,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
           const SizedBox(height: 6),
           Text(
             errorText,
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),
@@ -511,7 +512,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             children: <Widget>[
               Text(
                 '会话 ${plan.sessionId} · 作业 ${plan.workloadId} (${plan.kind.name}, ${plan.localRole.name})',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -521,13 +522,13 @@ class _CrossDeviceChunkRetryOrchestratorStripState
               Text(
                 '跳过已完成 ${plan.skippedCompletedChunkCount} · 跳过待执行 ${plan.skippedPendingChunkCount} · '
                 '改派节点 ${plan.reassignedPeerCount} · 本地兜底重排 ${plan.localFallbackRetryCount}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
               if (plan.permanentlyBlockedChunkIds.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
                   '永久阻断分片（达到最大尝试次数）：${plan.permanentlyBlockedChunkIds.join(', ')}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _accentRed,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -581,7 +582,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             border: Border.all(color: _borderColor),
           ),
           child: plan.retryAssignments.isEmpty
-              ? const Text(
+              ? Text(
                   '当前无可重排的失败分片。',
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 )
@@ -596,7 +597,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                             BorderRadius.circular(EditingBayTokens.cardRadius),
                         border: Border.all(color: _borderColor),
                       ),
-                      child: const Text(
+                      child: Text(
                         '当前筛选条件下无匹配的重排分片，可切换回「全部重排」查看完整编排。',
                         style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
@@ -638,7 +639,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             '${item.jobId} -> $target · '
             '避让=${item.excludedPeerIds.isEmpty ? 'none' : item.excludedPeerIds.join(',')} · '
             'finalLocalEscalation=${item.isFinalLocalFallbackEscalation}',
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),

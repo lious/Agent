@@ -83,18 +83,19 @@ class CrossDevicePeerDrainStrip extends StatefulWidget {
 }
 
 class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentInfo = Color(EditingBayTokens.accent);
-  static const Color _statusInfo = Color(EditingBayTokens.statusInfo);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _surfaceRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentInfo => Color(_palette.accent);
+  Color get _statusInfo => Color(_palette.statusInfo);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
   static const double _cardRadius = EditingBayTokens.cardRadius;
   static const double _minTouch = EditingBayTokens.minTouch;
 
@@ -277,7 +278,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   '跨端节点排空与疏散编排 · 输入校验失败（Fail-Closed）',
                   style: TextStyle(
                     color: _accentBlock,
@@ -291,7 +292,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             const SizedBox(height: 6),
             Text(
               error ?? '未知校验错误',
-              style: const TextStyle(color: _textSecondary, fontSize: 12),
+              style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
         ),
@@ -326,7 +327,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '跨端节点排空与在途分片疏散（studio.computeSessionPeerDrainPlan.v1）',
                 style: TextStyle(
                   color: _textPrimary,
@@ -400,7 +401,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 Text(
                   '会话 ${plan.sessionId} · 作业 ${plan.workloadId} · '
                   '类型 ${plan.kind.name} · 角色 ${plan.localRole.name}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
@@ -409,7 +410,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 const SizedBox(height: 6),
                 Text(
                   '已排空节点：${plan.drainedPeerIds.isEmpty ? '无' : plan.drainedPeerIds.join(', ')}',
-                  style: const TextStyle(color: _textSecondary, fontSize: 11),
+                  style: TextStyle(color: _textSecondary, fontSize: 11),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -449,7 +450,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '计划摘要 planSha256（64-hex）',
                   style: TextStyle(
                     color: _textSecondary,
@@ -461,7 +462,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 Text(
                   plan.planSha256,
                   key: const Key('xd10_drain_plan_sha256'),
-                  style: const TextStyle(color: _textPrimary, fontSize: 11),
+                  style: TextStyle(color: _textPrimary, fontSize: 11),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -488,7 +489,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                             borderRadius: BorderRadius.circular(_cardRadius),
                             border: Border.all(color: _accentReady),
                           ),
-                          child: const Text(
+                          child: Text(
                             '已复制排空摘要',
                             style: TextStyle(
                               color: _accentReady,
@@ -580,7 +581,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _borderColor),
               ),
-              child: const Text(
+              child: Text(
                 '当前筛选条件下无待疏散分片。',
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
@@ -624,7 +625,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             children: [
               Text(
                 '分片 #${evac.chunkIndex} · ${evac.jobId}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
@@ -652,12 +653,12 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
           Text(
             '时间范围：${_formatUs(evac.startUs)} – ${_formatUs(evac.endUs)} '
             '（时长 ${_formatUs(evac.durationUs)}）',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
             '源节点：${evac.sourcePeerId} · 排空原因：${_drainReasonLabel(evac.drainReason)}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
       ),
@@ -674,7 +675,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -742,7 +743,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

@@ -84,18 +84,19 @@ class CrossDeviceWorkloadCheckpointResumeStrip extends StatefulWidget {
 
 class _CrossDeviceWorkloadCheckpointResumeStripState
     extends State<CrossDeviceWorkloadCheckpointResumeStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentInfo = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _statusInfo = Color(EditingBayTokens.statusInfo);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _raisedColor => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentInfo => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _statusInfo => Color(_palette.statusInfo);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
   static const double _cardRadius = EditingBayTokens.cardRadius;
   static const double _minTouch = EditingBayTokens.minTouch;
 
@@ -269,12 +270,12 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            const Icon(
+            Icon(
               Icons.restore_page_outlined,
               color: _accentInfo,
               size: 20,
             ),
-            const Text(
+            Text(
               'XD10 工作负载检查点与断点恢复条',
               style: TextStyle(
                 color: _textPrimary,
@@ -313,7 +314,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(color: _textSecondary, fontSize: 12),
+          style: TextStyle(color: _textSecondary, fontSize: 12),
         ),
       ],
     );
@@ -340,14 +341,14 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Icon(
+              Icon(
                 Icons.gpp_bad_outlined,
                 color: _accentBlock,
                 size: 18,
               ),
               Text(
                 '检查点 / 恢复规划已 Fail-Closed 拦截（$errorType）',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _accentBlock,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -358,7 +359,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           const SizedBox(height: 6),
           Text(
             errorMessage,
-            style: const TextStyle(color: _textPrimary, fontSize: 12),
+            style: TextStyle(color: _textPrimary, fontSize: 12),
           ),
         ],
       ),
@@ -430,17 +431,17 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         children: <Widget>[
           Text(
             'checkpointSha256: ${checkpoint.checkpointSha256}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
             'sourceCheckpointSha256: ${resumePlan.sourceCheckpointSha256}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
             'resumePlanSha256: ${resumePlan.resumePlanSha256}',
-            style: const TextStyle(color: _textPrimary, fontSize: 11),
+            style: TextStyle(color: _textPrimary, fontSize: 11),
           ),
         ],
       ),
@@ -525,7 +526,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
                 borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _accentReady),
               ),
-              child: const Text(
+              child: Text(
                 '已复制检查点摘要',
                 style: TextStyle(
                   color: _accentReady,
@@ -620,7 +621,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           borderRadius: BorderRadius.circular(_cardRadius),
           border: Border.all(color: _borderColor),
         ),
-        child: const Text(
+        child: Text(
           '当前筛选条件下无可展示分片。',
           style: TextStyle(color: _textSecondary, fontSize: 12),
         ),
@@ -657,13 +658,13 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             children: <Widget>[
               Text(
                 '分片 #${chunk.chunkIndex} · ${chunk.jobId}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const Text(
+              Text(
                 '已保留（零重复计算）',
                 style: TextStyle(
                   color: _accentReady,
@@ -676,7 +677,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           const SizedBox(height: 4),
           Text(
             '时间范围 [${chunk.startUs}, ${chunk.endUs}) us · artifactDigest: ${chunk.artifactDigest ?? '-'}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
       ),
@@ -712,7 +713,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             children: <Widget>[
               Text(
                 '分片 #${dispatch.chunkIndex} · ${dispatch.jobId}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -741,7 +742,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             isRemote
                 ? '时间范围 [${dispatch.startUs}, ${dispatch.endUs}) us · 通道：${dispatch.decision.selectedLane}'
                 : '时间范围 [${dispatch.startUs}, ${dispatch.endUs}) us · 回退原因：${dispatch.decision.fallbackReason ?? dispatch.decision.fallbackCode?.name ?? '-'}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
       ),
