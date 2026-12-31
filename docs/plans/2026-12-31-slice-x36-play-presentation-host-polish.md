@@ -92,3 +92,4 @@
 | 版本 | 日期 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 基于 `986e8091` 创建 Slice X36 规划 R1（双总清单、剪映深色无障碍对齐、16 组静态 Key、4 处 `liveRegion`、`MergeSemantics`、`onSummaryCopied` 与严格 3 文件边界） | 待 4/4 只读审查 |
+| R2 | 2026-12-31 | 补录 R1 4/4 只读过审（`@啾啾`、`@字幕导出`、`@音频`、`@美术设计`）与纯 RED（`X36_PURE_RED_EXIT_CODE=1`）→ GREEN 实证：`flutter analyze --no-pub` `No issues found!`，串行 3 文件回归（X36 `5` + X16 `5` + EditingBayTokens `3`）`13/13 All tests passed!`（限云端 Linux 口径；注：`registerPairedDeviceButtonKey` 沿用既有静态常量 `play-host-register-paired-device-button`，`pageKeyFor` 沿用既有 `play-crew-host`/`play-mystery-host`） | 代码待 4/4 独立只读复测 |
