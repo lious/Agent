@@ -4,16 +4,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
+import 'inspector_3d_runtime_transitions_4panels_i18n.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const _touch = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
-
-String _modeLabel(String mode) =>
-    mode == 'close' ? '中心收合（close）' : '中心展开（open）';
-
-String _modeShortLabel(String mode) => mode == 'close' ? '中心收合' : '中心展开';
 
 class InspectorIrisWipeTransitionControls extends StatefulWidget {
   const InspectorIrisWipeTransitionControls({
@@ -36,6 +32,10 @@ class _InspectorIrisWipeTransitionControlsState
   String? _boundLeftId;
   bool _bound = false;
   InspectorEditOutcome? _last;
+  bool _lastWasRemove = false;
+  String? _lastAppliedMode;
+  int? _lastAppliedBefore;
+  int? _lastAppliedAfter;
 
   @override
   void dispose() {
@@ -80,12 +80,13 @@ class _InspectorIrisWipeTransitionControlsState
   }
 
   void _apply() {
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final leftId = _leftId;
     if (leftId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+          i18n.irisRefusedNoClip,
         );
       });
       return;
@@ -93,10 +94,10 @@ class _InspectorIrisWipeTransitionControlsState
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     if (b == null || a == null) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = i18n.irisRefusedBadRange;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+        _last = InspectorEditOutcome.refused('TRANSITION_RANGE', message);
       });
       return;
     }
@@ -106,7 +107,13 @@ class _InspectorIrisWipeTransitionControlsState
       beforeFrames: b,
       afterFrames: a,
     );
-    setState(() => _last = outcome);
+    setState(() {
+      _last = outcome;
+      _lastWasRemove = false;
+      _lastAppliedMode = _mode;
+      _lastAppliedBefore = b;
+      _lastAppliedAfter = a;
+    });
   }
 
   void _remove() {
@@ -115,15 +122,22 @@ class _InspectorIrisWipeTransitionControlsState
     final outcome = widget.controller.removeInspectorIrisWipeTransition(leftId);
     setState(() {
       _last = outcome;
+      _lastWasRemove = true;
       if (outcome.ok) {
         _mode = doc.irisWipeTransitionDefaultMode;
       }
     });
   }
 
-  Widget _buildStatusBadge(String? appliedMode) {
+  Widget _buildStatusBadge(
+    String? appliedMode,
+    Inspector3dRuntimeTransitions4PanelsI18n i18n,
+  ) {
     final active = appliedMode != null;
-    final label = active ? '已启用 · ${_modeShortLabel(appliedMode)}' : '未添加';
+    final label = i18n.transitionStatusBadge(
+      active,
+      active ? i18n.irisModeShortLabel(appliedMode) : '',
+    );
     return Container(
       key: const Key('inspector-iris-status-badge'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -151,14 +165,12 @@ class _InspectorIrisWipeTransitionControlsState
     );
   }
 
-  Widget _buildAperturePreview() {
+  Widget _buildAperturePreview(Inspector3dRuntimeTransitions4PanelsI18n i18n) {
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     final validRange = b != null && a != null && b >= 0 && a >= 0 && (b + a) > 0;
     final isClose = _mode == 'close';
-    final durationText = validRange
-        ? '前 ${b}f + 后 ${a}f = 共 ${b + a}f'
-        : '前后帧数须为非负整数且不能同时为 0';
+    final durationText = i18n.irisDurationPreview(b, a, validRange);
 
     return Container(
       key: const Key('inspector-iris-preview'),
@@ -213,7 +225,7 @@ class _InspectorIrisWipeTransitionControlsState
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '方向示意：${_modeLabel(_mode)}',
+                i18n.irisDirectionPreview(_mode),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -332,14 +344,22 @@ class _InspectorIrisWipeTransitionControlsState
             controller: _before,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: '切点前（工程帧）'),
+            decoration: InputDecoration(
+              labelText: Inspector3dRuntimeTransitions4PanelsI18n.of(
+                context,
+              ).irisBeforeFieldLabel,
+            ),
           );
           final afterField = TextField(
             key: const Key('inspector-iris-after'),
             controller: _after,
             keyboardType: TextInputType.number,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: '切点后（工程帧）'),
+            decoration: InputDecoration(
+              labelText: Inspector3dRuntimeTransitions4PanelsI18n.of(
+                context,
+              ).irisAfterFieldLabel,
+            ),
           );
           if (constraints.maxWidth < 260) {
             return Column(
@@ -386,20 +406,43 @@ class _InspectorIrisWipeTransitionControlsState
                   runSpacing: 4,
                   children: [
                     Text(
-                      '圆形虹膜擦除（Iris Wipe）studio.fx/irisWipeTransition@1.0.0',
+                      Inspector3dRuntimeTransitions4PanelsI18n.of(
+                        context,
+                      ).irisTitle,
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: Color(EditingBayPalette.of(context).textPrimary),
                       ),
                     ),
-                    _buildStatusBadge(appliedMode),
+                    Directionality(
+                      key: const Key('c49-iris-wipe-technical-ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        'Iris Wipe (open/close)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(
+                            EditingBayPalette.of(context).textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _buildStatusBadge(
+                      appliedMode,
+                      Inspector3dRuntimeTransitions4PanelsI18n.of(context),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   leftId == null
-                      ? '未选中片段'
-                      : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+                      ? Inspector3dRuntimeTransitions4PanelsI18n.of(
+                          context,
+                        ).irisNoClipSelected
+                      : Inspector3dRuntimeTransitions4PanelsI18n.of(
+                          context,
+                        ).irisClipPair(leftId, rightId),
                   key: const Key('inspector-iris-pair'),
                   style: TextStyle(
                     fontSize: 12,
@@ -408,9 +451,9 @@ class _InspectorIrisWipeTransitionControlsState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  appliedMode != null
-                      ? '当前切点：圆形虹膜擦除 · ${_modeLabel(appliedMode)}'
-                      : '当前切点：无圆形虹膜擦除转场',
+                  Inspector3dRuntimeTransitions4PanelsI18n.of(
+                    context,
+                  ).irisCurrentState(appliedMode),
                   key: const Key('inspector-iris-state'),
                   style: TextStyle(
                     fontSize: 12,
@@ -418,14 +461,28 @@ class _InspectorIrisWipeTransitionControlsState
                   ),
                 ),
                 const SizedBox(height: 8),
-                _buildAperturePreview(),
+                _buildAperturePreview(
+                  Inspector3dRuntimeTransitions4PanelsI18n.of(context),
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    modeButton('open', 'inspector-iris-mode-open', '中心展开（open）'),
-                    modeButton('close', 'inspector-iris-mode-close', '中心收合（close）'),
+                    modeButton(
+                      'open',
+                      'inspector-iris-mode-open',
+                      Inspector3dRuntimeTransitions4PanelsI18n.of(
+                        context,
+                      ).irisModeLabel('open'),
+                    ),
+                    modeButton(
+                      'close',
+                      'inspector-iris-mode-close',
+                      Inspector3dRuntimeTransitions4PanelsI18n.of(
+                        context,
+                      ).irisModeLabel('close'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -458,7 +515,11 @@ class _InspectorIrisWipeTransitionControlsState
                         ),
                       ),
                       onPressed: _apply,
-                      child: const Text('应用虹膜擦除'),
+                      child: Text(
+                        Inspector3dRuntimeTransitions4PanelsI18n.of(
+                          context,
+                        ).irisApplyButton,
+                      ),
                     ),
                     OutlinedButton(
                       key: const Key('inspector-iris-remove'),
@@ -477,13 +538,19 @@ class _InspectorIrisWipeTransitionControlsState
                         ),
                       ),
                       onPressed: existing == null ? null : _remove,
-                      child: const Text('移除 Iris'),
+                      child: Text(
+                        Inspector3dRuntimeTransitions4PanelsI18n.of(
+                          context,
+                        ).irisRemoveButton,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '支持中心展开（open）/ 中心收合（close）两态切换，零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
+                  Inspector3dRuntimeTransitions4PanelsI18n.of(
+                    context,
+                  ).irisFootnote,
                   style: TextStyle(
                     fontSize: 12,
                     color: Color(EditingBayPalette.of(context).textSecondary),
@@ -510,7 +577,17 @@ class _InspectorIrisWipeTransitionControlsState
                       ),
                     ),
                     child: Text(
-                      last.message,
+                      Inspector3dRuntimeTransitions4PanelsI18n.of(
+                        context,
+                      ).formatIrisOutcome(
+                        ok: last.ok,
+                        code: last.code,
+                        rawMessage: last.message,
+                        isRemove: _lastWasRemove,
+                        mode: _lastAppliedMode,
+                        beforeFrames: _lastAppliedBefore,
+                        afterFrames: _lastAppliedAfter,
+                      ),
                       key: Key(
                         last.ok
                             ? 'inspector-iris-status'
