@@ -529,7 +529,7 @@ void main() {
     );
 
     test(
-      'T6: multi-track upper & bottom reverse/freeze PEC, secondary admission new ProjectDocument instance preserves Zone override, audio PCM sample-exact unchanged',
+      'T6: multi-track upper & bottom reverse/freeze PEC, secondary admission new ProjectDocument instance preserves Zone override, official mix inputs unchanged without prepare-only retime key',
       () async {
         final doc = _buildDoc(
           canvasWidth: 8,
@@ -613,7 +613,7 @@ void main() {
           baseSnap.programAudioMixerConfig,
           equals(retimeSnap.programAudioMixerConfig),
         );
-        // Verify real official audio mix PCM output is sample-exact identical
+        // Verify compileOfficialMixInputs without prepare-only _clipRetimeByClipId is unchanged; program audio reverse/freeze behavior is covered by clip_retime_program_audio_pec_20261231_test.dart
         final audioDoc = Map<String, dynamic>.from(doc.toJson());
         final seqs = List<Map<String, dynamic>>.from(
           (audioDoc['sequences'] as List).map((e) => Map<String, dynamic>.from(e as Map)),
