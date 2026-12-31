@@ -10,7 +10,9 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
+import 'package:studio_editor_ui/audio_diagnostics_dock_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 enum _V024SliceFilter {
   all,
@@ -98,16 +100,23 @@ class AudioV024QualificationBundleStrip extends StatefulWidget {
 
 class _AudioV024QualificationBundleStripState
     extends State<AudioV024QualificationBundleStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentPrimary = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentPass = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette _palette = EditingBayPalette.resolve(
+    skinMode: EditingBaySkinMode.darkPro,
+    accentPreset: EditingBayAccentPreset.iceBlue,
+  );
+  AudioDiagnosticsDockStrings _strings =
+      AudioDiagnosticsDockStrings.forLocale(StudioUiLocale.zhHans);
+
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentPrimary => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentPass => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   V024QualificationEvidenceBundle? _bundle;
   String? _evaluationError;
@@ -193,6 +202,8 @@ class _AudioV024QualificationBundleStripState
 
   @override
   Widget build(BuildContext context) {
+    _palette = EditingBayPalette.of(context);
+    _strings = AudioDiagnosticsDockStrings.of(context);
     final V024QualificationEvidenceBundle? bundle = _bundle;
     final String? error = _evaluationError;
 
@@ -236,8 +247,8 @@ class _AudioV024QualificationBundleStripState
   }) {
     final bool isError = error != null;
     final String statusText = isError
-        ? 'Fail-Closed 拦截'
-        : '默认导出未启用 Limiter · 阻断 ${bundle?.remainingBlockingGates.length ?? 0} 项';
+        ? _strings.bundleFailClosedBadge
+        : _strings.bundleBlockingBadge(bundle?.remainingBlockingGates.length ?? 0);
     final Color statusTone = isError ? _accentBlocked : _accentWarn;
 
     return Column(
@@ -248,8 +259,8 @@ class _AudioV024QualificationBundleStripState
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            const Text(
-              'V-024 / I-060 资质证据包只读门禁审计',
+            Text(
+              _strings.bundleTitle,
               style: TextStyle(
                 color: _textPrimary,
                 fontSize: 16,
@@ -292,8 +303,8 @@ class _AudioV024QualificationBundleStripState
                       color: _accentPass.withValues(alpha: 0.55),
                     ),
                   ),
-                  child: const Text(
-                    '已复制资格摘要',
+                  child: Text(
+                    _strings.bundleCopiedBadge,
                     style: TextStyle(
                       color: _accentPass,
                       fontSize: 11,
@@ -305,8 +316,8 @@ class _AudioV024QualificationBundleStripState
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'studio.audio.v024QualificationBundle.v1 · 只读聚合（绝不修改 LimiterExportAdmission）',
+        Text(
+          _strings.bundleSubtitle,
           style: TextStyle(color: _textMuted, fontSize: 12),
         ),
         const SizedBox(height: 10),
@@ -316,13 +327,13 @@ class _AudioV024QualificationBundleStripState
           children: <Widget>[
             _buildActionButton(
               key: AudioV024QualificationBundleStrip.reevaluateButtonKey,
-              label: '重新评估证据包',
+              label: _strings.bundleReevaluateButton,
               onTap: _rerunEvaluation,
             ),
             if (bundle != null && !isError)
               _buildActionButton(
                 key: AudioV024QualificationBundleStrip.copySummaryButtonKey,
-                label: '复制资格摘要',
+                label: _strings.bundleCopySummaryButton,
                 onTap: () => _copyDeterministicSummary(bundle),
               ),
           ],
@@ -361,7 +372,7 @@ class _AudioV024QualificationBundleStripState
                 alignment: Alignment.center,
                 child: Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -395,8 +406,8 @@ class _AudioV024QualificationBundleStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            '诚实口径硬锁（不可关闭 · 仅云端 Linux CPU 证据聚合，绝不自动开启官方 Limiter 导出门禁）',
+          Text(
+            _strings.bundleHonestyBannerTitle,
             style: TextStyle(
               color: _accentWarn,
               fontSize: 12,
@@ -404,16 +415,20 @@ class _AudioV024QualificationBundleStripState
             ),
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: <Widget>[
-              _pill('canFlipOfficialExportGate: $canFlip', _accentBlocked),
-              _pill('defaultExportUsesLimiter: $defaultLimiter', _accentBlocked),
-              _pill('v024OfficialGateFlipped: $gateFlipped', _accentBlocked),
-              _pill('verifiedOnLinuxCpuOnly: $linuxCpuOnly', _accentWarn),
-              _pill('platformReviewAccepted: $platformReview', _accentBlocked),
-            ],
+          Directionality(
+            key: const Key('a43-v024-bundle-technical-ltr'),
+            textDirection: TextDirection.ltr,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: <Widget>[
+                _pill('canFlipOfficialExportGate: $canFlip', _accentBlocked),
+                _pill('defaultExportUsesLimiter: $defaultLimiter', _accentBlocked),
+                _pill('v024OfficialGateFlipped: $gateFlipped', _accentBlocked),
+                _pill('verifiedOnLinuxCpuOnly: $linuxCpuOnly', _accentWarn),
+                _pill('platformReviewAccepted: $platformReview', _accentBlocked),
+              ],
+            ),
           ),
         ],
       ),
@@ -435,8 +450,8 @@ class _AudioV024QualificationBundleStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Fail-Closed 拦截：V-024 证据记录校验未通过',
+          Text(
+            _strings.bundleFailClosedHeader,
             style: TextStyle(
               color: _accentBlocked,
               fontSize: 13,
@@ -446,7 +461,7 @@ class _AudioV024QualificationBundleStripState
           const SizedBox(height: 4),
           Text(
             error,
-            style: const TextStyle(color: _textPrimary, fontSize: 12),
+            style: TextStyle(color: _textPrimary, fontSize: 12),
           ),
         ],
       ),
@@ -472,13 +487,13 @@ class _AudioV024QualificationBundleStripState
         runSpacing: 8,
         children: <Widget>[
           _metricTile(
-            'Linux CPU 四切片状态',
-            allPassed ? '4/4 通过（外部真机与评审仍阻断）' : '存在缺失或未通过切片',
+            _strings.bundleLinuxFourSlicesLabel,
+            allPassed ? _strings.bundleFourPassedValue : _strings.bundleMissingOrFailedValue,
             allPassed ? _accentPass : _accentBlocked,
           ),
           _metricTile(
-            '剩余阻断门禁数',
-            '${bundle.remainingBlockingGates.length} 项',
+            _strings.bundleRemainingGatesLabel,
+            _strings.bundleBlockingCountValue(bundle.remainingBlockingGates.length),
             _accentBlocked,
           ),
           _metricTile(
@@ -531,8 +546,8 @@ class _AudioV024QualificationBundleStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'Slices 1–4 证据明细（只读）',
+          Text(
+            _strings.bundleSlicesDetailHeader,
             style: TextStyle(
               color: _textPrimary,
               fontSize: 13,
@@ -546,19 +561,19 @@ class _AudioV024QualificationBundleStripState
             children: <Widget>[
               _buildFilterChip(
                 key: AudioV024QualificationBundleStrip.filterAllKey,
-                label: '全部 (${allIds.length})',
+                label: _strings.bundleFilterAllLabel(allIds.length),
                 selected: _sliceFilter == _V024SliceFilter.all,
                 onTap: () => _setSliceFilter(_V024SliceFilter.all),
               ),
               _buildFilterChip(
                 key: AudioV024QualificationBundleStrip.filterPassedKey,
-                label: '已通过 ($passedCount)',
+                label: _strings.bundleFilterPassedLabel(passedCount),
                 selected: _sliceFilter == _V024SliceFilter.passed,
                 onTap: () => _setSliceFilter(_V024SliceFilter.passed),
               ),
               _buildFilterChip(
                 key: AudioV024QualificationBundleStrip.filterPendingKey,
-                label: '缺失/未通过 ($pendingCount)',
+                label: _strings.bundleFilterPendingLabel(pendingCount),
                 selected: _sliceFilter == _V024SliceFilter.pending,
                 onTap: () => _setSliceFilter(_V024SliceFilter.pending),
               ),
@@ -576,8 +591,8 @@ class _AudioV024QualificationBundleStripState
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: _borderColor),
                 ),
-                child: const Text(
-                  '当前筛选条件下无匹配切片。',
+                child: Text(
+                  _strings.bundleFilterEmpty,
                   style: TextStyle(color: _textMuted, fontSize: 12),
                 ),
               ),
@@ -666,7 +681,7 @@ class _AudioV024QualificationBundleStripState
             width: 64,
             child: Text(
               sliceId,
-              style: const TextStyle(
+              style: TextStyle(
                 color: _textPrimary,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -677,7 +692,7 @@ class _AudioV024QualificationBundleStripState
           Text(
             'sha256: $digest',
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _textMuted, fontSize: 12),
+            style: TextStyle(color: _textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -695,8 +710,8 @@ class _AudioV024QualificationBundleStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'remainingBlockingGates（外部与切片阻断门禁）',
+          Text(
+            _strings.bundleRemainingGatesHeader,
             style: TextStyle(
               color: _textPrimary,
               fontSize: 13,
@@ -721,7 +736,7 @@ class _AudioV024QualificationBundleStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label, style: const TextStyle(color: _textMuted, fontSize: 11)),
+        Text(label, style: TextStyle(color: _textMuted, fontSize: 11)),
         const SizedBox(height: 2),
         Text(
           value,

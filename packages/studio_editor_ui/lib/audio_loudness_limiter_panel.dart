@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/audio_diagnostics_dock_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 final class EditorLoudnessMeterController extends ChangeNotifier {
   EditorLoudnessMeterController({LoudnessNormalizer? normalizer})
@@ -163,6 +165,12 @@ class AudioLoudnessLimiterPanel extends StatefulWidget {
 
 class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
   bool _copiedNoticeVisible = false;
+  EditingBayPalette _palette = EditingBayPalette.resolve(
+    skinMode: EditingBaySkinMode.darkPro,
+    accentPreset: EditingBayAccentPreset.iceBlue,
+  );
+  AudioDiagnosticsDockStrings _strings =
+      AudioDiagnosticsDockStrings.forLocale(StudioUiLocale.zhHans);
 
   @override
   void initState() {
@@ -214,14 +222,14 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? _palette.accent : _palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? _palette.onAccent : _palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? _palette.accent : _palette.hairline,
         ),
       ),
     );
@@ -232,8 +240,8 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          color: Color(_palette.surfaceRaised),
+          border: Border.all(color: Color(_palette.hairline)),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
         child: child,
@@ -264,23 +272,25 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
 
   (String, int) _statusDescriptor(EditorLoudnessMeterController controller) {
     if (controller.lastError != null) {
-      return ('状态：测量/归一化报错', EditingBayTokens.statusError);
+      return (_strings.loudnessStatusError, _palette.statusError);
     }
     if (controller.lastReading == null) {
-      return ('状态：未测量', EditingBayTokens.textSecondary);
+      return (_strings.loudnessStatusUnmeasured, _palette.textSecondary);
     }
     final report = controller.lastReport;
     if (report == null) {
-      return ('状态：已测量（未归一化）', EditingBayTokens.statusInfo);
+      return (_strings.loudnessStatusMeasured, _palette.statusInfo);
     }
     return (
-      report.twoPass ? '状态：双遍归一化预览（未接默认导出）' : '状态：单遍预览（未接默认导出）',
-      EditingBayTokens.statusWarn,
+      report.twoPass ? _strings.loudnessStatusTwoPass : _strings.loudnessStatusSinglePass,
+      _palette.statusWarn,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    _palette = EditingBayPalette.of(context);
+    _strings = AudioDiagnosticsDockStrings.of(context);
     final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
@@ -324,7 +334,7 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
                       child: DecoratedBox(
                         key: AudioLoudnessLimiterPanel.statusBadgeKey,
                         decoration: BoxDecoration(
-                          color: const Color(EditingBayTokens.surfaceRaised),
+                          color: Color(_palette.surfaceRaised),
                           border: Border.all(color: Color(statusColorHex)),
                           borderRadius: BorderRadius.circular(
                             EditingBayTokens.cardRadius,
@@ -350,7 +360,7 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
                         key: AudioLoudnessLimiterPanel.copySummaryKey,
                         active: false,
                         onPressed: _copySummary,
-                        label: '复制响度摘要',
+                        label: _strings.loudnessCopySummary,
                       ),
                     if (_copiedNoticeVisible && canCopySummary)
                       Semantics(
@@ -358,23 +368,23 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
                         child: DecoratedBox(
                           key: AudioLoudnessLimiterPanel.copiedNoticeKey,
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surfaceRaised),
+                            color: Color(_palette.surfaceRaised),
                             border: Border.all(
-                              color: const Color(EditingBayTokens.statusOk),
+                              color: Color(_palette.statusOk),
                             ),
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                           ),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 6,
                             ),
                             child: Text(
-                              '已复制响度审计摘要',
+                              _strings.loudnessCopiedNotice,
                               style: TextStyle(
-                                color: Color(EditingBayTokens.statusOk),
+                                color: Color(_palette.statusOk),
                               ),
                             ),
                           ),
@@ -394,7 +404,10 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
                   ),
                 ),
               ),
-              _framedSection(
+              Directionality(
+                key: const Key('a43-loudness-technical-ltr'),
+                textDirection: TextDirection.ltr,
+                child: _framedSection(
                 child: ListTile(
                   key: const Key('loudness-meter-readout'),
                   title: Text(
@@ -412,6 +425,7 @@ class _AudioLoudnessLimiterPanelState extends State<AudioLoudnessLimiterPanel> {
                               'ceiling ${controller.ceilingDbTp.toStringAsFixed(1)} dBTP',
                   ),
                 ),
+              ),
               ),
               if (report != null)
                 _framedSection(

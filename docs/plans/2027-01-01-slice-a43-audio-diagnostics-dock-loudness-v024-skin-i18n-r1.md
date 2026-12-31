@@ -62,3 +62,16 @@
 
 ## 文档修改记录
 - **R1（2027-01-01）**：新建 `docs/plans/2027-01-01-slice-a43-audio-diagnostics-dock-loudness-v024-skin-i18n-r1.md`（第 1–4 节）；改前无文档，改后确立 Slice A43 纯规划基线（3 面板 49 处静态色 M47 清零 + 5 语种与阿拉伯语 RTL，严格 6 文件零冲突边界，待 4/4 通过后按纯 RED → GREEN 开工）。
+
+## 七、R2 实现与本地验证记录（2027-01-01）
+
+- **修改记录（R2）**：
+  - 文档：`docs/plans/2027-01-01-slice-a43-audio-diagnostics-dock-loudness-v024-skin-i18n-r1.md`
+  - 节次：第七节（新增 R2 实现与本地验证记录）
+  - 改前：纯规划 R1（`4562076a`），待 4/4 通过后编码。
+  - 改后：获 `@字幕导出` `@啾啾` `@美术设计` `@跨端` 4/4 独立审查通过后，严格按纯 RED → GREEN 实现 5 个代码/测试文件并记录本地实跑结果。
+- **纯 RED 验证**：先写 `test/audio_diagnostics_dock_loudness_v024_skin_i18n_a43_20270101_test.dart`（T1–T6）未改 `lib/`，`flutter test --no-pub --concurrency=1` 实测 `A43_PURE_RED_EXIT_CODE=1`（`+0 -6`）。
+- **GREEN 验证**：
+  - `flutter analyze --no-pub` 5 文件 → **`No issues found!`**。
+  - 6 份测试文件串行实跑（`--concurrency=1`）→ **`29/29 All tests passed!`**（`a43` `6/6`、`a23` `5/5`、`a24` `5/5`、`a18` `5/5`、`a33` `5/5`、`strip_editing_bay_tokens_conformance` `3/3`）。
+- **严格 6 文件与诚实边界**：3 个目标面板 49/49 静态 `EditingBayTokens` 颜色引用清零（`statusInfo` 直映 `palette.statusInfo`），5 语种 + 阿拉伯语 RTL + 技术指标 LTR 护栏全绿，零 `Color(0x`、零弹窗、零时钟/定时器、零 `剪映式` 用户文案、`defaultExportUsesLimiter == false` 与 `syncLock` 红线未动。限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。

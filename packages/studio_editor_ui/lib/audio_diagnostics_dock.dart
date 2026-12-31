@@ -20,7 +20,9 @@ import 'package:studio_editor_ui/audio_i023_soak_trend_strip.dart';
 import 'package:studio_editor_ui/audio_i023_underrun_phase_strip.dart';
 import 'package:studio_editor_ui/audio_v024_parity_diagnostics_strip.dart';
 import 'package:studio_editor_ui/audio_v024_qualification_bundle_strip.dart';
+import 'package:studio_editor_ui/audio_diagnostics_dock_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 // ignore: implementation_imports
 import 'package:studio_sdk/src/audio/i023_pulse_multi_run_soak_evaluator.dart';
 // ignore: implementation_imports
@@ -208,6 +210,12 @@ class AudioDiagnosticsDock extends StatefulWidget {
 }
 
 class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
+  EditingBayPalette _palette = EditingBayPalette.resolve(
+    skinMode: EditingBaySkinMode.darkPro,
+    accentPreset: EditingBayAccentPreset.iceBlue,
+  );
+  AudioDiagnosticsDockStrings _strings =
+      AudioDiagnosticsDockStrings.forLocale(StudioUiLocale.zhHans);
   late bool _expanded = widget.initiallyExpanded;
   bool _jsonExpanded = false;
   bool _copiedNoticeVisible = false;
@@ -289,15 +297,15 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
         EditingBayTokens.minTouch,
       ),
       foregroundColor: Color(
-        highlighted ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        highlighted ? _palette.onAccent : _palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          highlighted ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          highlighted ? _palette.accent : _palette.hairline,
         ),
       ),
       backgroundColor: Color(
-        highlighted ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        highlighted ? _palette.accent : _palette.surfaceRaised,
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -313,31 +321,31 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
     final v024Count = d?.v024ActiveStripCount ?? 0;
     if (activeStrips == 0) {
       return (
-        label: '状态：未采集样本',
-        colorHex: EditingBayTokens.textSecondary,
+        label: _strings.dockStatusUncollected,
+        colorHex: _palette.textSecondary,
       );
     }
     if (activeStrips >= AudioDiagnosticsDock.supportedStripCount) {
       return (
-        label: '状态：6/6 已采集（门禁未翻转）',
-        colorHex: EditingBayTokens.statusInfo,
+        label: _strings.dockStatusAllSixCollected,
+        colorHex: _palette.statusInfo,
       );
     }
     if (i023Count > 0 && v024Count > 0) {
       return (
-        label: '状态：I-023 / V-024 联合采集',
-        colorHex: EditingBayTokens.statusWarn,
+        label: _strings.dockStatusCombined,
+        colorHex: _palette.statusWarn,
       );
     }
     if (i023Count > 0) {
       return (
-        label: '状态：仅 I-023 采集',
-        colorHex: EditingBayTokens.statusWarn,
+        label: _strings.dockStatusI023Only,
+        colorHex: _palette.statusWarn,
       );
     }
     return (
-      label: '状态：仅 V-024 采集',
-      colorHex: EditingBayTokens.statusInfo,
+      label: _strings.dockStatusV024Only,
+      colorHex: _palette.statusInfo,
     );
   }
 
@@ -357,7 +365,7 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
           style: _actionButtonStyle(highlighted: selected),
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -366,6 +374,8 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
 
   @override
   Widget build(BuildContext context) {
+    _palette = EditingBayPalette.of(context);
+    _strings = AudioDiagnosticsDockStrings.of(context);
     final listenable = widget.dataListenable;
     if (listenable != null) {
       return ValueListenableBuilder<AudioDiagnosticsBundleData?>(
@@ -398,9 +408,9 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
       key: AudioDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.canvas),
+        color: Color(_palette.canvas),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -426,12 +436,12 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 2),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
                           child: Icon(
                             Icons.graphic_eq_outlined,
                             size: 18,
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(_palette.textPrimary),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -444,12 +454,12 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                                 runSpacing: 6,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  const Text(
-                                    '音频 I-023 / V-024 诊断与证据门禁（6 项）',
+                                  Text(
+                                    _strings.dockTitle,
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(EditingBayTokens.textPrimary),
+                                      color: Color(_palette.textPrimary),
                                     ),
                                   ),
                                   Semantics(
@@ -461,8 +471,8 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(
-                                          EditingBayTokens.surfaceRaised,
+                                        color: Color(
+                                          _palette.surfaceRaised,
                                         ),
                                         borderRadius: BorderRadius.circular(
                                           EditingBayTokens.cardRadius,
@@ -484,21 +494,21 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                                 ],
                               ),
                               const SizedBox(height: 4),
-                              const Text(
-                                'I-023 未关闭 · 默认导出未启用 Limiter · 仅限云端 Linux 本机验证',
+                              Text(
+                                _strings.dockHonestySubtitle,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(EditingBayTokens.textSecondary),
+                                  color: Color(_palette.textSecondary),
                                 ),
                               ),
                               if (hasAny) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   key: AudioDiagnosticsDock.liveSummaryKey,
-                                  '已采集 $activeStrips/${AudioDiagnosticsDock.supportedStripCount} 项 · I-023 $sampleCount 样本 / $runCount 轮',
-                                  style: const TextStyle(
+                                  _strings.dockLiveSummary(activeStrips, AudioDiagnosticsDock.supportedStripCount, sampleCount, runCount),
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Color(EditingBayTokens.textPrimary),
+                                    color: Color(_palette.textPrimary),
                                   ),
                                 ),
                               ],
@@ -507,7 +517,7 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                         ),
                         Icon(
                           _expanded ? Icons.expand_less : Icons.expand_more,
-                          color: const Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ],
                     ),
@@ -530,7 +540,7 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                         _buildFilterChip(
                           chipKey: AudioDiagnosticsDock.filterAllKey,
                           label:
-                              '全部 ($activeStrips/${AudioDiagnosticsDock.supportedStripCount})',
+                              _strings.dockFilterAllLabel(activeStrips, AudioDiagnosticsDock.supportedStripCount),
                           value: _AudioDiagnosticsPartitionFilter.all,
                         ),
                         _buildFilterChip(
@@ -569,8 +579,8 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                               size: 16,
                             ),
                             label: Text(
-                              _jsonExpanded ? '收起 JSON 摘要' : '查看 JSON 摘要',
-                              style: const TextStyle(fontSize: 12),
+                              _jsonExpanded ? _strings.dockCollapseJson : _strings.dockViewJson,
+                              style: TextStyle(fontSize: 12),
                             ),
                           ),
                         ),
@@ -582,9 +592,9 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                             key: AudioDiagnosticsDock.copyEvidenceJsonKey,
                             onPressed: () => _copyEvidenceJson(d),
                             style: _actionButtonStyle(),
-                            icon: const Icon(Icons.copy_outlined, size: 16),
-                            label: const Text(
-                              '复制 JSON 摘要',
+                            icon: Icon(Icons.copy_outlined, size: 16),
+                            label: Text(
+                              _strings.dockCopyJson,
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
@@ -598,9 +608,9 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                               key: AudioDiagnosticsDock.resetLiveCaptureKey,
                               onPressed: _handleResetLiveCapture,
                               style: _actionButtonStyle(),
-                              icon: const Icon(Icons.refresh_outlined, size: 16),
-                              label: const Text(
-                                '清空实时采样',
+                              icon: Icon(Icons.refresh_outlined, size: 16),
+                              label: Text(
+                                _strings.dockResetLive,
                                 style: TextStyle(fontSize: 12),
                               ),
                             ),
@@ -616,10 +626,10 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                         liveRegion: true,
                         child: Text(
                           key: AudioDiagnosticsDock.copiedNoticeKey,
-                          '已复制确定性 JSON 证据摘要（含 I-023 / V-024 永久诚实锁）',
-                          style: const TextStyle(
+                          _strings.dockCopiedJsonNotice,
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(EditingBayTokens.accent),
+                            color: Color(_palette.accent),
                           ),
                         ),
                       ),
@@ -631,20 +641,20 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       key: AudioDiagnosticsDock.evidenceJsonPreviewKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(_palette.surface),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(_palette.hairline),
                         ),
                       ),
                       child: SelectableText(
                         AudioDiagnosticsDock.buildDeterministicEvidenceJson(d),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontFamily: 'monospace',
-                          color: Color(EditingBayTokens.textPrimary),
+                          color: Color(_palette.textPrimary),
                         ),
                       ),
                     ),
@@ -655,19 +665,19 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       key: AudioDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(_palette.surface),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(_palette.hairline),
                         ),
                       ),
-                      child: const Text(
-                        '未采集本机音频诊断样本（I-023 仍未关闭，V-024 官方门禁未翻转，不伪造通过样例）。',
+                      child: Text(
+                        _strings.dockEmptyAll,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ),
                     )
@@ -676,19 +686,19 @@ class _AudioDiagnosticsDockState extends State<AudioDiagnosticsDock> {
                       key: AudioDiagnosticsDock.filterEmptyKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
+                        color: Color(_palette.surfaceRaised),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(_palette.hairline),
                         ),
                       ),
-                      child: const Text(
-                        '当前筛选分区尚未采集本机诊断样本（保持诚实空态，不伪造通过样例）。',
+                      child: Text(
+                        _strings.dockEmptyFilter,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ),
                     )
