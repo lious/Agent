@@ -10,7 +10,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_delivery_export_strips_i18n.dart';
 
 class CaptionSidecarBundleExportStrip extends StatefulWidget {
   const CaptionSidecarBundleExportStrip({
@@ -45,6 +45,7 @@ class CaptionSidecarBundleExportStrip extends StatefulWidget {
   static const Key emptyFormatHintKey = ValueKey<String>(
     'caption_bundle_empty_format_hint',
   );
+  static const Key technicalLtrKey = Key('c46-bundle-technical-ltr');
 
   static Key formatChipKey(doc.CaptionFormat format) =>
       ValueKey<String>('caption_bundle_chip_${format.name}');
@@ -117,16 +118,20 @@ class CaptionSidecarBundleExportStrip extends StatefulWidget {
 
 class _CaptionSidecarBundleExportStripState
     extends State<CaptionSidecarBundleExportStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionDeliveryExportStripsStrings get _t =>
+      CaptionDeliveryExportStripsStrings.of(context);
+
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   late Set<doc.CaptionFormat> _selectedFormats;
   doc.CaptionSidecarBundleResult? _bundle;
@@ -237,17 +242,17 @@ class _CaptionSidecarBundleExportStripState
   (String, Color) _statusBadgeSpec() {
     final bundle = _bundle;
     if (_selectedFormats.isEmpty || bundle == null) {
-      return ('未选格式', _accentWarn);
+      return (_t.bundleStatusNone, _accentWarn);
     }
     final total = bundle.requestedFormats.length;
     final ready = _readyCount;
     if (ready == total) {
-      return ('全就绪 $ready/$total', _accentReady);
+      return (_t.bundleStatusAllReady(ready, total), _accentReady);
     }
     if (ready == 0) {
-      return ('全部阻断 0/$total', _accentBlocked);
+      return (_t.bundleStatusAllBlocked(total), _accentBlocked);
     }
-    return ('部分就绪 $ready/$total', _accentWarn);
+    return (_t.bundleStatusPartial(ready, total), _accentWarn);
   }
 
   Widget _wrapButtonSemantics({
@@ -280,7 +285,7 @@ class _CaptionSidecarBundleExportStripState
       color: _bgSurface,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: _borderColor),
+        side: BorderSide(color: _borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -294,8 +299,8 @@ class _CaptionSidecarBundleExportStripState
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                const Text(
-                  '多格式字幕边车打包导出与字体审计',
+                Text(
+                  _t.bundleTitle,
                   style: TextStyle(
                     color: _textPrimary,
                     fontSize: 15,
@@ -345,7 +350,7 @@ class _CaptionSidecarBundleExportStripState
                       ),
                       child: Text(
                         _copiedNotice!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _accentReady,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -376,7 +381,7 @@ class _CaptionSidecarBundleExportStripState
                         foregroundColor: _onAccentColor,
                         shape: RoundedRectangleBorder(borderRadius: radius),
                       ),
-                      child: const Text('生成打包预览'),
+                      child: Text(_t.bundlePreviewBtn),
                     ),
                   ),
                 ),
@@ -398,14 +403,14 @@ class _CaptionSidecarBundleExportStripState
                         foregroundColor: _onAccentColor,
                         shape: RoundedRectangleBorder(borderRadius: radius),
                       ),
-                      child: const Text('导出就绪边车'),
+                      child: Text(_t.bundleExportBtn),
                     ),
                   ),
                 ),
                 if (bundle != null)
                   _wrapButtonSemantics(
                     enabled: true,
-                    selected: _copiedNotice == '已复制打包审计摘要',
+                    selected: _copiedNotice == _t.bundleCopiedSummaryNotice,
                     child: SizedBox(
                       key: CaptionSidecarBundleExportStrip.copySummaryButtonKey,
                       height: EditingBayTokens.minTouch,
@@ -413,11 +418,11 @@ class _CaptionSidecarBundleExportStripState
                         onPressed: () => _copyText(
                           CaptionSidecarBundleExportStrip
                               .buildDeterministicBundleSummaryText(bundle),
-                          '已复制打包审计摘要',
+                          _t.bundleCopiedSummaryNotice,
                           isSummary: true,
                         ),
                         icon: const Icon(Icons.copy_all_outlined, size: 16),
-                        label: const Text('复制打包审计摘要'),
+                        label: Text(_t.bundleCopySummaryBtn),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(
                             148,
@@ -425,7 +430,7 @@ class _CaptionSidecarBundleExportStripState
                           ),
                           foregroundColor: _textPrimary,
                           backgroundColor: _bgCard,
-                          side: const BorderSide(color: _borderColor),
+                          side: BorderSide(color: _borderColor),
                           shape: RoundedRectangleBorder(borderRadius: radius),
                         ),
                       ),
@@ -446,8 +451,8 @@ class _CaptionSidecarBundleExportStripState
                     borderRadius: radius,
                     border: Border.all(color: _accentWarn),
                   ),
-                  child: const Text(
-                    '请至少选择一种边车格式（SRT / WebVTT / ASS）。',
+                  child: Text(
+                    _t.bundleSelectFormatHint,
                     style: TextStyle(color: _accentWarn, fontSize: 13),
                   ),
                 ),
@@ -477,9 +482,13 @@ class _CaptionSidecarBundleExportStripState
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: _borderColor),
               ),
-              child: const Text(
-                '仅导出独立字幕边车文件，绝不烧录字幕进 MP4 或预览帧。',
-                style: TextStyle(color: _textMuted, fontSize: 12),
+              child: Directionality(
+                key: CaptionSidecarBundleExportStrip.technicalLtrKey,
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  _t.bundleSidecarOnlyNotice,
+                  style: TextStyle(color: _textMuted, fontSize: 12),
+                ),
               ),
             ),
           ],
@@ -547,14 +556,14 @@ class _CaptionSidecarBundleExportStripState
                 children: <Widget>[
                   Text(
                     formatLabel,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    ready ? '可导出' : '已阻断',
+                    _t.bundleEntryStatus(ready),
                     style: TextStyle(
                       color: statusColor,
                       fontSize: 12,
@@ -565,27 +574,27 @@ class _CaptionSidecarBundleExportStripState
               ),
               const SizedBox(height: 6),
               Text(
-                '脚本数：${entry.preflight.detectedScripts.length} · 重叠：${entry.preflight.overlaps.length}',
-                style: const TextStyle(color: _textMuted, fontSize: 12),
+                _t.bundleScriptsOverlaps(entry.preflight.detectedScripts.length, entry.preflight.overlaps.length),
+                style: TextStyle(color: _textMuted, fontSize: 12),
               ),
               for (final issue in issues) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '阻断：${issue.code} · ${issue.description}',
-                  style: const TextStyle(color: _accentBlocked, fontSize: 12),
+                  _t.bundleBlockingLine(issue.code, issue.description),
+                  style: TextStyle(color: _accentBlocked, fontSize: 12),
                 ),
               ],
               for (final desc in warnings) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '告警：$desc',
-                  style: const TextStyle(color: _accentWarn, fontSize: 12),
+                  _t.bundleWarningLine(desc),
+                  style: TextStyle(color: _accentWarn, fontSize: 12),
                 ),
               ],
               const SizedBox(height: 8),
               _wrapButtonSemantics(
                 enabled: ready,
-                selected: _copiedNotice == '已复制 $formatLabel 边车',
+                selected: _copiedNotice == _t.bundleCopiedEntryNotice(formatLabel),
                 child: SizedBox(
                   key: CaptionSidecarBundleExportStrip.copyEntryButtonKey(
                     entry.format,
@@ -595,11 +604,11 @@ class _CaptionSidecarBundleExportStripState
                     onPressed: ready
                         ? () => _copyText(
                               entry.export!.text,
-                              '已复制 $formatLabel 边车',
+                              _t.bundleCopiedEntryNotice(formatLabel),
                             )
                         : null,
                     icon: const Icon(Icons.content_copy_outlined, size: 16),
-                    label: Text('复制 $formatLabel 边车'),
+                    label: Text(_t.bundleCopyEntryBtn(formatLabel)),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(140, EditingBayTokens.minTouch),
                       foregroundColor: _textPrimary,
@@ -643,34 +652,34 @@ class _CaptionSidecarBundleExportStripState
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  const Text(
-                    'ASS 字体回退覆盖审计',
+                  Text(
+                    _t.bundleAssAuditTitle,
                     style: TextStyle(
                       color: _textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (audit.fallbackUsed) _buildTag('已触发回退', _accentWarn),
+                  if (audit.fallbackUsed) _buildTag(_t.bundleFallbackTriggered, _accentWarn),
                   if (audit.hasRtl)
-                    _buildTag('RTL', const Color(EditingBayTokens.accent)),
+                    _buildTag('RTL', _accentColor),
                   if (audit.hasEmoji)
                     _buildTag(
                       'Emoji',
-                      const Color(EditingBayTokens.statusInfo),
+                      Color(_palette.statusInfo),
                     ),
                 ],
               ),
               const SizedBox(height: 6),
               Text(
-                '请求字体：${audit.requestedFamily ?? '未提供'} → 实际解析：${audit.resolvedFamily ?? '未解析'}',
-                style: const TextStyle(color: _textPrimary, fontSize: 12),
+                _t.bundleAssFontResolution(audit.requestedFamily, audit.resolvedFamily),
+                style: TextStyle(color: _textPrimary, fontSize: 12),
               ),
               if (audit.blockingCode != null) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '阻断：${audit.blockingCode} · ${audit.blockingDescription ?? ''}',
-                  style: const TextStyle(color: _accentBlocked, fontSize: 12),
+                  _t.bundleBlockingLine(audit.blockingCode ?? '', audit.blockingDescription ?? ''),
+                  style: TextStyle(color: _accentBlocked, fontSize: 12),
                 ),
               ],
               if (audit.detectedScripts.isNotEmpty) ...<Widget>[
@@ -681,7 +690,7 @@ class _CaptionSidecarBundleExportStripState
                   children: <Widget>[
                     for (final script in audit.detectedScripts)
                       _buildTag(
-                        '脚本 $script',
+                        _t.bundleScriptTag(script),
                         audit.missingScripts.contains(script)
                             ? _accentBlocked
                             : _accentReady,
@@ -692,15 +701,15 @@ class _CaptionSidecarBundleExportStripState
               if (audit.missingScripts.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '缺失脚本：${audit.missingScripts.join(', ')}',
-                  style: const TextStyle(color: _accentBlocked, fontSize: 12),
+                  _t.bundleMissingScripts(audit.missingScripts.join(', ')),
+                  style: TextStyle(color: _accentBlocked, fontSize: 12),
                 ),
               ],
               for (final desc in audit.warningDescriptions) ...<Widget>[
                 const SizedBox(height: 4),
                 Text(
-                  '告警：$desc',
-                  style: const TextStyle(color: _accentWarn, fontSize: 12),
+                  _t.bundleWarningLine(desc),
+                  style: TextStyle(color: _accentWarn, fontSize: 12),
                 ),
               ],
             ],

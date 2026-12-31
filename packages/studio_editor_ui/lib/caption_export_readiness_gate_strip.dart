@@ -5,7 +5,7 @@ import 'package:studio_document/caption_export_readiness_gate.dart';
 import 'package:studio_document/caption_fps_quantization_audit.dart';
 import 'package:studio_document/caption_overlap_conflict_audit.dart';
 import 'package:studio_document/caption_style_subset_audit.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_delivery_export_strips_i18n.dart';
 
 enum _ReadinessFormatFilter { all, ready, warning, blocked }
 
@@ -42,6 +42,7 @@ class CaptionExportReadinessGateStrip extends StatefulWidget {
     'caption_readiness_validation_error',
   );
   static const Key filterEmptyKey = Key('caption_readiness_filter_empty');
+  static const Key technicalLtrKey = Key('c46-gate-technical-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'asrNeverOverwritesManual=true',
@@ -107,16 +108,20 @@ class CaptionExportReadinessGateStrip extends StatefulWidget {
 
 class _CaptionExportReadinessGateStripState
     extends State<CaptionExportReadinessGateStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionDeliveryExportStripsStrings get _t =>
+      CaptionDeliveryExportStripsStrings.of(context);
+
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
 
   late bool _blockOnOverlapConflicts;
   _ReadinessFormatFilter _filter = _ReadinessFormatFilter.all;
@@ -191,11 +196,11 @@ class _CaptionExportReadinessGateStripState
   (String, Color) _verdictStyle(CaptionExportFormatVerdict verdict) {
     switch (verdict) {
       case CaptionExportFormatVerdict.ready:
-        return ('可导出', _accentReady);
+        return (_t.verdictExportable, _accentReady);
       case CaptionExportFormatVerdict.readyWithWarnings:
-        return ('含警告可导出', _accentWarn);
+        return (_t.verdictExportableWithWarnings, _accentWarn);
       case CaptionExportFormatVerdict.blocked:
-        return ('已阻塞', _accentBlock);
+        return (_t.verdictBlocked, _accentBlock);
     }
   }
 
@@ -222,7 +227,7 @@ class _CaptionExportReadinessGateStripState
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -256,8 +261,8 @@ class _CaptionExportReadinessGateStripState
         ),
         child: suffixText == null
             ? Text(text, style: textStyle)
-            : Row(
-                mainAxisSize: MainAxisSize.min,
+            : Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(text, style: textStyle),
                   Text(suffixText, style: textStyle),
@@ -271,40 +276,40 @@ class _CaptionExportReadinessGateStripState
     if (_validationError != null || report == null) {
       return _buildSemanticBadge(
         key: CaptionExportReadinessGateStrip.statusBadgeKey,
-        text: '校验失败（Fail-Closed）',
-        semanticLabel: '校验失败（Fail-Closed）',
+        text: _t.gateStatusFailClosed,
+        semanticLabel: _t.gateStatusFailClosed,
         color: _accentBlock,
       );
     }
     if (report.blockedFormats.isNotEmpty) {
       return _buildSemanticBadge(
         key: CaptionExportReadinessGateStrip.statusBadgeKey,
-        text: '存在阻塞格式',
-        semanticLabel: '存在阻塞格式',
+        text: _t.gateStatusBlocked,
+        semanticLabel: _t.gateStatusBlocked,
         color: _accentBlock,
       );
     }
     if (report.formats.isEmpty) {
       return _buildSemanticBadge(
         key: CaptionExportReadinessGateStrip.statusBadgeKey,
-        text: '空载（无待导出格式）',
-        semanticLabel: '空载（无待导出格式）',
+        text: _t.gateStatusEmpty,
+        semanticLabel: _t.gateStatusEmpty,
         color: _textSecondary,
       );
     }
     if (report.warningFormats.isNotEmpty) {
       return _buildSemanticBadge(
         key: CaptionExportReadinessGateStrip.statusBadgeKey,
-        text: '全格式可导出',
-        suffixText: ' · 含警告',
-        semanticLabel: '全格式可导出（含警告）',
+        text: _t.gateStatusAllExportable,
+        suffixText: _t.gateStatusWithWarningsSuffix,
+        semanticLabel: _t.gateStatusAllWithWarningsSemantic,
         color: _accentWarn,
       );
     }
     return _buildSemanticBadge(
       key: CaptionExportReadinessGateStrip.statusBadgeKey,
-      text: '全格式可导出',
-      semanticLabel: '全格式可导出',
+      text: _t.gateStatusAllExportable,
+      semanticLabel: _t.gateStatusAllExportable,
       color: _accentReady,
     );
   }
@@ -367,7 +372,7 @@ class _CaptionExportReadinessGateStripState
   Widget _buildFormatCard(CaptionExportFormatReadiness item) {
     final (verdictText, verdictColor) = _verdictStyle(item.verdict);
     final exportCallback = widget.onExportFormat;
-    final exportLabel = '导出 ${_formatLabel(item.format)}';
+    final exportLabel = _t.gateExportFormatBtn(_formatLabel(item.format));
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
@@ -386,7 +391,7 @@ class _CaptionExportReadinessGateStripState
             children: [
               Text(
                 _formatLabel(item.format),
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -416,35 +421,35 @@ class _CaptionExportReadinessGateStripState
             runSpacing: 6,
             children: [
               Text(
-                'canExport: ${item.canExport ? "是" : "否"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                _t.gateCanExportChip(item.canExport),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
               Text(
-                '样式子集: ${item.styleReady ? "通过" : "受阻"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                _t.gateStyleChip(item.styleReady),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
               Text(
-                '帧率量化: ${item.quantizationReady ? "通过" : "受阻"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                _t.gateQuantChip(item.quantizationReady),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
               Text(
-                '重叠冲突: ${item.overlapClean ? "无冲突" : "有冲突"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                _t.gateOverlapChip(item.overlapClean),
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             ],
           ),
           if (item.warnings.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              '警告 (${item.warnings.length}): ${item.warnings.join(" | ")}',
-              style: const TextStyle(color: _accentWarn, fontSize: 12),
+              _t.gateWarningsLine(item.warnings.length, item.warnings.join(' | ')),
+              style: TextStyle(color: _accentWarn, fontSize: 12),
             ),
           ],
           if (item.blockingIssues.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              '阻塞 (${item.blockingIssues.length}): ${item.blockingIssues.join(" | ")}',
-              style: const TextStyle(color: _accentBlock, fontSize: 12),
+              _t.gateBlockingLine(item.blockingIssues.length, item.blockingIssues.join(' | ')),
+              style: TextStyle(color: _accentBlock, fontSize: 12),
             ),
           ],
           if (exportCallback != null) ...[
@@ -500,7 +505,7 @@ class _CaptionExportReadinessGateStripState
         : report.formats.where(_matchesFilter).toList(growable: false);
     final controlRadius = BorderRadius.circular(EditingBayTokens.cardRadius);
     final toggleLabel =
-        '重叠冲突阻塞导出 (blockOnOverlapConflicts): ${_blockOnOverlapConflicts ? "开启" : "关闭"}';
+        _t.gateOverlapToggleLabel(_blockOnOverlapConflicts);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -518,8 +523,8 @@ class _CaptionExportReadinessGateStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '外挂字幕导出准入门禁 · ${report?.label ?? widget.label}',
-                style: const TextStyle(
+                _t.gateTitle(report?.label ?? widget.label),
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -529,22 +534,26 @@ class _CaptionExportReadinessGateStripState
               if (report != null && _copiedSummary)
                 _buildSemanticBadge(
                   key: CaptionExportReadinessGateStrip.copiedBadgeKey,
-                  text: '已复制门禁摘要',
-                  semanticLabel: '已复制门禁摘要',
+                  text: _t.gateCopiedSummary,
+                  semanticLabel: _t.gateCopiedSummary,
                   color: _accentReady,
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildHonestyBadge('绝不烧录字幕'),
-              _buildHonestyBadge('不宣称任意 ASS 无损'),
-              _buildHonestyBadge('ASR 绝不覆盖手改'),
-              _buildHonestyBadge('仅云端 Linux 验证'),
-            ],
+          Directionality(
+            key: CaptionExportReadinessGateStrip.technicalLtrKey,
+            textDirection: TextDirection.ltr,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildHonestyBadge(_t.honestyNoBurnInShort),
+              _buildHonestyBadge(_t.honestyNoAssLosslessShort),
+              _buildHonestyBadge(_t.honestyAsrManualShort),
+                _buildHonestyBadge(_t.honestyLinuxOnlyShort),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -561,7 +570,7 @@ class _CaptionExportReadinessGateStripState
                     color: _cardColor,
                     shape: RoundedRectangleBorder(
                       borderRadius: controlRadius,
-                      side: const BorderSide(color: _borderColor),
+                      side: BorderSide(color: _borderColor),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -587,7 +596,7 @@ class _CaptionExportReadinessGateStripState
                           child: Text(
                             toggleLabel,
                             softWrap: true,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _textPrimary,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -604,7 +613,7 @@ class _CaptionExportReadinessGateStripState
                   child: Semantics(
                     button: true,
                     selected: _copiedSummary,
-                    label: '复制门禁摘要',
+                    label: _t.gateCopySummary,
                     child: OutlinedButton.icon(
                       key: CaptionExportReadinessGateStrip.copySummaryKey,
                       onPressed: () => _copySummary(report),
@@ -614,13 +623,13 @@ class _CaptionExportReadinessGateStripState
                           EditingBayTokens.minTouch,
                         ),
                         foregroundColor: _textPrimary,
-                        side: const BorderSide(color: _borderColor),
+                        side: BorderSide(color: _borderColor),
                         shape: RoundedRectangleBorder(
                           borderRadius: controlRadius,
                         ),
                       ),
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
-                      label: const Text('复制门禁摘要'),
+                      label: Text(_t.gateCopySummary),
                     ),
                   ),
                 ),
@@ -632,8 +641,8 @@ class _CaptionExportReadinessGateStripState
               key: CaptionExportReadinessGateStrip.validationErrorKey,
               liveRegion: true,
               child: Text(
-                '校验失败 (fail-closed): $_validationError',
-                style: const TextStyle(color: _accentBlock, fontSize: 12),
+                _t.manifestFailClosed('$_validationError'),
+                style: TextStyle(color: _accentBlock, fontSize: 12),
               ),
             ),
           ] else if (report != null) ...[
@@ -650,8 +659,8 @@ class _CaptionExportReadinessGateStripState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '就绪 ${report.readyFormats.length} · 含警告 ${report.warningFormats.length} · 已阻塞 ${report.blockedFormats.length}',
-                    style: const TextStyle(
+                    _t.gateCountsLine(report.readyFormats.length, report.warningFormats.length, report.blockedFormats.length),
+                    style: TextStyle(
                       color: _textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -660,7 +669,7 @@ class _CaptionExportReadinessGateStripState
                   const SizedBox(height: 4),
                   Text(
                     'readinessSha256: ${report.readinessSha256}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textSecondary,
                       fontSize: 11,
                       fontFamily: 'monospace',
@@ -676,22 +685,22 @@ class _CaptionExportReadinessGateStripState
               children: [
                 _buildFilterChip(
                   key: CaptionExportReadinessGateStrip.filterAllKey,
-                  label: '全部',
+                  label: _t.gateFilterAll,
                   value: _ReadinessFormatFilter.all,
                 ),
                 _buildFilterChip(
                   key: CaptionExportReadinessGateStrip.filterReadyKey,
-                  label: '可导出',
+                  label: _t.verdictExportable,
                   value: _ReadinessFormatFilter.ready,
                 ),
                 _buildFilterChip(
                   key: CaptionExportReadinessGateStrip.filterWarningKey,
-                  label: '含警告',
+                  label: _t.gateFilterWarning,
                   value: _ReadinessFormatFilter.warning,
                 ),
                 _buildFilterChip(
                   key: CaptionExportReadinessGateStrip.filterBlockedKey,
-                  label: '已阻塞',
+                  label: _t.verdictBlocked,
                   value: _ReadinessFormatFilter.blocked,
                 ),
               ],
@@ -702,8 +711,8 @@ class _CaptionExportReadinessGateStripState
                 child: Semantics(
                   key: CaptionExportReadinessGateStrip.filterEmptyKey,
                   liveRegion: true,
-                  child: const Text(
-                    '当前筛选条件下无匹配格式',
+                  child: Text(
+                    _t.filterEmptyFormats,
                     style: TextStyle(color: _textSecondary, fontSize: 13),
                   ),
                 ),

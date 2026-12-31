@@ -73,3 +73,16 @@
 | 轮次 | 文档 | 章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | R1 | `docs/plans/2027-01-01-slice-c46-caption-delivery-export-4strips-skin-i18n-r1.md` | 全文（一至五节） | 无（基于 `df3e49c3` 新建 Slice C46 纯规划文档） | 明确 4 块侧车交付/导出条 39 处静态色清零 + 5 语种 RTL 方案、严格 7 文件边界、完整总清单保留、T1–T5 纯 RED → GREEN 计划与诚实口径，提请 4/4 独立只读审查 | 初稿送审 |
+
+## 六、R2 实现与实跑验证记录（2027-01-01）
+
+- **修改记录**：文档 `docs/plans/2027-01-01-slice-c46-caption-delivery-export-4strips-skin-i18n-r1.md` 第六节，改前：R1 纯规划待齐 4/4 后编码；改后：已获 `@啾啾` `@美术设计` `@跨端` `@音频` 4/4 审查放行，按严格纯 RED → GREEN TDD 完成严格 7 文件实现并通过全量 15 文件串行回归；对应审核意见：4/4 放行后代码实证补录要求。
+- **纯 RED 实证**：未改动任何 `lib/` 前，仅新增 `test/caption_delivery_export_4strips_skin_i18n_c46_20270101_test.dart` 并实跑 → **`C46_PURE_RED_EXIT_CODE=1`**（`+1 -4`，T2/T3/T4/T5 真实运行期与静态色断言失败）。
+- **GREEN 实现亮点**：
+  - 新增 `caption_delivery_export_strips_i18n.dart`（5 语种 `zh-CN`/`en`/`ja`/`es`/`ar` 全量字典，含 `localizePreflightWarning` 显示层告警映射，并统一导出 `workbench_editing_bay_theme.dart` 使 `caption_sidecar_delivery_package_strip.dart` 维持既有 C33 7-import 守卫不破）；
+  - 4 块诊断条一次性清零全部 **39/39 处**静态 `EditingBayTokens` 颜色引用（含 `statusInfo` 直映 `palette.statusInfo`），补齐 4 块技术指标 LTR 护栏（`c46-package-technical-ltr`、`c46-manifest-technical-ltr`、`c46-bundle-technical-ltr`、`c46-gate-technical-ltr`），并将 `CaptionExportReadinessGateStrip._buildSemanticBadge` 内部 `Row` 升级为 `Wrap` 消除阿拉伯语 RTL 在 `390×844` 窄视口的 `83px` 溢出；
+  - 零 `Color(0x`、零「`剪映式`」用户文案、零弹窗、零时钟/定时器、零烧录（`sidecarOnlyNoBurnIn=true`、`burnInToMp4OrPreview=false`）。
+- **静态分析与 15 文件严格串行回归（`--concurrency=1`）**：
+  - `flutter analyze --no-pub` 6 文件 → **`No issues found!`**；
+  - 15 份测试文件串行全回归（`c46` `5/5` + `c13` `5/5` + `c28` `5/5` + `gate_strip_20261218` `3/3` + `gate_strip_compact` `2/2` + `c14` `5/5` + `c29` `5/5` + `c16` `5/5` + `c32` `5/5` + `manifest_strip_20261218` `3/3` + `c17` `5/5` + `c33` `5/5` + `package_strip_20261219` `3/3` + `strip_editing_bay_tokens_conformance` `3/3` + `workbench/bundle_export_strip_20261218` `3/3`）→ **`62/62 All tests passed!`**。
+- **诚实边界**：仅限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言或主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。

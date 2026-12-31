@@ -4,7 +4,7 @@ import 'package:studio_document/caption.dart';
 import 'package:studio_document/caption_sidecar_bundle.dart';
 import 'package:studio_document/caption_sidecar_delivery_manifest.dart';
 import 'package:studio_document/caption_sidecar_delivery_package.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_delivery_export_strips_i18n.dart';
 
 enum _PackageViewFilter { all, included, excluded }
 
@@ -51,6 +51,7 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
   static const Key filterIncludedKey = Key('caption_package_filter_included');
   static const Key filterExcludedKey = Key('caption_package_filter_excluded');
   static const Key filterEmptyKey = Key('caption_package_filter_empty');
+  static const Key technicalLtrKey = Key('c46-package-technical-ltr');
 
   static Key includedCardKey(CaptionFormat format) =>
       Key('caption_package_included_${format.name}');
@@ -124,16 +125,20 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
 
 class _CaptionSidecarDeliveryPackageStripState
     extends State<CaptionSidecarDeliveryPackageStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionDeliveryExportStripsStrings get _t =>
+      CaptionDeliveryExportStripsStrings.of(context);
+
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
 
   _PackageViewFilter _filter = _PackageViewFilter.all;
   final Set<CaptionFormat> _expandedPreviews = <CaptionFormat>{};
@@ -184,11 +189,11 @@ class _CaptionSidecarDeliveryPackageStripState
   (String, Color) _verdictStyle(CaptionSidecarDeliveryVerdict verdict) {
     switch (verdict) {
       case CaptionSidecarDeliveryVerdict.ready:
-        return ('可交付', _accentReady);
+        return (_t.verdictDeliverable, _accentReady);
       case CaptionSidecarDeliveryVerdict.readyWithWarnings:
-        return ('含警告可交付', _accentWarn);
+        return (_t.verdictDeliverableWithWarnings, _accentWarn);
       case CaptionSidecarDeliveryVerdict.blocked:
-        return ('已阻塞', _accentBlock);
+        return (_t.verdictBlocked, _accentBlock);
     }
   }
 
@@ -202,7 +207,7 @@ class _CaptionSidecarDeliveryPackageStripState
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -214,17 +219,21 @@ class _CaptionSidecarDeliveryPackageStripState
   Widget _buildFourHonestyBadges() {
     return Semantics(
       liveRegion: true,
-      child: KeyedSubtree(
-        key: CaptionSidecarDeliveryPackageStrip.honestyBannerKey,
+      child: Directionality(
+        key: CaptionSidecarDeliveryPackageStrip.technicalLtrKey,
+        textDirection: TextDirection.ltr,
+        child: KeyedSubtree(
+          key: CaptionSidecarDeliveryPackageStrip.honestyBannerKey,
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _buildHonestyBadge('永不烧录字幕进 MP4 或预览'),
-            _buildHonestyBadge('不宣称任意 ASS 无损往返'),
-            _buildHonestyBadge('ASR 永不覆盖人工字幕修改'),
-            _buildHonestyBadge('仅云端 Linux 验证，不宣称六端真机验收'),
+            _buildHonestyBadge(_t.honestyNoBurnInLong),
+            _buildHonestyBadge(_t.honestyNoAssLosslessLong),
+            _buildHonestyBadge(_t.honestyAsrManualLong),
+            _buildHonestyBadge(_t.honestyLinuxOnlyLong),
           ],
+        ),
         ),
       ),
     );
@@ -244,7 +253,7 @@ class _CaptionSidecarDeliveryPackageStripState
         children: [
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
@@ -333,7 +342,7 @@ class _CaptionSidecarDeliveryPackageStripState
             children: [
               Text(
                 '${file.fileName}（${_formatLabel(file.format)}）',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -359,13 +368,13 @@ class _CaptionSidecarDeliveryPackageStripState
           ),
           const SizedBox(height: 6),
           Text(
-            'UTF-8 字节数：${file.byteLength} bytes',
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            _t.pkgUtf8Bytes(file.byteLength),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 4),
           Text(
             'contentSha256: ${file.contentSha256}',
-            style: const TextStyle(
+            style: TextStyle(
               color: _textSecondary,
               fontSize: 11,
               fontFamily: 'monospace',
@@ -390,7 +399,7 @@ class _CaptionSidecarDeliveryPackageStripState
                     ),
                     child: Text(
                       code,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _accentWarn,
                         fontSize: 11,
                         fontFamily: 'monospace',
@@ -437,8 +446,8 @@ class _CaptionSidecarDeliveryPackageStripState
                       border: Border.all(color: _borderColor),
                     ),
                     child: Text(
-                      expanded ? '收起只读预览' : '展开只读预览',
-                      style: const TextStyle(
+                      _t.pkgPreviewToggle(expanded),
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
@@ -462,7 +471,7 @@ class _CaptionSidecarDeliveryPackageStripState
               ),
               child: SelectableText(
                 file.content,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 12,
                   fontFamily: 'monospace',
@@ -495,7 +504,7 @@ class _CaptionSidecarDeliveryPackageStripState
             children: [
               Text(
                 _formatLabel(excluded.format),
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -508,8 +517,8 @@ class _CaptionSidecarDeliveryPackageStripState
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: _accentBlock),
                 ),
-                child: const Text(
-                  '已排除（未打包）',
+                child: Text(
+                  _t.pkgExcludedBadge,
                   style: TextStyle(
                     color: _accentBlock,
                     fontSize: 12,
@@ -521,8 +530,8 @@ class _CaptionSidecarDeliveryPackageStripState
           ),
           const SizedBox(height: 6),
           if (excluded.blockingIssues.isEmpty)
-            const Text(
-              '未提供阻断明细（按清单门控排除，不输出正文）。',
+            Text(
+              _t.pkgExcludedNoDetails,
               style: TextStyle(color: _textSecondary, fontSize: 12),
             )
           else
@@ -531,7 +540,7 @@ class _CaptionSidecarDeliveryPackageStripState
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(
                   '• $issue',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _accentBlock,
                     fontSize: 12,
                     fontFamily: 'monospace',
@@ -575,8 +584,8 @@ class _CaptionSidecarDeliveryPackageStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            '字幕外挂交付包与完整性校验',
+          Text(
+            _t.pkgTitle,
             style: TextStyle(
               color: _textPrimary,
               fontSize: 16,
@@ -584,8 +593,8 @@ class _CaptionSidecarDeliveryPackageStripState
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            '严格只读视图：仅展示已通过清单门控的外挂字幕文件与 SHA-256 完整性结果，不写盘、不烧录。',
+          Text(
+            _t.pkgSubtitle,
             style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
           const SizedBox(height: 12),
@@ -604,8 +613,8 @@ class _CaptionSidecarDeliveryPackageStripState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '交付包组装已 fail-closed 拦截',
+                  Text(
+                    _t.pkgAssembleFailClosed,
                     style: TextStyle(
                       color: _accentBlock,
                       fontSize: 14,
@@ -614,8 +623,8 @@ class _CaptionSidecarDeliveryPackageStripState
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    errorMessage ?? '未知组装错误',
-                    style: const TextStyle(
+                    errorMessage ?? _t.pkgUnknownAssembleError,
+                    style: TextStyle(
                       color: _textPrimary,
                       fontSize: 12,
                       fontFamily: 'monospace',
@@ -635,7 +644,7 @@ class _CaptionSidecarDeliveryPackageStripState
               children: [
                 Text(
                   '${pkg.deliveryLabel} · ${pkg.baseFileName}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -658,7 +667,7 @@ class _CaptionSidecarDeliveryPackageStripState
                     ),
                   ),
                   child: Text(
-                    verification.valid ? '完整性校验通过' : '完整性校验失败',
+                    _t.pkgIntegrityBadge(verification.valid),
                     style: TextStyle(
                       color: verification.valid ? _accentReady : _accentBlock,
                       fontSize: 12,
@@ -704,8 +713,8 @@ class _CaptionSidecarDeliveryPackageStripState
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: _borderColor),
                           ),
-                          child: const Text(
-                            '复制校验摘要',
+                          child: Text(
+                            _t.pkgCopySummary,
                             style: TextStyle(
                               color: _textPrimary,
                               fontSize: 12,
@@ -731,8 +740,8 @@ class _CaptionSidecarDeliveryPackageStripState
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: _accentReady),
                       ),
-                      child: const Text(
-                        '已复制校验摘要',
+                      child: Text(
+                        _t.pkgCopiedSummary,
                         style: TextStyle(
                           color: _accentReady,
                           fontSize: 12,
@@ -749,19 +758,19 @@ class _CaptionSidecarDeliveryPackageStripState
               runSpacing: 10,
               children: [
                 _buildStatCard(
-                  '已打包文件',
+                  _t.pkgStatIncluded,
                   '${pkg.includedFiles.length}',
                   valueColor: _accentReady,
                 ),
                 _buildStatCard(
-                  '已排除格式',
+                  _t.pkgStatExcluded,
                   '${pkg.excludedFormats.length}',
                   valueColor: pkg.excludedFormats.isEmpty
                       ? _textSecondary
                       : _accentBlock,
                 ),
                 _buildStatCard(
-                  '总 UTF-8 字节',
+                  _t.pkgStatTotalBytes,
                   '${pkg.includedFiles.fold<int>(0, (sum, f) => sum + f.byteLength)} B',
                 ),
               ],
@@ -780,7 +789,7 @@ class _CaptionSidecarDeliveryPackageStripState
                 children: [
                   Text(
                     'packageSha256: ${pkg.packageSha256}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textPrimary,
                       fontSize: 11,
                       fontFamily: 'monospace',
@@ -789,7 +798,7 @@ class _CaptionSidecarDeliveryPackageStripState
                   const SizedBox(height: 3),
                   Text(
                     'manifestSha256: ${pkg.manifestSha256}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textSecondary,
                       fontSize: 11,
                       fontFamily: 'monospace',
@@ -798,7 +807,7 @@ class _CaptionSidecarDeliveryPackageStripState
                   const SizedBox(height: 3),
                   Text(
                     'sourceReadinessSha256: ${pkg.sourceReadinessSha256}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textSecondary,
                       fontSize: 11,
                       fontFamily: 'monospace',
@@ -823,8 +832,8 @@ class _CaptionSidecarDeliveryPackageStripState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '检测到交付包完整性失配（fail-closed 告警）',
+                    Text(
+                      _t.pkgIntegrityAlert,
                       style: TextStyle(
                         color: _accentBlock,
                         fontSize: 13,
@@ -837,7 +846,7 @@ class _CaptionSidecarDeliveryPackageStripState
                         padding: const EdgeInsets.only(bottom: 3),
                         child: Text(
                           '• $reason',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _textPrimary,
                             fontSize: 12,
                             fontFamily: 'monospace',
@@ -847,7 +856,7 @@ class _CaptionSidecarDeliveryPackageStripState
                     const SizedBox(height: 6),
                     Text(
                       'expectedPackageSha256: ${verification.expectedPackageSha256}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 11,
                         fontFamily: 'monospace',
@@ -856,7 +865,7 @@ class _CaptionSidecarDeliveryPackageStripState
                     const SizedBox(height: 2),
                     Text(
                       'actualPackageSha256: ${verification.actualPackageSha256}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 11,
                         fontFamily: 'monospace',
@@ -875,17 +884,17 @@ class _CaptionSidecarDeliveryPackageStripState
                 _buildFilterChip(
                   key: CaptionSidecarDeliveryPackageStrip.filterAllKey,
                   label:
-                      '全部 (${pkg.includedFiles.length + pkg.excludedFormats.length})',
+                      _t.pkgFilterAll(pkg.includedFiles.length + pkg.excludedFormats.length),
                   value: _PackageViewFilter.all,
                 ),
                 _buildFilterChip(
                   key: CaptionSidecarDeliveryPackageStrip.filterIncludedKey,
-                  label: '已打包文件 (${pkg.includedFiles.length})',
+                  label: _t.pkgFilterIncluded(pkg.includedFiles.length),
                   value: _PackageViewFilter.included,
                 ),
                 _buildFilterChip(
                   key: CaptionSidecarDeliveryPackageStrip.filterExcludedKey,
-                  label: '已排除格式 (${pkg.excludedFormats.length})',
+                  label: _t.pkgFilterExcluded(pkg.excludedFormats.length),
                   value: _PackageViewFilter.excluded,
                 ),
               ],
@@ -903,8 +912,8 @@ class _CaptionSidecarDeliveryPackageStripState
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: _borderColor),
                   ),
-                  child: const Text(
-                    '当前筛选条件下无匹配文件或格式',
+                  child: Text(
+                    _t.pkgFilterEmpty,
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
                 ),
