@@ -98,18 +98,19 @@ class CrossDeviceChunkAssemblyStrip extends StatefulWidget {
 
 class _CrossDeviceChunkAssemblyStripState
     extends State<CrossDeviceChunkAssemblyStrip> {
-  static const Color _surfaceBg = Color(EditingBayTokens.canvas);
-  static const Color _cardBg = Color(EditingBayTokens.surface);
-  static const Color _surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accent = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentAmber = Color(EditingBayTokens.statusWarn);
-  static const Color _accentGreen = Color(EditingBayTokens.statusOk);
-  static const Color _accentRed = Color(EditingBayTokens.statusError);
-  static const Color _accentBlue = Color(EditingBayTokens.statusInfo);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceBg => Color(_palette.canvas);
+  Color get _cardBg => Color(_palette.surface);
+  Color get _surfaceRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accent => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentAmber => Color(_palette.statusWarn);
+  Color get _accentGreen => Color(_palette.statusOk);
+  Color get _accentRed => Color(_palette.statusError);
+  Color get _accentBlue => Color(_palette.statusInfo);
 
   ChunkAssemblyFilter _filter = ChunkAssemblyFilter.all;
   bool _copied = false;
@@ -175,7 +176,7 @@ class _CrossDeviceChunkAssemblyStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              const Text(
+              Text(
                 'XD10 跨设备分片产物汇合与待重试收集条',
                 style: TextStyle(
                   color: _textPrimary,
@@ -255,7 +256,7 @@ class _CrossDeviceChunkAssemblyStripState
         'directRtcAvailable=$directRtc · '
         'verifiedOnLinuxOnly=$linuxOnly · '
         'schema=${ComputeWorkloadAssemblyReport.schemaId}',
-        style: const TextStyle(
+        style: TextStyle(
           color: _accentAmber,
           fontSize: 12,
           height: 1.4,
@@ -278,7 +279,7 @@ class _CrossDeviceChunkAssemblyStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             'Fail-Closed 拦截：分片汇合状态不一致或存在冲突回放',
             style: TextStyle(
               color: _accentRed,
@@ -289,7 +290,7 @@ class _CrossDeviceChunkAssemblyStripState
           const SizedBox(height: 6),
           Text(
             errorText,
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),
@@ -340,13 +341,13 @@ class _CrossDeviceChunkAssemblyStripState
                 '进度：${report.completedDurationUs} / ${report.totalDurationUs} us · '
                 '完成 ${report.completedChunkCount} / 失败 ${report.failedChunkCount} / '
                 '待执行 ${report.pendingChunkCount}（共 ${report.totalChunkCount} 片）',
-                style: const TextStyle(color: _textPrimary, fontSize: 12),
+                style: TextStyle(color: _textPrimary, fontSize: 12),
               ),
               if (report.blockingReasons.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
                   '阻断原因：${report.blockingReasons.join(' | ')}',
-                  style: const TextStyle(color: _accentRed, fontSize: 12),
+                  style: TextStyle(color: _accentRed, fontSize: 12),
                 ),
               ],
             ],
@@ -424,7 +425,7 @@ class _CrossDeviceChunkAssemblyStripState
                 style: OutlinedButton.styleFrom(
                   backgroundColor: _surfaceRaised,
                   foregroundColor: _textPrimary,
-                  side: const BorderSide(color: _accentBlue),
+                  side: BorderSide(color: _accentBlue),
                   minimumSize: const Size(
                     EditingBayTokens.minTouch,
                     EditingBayTokens.minTouch,
@@ -437,7 +438,7 @@ class _CrossDeviceChunkAssemblyStripState
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 icon: const Icon(Icons.copy, size: 16),
-                label: const Text('复制汇合摘要', style: TextStyle(fontSize: 12)),
+                label: Text('复制汇合摘要', style: TextStyle(fontSize: 12)),
               ),
             ),
             if (_copied)
@@ -452,7 +453,7 @@ class _CrossDeviceChunkAssemblyStripState
                   border:
                       Border.all(color: _accentGreen.withValues(alpha: 0.65)),
                 ),
-                child: const Text(
+                child: Text(
                   '已复制汇合摘要',
                   style: TextStyle(
                     color: _accentGreen,
@@ -483,7 +484,7 @@ class _CrossDeviceChunkAssemblyStripState
                         BorderRadius.circular(EditingBayTokens.cardRadius),
                     border: Border.all(color: _borderColor),
                   ),
-                  child: const Text(
+                  child: Text(
                     '当前筛选条件下无分片记录。',
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
@@ -533,7 +534,7 @@ class _CrossDeviceChunkAssemblyStripState
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
-          child: Text(label, style: const TextStyle(fontSize: 12)),
+          child: Text(label, style: TextStyle(fontSize: 12)),
         ),
       ),
     );
@@ -572,7 +573,7 @@ class _CrossDeviceChunkAssemblyStripState
           Text(
             '${chunk.jobId} [${chunk.startUs}, ${chunk.endUs}) us · '
             'src=$source · attempts=${chunk.attemptCount} · $detail',
-            style: const TextStyle(color: _textSecondary, fontSize: 12),
+            style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
         ],
       ),

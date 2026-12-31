@@ -60,3 +60,7 @@
 ## 五、修改记录
 
 - **R1（2027-01-01，初稿）**：新增 `docs/plans/2027-01-01-slice-x47-cross-device-4strips-dynamic-skin-r1.md` 全文，规划 4 块跨端调度诊断条（`chunk_retry_orchestrator`、`chunk_assembly`、`peer_drain`、`workload_checkpoint_resume`）共 50 处静态色 M47 动态皮肤清零，完整保留组 A、组 B 与两项商业化总清单、剪映交互对齐与严格 6 文件零冲突边界；待 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 独立只读审查。
+- **R2（2027-01-01，编码与云端 Linux 串行实测实证）**：
+  - **纯 RED**：未修改 `lib/` 前实跑 `cross_device_4strips_dynamic_skin_x47_20270101_test.dart` → `X47_PURE_RED_EXIT_CODE=1`（`+1 -4`，T1/T2/T3/T5 真实断言失败）；
+  - **GREEN 实现**：4 份跨端调度诊断条（`cross_device_chunk_retry_orchestrator_strip.dart` 14 处、`cross_device_chunk_assembly_strip.dart` 12 处、`cross_device_peer_drain_strip.dart` 12 处、`cross_device_workload_checkpoint_resume_strip.dart` 12 处，含 4 份 `statusInfo` 直映 `_palette.statusInfo`）全部升级为 `EditingBayPalette.of(context)` 动态读取，清零 50/50 静态色引用，零改动任何既有测试或共享 barrel；
+  - **独立实测**：`flutter analyze --no-pub` 5 项 → **`No issues found!`**；10 份测试文件严格串行回归（`--concurrency=1`：`x47` `5/5` + `x20` `5/5` + `x21` `5/5` + `x25` `5/5` + `x26` `5/5` + 4 份 2026-12-18/19 基线测试 `12/12` + `EditingBayTokens` `3/3`）→ **`40/40 All tests passed!`**。
