@@ -87,13 +87,11 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       return;
     }
     if (text == null || !mounted) return; // cancelled
-    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     _paste.text = text;
-    _inspectText(text, i18n.nerfSourceHostPicker);
+    _inspectText(text, 'host_picker');
   }
 
   void _inspectPasted() {
-    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final text = _paste.text;
     if (text.trim().isEmpty) {
       setState(() {
@@ -103,7 +101,7 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       });
       return;
     }
-    _inspectText(text, i18n.nerfSourceInlinePaste);
+    _inspectText(text, 'inline_paste');
   }
 
   void _refuse(bool isPreview) {
@@ -601,7 +599,7 @@ class _ReportView extends StatelessWidget {
                         ),
                         for (final w in r.warnings)
                           Text(
-                            '· $w',
+                            '· ${i18n.localizeNerfWarning(w)}',
                             style: TextStyle(
                               color: Color(palette.textSecondary),
                             ),

@@ -68,9 +68,21 @@ Widget _buildAllFourPanels(DesktopWorkbenchSession session) {
       const SizedBox(height: 12),
       Phase7ModelRuntimeSettingsCard(profile: desktopProfile),
       const SizedBox(height: 12),
-      InspectorRemainingTransitionsControls(controller: session.professional),
-      const SizedBox(height: 12),
-      InspectorIrisWipeTransitionControls(controller: session.professional),
+      ListenableBuilder(
+        listenable: session,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InspectorRemainingTransitionsControls(
+              controller: session.professional,
+            ),
+            const SizedBox(height: 12),
+            InspectorIrisWipeTransitionControls(
+              controller: session.professional,
+            ),
+          ],
+        ),
+      ),
     ],
   );
 }
@@ -482,6 +494,131 @@ void main() {
             reason: 'i18n file contains $bad',
           );
         }
+      },
+    );
+
+    testWidgets(
+      'T7: R3 bidirectional hot-switch for NeRF manifest source/warnings, remaining transition errors, and Iris apply/remove',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final session = _buildSession();
+        addTearDown(session.dispose);
+        final localeStore = WorkbenchLocaleStore(
+          initial: StudioUiLocale.zhHans,
+        );
+        addTearDown(localeStore.dispose);
+
+        await tester.pumpWidget(
+          _host(
+            localeStore: localeStore,
+            child: _buildAllFourPanels(session),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Inspect real non-empty NeRF manifest in zhHans (emits source + Chinese warning).
+        final pasteField = find.byKey(const Key('nerf3dgs-l1-paste'));
+        await tester.ensureVisible(pasteField);
+        await tester.enterText(
+          pasteField,
+          '{"camera_angle_x": 0.69, "frames": [{"file_path": "./r_0"}]}',
+        );
+        final inspectBtn = find.byKey(const Key('nerf3dgs-l1-inspect'));
+        await tester.ensureVisible(inspectBtn);
+        await tester.tap(inspectBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('来源：内联粘贴'), findsOneWidget);
+        expect(
+          find.textContaining('NeRF 清单仅做元数据检视'),
+          findsOneWidget,
+        );
+
+        // 2. Trigger TRANSITION_NOT_ADJACENT on last clip in zhHans.
+        session.selectClip('clip-2');
+        await tester.pumpAndSettle();
+        final dissolveApply = find.byKey(const Key('inspector-dissolve-apply'));
+        await tester.ensureVisible(dissolveApply);
+        await tester.pumpAndSettle();
+        await tester.tap(dissolveApply);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('inspector-dissolve-error')), findsOneWidget);
+        expect(find.textContaining('TRANSITION_NOT_ADJACENT'), findsOneWidget);
+
+        // Hot-switch to English WITHOUT re-clicking: source, warnings, and dissolve error must all translate with zero CJK!
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        expect(find.text('Source: Inline paste'), findsOneWidget);
+        expect(
+          find.textContaining('NeRF manifest is metadata inspection only'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('TRANSITION_NOT_ADJACENT'), findsOneWidget);
+        expect(
+          _collectRenderedTexts(tester).where((t) => _cjk.hasMatch(t)).toList(),
+          isEmpty,
+          reason: 'English hot-switch after NeRF manifest & transition error must have zero CJK',
+        );
+
+        // Hot-switch to Spanish & Arabic: still zero CJK & error code preserved.
+        for (final loc in const [StudioUiLocale.es, StudioUiLocale.ar]) {
+          localeStore.selectLocale(loc);
+          await tester.pumpAndSettle();
+          expect(find.textContaining('TRANSITION_NOT_ADJACENT'), findsOneWidget);
+          expect(
+            _collectRenderedTexts(tester).where((t) => _cjk.hasMatch(t)).toList(),
+            isEmpty,
+          );
+        }
+
+        // 3. Iris Wipe bidirectional en -> zhHans error hot-switch + distinct apply vs remove undoable copy.
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        final beforeField = find.byKey(const Key('inspector-iris-before'));
+        await tester.ensureVisible(beforeField);
+        await tester.enterText(beforeField, 'abc');
+        final irisApply = find.byKey(const Key('inspector-iris-apply'));
+        await tester.ensureVisible(irisApply);
+        await tester.tap(irisApply);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('TRANSITION_RANGE'), findsOneWidget);
+
+        // Switch back to zhHans: error must hot-switch back to Chinese, and NeRF source back to 来源：内联粘贴!
+        localeStore.selectLocale(StudioUiLocale.zhHans);
+        await tester.pumpAndSettle();
+        expect(find.text('来源：内联粘贴'), findsOneWidget);
+        expect(find.textContaining('转场前后帧数须为非负整数'), findsOneWidget);
+
+        // Select first (adjacent) clip, apply Iris Wipe, verify distinct apply vs remove copy in English & zhHans.
+        session.selectClip('clip-0');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(beforeField);
+        await tester.enterText(beforeField, '6');
+        final afterField = find.byKey(const Key('inspector-iris-after'));
+        await tester.enterText(afterField, '6');
+        await tester.ensureVisible(irisApply);
+        await tester.tap(irisApply);
+        await tester.pumpAndSettle();
+
+        localeStore.selectLocale(StudioUiLocale.en);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Iris Wipe applied'), findsOneWidget);
+        expect(find.textContaining('undoable'), findsOneWidget);
+
+        final irisRemove = find.byKey(const Key('inspector-iris-remove'));
+        await tester.ensureVisible(irisRemove);
+        await tester.tap(irisRemove);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Iris Wipe transition removed (undoable).'),
+          findsOneWidget,
+        );
+
+        localeStore.selectLocale(StudioUiLocale.zhHans);
+        await tester.pumpAndSettle();
+        expect(find.text('已移除圆形虹膜擦除转场，可撤销'), findsOneWidget);
       },
     );
   });

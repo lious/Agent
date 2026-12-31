@@ -32,6 +32,10 @@ class _InspectorIrisWipeTransitionControlsState
   String? _boundLeftId;
   bool _bound = false;
   InspectorEditOutcome? _last;
+  bool _lastWasRemove = false;
+  String? _lastAppliedMode;
+  int? _lastAppliedBefore;
+  int? _lastAppliedAfter;
 
   @override
   void dispose() {
@@ -103,7 +107,13 @@ class _InspectorIrisWipeTransitionControlsState
       beforeFrames: b,
       afterFrames: a,
     );
-    setState(() => _last = outcome);
+    setState(() {
+      _last = outcome;
+      _lastWasRemove = false;
+      _lastAppliedMode = _mode;
+      _lastAppliedBefore = b;
+      _lastAppliedAfter = a;
+    });
   }
 
   void _remove() {
@@ -112,6 +122,7 @@ class _InspectorIrisWipeTransitionControlsState
     final outcome = widget.controller.removeInspectorIrisWipeTransition(leftId);
     setState(() {
       _last = outcome;
+      _lastWasRemove = true;
       if (outcome.ok) {
         _mode = doc.irisWipeTransitionDefaultMode;
       }
@@ -572,6 +583,10 @@ class _InspectorIrisWipeTransitionControlsState
                         ok: last.ok,
                         code: last.code,
                         rawMessage: last.message,
+                        isRemove: _lastWasRemove,
+                        mode: _lastAppliedMode,
+                        beforeFrames: _lastAppliedBefore,
+                        afterFrames: _lastAppliedAfter,
                       ),
                       key: Key(
                         last.ok

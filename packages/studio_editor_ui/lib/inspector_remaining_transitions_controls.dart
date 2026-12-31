@@ -27,23 +27,23 @@ class _InspectorRemainingTransitionsControlsState
     extends State<InspectorRemainingTransitionsControls> {
   int _dissolveBefore = 6;
   int _dissolveAfter = 6;
-  String? _dissolveError;
+  InspectorEditOutcome? _dissolveError;
 
   int _lumaBefore = 6;
   int _lumaAfter = 6;
   double _lumaSoftness = 0.25;
   bool _lumaInvert = false;
-  String? _lumaError;
+  InspectorEditOutcome? _lumaError;
 
   String _clockDirection = doc.clockWipeTransitionDefaultDirection;
   int _clockBefore = 6;
   int _clockAfter = 6;
-  String? _clockError;
+  InspectorEditOutcome? _clockError;
 
   String _zoomMode = doc.zoomTransitionDefaultMode;
   int _zoomBefore = 6;
   int _zoomAfter = 6;
-  String? _zoomError;
+  InspectorEditOutcome? _zoomError;
 
   String? _lastClipId;
 
@@ -121,11 +121,11 @@ class _InspectorRemainingTransitionsControlsState
                     beforeFrames: _dissolveBefore,
                     afterFrames: _dissolveAfter,
                   );
-                  setState(() => _dissolveError = out.ok ? null : out.message);
+                  setState(() => _dissolveError = out.ok ? null : out);
                 },
                 onRemove: () {
                   final out = c.removeInspectorDissolve(clipId);
-                  setState(() => _dissolveError = out.ok ? null : out.message);
+                  setState(() => _dissolveError = out.ok ? null : out);
                 },
               ),
               if (_dissolveError != null)
@@ -217,11 +217,11 @@ class _InspectorRemainingTransitionsControlsState
                     softness: _lumaSoftness,
                     invert: _lumaInvert,
                   );
-                  setState(() => _lumaError = out.ok ? null : out.message);
+                  setState(() => _lumaError = out.ok ? null : out);
                 },
                 onRemove: () {
                   final out = c.removeInspectorLumaWipe(clipId);
-                  setState(() => _lumaError = out.ok ? null : out.message);
+                  setState(() => _lumaError = out.ok ? null : out);
                 },
               ),
               if (_lumaError != null)
@@ -292,11 +292,11 @@ class _InspectorRemainingTransitionsControlsState
                     beforeFrames: _clockBefore,
                     afterFrames: _clockAfter,
                   );
-                  setState(() => _clockError = out.ok ? null : out.message);
+                  setState(() => _clockError = out.ok ? null : out);
                 },
                 onRemove: () {
                   final out = c.removeInspectorClockWipeTransition(clipId);
-                  setState(() => _clockError = out.ok ? null : out.message);
+                  setState(() => _clockError = out.ok ? null : out);
                 },
               ),
               if (_clockError != null)
@@ -369,11 +369,11 @@ class _InspectorRemainingTransitionsControlsState
                     beforeFrames: _zoomBefore,
                     afterFrames: _zoomAfter,
                   );
-                  setState(() => _zoomError = out.ok ? null : out.message);
+                  setState(() => _zoomError = out.ok ? null : out);
                 },
                 onRemove: () {
                   final out = c.removeInspectorZoomTransition(clipId);
-                  setState(() => _zoomError = out.ok ? null : out.message);
+                  setState(() => _zoomError = out.ok ? null : out);
                 },
               ),
               if (_zoomError != null)
@@ -551,7 +551,9 @@ class _InspectorRemainingTransitionsControlsState
     ],
   );
 
-  Widget _errorBanner(Key key, String message) {
+  Widget _errorBanner(Key key, InspectorEditOutcome outcome) {
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
+    final message = i18n.formatTransitionRefusal(code: outcome.code, rawMessage: outcome.message);
     final palette = EditingBayPalette.of(context);
     return Padding(
     padding: const EdgeInsets.only(top: 6),

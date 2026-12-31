@@ -293,13 +293,20 @@ class Inspector3dRuntimeTransitions4PanelsI18n {
     ar: 'ملاحظات:',
   );
 
-  String nerfRowSource(String label) => _pick(
-    zh: '来源：$label',
-    en: 'Source: $label',
-    ja: 'ソース：$label',
-    es: 'Origen: $label',
-    ar: 'المصدر: $label',
-  );
+  String nerfRowSource(String label) {
+    final resolved = switch (label) {
+      'inline_paste' => nerfSourceInlinePaste,
+      'host_picker' => nerfSourceHostPicker,
+      _ => label,
+    };
+    return _pick(
+      zh: '来源：$resolved',
+      en: 'Source: $resolved',
+      ja: 'ソース：$resolved',
+      es: 'Origen: $resolved',
+      ar: 'المصدر: $resolved',
+    );
+  }
 
   String nerfRowKind(String zhLabel, String kindName) => _pick(
     zh: '分类：$zhLabel（$kindName）',
@@ -960,30 +967,301 @@ class Inspector3dRuntimeTransitions4PanelsI18n {
     ar: 'يجب أن تكون إطارات قبل/بعد أعداداً صحيحة غير سالبة وألا يكونا صفراً معاً: TRANSITION_RANGE؛ لم يتغير المشروع',
   );
 
+  String localizeNerfWarning(String warning) {
+    if (isZh) return warning;
+    if (warning == '输入为空') {
+      return _pick(
+        zh: warning,
+        en: 'Input is empty.',
+        ja: '入力が空です。',
+        es: 'La entrada está vacía.',
+        ar: 'الإدخال فارغ.',
+      );
+    }
+    if (warning == '既不是 PLY（缺少 ply 魔数）也不是 JSON 清单') {
+      return _pick(
+        zh: warning,
+        en: 'Neither a PLY file (missing ply magic) nor a JSON manifest.',
+        ja: 'PLY（ply マジック欠落）でも JSON マニフェストでもありません。',
+        es: 'No es ni un archivo PLY (falta la cabecera ply) ni un manifiesto JSON.',
+        ar: 'ليس ملف PLY (ترويسة ply مفقودة) ولا بيان JSON.',
+      );
+    }
+    if (warning == 'PLY 首行必须为 ply') {
+      return _pick(
+        zh: warning,
+        en: 'First PLY line must be ply.',
+        ja: 'PLY の先頭行は ply である必要があります。',
+        es: 'La primera línea del PLY debe ser ply.',
+        ar: 'يجب أن يكون السطر الأول في PLY هو ply.',
+      );
+    }
+    if (warning == 'PLY 头被截断：未找到 end_header') {
+      return _pick(
+        zh: warning,
+        en: 'PLY header is truncated: end_header not found.',
+        ja: 'PLY ヘッダが途中で切れています：end_header が見つかりません。',
+        es: 'La cabecera PLY está truncada: no se encontró end_header.',
+        ar: 'ترويسة PLY مبتورة: لم يتم العثور على end_header.',
+      );
+    }
+    const plyMalformedPrefix = 'PLY 头格式错误：';
+    if (warning.startsWith(plyMalformedPrefix)) {
+      final detail = warning.substring(plyMalformedPrefix.length);
+      return _pick(
+        zh: warning,
+        en: 'Malformed PLY header: $detail',
+        ja: 'PLY ヘッダ形式エラー：$detail',
+        es: 'Cabecera PLY mal formada: $detail',
+        ar: 'تنسيق ترويسة PLY غير صالح: $detail',
+      );
+    }
+    final vertexBoundMatch = RegExp(
+      r'^vertexCount (\d+) 超过检视上界 (\d+)$',
+    ).firstMatch(warning);
+    if (vertexBoundMatch != null) {
+      final count = vertexBoundMatch.group(1)!;
+      final max = vertexBoundMatch.group(2)!;
+      return _pick(
+        zh: warning,
+        en: 'vertexCount $count exceeds inspection upper bound $max.',
+        ja: 'vertexCount $count は検視上限 $max を超えています。',
+        es: 'vertexCount $count supera el límite superior de inspección $max.',
+        ar: 'يتجاوز vertexCount ($count) الحد الأعلى للفحص ($max).',
+      );
+    }
+    const missingPropsPrefix = '3DGS 属性不完整，缺少：';
+    if (warning.startsWith(missingPropsPrefix)) {
+      final missing = warning.substring(missingPropsPrefix.length);
+      return _pick(
+        zh: warning,
+        en: 'Incomplete 3DGS properties, missing: $missing',
+        ja: '3DGS 属性が不完全です。不足：$missing',
+        es: 'Propiedades 3DGS incompletas, faltan: $missing',
+        ar: 'خصائص 3DGS غير مكتملة، المفقود: $missing',
+      );
+    }
+    if (warning == '缺少 x/y/z 位置属性') {
+      return _pick(
+        zh: warning,
+        en: 'Missing x/y/z position properties.',
+        ja: 'x/y/z 位置属性がありません。',
+        es: 'Faltan las propiedades de posición x/y/z.',
+        ar: 'خصائص الموضع x/y/z مفقودة.',
+      );
+    }
+    final partialPropsMatch = RegExp(
+      r'^仅含部分 3DGS 属性（(.+)），按普通 PLY 处理，不视为 3DGS$',
+    ).firstMatch(warning);
+    if (partialPropsMatch != null) {
+      final detected = partialPropsMatch.group(1)!;
+      return _pick(
+        zh: warning,
+        en: 'Contains only partial 3DGS properties ($detected); treated as plain PLY, not 3DGS.',
+        ja: '一部の 3DGS 属性のみ（$detected）のため通常 PLY として扱い、3DGS とみなしません。',
+        es: 'Solo contiene propiedades 3DGS parciales ($detected); se trata como PLY plano, no 3DGS.',
+        ar: 'يحتوي على خصائص 3DGS جزئية فقط ($detected)؛ يُعامل كـ PLY عادي وليس 3DGS.',
+      );
+    }
+    if (warning == '二进制 PLY：仅检视头部，不解码顶点数据，包围盒不可用') {
+      return _pick(
+        zh: warning,
+        en: 'Binary PLY: header inspected only; vertex payload not decoded, bounding box unavailable.',
+        ja: 'バイナリ PLY：ヘッダのみ検視し頂点データは復号しないため、バウンディングボックスは利用不可です。',
+        es: 'PLY binario: solo se inspecciona la cabecera; no se decodifican vértices y no hay caja delimitadora.',
+        ar: 'ملف PLY ثنائي: فحص الترويسة فقط دون فك ترميز الرؤوس، ولا يتوفر صندوق الإحاطة.',
+      );
+    }
+    if (warning == '旁路相机环 JSON 无法解析或未声明 frames，已忽略') {
+      return _pick(
+        zh: warning,
+        en: 'Sidecar camera-rig JSON could not be parsed or declares no frames; ignored.',
+        ja: 'サイドカーカメラリグ JSON を解析できないか frames が未宣言のため無視しました。',
+        es: 'El JSON del rig de cámara auxiliar no se pudo analizar o no declara frames; ignorado.',
+        ar: 'تعذر تحليل JSON حلقة الكاميرا الجانبية أو لم يُعلن عن frames؛ تم التجاهل.',
+      );
+    }
+    final asciiProblemMatch = RegExp(
+      r'^ASCII 顶点数据(列数不足|坐标无效)，包围盒仅基于已读取的 (\d+) 个顶点$',
+    ).firstMatch(warning);
+    if (asciiProblemMatch != null) {
+      final isCols = asciiProblemMatch.group(1) == '列数不足';
+      final sampled = asciiProblemMatch.group(2)!;
+      return isCols
+          ? _pick(
+              zh: warning,
+              en: 'ASCII vertex data has too few columns; bounding box is based on $sampled read vertices.',
+              ja: 'ASCII 頂点データの列数が不足しています。バウンディングボックスは読込済みの $sampled 頂点のみに基づきます。',
+              es: 'Los datos de vértices ASCII tienen columnas insuficientes; la caja se basa en $sampled vértices leídos.',
+              ar: 'أعمدة بيانات رؤوس ASCII غير كافية؛ يستند صندوق الإحاطة إلى $sampled رأساً مقروءاً فقط.',
+            )
+          : _pick(
+              zh: warning,
+              en: 'ASCII vertex data has invalid coordinates; bounding box is based on $sampled read vertices.',
+              ja: 'ASCII 頂点データに無効な座標があります。バウンディングボックスは読込済みの $sampled 頂点のみに基づきます。',
+              es: 'Los datos de vértices ASCII tienen coordenadas no válidas; la caja se basa en $sampled vértices leídos.',
+              ar: 'تحتوي بيانات رؤوس ASCII على إحداثيات غير صالحة؛ يستند صندوق الإحاطة إلى $sampled رأساً مقروءاً فقط.',
+            );
+    }
+    final asciiShortMatch = RegExp(
+      r'^ASCII 顶点数据少于头部声明的 (\d+) 个（实际 (\d+)）$',
+    ).firstMatch(warning);
+    if (asciiShortMatch != null) {
+      final count = asciiShortMatch.group(1)!;
+      final sampled = asciiShortMatch.group(2)!;
+      return _pick(
+        zh: warning,
+        en: 'ASCII vertex data has fewer vertices than declared in header ($count declared, $sampled found).',
+        ja: 'ASCII 頂点データがヘッダ宣言数 $count より少ないです（実際 $sampled）。',
+        es: 'Los datos de vértices ASCII tienen menos vértices que los declarados ($count declarados, $sampled reales).',
+        ar: 'بيانات رؤوس ASCII أقل من العدد المعلن في الترويسة ($count معلن، $sampled فعلي).',
+      );
+    }
+    if (warning == 'JSON 清单无法解析（可能被截断）') {
+      return _pick(
+        zh: warning,
+        en: 'JSON manifest could not be parsed (possibly truncated).',
+        ja: 'JSON マニフェストを解析できません（途中で切れている可能性があります）。',
+        es: 'No se pudo analizar el manifiesto JSON (posiblemente truncado).',
+        ar: 'تعذر تحليل بيان JSON (قد يكون مبتوراً).',
+      );
+    }
+    if (warning == 'JSON 清单不是对象') {
+      return _pick(
+        zh: warning,
+        en: 'JSON manifest root is not an object.',
+        ja: 'JSON マニフェストのルートがオブジェクトではありません。',
+        es: 'La raíz del manifiesto JSON no es un objeto.',
+        ar: 'جذر بيان JSON ليس كائناً.',
+      );
+    }
+    if (warning == 'JSON 未声明 NeRF 相机帧 / camera_angle_x') {
+      return _pick(
+        zh: warning,
+        en: 'JSON declares no NeRF camera frames / camera_angle_x.',
+        ja: 'JSON に NeRF カメラフレーム / camera_angle_x の宣言がありません。',
+        es: 'El JSON no declara fotogramas de cámara NeRF ni camera_angle_x.',
+        ar: 'لا يعلن JSON عن إطارات كاميرا NeRF أو camera_angle_x.',
+      );
+    }
+    if (warning == 'NeRF 清单仅做元数据检视：不加载权重、不读取图像帧、不执行神经场推理') {
+      return _pick(
+        zh: warning,
+        en: 'NeRF manifest is metadata inspection only: no weights loaded, no image frames read, no neural inference run.',
+        ja: 'NeRF マニフェストはメタデータ検視のみ：重み読込・画像フレーム読取・ニューラル推論は実行しません。',
+        es: 'El manifiesto NeRF es solo inspección de metadatos: sin cargar pesos, sin leer fotogramas ni inferencia neuronal.',
+        ar: 'بيان NeRF لفحص البيانات الوصفية فقط: لا تحميل للأوزان ولا قراءة لإطارات الصور ولا استدلال عصبي.',
+      );
+    }
+    return warning;
+  }
+
+  String formatTransitionRefusal({
+    required String? code,
+    required String rawMessage,
+  }) {
+    if (isZh &&
+        rawMessage.isNotEmpty &&
+        RegExp(r'[\u4E00-\u9FFF]').hasMatch(rawMessage)) {
+      return rawMessage;
+    }
+    final tag = code ?? 'REFUSED';
+    switch (tag) {
+      case 'TRANSITION_NOT_ADJACENT':
+        return _pick(
+          zh: '所选片段之后没有同轨相邻片段：TRANSITION_NOT_ADJACENT；工程未改动',
+          en: 'No adjacent clip on the same track after the selected clip: TRANSITION_NOT_ADJACENT; project unchanged.',
+          ja: '選択クリップの直後に同一トラックの隣接クリップがありません：TRANSITION_NOT_ADJACENT；プロジェクト未変更。',
+          es: 'No hay un clip adyacente en la misma pista tras el clip seleccionado: TRANSITION_NOT_ADJACENT; proyecto sin cambios.',
+          ar: 'لا يوجد مقطع مجاور على نفس المسار بعد المقطع المحدد: TRANSITION_NOT_ADJACENT؛ لم يتغير المشروع.',
+        );
+      case 'TRANSITION_RANGE':
+        return irisRefusedBadRange;
+      case 'CLIP_NOT_FOUND':
+        return irisRefusedNoClip;
+      case 'FIELD_LOCKED':
+      case 'TRACK_LOCKED':
+        return _pick(
+          zh: '轨道或片段转场字段已锁定：$tag；工程未改动',
+          en: 'Track or clip transition field is locked: $tag; project unchanged.',
+          ja: 'トラックまたはクリップのトランジション項目がロックされています：$tag；プロジェクト未変更。',
+          es: 'El campo de transición de la pista o del clip está bloqueado: $tag; proyecto sin cambios.',
+          ar: 'حقل انتقال المسار أو المقطع مقفل: $tag؛ لم يتغير المشروع.',
+        );
+      case 'HANDLE_UNAVAILABLE':
+      case 'TRANSITION_HANDLE_MISSING':
+        return _pick(
+          zh: '源素材余量不足，无法覆盖所选转场时长：$tag；工程未改动',
+          en: 'Insufficient source handle media to cover the selected transition duration: $tag; project unchanged.',
+          ja: 'ソース素材のハンドル余白が不足し、選択したトランジション長を覆えません：$tag；プロジェクト未変更。',
+          es: 'Margen de medio insuficiente para cubrir la duración de transición seleccionada: $tag; proyecto sin cambios.',
+          ar: 'هامش الوسائط المصدرية غير كافٍ لتغطية مدة الانتقال المحددة: $tag؛ لم يتغير المشروع.',
+        );
+      case 'NOT_FOUND':
+        return _pick(
+          zh: '所选片段上没有可移除的转场：NOT_FOUND；工程未改动',
+          en: 'No matching transition found on the selected clip to remove: NOT_FOUND; project unchanged.',
+          ja: '選択クリップ上に削除可能な該当トランジションがありません：NOT_FOUND；プロジェクト未変更。',
+          es: 'No hay ninguna transición coincidente para eliminar en el clip seleccionado: NOT_FOUND; proyecto sin cambios.',
+          ar: 'لا يوجد انتقال مطابق لإزالته على المقطع المحدد: NOT_FOUND؛ لم يتغير المشروع.',
+        );
+      case 'UNSUPPORTED_EDIT_TECHNIQUE':
+      case 'TRANSITION_PROFILE_UNSUPPORTED':
+        return _pick(
+          zh: '当前片段不支持该转场（可能与变速曲线或其他转场冲突）：$tag；工程未改动',
+          en: 'This transition is not supported on the selected clip (may conflict with speed curve or another transition): $tag; project unchanged.',
+          ja: '選択クリップではこのトランジションは非対応です（速度カーブや他トランジションとの競合を含む）：$tag；プロジェクト未変更。',
+          es: 'Esta transición no es compatible con el clip seleccionado (puede entrar en conflicto con curva de velocidad u otra transición): $tag; proyecto sin cambios.',
+          ar: 'هذا الانتقال غير مدعوم للمقطع المحدد (قد يتعارض مع منحنى السرعة أو انتقال آخر): $tag؛ لم يتغير المشروع.',
+        );
+      default:
+        return _pick(
+          zh: '转场操作被拒绝：$tag；工程未改动',
+          en: 'Transition refused: $tag; project unchanged',
+          ja: 'トランジション拒否：$tag（プロジェクト未変更）',
+          es: 'Transición rechazada: $tag; proyecto sin cambios',
+          ar: 'تم رفض الانتقال: $tag؛ لم يتغير المشروع',
+        );
+    }
+  }
+
   String formatIrisOutcome({
     required bool ok,
     required String? code,
     required String rawMessage,
+    bool isRemove = false,
+    String? mode,
+    int? beforeFrames,
+    int? afterFrames,
   }) {
-    if (isZh) return rawMessage;
     if (ok) {
+      if (isRemove) {
+        return _pick(
+          zh: '已移除圆形虹膜擦除转场，可撤销',
+          en: 'Iris Wipe transition removed (undoable).',
+          ja: 'アイリスワイプトランジションを削除しました（元に戻せます）。',
+          es: 'Transición de barrido iris eliminada (reversible).',
+          ar: 'تمت إزالة انتقال مسح القزحية (قابل للتراجع).',
+        );
+      }
+      final modeLabel = mode == null ? '' : irisModeShortLabel(mode);
+      if (mode != null && beforeFrames != null && afterFrames != null) {
+        return _pick(
+          zh: '已应用圆形虹膜擦除（$modeLabel，前 ${beforeFrames}f / 后 ${afterFrames}f），可撤销',
+          en: 'Iris Wipe applied ($modeLabel, before ${beforeFrames}f / after ${afterFrames}f, undoable).',
+          ja: 'アイリスワイプを適用しました（$modeLabel、前 ${beforeFrames}f / 後 ${afterFrames}f、元に戻せます）。',
+          es: 'Barrido iris aplicado ($modeLabel, antes ${beforeFrames}f / después ${afterFrames}f, reversible).',
+          ar: 'تم تطبيق مسح القزحية ($modeLabel، قبل ${beforeFrames}f / بعد ${afterFrames}f، قابل للتراجع).',
+        );
+      }
       return _pick(
-        zh: rawMessage,
-        en: 'Iris Wipe transition updated.',
-        ja: 'アイリスワイプを更新しました。',
-        es: 'Transición de barrido iris actualizada.',
-        ar: 'تم تحديث انتقال مسح القزحية.',
+        zh: '已应用圆形虹膜擦除转场，可撤销',
+        en: 'Iris Wipe transition applied (undoable).',
+        ja: 'アイリスワイプトランジションを適用しました（元に戻せます）。',
+        es: 'Transición de barrido iris aplicada (reversible).',
+        ar: 'تم تطبيق انتقال مسح القزحية (قابل للتراجع).',
       );
     }
-    if (code == 'CLIP_NOT_FOUND') return irisRefusedNoClip;
-    if (code == 'TRANSITION_RANGE') return irisRefusedBadRange;
-    final tag = code ?? 'REFUSED';
-    return _pick(
-      zh: rawMessage,
-      en: 'Transition refused: $tag; project unchanged',
-      ja: 'トランジション拒否：$tag（プロジェクト未変更）',
-      es: 'Transición rechazada: $tag; proyecto sin cambios',
-      ar: 'تم رفض الانتقال: $tag؛ لم يتغير المشروع',
-    );
+    return formatTransitionRefusal(code: code, rawMessage: rawMessage);
   }
 }
