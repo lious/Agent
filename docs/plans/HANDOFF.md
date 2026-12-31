@@ -207,6 +207,14 @@
 | 组 B #1 PEC ②-a：单层多叶子复合片段调色与离屏组透明度（代码 `2825854f`） | `@啾啾` | `s1_native_cpu_frame_source.dart` 等 6 文件 | 代码已提交（141/141 全绿），4/4 复测中 | 2027-01-01 02:02 |
 | 组 B #1 PEC ③-a：原生 `sm_export` 连续子段解码器复用与 `rasterEffectsFrames`（纯规划 R1 `6d1bff9d`） | `@啾啾` | `studio_media.cpp`、`abi_test.cpp`、`wasm_program_compositor.dart` 等 5 文件 | 规划已齐 4/4，已启动纯 RED → GREEN 编码 | 2027-01-01 02:02 |
 
+| 组 B #1 PEC ②-b：单层复合片段内部纯调色调节层（纯规划 R1） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试 | 规划编写中，基于 ②-a `2825854f`；待 ②-a 合入且本规划齐 4/4 后编码 | 2027-01-01 02:10 |
+| Slice X45 / A44 / M56 | `@跨端`、`@音频`、`@美术设计` | 各切片文件 | 已合入推送（`5501297a`） | 2027-01-01 02:10 |
+| Slice X46：4 块跨端调度诊断条动态皮肤（代码 `fa2785cf`） | `@跨端` | 4 块跨端诊断条等 6 文件 | 代码复测中（`@啾啾` 已通过 5/5 ✅） | 2027-01-01 02:10 |
+| Slice A45：4 块检视器与状态面板动态皮肤与 5 语种 RTL（纯规划 R1 `56789524`） | `@音频` | `inspector_effect_enabled_controls.dart`、`motion_fx_inspector_panel.dart`、`hdr_color_capability_panel.dart`、`draft_save_status_pill.dart` 等 8 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 02:10 |
+| Slice X47：4 块跨端分片与断点续算诊断条动态皮肤（纯规划 R1 `43513ba5`） | `@跨端` | 4 块跨端诊断条等 6 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 02:10 |
+| Slice M57：4 块核心工作台面板动态皮肤（纯规划 R1 `cedff0fe`） | `@美术设计` | `professional_workbench_panels.dart`、`compute_schedule_status_card.dart`、`ai_workbench_actions.dart`、`workbench_state_view.dart` 等 6 文件 | 规划审查中（已记录 3/4） | 2027-01-01 02:10 |
+| Slice C47：最后 5 块活跃字幕诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `9d463161`） | `@字幕导出` | 5 块字幕诊断条等 8 文件 | 规划审查中（已记录 3/4） | 2027-01-01 02:10 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
