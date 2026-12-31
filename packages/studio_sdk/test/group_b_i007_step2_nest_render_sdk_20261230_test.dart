@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:studio_color_hdr/studio_color_hdr.dart'
+    show ClipColorGradeSpec, applyClipColorGradeToRgba8;
 import 'package:studio_sdk/studio_sdk.dart';
 import 'package:test/test.dart';
 
@@ -173,46 +175,133 @@ SourcePreviewFrame _solidFrame(int w, int h, int r, int g, int b, int a) {
 
 void main() {
   group('S1NativeCpuFrameSource nested rendering & snapshot-effect guards', () {
-    test('rejects snapshot clipColorGrades on parent nest clip or child leaf clip before previewDocumentAt', () async {
-      final doc = ProjectDocument.fromJson(_buildNestedVideoDoc());
+    test('grades snapshot clipColorGrades on parent nest clip or child leaf clip with transparent inner background; rejects opaque inner background and multi-leaf before sampling', () async {
+      Map<String, dynamic> transparentInner() {
+        final d = _buildNestedVideoDoc();
+        (d['sequences'] as List)[1]['backgroundRGBA'] = [0, 0, 0, 0];
+        return d;
+      }
+
+      NormalizedTimelineSnapshot gradeSnapshot(String targetId) =>
+          NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+            clipColorGradesByClipId: {
+              targetId: const {'saturation': 1.25},
+            },
+          );
+
+      final nestedReject = throwsA(
+        isA<StudioException>()
+            .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
+            .having((e) => e.path, 'path', 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED'),
+      );
+
+      // Success: transparent inner background [0,0,0,0] + coverage sampling.
+      final okDoc = ProjectDocument.fromJson(transparentInner());
+      var okPreviewCalls = 0;
+      var okLayerCalls = 0;
+      final okSource = S1NativeCpuFrameSource(
+        liveDocument: () => okDoc,
+        previewDocumentAt: (d, t) async {
+          okPreviewCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
+        previewLayerDocumentAt: (d, t) async {
+          okLayerCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
+      );
+      final expected = applyClipColorGradeToRgba8(
+        _solidFrame(320, 180, 100, 150, 200, 255).rgba,
+        ClipColorGradeSpec.fromProfessionalClipConfig(const {
+          'saturation': 1.25,
+        }),
+      );
+      for (final targetId in ['nest-1', 'leaf-v1']) {
+        final out = await okSource(
+          ProgramCompositorInput(
+            snapshot: gradeSnapshot(targetId),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
+        );
+        expect(out.rgba, orderedEquals(expected), reason: targetId);
+        expect(out.rgba, isNot(orderedEquals(_solidFrame(320, 180, 100, 150, 200, 255).rgba)));
+      }
+      expect(okPreviewCalls, 0);
+      expect(okLayerCalls, 2);
+
+      // Rejection: original [0,0,0,1] opaque inner background fixture.
+      final opaqueDoc = ProjectDocument.fromJson(_buildNestedVideoDoc());
       var previewCalls = 0;
       final source = S1NativeCpuFrameSource(
-        liveDocument: () => doc,
+        liveDocument: () => opaqueDoc,
         previewDocumentAt: (d, t) async {
           previewCalls++;
           return _solidFrame(320, 180, 100, 150, 200, 255);
         },
+        previewLayerDocumentAt: (d, t) async {
+          previewCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
       );
-
       for (final targetId in ['nest-1', 'leaf-v1']) {
         await expectLater(
           source(
             ProgramCompositorInput(
-              snapshot: NormalizedTimelineSnapshot(
-                mediaVersionsByClipId: const {},
-                captionEntries: const [],
-                captionFonts: const [],
-                clipGainsByClipId: const {},
-                includeEmbeddedAudioInProgramAudio: false,
-                clipColorGradesByClipId: {
-                  targetId: const {'saturation': 1.25},
-                },
-              ),
+              snapshot: gradeSnapshot(targetId),
               deliveryFrameIndex: 10,
               limiterChoice: const ProgramLimiterChoice(enabled: false),
             ),
           ),
-          throwsA(
-            isA<StudioException>()
-                .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
-                .having(
-                  (e) => e.path,
-                  'path',
-                  'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
-                ),
-          ),
+          nestedReject,
         );
       }
+
+      // Rejection: multi-leaf compound (two active inner leaves).
+      final multiJson = transparentInner();
+      final childTrack =
+          ((multiJson['sequences'] as List)[1]['tracks'] as List).first as Map;
+      final leaf = Map<String, dynamic>.from((childTrack['items'] as List).first as Map);
+      final leafA = Map<String, dynamic>.from(leaf)
+        ..['id'] = 'leaf-v1'
+        ..['timelineRange'] = {'start': Q.of(0).toJson(), 'duration': Q.of(4).toJson()};
+      final secondTrack = Map<String, dynamic>.from(childTrack)
+        ..['id'] = 'vt-child-2'
+        ..['order'] = 1
+        ..['items'] = [
+          Map<String, dynamic>.from(leaf)
+            ..['id'] = 'leaf-v2'
+            ..['trackId'] = 'vt-child-2',
+        ];
+      childTrack['items'] = [leafA];
+      ((multiJson['sequences'] as List)[1]['tracks'] as List).add(secondTrack);
+      final multiDoc = ProjectDocument.fromJson(multiJson);
+      final multiSource = S1NativeCpuFrameSource(
+        liveDocument: () => multiDoc,
+        previewDocumentAt: (d, t) async {
+          previewCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
+        previewLayerDocumentAt: (d, t) async {
+          previewCalls++;
+          return _solidFrame(320, 180, 100, 150, 200, 255);
+        },
+      );
+      await expectLater(
+        multiSource(
+          ProgramCompositorInput(
+            snapshot: gradeSnapshot('nest-1'),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
+        ),
+        nestedReject,
+      );
       expect(previewCalls, 0);
     });
 
