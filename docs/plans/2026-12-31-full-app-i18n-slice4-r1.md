@@ -280,3 +280,23 @@ done
 | 版本 | 日期（UTC+8） | 改前 | 改后 | 原因 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 无第四刀规划；前三刀未接入预制模板素材库、预设缩略图网格和角色场景面板 | 新增这三个文件的五语种、RTL 与 M47 动态皮肤规划，含防撞车核对、7 文件边界和 T1–T6 | 延续全站多语言接入与多皮肤动态令牌，避开 C42、A40、M50、X42、组 A #2 及 PEC |
+
+## R2 实现与验证记录（2026-12-31，UTC+8）
+
+- 4/4 审查通过后实施。纯 RED：仅新增 `packages/studio_editor_ui/test/full_app_i18n_slice4_creative_library_20261231_test.dart`，零改 `lib/`，`flutter test --no-pub --concurrency=1 --timeout=30s` → `PURE_RED_EXIT_CODE=1`，`+0 -6`，6 个用例均因断言失败（非编译错误）。
+- GREEN：新增 `packages/studio_i18n_a11y/lib/creative_library_catalog.dart`（`CreativeLibraryKey` 80 键 × zh-CN/en/ja/es/ar，`CreativeLibraryCatalog.tables/text/segments/fixedTextKeys/resolveTag`，LTR 与首强隔离辅助），并由 `studio_i18n_a11y.dart` 导出。
+- `prefab_shell_wiring.dart`：3 个公开组件经 `WorkbenchLocaleScope.maybeOf(context)` 复用祖先作用域，否则回退 `WorkbenchLocaleHost(store: WorkbenchLocaleStore.shared)`；标题、说明、搜索提示、应用按钮、分类、当前分类徽标、已应用计数接入目录；两个 `PrefabAssetBrowser` 挂载点传入按语言生成的私有 laneLabels，公开常量 `shellPrefabLaneLabels` 保持原签名与中文值；`EdgeInsets.only(right: 6)` 改为 `EdgeInsetsDirectional.only(end: 6)`；已应用素材 Tooltip 中的 assetId 在 RTL 下以 LTR 隔离符包裹。
+- 实现中发现：`i18n_main_workbench_wiring_20261231_test.dart` 在切换语言后，素材库面板处于较矮抽屉高度时，翻译后的标题/分类行比中文高约 0.2–2.2 px，触发 RenderFlex 底部溢出（基线该文件通过）。修正：在 `prefab_shell_wiring.dart` 中将标题行与分类横向滚动条包在 `Flexible(fit: FlexFit.loose)` + `ClipRect` + `OverflowBox` 中；高度充足时布局与原来一致，高度紧张时收缩并裁切而不溢出。
+- `preset_thumbnail_preview_grid.dart`：通用网格与滤镜/转场/花字网格接入 5 语种；状态、状态语义、空状态、标题、诚实说明、悬停文字、卡片标签按预设 ID 翻译；原始预设数据与 `_errorText` 原值保留，显示时 zh-CN 原样、其他语言精确匹配固定错误键，未匹配时显示本地化「无法应用」并附原始详情；花字示例词仅在示例部分翻译，用户 primaryText 原样保留；18 处静态 `EditingBayTokens` 颜色改为 `EditingBayPalette`，两个绘制器接收调色板颜色并在 `shouldRepaint` 中比较；RTL 下悬停文字中的 EV 数值与百分比放入 LTR 片段；预设卡片增加 Tooltip 显示完整标签。
+- `mounted_cast_panel.dart`：诚实说明、视角/表情语义标签、预览资源不可用接入目录；非 zh-CN 下视角/表情下拉显示译文，`DropdownMenuItem.value` 仍为原英文值；16 处静态颜色改为 `EditingBayPalette`；`Alignment.centerLeft` 改为 `AlignmentDirectional.centerStart`；非 zh-CN 下类型/视角/表情技术摘要整行固定 LTR；角色图片不镜像。
+- 默认 zh-CN 文案、23 个既有 Widget Key、`allow_with_warning` 策略保持不变；三个产品文件静态扫描无禁用平台导入、`Color(0x`、弹窗调用及静态 `EditingBayTokens` 颜色引用。
+- 测试调整说明：T3 中通过语言选择器点击会移动鼠标指针并触发卡片 onExit 结束悬停，且较长译文可能使卡片重排，因此切换西班牙语后重新悬停 dissolve 卡片再断言进度文字已翻译；T4 中角色视角/表情在默认中文下选择（阿拉伯语下菜单项显示译文），再切换阿拉伯语与英语校验存储值与译文；T6 网格背景取状态徽标最近的 Material 祖先。
+- GREEN 验证（串行 `--concurrency=1`，`timeout 120`，`--timeout=30s`）：
+  - `dart analyze lib`（studio_i18n_a11y）：`No issues found!`
+  - `flutter analyze --no-pub` 3 个 lib 文件 + 新测试：`No issues found!`
+  - Slice 4 新测试 `6/6`；M28 `5/5`；M46 `5/5`；M48 `5/5`；预设网格 20261219 `4/4`；M39 `5/5`；M29 `5/5`；cast_scenes_nle_persistence `13/13`；task7 `2/2`；workbench_state_view `3/3`；Slice 3 `6/6`；M47 `5/5`；EditingBayTokens 一致性 `3/3`；i18n_main_workbench_wiring `6/6`；`dart test test/catalog_locale_a11y_test.dart` `8/8`。
+- 边界：仅云端 Linux 静态检查与组件测试；不宣称物理真机验收、跨重启落盘、OS 主题或语言原生监听、六端全量完成、PEC 达成或全站多语言/多皮肤全部完成。`prefab_preview.dart` 内部固定文案仍属后续切片。
+
+| 版本 | 日期（UTC+8） | 改前 | 改后 | 原因 |
+| --- | --- | --- | --- | --- |
+| R2 | 2026-12-31 | R1 纯规划，三个目标文件仍为硬编码中文，预设网格与角色面板仍有 34 处静态颜色 | 实现第四刀：新增 CreativeLibraryCatalog，三个文件接入 5 语种、RTL 与 M47 动态皮肤，记录纯 RED 与 GREEN 回归结果及矮抽屉溢出修正 | 4/4 审查通过后按纯 RED → GREEN 实施 |

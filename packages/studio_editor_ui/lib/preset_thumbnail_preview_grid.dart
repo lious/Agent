@@ -16,7 +16,115 @@ import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_motion_language.dart';
+import 'workbench_locale.dart';
 import 'workbench_state_view.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
+const CreativeLibraryCatalog _creativeCatalog = CreativeLibraryCatalog();
+
+/// Locale-aware host: reuses an ancestor [WorkbenchLocaleScope] when present,
+/// otherwise falls back to the shared process store.
+Widget _creativeLocaleHost(BuildContext context, WidgetBuilder body) {
+  final scoped = WorkbenchLocaleScope.maybeOf(context);
+  if (scoped == null) {
+    return WorkbenchLocaleHost(
+      store: WorkbenchLocaleStore.shared,
+      builder: (inner) => _creativeLocaleBody(inner, body),
+    );
+  }
+  return ListenableBuilder(
+    listenable: scoped,
+    builder: (inner, _) => Directionality(
+      textDirection: scoped.chromeDirection,
+      child: Builder(builder: (below) => _creativeLocaleBody(below, body)),
+    ),
+  );
+}
+
+Widget _creativeLocaleBody(BuildContext context, WidgetBuilder body) {
+  final palette = EditingBayPalette.of(context);
+  return DefaultTextStyle.merge(
+    style: TextStyle(color: Color(palette.textPrimary)),
+    child: IconTheme.merge(
+      data: IconThemeData(color: Color(palette.textPrimary)),
+      child: Builder(builder: body),
+    ),
+  );
+}
+
+StudioUiLocale _creativeLocale(BuildContext context) =>
+    (WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared)
+        .locale;
+
+bool _creativeIsRtl(BuildContext context) =>
+    (WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared)
+        .chromeDirection ==
+    TextDirection.rtl;
+
+String _creativeText(
+  StudioUiLocale locale,
+  CreativeLibraryKey key, [
+  Map<String, Object> args = const {},
+]) => _creativeCatalog.text(locale, key, args);
+
+/// Localized preset label by preset id; unknown ids keep [fallback].
+String _presetLabel(StudioUiLocale locale, String id, String fallback) {
+  if (locale == StudioUiLocale.zhHans) return fallback;
+  final key = switch (id) {
+    'original' => CreativeLibraryKey.filterOriginal,
+    'warm_film' => CreativeLibraryKey.filterWarmFilm,
+    'cool_cinema' => CreativeLibraryKey.filterCoolCinema,
+    'mono_high' => CreativeLibraryKey.filterMonoHigh,
+    'soft_daylight' => CreativeLibraryKey.filterSoftDaylight,
+    'vintage_lowkey' => CreativeLibraryKey.filterVintageLowkey,
+    'dissolve' => CreativeLibraryKey.transitionDissolve,
+    'lumaWipe' => CreativeLibraryKey.transitionLumaWipe,
+    'push' => CreativeLibraryKey.transitionPush,
+    'slide' => CreativeLibraryKey.transitionSlide,
+    'wipe' => CreativeLibraryKey.transitionWipe,
+    'dipToColor' => CreativeLibraryKey.transitionDipToColor,
+    'irisWipe' => CreativeLibraryKey.transitionIrisWipe,
+    'clockWipe' => CreativeLibraryKey.transitionClockWipe,
+    'zoom' => CreativeLibraryKey.transitionZoom,
+    'karaoke' => CreativeLibraryKey.captionKaraoke,
+    'bounce' => CreativeLibraryKey.captionBounce,
+    'typewriter' => CreativeLibraryKey.captionTypewriter,
+    _ => null,
+  };
+  if (key == null) return fallback;
+  return _creativeCatalog.text(locale, key);
+}
+
+String _captionSubtitle(
+  StudioUiLocale locale,
+  String id,
+  String fallback,
+) {
+  if (locale == StudioUiLocale.zhHans) return fallback;
+  final key = switch (id) {
+    'karaoke' => CreativeLibraryKey.captionKaraokeSubtitle,
+    'bounce' => CreativeLibraryKey.captionBounceSubtitle,
+    'typewriter' => CreativeLibraryKey.captionTypewriterSubtitle,
+    _ => null,
+  };
+  if (key == null) return fallback;
+  return _creativeCatalog.text(locale, key);
+}
+
+/// Renders a stored raw error message for display. zh-CN shows it verbatim;
+/// other locales translate exact known messages, otherwise prefix a localized
+/// "cannot apply" label and keep the original detail.
+String _localizedError(StudioUiLocale locale, String raw, {bool rtl = false}) {
+  if (locale == StudioUiLocale.zhHans) return raw;
+  final fixed = CreativeLibraryCatalog.fixedTextKeys[raw];
+  if (fixed != null) return _creativeCatalog.text(locale, fixed);
+  final detail = rtl ? CreativeLibraryCatalog.isolateLtr(raw) : raw;
+  return _creativeCatalog.text(
+    locale,
+    CreativeLibraryKey.presetCannotApplyDetail,
+    {'detail': detail},
+  );
+}
 
 /// Generic responsive dark-workbench thumbnail grid with hover & long-press
 /// read-only preview and >= 48x48dp touch targets.
@@ -92,33 +200,51 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const surfaceColor = Color(EditingBayTokens.surface);
-    const surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-    const hairline = Color(EditingBayTokens.hairline);
-    const accent = Color(EditingBayTokens.accent);
-    const textPrimary = Color(EditingBayTokens.textPrimary);
-    const textSecondary = Color(EditingBayTokens.textSecondary);
-    const statusError = Color(EditingBayTokens.statusError);
-    const statusInfo = Color(EditingBayTokens.statusInfo);
+    return _creativeLocaleHost(context, _buildBody);
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final locale = _creativeLocale(context);
+    final rtl = _creativeIsRtl(context);
+    final surfaceColor = Color(palette.surface);
+    final surfaceRaised = Color(palette.surfaceRaised);
+    final hairline = Color(palette.hairline);
+    final accent = Color(palette.accent);
+    final textPrimary = Color(palette.textPrimary);
+    final textSecondary = Color(palette.textSecondary);
+    final statusError = Color(palette.statusError);
+    final statusInfo = Color(palette.statusInfo);
 
     final String statusLabel;
     final Color statusColor;
     if (errorText != null && errorText!.isNotEmpty) {
-      statusLabel = '异常';
+      statusLabel = _creativeText(locale, CreativeLibraryKey.presetStatusError);
       statusColor = statusError;
     } else if (items.isEmpty) {
-      statusLabel = '空列表';
+      statusLabel = _creativeText(locale, CreativeLibraryKey.presetStatusEmpty);
       statusColor = textSecondary;
     } else if (hoveredId != null) {
-      statusLabel = '预览中';
+      statusLabel = _creativeText(
+        locale,
+        CreativeLibraryKey.presetStatusPreviewing,
+      );
       statusColor = statusInfo;
     } else if (selectedId != null && selectedId!.isNotEmpty) {
-      statusLabel = '已应用';
+      statusLabel = _creativeText(
+        locale,
+        CreativeLibraryKey.presetStatusApplied,
+      );
       statusColor = accent;
     } else {
-      statusLabel = '就绪';
-      statusColor = const Color(EditingBayTokens.statusOk);
+      statusLabel = _creativeText(locale, CreativeLibraryKey.presetStatusReady);
+      statusColor = Color(palette.statusOk);
     }
+    final statusSemantics = _creativeText(
+      locale,
+      CreativeLibraryKey.presetStatusSemantics,
+      {'title': title, 'status': statusLabel},
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -127,7 +253,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: hairline),
+          side: BorderSide(color: hairline),
         ),
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -142,7 +268,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -156,7 +282,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                       if (statusBadgeKey != null)
                         Semantics(
                           liveRegion: true,
-                          label: '$title 状态：$statusLabel',
+                          label: statusSemantics,
                           child: Container(
                             key: statusBadgeKey,
                             padding: const EdgeInsets.symmetric(
@@ -180,7 +306,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                         ),
                       Text(
                         honestyLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: textSecondary,
                           fontSize: 11,
                         ),
@@ -204,15 +330,14 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: statusInfo),
                     ),
-                    child: Text(
-                      hoverStatusText!,
-                      style: const TextStyle(
+                    child: _HoverStatusText(
+                      text: hoverStatusText!,
+                      isolateTechnical: rtl && locale != StudioUiLocale.zhHans,
+                      style: TextStyle(
                         color: textPrimary,
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
@@ -230,9 +355,12 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                 (available - spacing * (columns - 1)) / columns,
               );
               if (items.isEmpty) {
-                return const WorkbenchStateView.empty(
-                  title: '暂无可用预设',
-                  detail: '当前分类没有可展示的缩略图预设',
+                return WorkbenchStateView.empty(
+                  title: _creativeText(locale, CreativeLibraryKey.presetEmpty),
+                  detail: _creativeText(
+                    locale,
+                    CreativeLibraryKey.presetEmptyDetail,
+                  ),
                   compact: true,
                 );
               }
@@ -268,10 +396,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                 ),
                 child: Text(
                   errorText!,
-                  style: const TextStyle(
-                    color: statusError,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: statusError, fontSize: 11),
                 ),
               ),
             ),
@@ -357,7 +482,9 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    Text(
+                    Tooltip(
+                      message: label,
+                      child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -368,6 +495,7 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                         fontWeight: selected
                             ? FontWeight.w600
                             : FontWeight.w500,
+                      ),
                       ),
                     ),
                   ],
@@ -503,17 +631,32 @@ class _FilterPresetThumbnailGridState extends State<FilterPresetThumbnailGrid> {
 
   @override
   Widget build(BuildContext context) {
+    return _creativeLocaleHost(context, _buildBody);
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final locale = _creativeLocale(context);
+    final rtl = _creativeIsRtl(context);
+    final palette = EditingBayPalette.of(context);
     final hovered = _byId(_hoveredId);
     final hoverStatus = hovered == null
         ? null
-        : '分屏预览：${hovered.label}（EV ${hovered.exposureStops.toStringAsFixed(2)} · 对比 ${hovered.contrast.toStringAsFixed(2)} · 饱和 ${hovered.saturation.toStringAsFixed(2)}）';
+        : locale == StudioUiLocale.zhHans
+        ? '分屏预览：${hovered.label}（EV ${hovered.exposureStops.toStringAsFixed(2)} · 对比 ${hovered.contrast.toStringAsFixed(2)} · 饱和 ${hovered.saturation.toStringAsFixed(2)}）'
+        : _creativeText(locale, CreativeLibraryKey.filterHover, {
+            'label': _presetLabel(locale, hovered.id, hovered.label),
+            'ev': hovered.exposureStops.toStringAsFixed(2),
+            'contrast': hovered.contrast.toStringAsFixed(2),
+            'saturation': hovered.saturation.toStringAsFixed(2),
+          });
+    final rawError = _errorText;
 
     return PresetThumbnailPreviewGrid<FilterThumbnailPreset>(
-      title: '滤镜预设网格',
-      honestyLabel: '参考色块预览（非解码像素）',
+      title: _creativeText(locale, CreativeLibraryKey.filterTitle),
+      honestyLabel: _creativeText(locale, CreativeLibraryKey.filterHonesty),
       items: kFilterThumbnailPresets,
       idOf: (p) => p.id,
-      labelOf: (p) => p.label,
+      labelOf: (p) => _presetLabel(locale, p.id, p.label),
       cardKeyPrefix: FilterPresetThumbnailGrid.cardKeyPrefix,
       selectedId: _selectedId,
       hoveredId: _hoveredId,
@@ -522,13 +665,16 @@ class _FilterPresetThumbnailGridState extends State<FilterPresetThumbnailGrid> {
       hoverBarKey: FilterPresetThumbnailGrid.hoverBarKey,
       hoverStatusText: hoverStatus,
       errorNoticeKey: FilterPresetThumbnailGrid.errorNoticeKey,
-      errorText: _errorText,
+      errorText: rawError == null
+          ? null
+          : _localizedError(locale, rawError, rtl: rtl),
       statusBadgeKey: FilterPresetThumbnailGrid.statusBadgeKey,
       thumbnailBuilder: (context, preset, isHovered) {
         return CustomPaint(
           painter: _FilterThumbnailPainter(
             preset: preset,
             splitCompare: isHovered,
+            dividerColor: Color(palette.textPrimary),
           ),
           child: const SizedBox.expand(),
         );
@@ -541,10 +687,12 @@ class _FilterThumbnailPainter extends CustomPainter {
   const _FilterThumbnailPainter({
     required this.preset,
     required this.splitCompare,
+    required this.dividerColor,
   });
 
   final FilterThumbnailPreset preset;
   final bool splitCompare;
+  final Color dividerColor;
 
   // 6-band deterministic reference chart in linear-ish 0..1 RGB.
   static const List<(double, double, double)> _referenceBands = [
@@ -614,7 +762,7 @@ class _FilterThumbnailPainter extends CustomPainter {
         Offset(halfX, 0),
         Offset(halfX, size.height),
         Paint()
-          ..color = const Color(EditingBayTokens.textPrimary)
+          ..color = dividerColor
           ..strokeWidth = 1.5,
       );
     }
@@ -623,7 +771,8 @@ class _FilterThumbnailPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FilterThumbnailPainter oldDelegate) =>
       oldDelegate.preset.id != preset.id ||
-      oldDelegate.splitCompare != splitCompare;
+      oldDelegate.splitCompare != splitCompare ||
+      oldDelegate.dividerColor != dividerColor;
 }
 
 // ---------------------------------------------------------------------------
@@ -780,8 +929,15 @@ class _TransitionPresetThumbnailGridState
 
   @override
   Widget build(BuildContext context) {
+    return _creativeLocaleHost(context, _buildBody);
+  }
+
+  Widget _buildBody(BuildContext context) {
     final hovered = _byId(_hoveredId);
     final reducedMotion = MotionLanguagePolicy.of(context).reducedMotion;
+    final locale = _creativeLocale(context);
+    final rtl = _creativeIsRtl(context);
+    final palette = EditingBayPalette.of(context);
 
     return AnimatedBuilder(
       animation: _ticker,
@@ -789,14 +945,23 @@ class _TransitionPresetThumbnailGridState
         final activeProgress = reducedMotion ? 0.5 : _ticker.value;
         final hoverStatus = hovered == null
             ? null
-            : '预览：${hovered.label}（进度 ${(activeProgress * 100).round()}%）';
+            : locale == StudioUiLocale.zhHans
+            ? '预览：${hovered.label}（进度 ${(activeProgress * 100).round()}%）'
+            : _creativeText(locale, CreativeLibraryKey.transitionHover, {
+                'label': _presetLabel(locale, hovered.id, hovered.label),
+                'percent': (activeProgress * 100).round(),
+              });
+        final rawError = _errorText;
 
         return PresetThumbnailPreviewGrid<TransitionThumbnailPreset>(
-          title: '转场预设网格（9 种已准入）',
-          honestyLabel: '悬停动态预览 · 点击写入相邻切点',
+          title: _creativeText(locale, CreativeLibraryKey.transitionTitle),
+          honestyLabel: _creativeText(
+            locale,
+            CreativeLibraryKey.transitionHonesty,
+          ),
           items: kTransitionThumbnailPresets,
           idOf: (p) => p.id,
-          labelOf: (p) => p.label,
+          labelOf: (p) => _presetLabel(locale, p.id, p.label),
           cardKeyPrefix: TransitionPresetThumbnailGrid.cardKeyPrefix,
           selectedId: _selectedId,
           hoveredId: _hoveredId,
@@ -805,13 +970,20 @@ class _TransitionPresetThumbnailGridState
           hoverBarKey: TransitionPresetThumbnailGrid.hoverBarKey,
           hoverStatusText: hoverStatus,
           errorNoticeKey: TransitionPresetThumbnailGrid.errorNoticeKey,
-          errorText: _errorText,
+          errorText: rawError == null
+              ? null
+              : _localizedError(locale, rawError, rtl: rtl),
           statusBadgeKey: TransitionPresetThumbnailGrid.statusBadgeKey,
           thumbnailBuilder: (context, preset, isHovered) {
             return CustomPaint(
               painter: _TransitionThumbnailPainter(
                 kind: preset.id,
                 progress: isHovered ? activeProgress : 0.5,
+                shotA: Color(palette.hairline),
+                shotB: Color(palette.accent),
+                canvasColor: Color(palette.canvas),
+                dividerColor: Color(palette.textPrimary),
+                markerColor: Color(palette.statusWarn),
               ),
               child: const SizedBox.expand(),
             );
@@ -826,19 +998,26 @@ class _TransitionThumbnailPainter extends CustomPainter {
   const _TransitionThumbnailPainter({
     required this.kind,
     required this.progress,
+    required this.shotA,
+    required this.shotB,
+    required this.canvasColor,
+    required this.dividerColor,
+    required this.markerColor,
   });
 
   final String kind;
   final double progress;
+  final Color shotA;
+  final Color shotB;
+  final Color canvasColor;
+  final Color dividerColor;
+  final Color markerColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final p = progress.clamp(0.0, 1.0);
     final rect = Offset.zero & size;
-    const shotA = Color(EditingBayTokens.hairline);
-    const shotB = Color(EditingBayTokens.accent);
-    const canvasDark = Color(EditingBayTokens.canvas);
-    const dividerColor = Color(EditingBayTokens.textPrimary);
+    final canvasDark = canvasColor;
 
     final paintA = Paint()..color = shotA;
     final paintB = Paint()..color = shotB;
@@ -861,7 +1040,7 @@ class _TransitionThumbnailPainter extends CustomPainter {
           Offset(bandW, 0),
           Offset(bandW, size.height),
           Paint()
-            ..color = const Color(EditingBayTokens.statusWarn)
+            ..color = markerColor
             ..strokeWidth = 2.0,
         );
       case 'push':
@@ -945,7 +1124,13 @@ class _TransitionThumbnailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TransitionThumbnailPainter oldDelegate) =>
-      oldDelegate.kind != kind || oldDelegate.progress != progress;
+      oldDelegate.kind != kind ||
+      oldDelegate.progress != progress ||
+      oldDelegate.shotA != shotA ||
+      oldDelegate.shotB != shotB ||
+      oldDelegate.canvasColor != canvasColor ||
+      oldDelegate.dividerColor != dividerColor ||
+      oldDelegate.markerColor != markerColor;
 }
 
 // ---------------------------------------------------------------------------
@@ -1017,16 +1202,32 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
     super.dispose();
   }
 
-  List<String> _sampleWords() {
+  List<String> _sampleWords(StudioUiLocale locale) {
+    final sampleCaption = _creativeText(
+      locale,
+      CreativeLibraryKey.captionSampleCaption,
+    );
+    final samplePreview = _creativeText(
+      locale,
+      CreativeLibraryKey.captionSamplePreview,
+    );
     final raw = widget.controller.text('primaryText', '').trim();
     if (raw.isEmpty) {
-      return const ['示例', '字幕', '预览'];
+      return [
+        _creativeText(locale, CreativeLibraryKey.captionSampleExample),
+        sampleCaption,
+        samplePreview,
+      ];
     }
     final parts = raw.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (parts.length >= 2) {
       return parts.take(3).toList();
     }
-    return [raw.length > 4 ? raw.substring(0, 4) : raw, '字幕', '预览'];
+    return [
+      raw.length > 4 ? raw.substring(0, 4) : raw,
+      sampleCaption,
+      samplePreview,
+    ];
   }
 
   void _handleHoverChanged(String? id) {
@@ -1042,10 +1243,16 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
 
   @override
   Widget build(BuildContext context) {
+    return _creativeLocaleHost(context, _buildBody);
+  }
+
+  Widget _buildBody(BuildContext context) {
     final c = widget.controller;
     final currentStyle = c.text('captionStyle', 'karaoke');
     final reducedMotion = MotionLanguagePolicy.of(context).reducedMotion;
-    final words = _sampleWords();
+    final locale = _creativeLocale(context);
+    final palette = EditingBayPalette.of(context);
+    final words = _sampleWords(locale);
 
     CaptionThumbnailPreset? hovered;
     for (final p in kCaptionThumbnailPresets) {
@@ -1061,16 +1268,30 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
         final activeWord = reducedMotion
             ? 1
             : (_ticker.value * words.length).floor().clamp(0, words.length - 1);
-        final hoverStatus = hovered == null
+        final hoveredPreset = hovered;
+        final hoverStatus = hoveredPreset == null
             ? null
-            : '样式预览：${hovered.label}（${hovered.subtitle}）';
+            : locale == StudioUiLocale.zhHans
+            ? '样式预览：${hoveredPreset.label}（${hoveredPreset.subtitle}）'
+            : _creativeText(locale, CreativeLibraryKey.captionHover, {
+                'label': _presetLabel(
+                  locale,
+                  hoveredPreset.id,
+                  hoveredPreset.label,
+                ),
+                'subtitle': _captionSubtitle(
+                  locale,
+                  hoveredPreset.id,
+                  hoveredPreset.subtitle,
+                ),
+              });
 
         return PresetThumbnailPreviewGrid<CaptionThumbnailPreset>(
-          title: '动态花字预设网格',
-          honestyLabel: '仅样式预览，外挂字幕不烧录',
+          title: _creativeText(locale, CreativeLibraryKey.captionTitle),
+          honestyLabel: _creativeText(locale, CreativeLibraryKey.captionHonesty),
           items: kCaptionThumbnailPresets,
           idOf: (p) => p.id,
-          labelOf: (p) => p.label,
+          labelOf: (p) => _presetLabel(locale, p.id, p.label),
           cardKeyPrefix: CaptionStyleThumbnailGrid.cardKeyPrefix,
           selectedId: currentStyle,
           hoveredId: _hoveredId,
@@ -1082,7 +1303,7 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
           thumbnailBuilder: (context, preset, isHovered) {
             final idx = isHovered ? activeWord : 1;
             return Container(
-              color: const Color(EditingBayTokens.canvas),
+              color: Color(palette.canvas),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: FittedBox(
@@ -1106,8 +1327,8 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: i == idx
-                                    ? const Color(EditingBayTokens.statusWarn)
-                                    : const Color(EditingBayTokens.textPrimary),
+                                    ? Color(palette.statusWarn)
+                                    : Color(palette.textPrimary),
                               ),
                             ),
                           ),
@@ -1119,6 +1340,60 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
           },
         );
       },
+    );
+  }
+}
+
+/// Hover/preview status line. In RTL the technical numeric tokens (EV values,
+/// percentages) are isolated in LTR spans; otherwise a plain [Text].
+class _HoverStatusText extends StatelessWidget {
+  const _HoverStatusText({
+    required this.text,
+    required this.isolateTechnical,
+    required this.style,
+  });
+
+  final String text;
+  final bool isolateTechnical;
+  final TextStyle style;
+
+  static final RegExp _technical = RegExp(r'-?\d+(?:\.\d+)?%?');
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isolateTechnical) {
+      return Text(
+        text,
+        style: style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in _technical.allMatches(text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(match.group(0)!, style: style),
+          ),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }
