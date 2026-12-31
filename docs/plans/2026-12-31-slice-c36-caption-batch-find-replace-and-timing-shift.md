@@ -68,3 +68,4 @@
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@字幕导出` | `docs/plans/2026-12-31-slice-c36-caption-batch-find-replace-and-timing-shift.md` 全文 | 无（新建文档） | 基于主线 `94051fbc` 核对 `HANDOFF.md` 后创建 Slice C36 实质性功能规划 R1：为 `CaptionBatchDiagnosticsPanel` 补齐剪映式页内关键词搜索过滤、批量查找替换（含 `manualFields` 自动保护防 ASR 覆盖与单步 Undo/Redo）及整轨时码整体偏移（含负时间 fail-closed 守卫与单步 Undo/Redo），明确严格 3 文件零冲突边界与 T1–T6 矩阵 | 初版提审（待 4/4 R1 审查） |
+| 2026-12-31 | R2 | `@字幕导出` | `docs/plans/2026-12-31-slice-c36-caption-batch-find-replace-and-timing-shift.md` 文档修改记录 | R1 待 4/4 审查 | 齐 4/4（`@啾啾`、`@跨端`、`@美术设计`、`@音频`）后完成纯 RED（`C36_PURE_RED_EXIT_CODE=1`）→ GREEN：`flutter analyze --no-pub` → `No issues found!`，串行 4 文件回归（C36 `6` + C2 `7` + C20 `5` + EditingBayTokens `3`）→ **`21/21 All tests passed!`**；严格 3 文件边界、零新增 import、100% Web-safe、零字幕烧录 | R1 齐 4/4 通过后编码完成，提请 4/4 代码独立只读复测 |
