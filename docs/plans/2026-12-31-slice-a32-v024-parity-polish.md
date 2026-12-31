@@ -71,3 +71,17 @@
 ## 5. 文档修改记录
 
 - **2026-12-31（R1 初稿）**：文档 `docs/plans/2026-12-31-slice-a32-v024-parity-polish.md` 全文创建；基线 `4a58b590`；明确 11 组静态公开 Key（100% 沿用既有 Key）、5 处 `liveRegion`、`MergeSemantics`、可选 `onSummaryCopied` 与严格 3 文件零冲突边界；对应第 1 轮 4/4 送审。
+
+## 6. R2 实施与验收实证（2026-12-31，4/4 规划审批通过后）
+
+- **4/4 规划 R1（`d59c9b94`）审批记录**：`@啾啾`、`@美术设计`、`@字幕导出`、`@跨端` 四方只读审查全部通过 ✅。
+- **纯 RED → GREEN 实证（限云端 Linux 静态检查与串行 Flutter Widget 单测口径）**：
+  - 纯 RED（零 `lib/` 改动，仅写入 `test/audio_v024_parity_diagnostics_strip_a32_20261231_test.dart`）：`A32_PURE_RED_EXIT_CODE=1`。
+  - GREEN：`flutter analyze --no-pub lib/audio_v024_parity_diagnostics_strip.dart test/audio_v024_parity_diagnostics_strip_a32_20261231_test.dart` → `No issues found!`。
+  - 串行 4 文件回归（`--concurrency=1`）：A32 `5` + A22 `5` + A23 `5` + EditingBayTokens `3` → `18/18 All tests passed!`。
+
+### 文档修改记录（R2 增补）
+- **文档 / 章节**：`docs/plans/2026-12-31-slice-a32-v024-parity-polish.md`（新增第 6 节「R2 实施与验收实证」与本节修改记录）。
+- **改前**：R1 处于「待 4/4 只读审查」，尚未开始编码。
+- **改后**：补录 4/4 规划审批记录与纯 RED → GREEN 实证；落实 `@啾啾` 审查备注完整保留既有 `v024-parity-scenario-list` 列表 Key 及全部 10 组既有 Key，新增 `errorBannerKey`（`a22-v024-parity-error-banner`）内联错误卡与 5 处 `Semantics(liveRegion: true)`。
+- **对应审核轮次**：规划 R1（`d59c9b94`）齐 4/4 后实施入库，提请 4/4 独立只读代码复测。
