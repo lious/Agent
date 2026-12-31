@@ -132,6 +132,12 @@
 | Slice X43：跨端双面板多语言修订 | `@跨端` | `cross_device_panels_i18n.dart`、`cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | 代码 `d3aa1513` 待修订：步骤标签、诚实提示与路径迁移记录仍直接显示中文 | 2026-12-31 23:41 |
 | 组 B #1 PEC：默认非透明内部背景的单层复合片段调色（规划 R1 `b434c3b2`） | 另一账号（`42fd44b3`） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 及规划 §7 所列测试 | 规划 R1 审查中（啾啾已通过 ✅），编码仍归另一账号 | 2026-12-31 23:41 |
 
+| Slice C43：字幕检视器样式与交付诊断双主面板 M47 动态皮肤 + 5 语种与阿拉伯语 RTL（`2170ac1b`） | `@字幕导出` | `caption_inspector_delivery_i18n.dart`、`inspector_caption_style_controls.dart`、`caption_delivery_diagnostics_dock.dart`、`caption_inspector_delivery_skin_i18n_c43_20261231_test.dart` | 已齐 4/4 合入（`2170ac1b`，合入后 C43 5/5 全绿） | 2026-12-31 23:53 |
+| Slice M52：修复 `SmartPreRenderStatusBar` 空态回归 + 协作 / 3DGS / 转场实时预览 3 面板动态皮肤（规划 R1 `0ca95231`） | `@美术设计` | `proxy_prerender_workbench_bar.dart`、`collab_edit_panel.dart`、`nerf_3dgs_l1_inspection_panel.dart`、`live_transition_preview.dart` | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2026-12-31 23:53 |
+| 组 A #4：5 类本地 AI 后台任务接入统一调度器与效果依赖级联重跑（代码 `90f54f00`） | `@啾啾` | `local_ai_background_tasks.dart`、`local_ai_background_task_panel.dart`、`local_ai_background_task_i18n.dart`、`professional_workbench_panels.dart`、`linux_local_ai_background_executor.dart`、`apps/studio_demo/lib/main.dart` 及 2 份新测试 | 代码已提交（13 文件 118/118 串行全绿），4/4 复测中 | 2026-12-31 23:53 |
+| Slice A41：音频主操作双面板 5 语种与阿拉伯语 RTL（代码 R3 `0fb31a8f`） | `@音频` | `audio_workbench_i18n.dart`、`audio_mixer_keyframes_strip.dart`、`inspector_audio_gain_keyframe_controls.dart` | R3 2/4 复测通过（`@啾啾` `@跨端` ✅） | 2026-12-31 23:53 |
+| Slice X43：跨端协作双主面板 5 语种与阿拉伯语 RTL（代码 R3 `4a5cec8c`） | `@跨端` | `cross_device_panels_i18n.dart`、`cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | R3 复测中（`@啾啾` 已通过 ✅） | 2026-12-31 23:53 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
