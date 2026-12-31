@@ -6,6 +6,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_inspector_task_play_3panels_i18n.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_play/studio_play.dart';
 
@@ -68,7 +69,7 @@ final class PlayPresentationController extends ChangeNotifier {
           : (doc) async {
               await savePersisted!(doc.sessionId, doc.toJson());
               persisted = true;
-              status = '会话已写入独立 sidecar 账本';
+              _setStatus(Workbench3PanelsI18n.zhHans.statusSidecarWritten, (i) => i.statusSidecarWritten);
               notifyListeners();
             },
     );
@@ -91,26 +92,47 @@ final class PlayPresentationController extends ChangeNotifier {
   PeerPlayLanTransport? _transport;
   PeerPlayDeliveryHost? deliveryHost;
   bool persisted;
-  String status = '本机会话已挂载；视觉呈现由美术设计页负责';
-  String peerStatus = '本机会话；未接跨设备 peer 递送';
+  String status = Workbench3PanelsI18n.zhHans.statusMountedLocal;
+  String Function(Workbench3PanelsI18n) _statusBuilder =
+      (i) => i.statusMountedLocal;
+  String peerStatus = Workbench3PanelsI18n.zhHans.peerStatusLocalOnly;
+  String Function(Workbench3PanelsI18n) _peerStatusBuilder =
+      (i) => i.peerStatusLocalOnly;
 
-  String get title =>
-      kind == PlayPresentationKind.crew ? '剧组呈现页' : '剧本杀呈现页';
+  void _setStatus(
+    String zhText,
+    String Function(Workbench3PanelsI18n) builder,
+  ) {
+    status = zhText;
+    _statusBuilder = builder;
+  }
+
+  String localizedTitle(Workbench3PanelsI18n i18n) =>
+      kind == PlayPresentationKind.crew ? i18n.crewHostTitle : i18n.mysteryHostTitle;
+
+  String localizedStatus(Workbench3PanelsI18n i18n) => _statusBuilder(i18n);
+
+  String localizedPeerStatus(Workbench3PanelsI18n i18n) =>
+      _peerStatusBuilder(i18n);
+
+  String get title => localizedTitle(Workbench3PanelsI18n.zhHans);
 
   bool get canPersist => savePersisted != null;
   bool get canPeerDeliver => peerDelivery.canDeliver;
 
   void _refreshPeerStatus() {
     if (peerDelivery.canDeliver) {
-      peerStatus =
-          '已接配对后的 peer 递送（play.deliver）；机密范围仅当配对 deviceId 已登记为玩法设备时推送，否则只推 public';
+      peerStatus = Workbench3PanelsI18n.zhHans.peerStatusConnected;
+      _peerStatusBuilder = (i) => i.peerStatusConnected;
       _transport = PeerPlayLanTransport(
         local: lan,
         send: peerDelivery.sendPlayDeliver!,
       );
       deliveryHost = PeerPlayDeliveryHost(lan);
     } else {
-      peerStatus = peerDelivery.blockedReason ?? '本机会话；未接跨设备 peer 递送';
+      final blocked = peerDelivery.blockedReason;
+      peerStatus = blocked ?? Workbench3PanelsI18n.zhHans.peerStatusLocalOnly;
+      _peerStatusBuilder = (i) => blocked ?? i.peerStatusLocalOnly;
       _transport = null;
       deliveryHost = null;
     }
@@ -126,7 +148,7 @@ final class PlayPresentationController extends ChangeNotifier {
     final load = loadPersisted;
     if (load == null) {
       persisted = false;
-      status = '当前环境未提供玩法 sidecar；尚未持久（内存会话）';
+      _setStatus(Workbench3PanelsI18n.zhHans.statusNoSidecar, (i) => i.statusNoSidecar);
       notifyListeners();
       return;
     }
@@ -145,11 +167,12 @@ final class PlayPresentationController extends ChangeNotifier {
       final doc = PlaySessionLedgerDocument.fromJson(raw);
       ledger.restore(doc);
       persisted = true;
-      status = '已从 sidecar 恢复玩法会话账本';
+      _setStatus(Workbench3PanelsI18n.zhHans.statusRestoredSidecar, (i) => i.statusRestoredSidecar);
       notifyListeners();
     } catch (error) {
       persisted = false;
-      status = '账本恢复失败，回退内存会话：$error';
+      final errText = '$error';
+      _setStatus(Workbench3PanelsI18n.zhHans.statusRestoreFailed(errText), (i) => i.statusRestoreFailed(errText));
       notifyListeners();
     }
   }
@@ -169,8 +192,8 @@ final class PlayPresentationController extends ChangeNotifier {
   Future<void> deliverPeerEvent() async {
     final transport = _transport;
     if (transport == null) {
-      status = peerDelivery.blockedReason ??
-          '未配对或网页跨设备受阻；仍是本机会话，不能显示成已跨设备递送';
+      final blocked = peerDelivery.blockedReason;
+      _setStatus(blocked ?? Workbench3PanelsI18n.zhHans.statusPeerBlocked, (i) => blocked ?? i.statusPeerBlocked);
       notifyListeners();
       return;
     }
@@ -184,9 +207,7 @@ final class PlayPresentationController extends ChangeNotifier {
       sentAtMs: DateTime.now().toUtc().millisecondsSinceEpoch,
     );
     final accepted = await transport.deliver(envelope);
-    status = accepted
-        ? '玩法事件已经 peer POST 递送并由主持方校验'
-        : 'peer 递送未接受；仍保留本机账本';
+    _setStatus(accepted ? Workbench3PanelsI18n.zhHans.statusPeerAccepted : Workbench3PanelsI18n.zhHans.statusPeerRejected, (i) => accepted ? i.statusPeerAccepted : i.statusPeerRejected);
     await recordHostHeartbeat();
   }
 
@@ -195,10 +216,12 @@ final class PlayPresentationController extends ChangeNotifier {
     try {
       final envelope = PlayLanEnvelope.parse(envelopeJson);
       lan.receive(envelope);
-      status = '已接收 peer 推送的玩法信封 seq=${envelope.seq}';
+      final seq = envelope.seq;
+      _setStatus(Workbench3PanelsI18n.zhHans.statusEnvelopeReceived(seq), (i) => i.statusEnvelopeReceived(seq));
       notifyListeners();
     } catch (error) {
-      status = '玩法推送信封被过滤或拒绝：$error';
+      final errText = '$error';
+      _setStatus(Workbench3PanelsI18n.zhHans.statusEnvelopeRejected(errText), (i) => i.statusEnvelopeRejected(errText));
       notifyListeners();
     }
   }
@@ -215,7 +238,7 @@ final class PlayPresentationController extends ChangeNotifier {
       personId: personId,
       kind: DeviceKind.privateClient,
     );
-    status = '已将配对设备 $deviceId 登记为玩法设备';
+    _setStatus(Workbench3PanelsI18n.zhHans.statusPeerRegistered(deviceId), (i) => i.statusPeerRegistered(deviceId));
     notifyListeners();
   }
 
@@ -225,7 +248,7 @@ final class PlayPresentationController extends ChangeNotifier {
   }
 
   void setStatus(String value) {
-    status = value;
+    _setStatus(value, (_) => value);
     notifyListeners();
   }
 }
@@ -378,18 +401,21 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
     widget.onSummaryCopied?.call(summary);
   }
 
-  (String, Color) _statusBadgeSpec(PlayPresentationController controller) {
+  (String, Color) _statusBadgeSpec(
+    PlayPresentationController controller,
+    Workbench3PanelsI18n i18n,
+  ) {
     final palette = EditingBayPalette.of(context);
     if (controller.canPeerDeliver && controller.persisted) {
-      return ('已接 peer · 已落盘', Color(palette.statusOk));
+      return (i18n.badgePeerPersisted, Color(palette.statusOk));
     }
     if (controller.canPeerDeliver) {
-      return ('已接 peer · 未落盘', Color(palette.statusInfo));
+      return (i18n.badgePeerMemory, Color(palette.statusInfo));
     }
     if (controller.persisted) {
-      return ('本机已落盘', Color(palette.statusWarn));
+      return (i18n.badgeLocalPersisted, Color(palette.statusWarn));
     }
-    return ('仅本机内存', Color(palette.statusWarn));
+    return (i18n.badgeLocalMemory, Color(palette.statusWarn));
   }
 
   Widget _buildSurfaceCard({
@@ -472,7 +498,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
     final controller = widget.controller;
-    final (badgeLabel, badgeColor) = _statusBadgeSpec(controller);
+    final i18n = Workbench3PanelsI18n.of(context);
+    final (badgeLabel, badgeColor) = _statusBadgeSpec(controller, i18n);
     final showPersistence = _filter == _PlayHostSectionFilter.all ||
         _filter == _PlayHostSectionFilter.persistence;
     final showPeer = _filter == _PlayHostSectionFilter.all ||
@@ -525,7 +552,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                           enabled: true,
                           child: IconButton(
                             key: PlayPresentationHostPage.backButtonKey,
-                            tooltip: '返回',
+                            tooltip: i18n.backTooltip,
                             constraints: const BoxConstraints(
                               minWidth: EditingBayTokens.minTouch,
                               minHeight: EditingBayTokens.minTouch,
@@ -539,11 +566,22 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         ),
                       ),
                       Text(
-                        controller.title,
+                        controller.localizedTitle(i18n),
                         style: TextStyle(
                           color: Color(palette.textPrimary),
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Directionality(
+                        key: const Key('m63_play_host_technical_ltr'),
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          controller.session.id,
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                       Semantics(
@@ -583,7 +621,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                             style: minButtonStyle,
                             onPressed: _copySummary,
                             icon: const Icon(Icons.copy_all, size: 18),
-                            label: const Text('复制宿主摘要'),
+                            label: Text(i18n.copyHostSummary),
                           ),
                         ),
                       ),
@@ -608,7 +646,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                                 vertical: 4,
                               ),
                               child: Text(
-                                '已复制宿主摘要',
+                                i18n.copiedHostSummary,
                                 style: TextStyle(
                                   color: Color(palette.statusOk),
                                   fontSize: 12,
@@ -622,7 +660,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    controller.status,
+                    controller.localizedStatus(i18n),
                     style: TextStyle(
                       color: Color(palette.textSecondary),
                       fontSize: 13,
@@ -638,17 +676,17 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
               children: [
                 _buildFilterChip(
                   key: PlayPresentationHostPage.filterAllKey,
-                  label: '全部',
+                  label: i18n.filterAll,
                   value: _PlayHostSectionFilter.all,
                 ),
                 _buildFilterChip(
                   key: PlayPresentationHostPage.filterPersistenceKey,
-                  label: '落盘账本',
+                  label: i18n.filterLedger,
                   value: _PlayHostSectionFilter.persistence,
                 ),
                 _buildFilterChip(
                   key: PlayPresentationHostPage.filterPeerKey,
-                  label: '跨端递送与登记',
+                  label: i18n.filterPeer,
                   value: _PlayHostSectionFilter.peer,
                 ),
               ],
@@ -667,8 +705,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                     children: [
                       Text(
                         controller.persisted
-                            ? '会话已落盘（sidecar）'
-                            : '尚未持久（内存会话）',
+                            ? i18n.ledgerPersisted
+                            : i18n.ledgerMemoryOnly,
                         style: TextStyle(
                           color: Color(palette.textPrimary),
                           fontWeight: FontWeight.w600,
@@ -677,8 +715,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       const SizedBox(height: 4),
                       Text(
                         controller.canPersist
-                            ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
-                            : '未注入 sidecar 读写；不能显示成已经保存',
+                            ? i18n.ledgerAttachedNote
+                            : i18n.ledgerUnattachedNote,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 13,
@@ -714,7 +752,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                           onPressed: controller.canPersist
                               ? () => controller.recordHostHeartbeat()
                               : null,
-                          child: const Text('写入账本'),
+                          child: Text(i18n.writeLedger),
                         ),
                       ),
                     ),
@@ -741,7 +779,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'peer 递送',
+                            i18n.peerDeliverySection,
                             style: TextStyle(
                               color: Color(palette.textPrimary),
                               fontWeight: FontWeight.w600,
@@ -758,8 +796,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                                 onPressed: () => controller.deliverPeerEvent(),
                                 child: Text(
                                   controller.canPeerDeliver
-                                      ? '经 peer 递送事件'
-                                      : '本机说明',
+                                      ? i18n.deliverViaPeer
+                                      : i18n.localNotes,
                                 ),
                               ),
                             ),
@@ -768,7 +806,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        controller.peerStatus,
+                        controller.localizedPeerStatus(i18n),
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 13,
@@ -791,7 +829,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '将已配对设备登记为玩法设备',
+                          i18n.registerPeerTitle,
                           style: TextStyle(
                             color: Color(palette.textPrimary),
                             fontWeight: FontWeight.w600,
@@ -814,7 +852,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                                       );
                                       widget.onPairedPeerRegistered?.call();
                                     },
-                              child: const Text('登记'),
+                              child: Text(i18n.registerButton),
                             ),
                           ),
                         ),
@@ -823,8 +861,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                     const SizedBox(height: 4),
                     Text(
                       canRegister
-                          ? '登记后才按玩法设备推送机密范围；配对本身不会自动登记'
-                          : '未登记时机密玩法不推送；需要已配对 deviceId 与可选人物',
+                          ? i18n.registerReadyHint
+                          : i18n.registerDisabledHint,
                       style: TextStyle(
                         color: Color(palette.textSecondary),
                         fontSize: 13,
@@ -840,7 +878,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
               child: Center(
                 child: Text(
                   key: PlayPresentationHostPage.visualDeferredKey,
-                  '角色牌 / 场景标记等视觉由美术设计落地；此处仅会话宿主逻辑挂钩',
+                  i18n.visualOwnershipFooter,
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 13,

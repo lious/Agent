@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_inspector_task_play_3panels_i18n.dart';
 
 class InspectorBasicTransformCropOpacityControls extends StatefulWidget {
   const InspectorBasicTransformCropOpacityControls({
@@ -48,19 +49,19 @@ class _InspectorBasicTransformCropOpacityControlsState
       _cropTop == 0.0 &&
       _cropBottom == 1.0;
 
-  String get _transformStatusLabel {
-    if (_isTransformDefault) return '默认 100%';
+  String _transformStatusLabel(Workbench3PanelsI18n i18n) {
+    if (_isTransformDefault) return i18n.defaultScale100;
     final pct = (_scale * 100).round();
     final rot = _rotDeg.round();
     return '$pct% · $rot°';
   }
 
-  String get _cropStatusLabel {
-    if (_isCropDefault) return '无裁剪';
+  String _cropStatusLabel(Workbench3PanelsI18n i18n) {
+    if (_isCropDefault) return i18n.noCrop;
     if (_cropTop == 0.12 && _cropBottom == 0.88 && _cropLeft == 0 && _cropRight == 1) {
-      return '2.39:1 裁剪';
+      return i18n.crop239;
     }
-    return '已裁剪';
+    return i18n.cropped;
   }
 
   String get _opacityStatusLabel => '${_opFrame}f · ${(_opValue * 100).round()}%';
@@ -70,28 +71,45 @@ class _InspectorBasicTransformCropOpacityControlsState
     final c = widget.controller;
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null) return const SizedBox.shrink();
+    final i18n = Workbench3PanelsI18n.of(context);
+    final palette = EditingBayPalette.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _editingBaySectionCard(
           key: const Key('inspector-transform-section'),
-          title: '画面变换（Transform）',
+          title: i18n.transformTitle,
           statusBadgeKey: const Key('inspector-transform-status-badge'),
-          statusLabel: _transformStatusLabel,
+          statusLabel: _transformStatusLabel(i18n),
           statusColor: _isTransformDefault
               ? Color(EditingBayPalette.of(context).textSecondary)
               : Color(EditingBayPalette.of(context).accent),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Directionality(
+                  key: const Key('m63_inspector_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${(_scale * 100).round()}% · ${_rotDeg.round()}°',
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   _touchChip(
                     key: const Key('inspector-transform-preset-reset'),
-                    label: '重置居中',
+                    label: i18n.resetCenter,
                     selected: _isTransformDefault,
                     onSelected: (_) => setState(() {
                       _tx = 0.0;
@@ -102,7 +120,7 @@ class _InspectorBasicTransformCropOpacityControlsState
                   ),
                   _touchChip(
                     key: const Key('inspector-transform-preset-pip'),
-                    label: '画中画 50%',
+                    label: i18n.pip50,
                     selected: _scale == 0.5 && _tx == 0.25 && _ty == -0.25,
                     onSelected: (_) => setState(() {
                       _tx = 0.25;
@@ -116,7 +134,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               const SizedBox(height: 6),
               _doubleSlider(
                 key: const Key('inspector-transform-scale-slider'),
-                label: '缩放',
+                label: i18n.scaleLabel,
                 valueText: '${_scale.toStringAsFixed(2)}x',
                 value: _scale,
                 min: 0.1,
@@ -125,7 +143,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               ),
               _doubleSlider(
                 key: const Key('inspector-transform-rot-slider'),
-                label: '旋转',
+                label: i18n.rotationLabel,
                 valueText: '${_rotDeg.round()}°',
                 value: _rotDeg,
                 min: -180,
@@ -135,7 +153,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               const SizedBox(height: 4),
               _primaryActionButton(
                 key: const Key('inspector-transform-apply'),
-                label: '应用画面变换',
+                label: i18n.applyTransform,
                 onPressed: () {
                   final out = c.applyInspectorClipTransform(
                     clipId,
@@ -156,9 +174,9 @@ class _InspectorBasicTransformCropOpacityControlsState
         const SizedBox(height: 8),
         _editingBaySectionCard(
           key: const Key('inspector-crop-section'),
-          title: '画面裁剪（仅视频画面）',
+          title: i18n.cropTitle,
           statusBadgeKey: const Key('inspector-crop-status-badge'),
-          statusLabel: _cropStatusLabel,
+          statusLabel: _cropStatusLabel(i18n),
           statusColor: _isCropDefault
               ? Color(EditingBayPalette.of(context).textSecondary)
               : Color(EditingBayPalette.of(context).statusInfo),
@@ -171,7 +189,7 @@ class _InspectorBasicTransformCropOpacityControlsState
                 children: [
                   _touchChip(
                     key: const Key('inspector-crop-preset-full'),
-                    label: '无裁剪',
+                    label: i18n.noCrop,
                     selected: _isCropDefault,
                     onSelected: (_) => setState(() {
                       _cropLeft = 0.0;
@@ -182,7 +200,7 @@ class _InspectorBasicTransformCropOpacityControlsState
                   ),
                   _touchChip(
                     key: const Key('inspector-crop-preset-cinematic'),
-                    label: '电影宽幅 2.39:1',
+                    label: i18n.cinemaWide239,
                     selected: _cropTop == 0.12 && _cropBottom == 0.88,
                     onSelected: (_) => setState(() {
                       _cropLeft = 0.0;
@@ -196,7 +214,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               const SizedBox(height: 6),
               _doubleSlider(
                 key: const Key('inspector-crop-left-slider'),
-                label: '左边',
+                label: i18n.leftEdge,
                 valueText: '${(_cropLeft * 100).round()}%',
                 value: _cropLeft,
                 min: 0.0,
@@ -205,7 +223,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               ),
               _doubleSlider(
                 key: const Key('inspector-crop-right-slider'),
-                label: '右边',
+                label: i18n.rightEdge,
                 valueText: '${(_cropRight * 100).round()}%',
                 value: _cropRight,
                 min: 0.55,
@@ -215,7 +233,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               const SizedBox(height: 4),
               _primaryActionButton(
                 key: const Key('inspector-crop-apply'),
-                label: '应用画面裁剪',
+                label: i18n.applyCrop,
                 onPressed: () {
                   final out = c.applyInspectorClipCrop(
                     clipId,
@@ -235,7 +253,7 @@ class _InspectorBasicTransformCropOpacityControlsState
         const SizedBox(height: 8),
         _editingBaySectionCard(
           key: const Key('inspector-opacity-kf-section'),
-          title: '不透明度关键帧（Opacity Keyframe）',
+          title: i18n.opacityKeyframeTitle,
           statusBadgeKey: const Key('inspector-opacity-kf-status-badge'),
           statusLabel: _opacityStatusLabel,
           statusColor: _opValue < 1.0 || _opFrame > 0
@@ -246,7 +264,7 @@ class _InspectorBasicTransformCropOpacityControlsState
             children: [
               _doubleSlider(
                 key: const Key('inspector-opacity-kf-frame-slider'),
-                label: '帧位置',
+                label: i18n.framePosition,
                 valueText: '${_opFrame}f',
                 value: _opFrame.toDouble(),
                 min: 0,
@@ -256,7 +274,7 @@ class _InspectorBasicTransformCropOpacityControlsState
               ),
               _doubleSlider(
                 key: const Key('inspector-opacity-kf-value-slider'),
-                label: '不透明度',
+                label: i18n.opacityLabel,
                 valueText: '${(_opValue * 100).round()}%',
                 value: _opValue,
                 min: 0.0,
@@ -271,7 +289,7 @@ class _InspectorBasicTransformCropOpacityControlsState
                 children: [
                   _primaryActionButton(
                     key: const Key('inspector-opacity-kf-apply'),
-                    label: '打关键帧',
+                    label: i18n.addKeyframe,
                     onPressed: () {
                       final out = c.applyInspectorOpacityKeyframe(
                         clipId,
@@ -283,7 +301,7 @@ class _InspectorBasicTransformCropOpacityControlsState
                   ),
                   _secondaryActionButton(
                     key: const Key('inspector-opacity-kf-remove'),
-                    label: '移除关键帧',
+                    label: i18n.removeKeyframe,
                     onPressed: () {
                       final out = c.removeInspectorOpacityKeyframe(
                         clipId,
@@ -324,9 +342,9 @@ class _InspectorBasicColorControlsState
   bool get _isNeutral =>
       _exposure == 0.0 && _contrast == 1.0 && _saturation == 1.0;
 
-  String get _colorStatusLabel {
-    if (_isNeutral) return '原片';
-    return '已调 ${_exposure >= 0 ? '+' : ''}${_exposure.toStringAsFixed(1)} EV';
+  String _colorStatusLabel(Workbench3PanelsI18n i18n) {
+    if (_isNeutral) return i18n.originalClip;
+    return i18n.adjustedEv(_exposure);
   }
 
   @override
@@ -334,12 +352,13 @@ class _InspectorBasicColorControlsState
     final c = widget.controller;
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null) return const SizedBox.shrink();
+    final i18n = Workbench3PanelsI18n.of(context);
 
     return _editingBaySectionCard(
       key: const Key('inspector-color-basic-section'),
-      title: '基础调色（ColorBasic）',
+      title: i18n.colorBasicTitle,
       statusBadgeKey: const Key('inspector-color-basic-status-badge'),
-      statusLabel: _colorStatusLabel,
+      statusLabel: _colorStatusLabel(i18n),
       statusColor: _isNeutral
           ? Color(EditingBayPalette.of(context).textSecondary)
           : Color(EditingBayPalette.of(context).accent),
@@ -352,7 +371,7 @@ class _InspectorBasicColorControlsState
             children: [
               _touchChip(
                 key: const Key('inspector-color-basic-preset-neutral'),
-                label: '原片',
+                label: i18n.originalClip,
                 selected: _isNeutral,
                 onSelected: (_) => setState(() {
                   _exposure = 0.0;
@@ -362,7 +381,7 @@ class _InspectorBasicColorControlsState
               ),
               _touchChip(
                 key: const Key('inspector-color-basic-preset-vivid'),
-                label: '鲜明电影',
+                label: i18n.vividCinema,
                 selected: _contrast == 1.2 && _saturation == 1.25,
                 onSelected: (_) => setState(() {
                   _exposure = 0.2;
@@ -375,7 +394,7 @@ class _InspectorBasicColorControlsState
           const SizedBox(height: 6),
           _doubleSlider(
             key: const Key('inspector-color-exposure-slider'),
-            label: '曝光',
+            label: i18n.exposureLabel,
             valueText: '${_exposure.toStringAsFixed(1)} EV',
             value: _exposure,
             min: -4.0,
@@ -384,7 +403,7 @@ class _InspectorBasicColorControlsState
           ),
           _doubleSlider(
             key: const Key('inspector-color-contrast-slider'),
-            label: '对比度',
+            label: i18n.contrastLabel,
             valueText: _contrast.toStringAsFixed(2),
             value: _contrast,
             min: 0.0,
@@ -393,7 +412,7 @@ class _InspectorBasicColorControlsState
           ),
           _doubleSlider(
             key: const Key('inspector-color-saturation-slider'),
-            label: '饱和度',
+            label: i18n.saturationLabel,
             valueText: _saturation.toStringAsFixed(2),
             value: _saturation,
             min: 0.0,
@@ -403,7 +422,7 @@ class _InspectorBasicColorControlsState
           const SizedBox(height: 4),
           _primaryActionButton(
             key: const Key('inspector-color-basic-apply'),
-            label: '应用基础调色',
+            label: i18n.applyColorBasic,
             onPressed: () {
               final out = c.applyInspectorClipColorBasic(
                 clipId,
@@ -438,20 +457,21 @@ class _InspectorMasterAudioControlsState
   bool _muted = false;
   String? _error;
 
-  String get _masterStatusLabel {
-    if (_muted) return '已静音';
+  String _masterStatusLabel(Workbench3PanelsI18n i18n) {
+    if (_muted) return i18n.muted;
     return '${_gainDb >= 0 ? '+' : ''}${_gainDb.toStringAsFixed(1)} dB';
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final i18n = Workbench3PanelsI18n.of(context);
 
     return _editingBaySectionCard(
       key: const Key('inspector-master-audio-section'),
-      title: '主总线音频（Master Audio）',
+      title: i18n.masterAudioTitle,
       statusBadgeKey: const Key('inspector-master-audio-status-badge'),
-      statusLabel: _masterStatusLabel,
+      statusLabel: _masterStatusLabel(i18n),
       statusColor: _muted
           ? Color(EditingBayPalette.of(context).statusWarn)
           : (_gainDb == 0.0
@@ -462,7 +482,7 @@ class _InspectorMasterAudioControlsState
         children: [
           _doubleSlider(
             key: const Key('inspector-master-audio-gain-slider'),
-            label: '主增益',
+            label: i18n.masterGainLabel,
             valueText: '${_gainDb.toStringAsFixed(1)} dB',
             value: _gainDb,
             min: -24.0,
@@ -488,7 +508,7 @@ class _InspectorMasterAudioControlsState
                   children: [
                     Flexible(
                       child: Text(
-                        '主总线静音',
+                        i18n.masterMuteLabel,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
@@ -511,7 +531,7 @@ class _InspectorMasterAudioControlsState
           const SizedBox(height: 8),
           _primaryActionButton(
             key: const Key('inspector-master-audio-apply'),
-            label: '应用主总线设置',
+            label: i18n.applyMasterAudio,
             onPressed: () {
               final out = c.applyInspectorMasterAudio(
                 gainDb: _gainDb,
