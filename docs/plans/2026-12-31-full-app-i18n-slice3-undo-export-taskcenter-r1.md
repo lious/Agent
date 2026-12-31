@@ -324,3 +324,23 @@ done
 | 版本 | 日期（UTC+8） | 改前 | 改后 | 原因 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 无第三刀规划；第一、二刀未接入编辑历史、导出栏与任务栏、后台任务中心 | 新增这三个文件的五语种、RTL 与 M47 动态皮肤规划，含防撞车核对和 T1–T6 | 延续全站多语言接入与多皮肤动态令牌，避开在途切片 |
+
+### R2 编码与测试实证（2026-12-31 UTC+8）
+- **4/4 审查放行后严格执行纯 RED → GREEN TDD**：
+  - 纯 RED（零改 `lib/`，仅新增 `test/full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart`）：`PURE_RED_EXIT_CODE=1`（T1–T6 全部编译通过并纯因缺失五语种/RTL/动态皮肤行为失败，`+0 -6`）。
+  - GREEN 实现严格 7 文件边界：新增纯 Dart 类型化五语种目录 `packages/studio_i18n_a11y/lib/workbench_ops_catalog.dart` 并于 `studio_i18n_a11y.dart` 导出；升级 `undo_history_panel.dart`、`export_rail_taskbar.dart`（全部 6 个公开组件）与 `background_task_center_panel.dart` 支持 `zh-CN`/`en`/`ja`/`es`/`ar` 即时切换、阿拉伯语 RTL（含撤销/重做图标镜像与路径/时间码/百分比/计数/任务 ID 的 LTR 隔离）及 M47 `EditingBayPalette.of(context)` 全量动态皮肤（静态 `EditingBayTokens` 颜色常量与 `Color(0x...)` 全部清零，浅色与高对比浅色对比度 `>= 4.5:1`，默认 `zh-CN` 文案与全部 87 个既有 Key 100% 保留）。
+- **静态分析**：
+  - `dart analyze lib/workbench_ops_catalog.dart lib/studio_i18n_a11y.dart` → **`No issues found!`**
+  - `flutter analyze --no-pub lib/undo_history_panel.dart lib/export_rail_taskbar.dart lib/background_task_center_panel.dart test/full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart` → **`No issues found!`**
+- **串行回归（`--concurrency=1`，单文件独立进程，`--timeout=30s`）**：
+  - `studio_i18n_a11y/test/catalog_locale_a11y_test.dart` → `8/8`
+  - `test/full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart` → `6/6`
+  - `test/group_a_undo_history_panel_20261231_test.dart` → `6/6`
+  - `test/export_rail_taskbar_b6_20261227_test.dart` → `5/5`
+  - `test/background_task_b3_task_center_test.dart` → `4/4`
+  - `test/background_task_center_panel_m37_20261226_test.dart` → `5/5`
+  - `test/i18n_main_workbench_wiring_20261231_test.dart` → `6/6`
+  - `test/i18n_media_settings_20261231_test.dart` → `8/8`
+  - `test/workbench_dynamic_theme_tokens_m47_20261231_test.dart` → `5/5`
+  - `test/strip_editing_bay_tokens_conformance_20261219_test.dart` → `3/3`
+  - 合计：**`56/56 All tests passed!`**（限云端 Linux 静态核对与串行组件测试口径，不宣称物理真机验收、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返）。

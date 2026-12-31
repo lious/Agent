@@ -1,13 +1,18 @@
-/// Unified in-page Background Task Center panel (Slice B3 + Slice M37 CapCut dark polish).
-/// Web-safe: EditingBayTokens + material_ui + services only, zero modal dialogs, all touch targets >= 48x48dp.
+/// Unified in-page Background Task Center panel (Slice B3 + Slice M37 + i18n Slice 3).
+/// Web-safe: EditingBayPalette + material_ui + services only, zero modal dialogs,
+/// all touch targets >= 48x48dp, 5 locales + RTL + M47 dynamic skinning.
 library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_locale.dart';
+
+const WorkbenchOpsCatalog _opsCatalog = WorkbenchOpsCatalog();
 
 /// Builds a pure-Dart [TaskCenterSummary] from the live workbench controller.
 TaskCenterSummary buildTaskCenterSummary(
@@ -37,6 +42,7 @@ TaskCenterSummary buildTaskCenterSummary(
 }
 
 /// Compact one-line summary string for the [ProfessionalTaskBar] status pill.
+/// Preserved verbatim in zh-CN for external callers and legacy tests.
 String formatTaskBarPillSummary(TaskCenterSummary summary) {
   final parts = <String>['任务中心'];
   if (summary.runningCount > 0) {
@@ -63,6 +69,73 @@ String formatTaskBarPillSummary(TaskCenterSummary summary) {
   }
   return parts.join('·');
 }
+
+String _filterLabel(StudioUiLocale locale, TaskCenterFilter filter) {
+  final key = switch (filter) {
+    TaskCenterFilter.all => WorkbenchOpsKey.taskFilterAll,
+    TaskCenterFilter.running => WorkbenchOpsKey.taskFilterRunning,
+    TaskCenterFilter.queued => WorkbenchOpsKey.taskFilterQueued,
+    TaskCenterFilter.paused => WorkbenchOpsKey.taskFilterPaused,
+    TaskCenterFilter.stale => WorkbenchOpsKey.taskFilterStale,
+    TaskCenterFilter.failed => WorkbenchOpsKey.taskFilterFailed,
+    TaskCenterFilter.finished => WorkbenchOpsKey.taskFilterFinished,
+  };
+  return _opsCatalog.text(locale, key);
+}
+
+String _rowStateLabel(StudioUiLocale locale, TaskCenterRowState state) {
+  final key = switch (state) {
+    TaskCenterRowState.queued => WorkbenchOpsKey.taskStateQueued,
+    TaskCenterRowState.running => WorkbenchOpsKey.taskStateRunning,
+    TaskCenterRowState.playbackPaused => WorkbenchOpsKey.taskStatePlaybackPaused,
+    TaskCenterRowState.manuallyPaused ||
+    TaskCenterRowState.throttledPaused => WorkbenchOpsKey.taskStatePaused,
+    TaskCenterRowState.stale => WorkbenchOpsKey.taskStateStale,
+    TaskCenterRowState.completed => WorkbenchOpsKey.taskStateCompleted,
+    TaskCenterRowState.failed => WorkbenchOpsKey.taskStateFailed,
+    TaskCenterRowState.canceled => WorkbenchOpsKey.taskStateCanceled,
+    TaskCenterRowState.blockedByDependency =>
+      WorkbenchOpsKey.taskStateBlockedByDependency,
+  };
+  return _opsCatalog.text(locale, key);
+}
+
+String _localizeKindLabel(StudioUiLocale locale, String kindLabelZh) {
+  if (locale == StudioUiLocale.zhHans) return kindLabelZh;
+  final key = WorkbenchOpsCatalog.fixedTextKeys[kindLabelZh];
+  if (key != null) {
+    return _opsCatalog.text(locale, key);
+  }
+  return kindLabelZh;
+}
+
+String _localizeItemTitle(StudioUiLocale locale, TaskCenterItem item) {
+  if (locale == StudioUiLocale.zhHans) return item.titleZh;
+  const exportPrefix = '导出渲染 · ';
+  if (item.titleZh.startsWith(exportPrefix)) {
+    final outputName = item.titleZh.substring(exportPrefix.length);
+    return _opsCatalog.text(locale, WorkbenchOpsKey.taskExportTitle, {
+      'outputName': outputName,
+    });
+  }
+  final fixedKey = WorkbenchOpsCatalog.fixedTextKeys[item.titleZh];
+  if (fixedKey != null) {
+    return _opsCatalog.text(locale, fixedKey);
+  }
+  const sep = ' · ';
+  final sepIdx = item.titleZh.indexOf(sep);
+  if (sepIdx > 0) {
+    final head = item.titleZh.substring(0, sepIdx);
+    final tail = item.titleZh.substring(sepIdx + sep.length);
+    final headKey = WorkbenchOpsCatalog.fixedTextKeys[head];
+    if (headKey != null && tail == item.targetLabel) {
+      return '${_opsCatalog.text(locale, headKey)} · $tail';
+    }
+  }
+  return item.titleZh;
+}
+
+String _isolateLtr(String value) => '\u2066$value\u2069';
 
 /// Expandable in-page Background Task Center drawer/panel.
 /// Desktop (>=600dp): inline bottom/side sheet.
@@ -102,6 +175,11 @@ class BackgroundTaskCenterPanel extends StatefulWidget {
       'overallProgressPercent=${summary.overallProgressPercent}',
       ...permanentHonestyLocks,
     ];
+    for (final item in summary.items) {
+      lines.add(
+        'item=${item.id}|${item.state.name}|${item.progressPercent}%|${item.targetLabel}|demo=${item.isDemo}',
+      );
+    }
     return lines.join('\n');
   }
 
@@ -149,55 +227,76 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     }
   }
 
-  ({String label, Color color}) _overviewStatus(TaskCenterSummary summary) {
+  ({String label, Color color}) _overviewStatus(
+    TaskCenterSummary summary,
+    StudioUiLocale locale,
+    EditingBayPalette palette,
+  ) {
     if (summary.failedCount > 0) {
       return (
-        label: '异常 · 失败 ${summary.failedCount}',
-        color: const Color(EditingBayTokens.statusError),
+        label: _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewError, {
+          'count': summary.failedCount,
+        }),
+        color: Color(palette.statusError),
       );
     }
-    if (summary.staleExportCount > 0 ||
+    if (summary.staleCount > 0 ||
         summary.isPlaybackPaused ||
         summary.isManuallyPaused) {
-      final detail = summary.staleExportCount > 0
-          ? '需重排 ${summary.staleExportCount}'
-          : (summary.isPlaybackPaused ? '播放暂停' : '已暂停');
+      final detail = summary.staleCount > 0
+          ? _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewWarnStale, {
+              'count': summary.staleCount,
+            })
+          : (summary.isPlaybackPaused
+                ? _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskOverviewWarnPlaybackPaused,
+                  )
+                : _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskOverviewWarnPaused,
+                  ));
       return (
-        label: '告警 · $detail',
-        color: const Color(EditingBayTokens.statusWarn),
+        label: _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewWarn, {
+          'detail': detail,
+        }),
+        color: Color(palette.statusWarn),
       );
     }
     if (summary.runningCount > 0 || summary.queuedCount > 0) {
       return (
-        label: '运行中 · ${summary.overallProgressPercent}%',
-        color: const Color(EditingBayTokens.statusInfo),
+        label: _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewRunning, {
+          'percent': summary.overallProgressPercent,
+        }),
+        color: Color(palette.statusInfo),
       );
     }
     if (summary.totalCount > 0) {
       return (
-        label: '已就绪 · ${summary.totalCount}项',
-        color: const Color(EditingBayTokens.statusOk),
+        label: _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewReady, {
+          'count': summary.totalCount,
+        }),
+        color: Color(palette.statusOk),
       );
     }
     return (
-      label: '空闲 · 暂无后台任务',
-      color: const Color(EditingBayTokens.textSecondary),
+      label: _opsCatalog.text(locale, WorkbenchOpsKey.taskOverviewIdle),
+      color: Color(palette.textSecondary),
     );
   }
 
-  Color _colorForState(TaskCenterRowState state) {
+  Color _colorForState(TaskCenterRowState state, EditingBayPalette palette) {
     return switch (state) {
-      TaskCenterRowState.running => const Color(EditingBayTokens.statusInfo),
-      TaskCenterRowState.queued => const Color(EditingBayTokens.textSecondary),
+      TaskCenterRowState.running => Color(palette.statusInfo),
+      TaskCenterRowState.queued => Color(palette.textSecondary),
       TaskCenterRowState.playbackPaused ||
       TaskCenterRowState.manuallyPaused ||
       TaskCenterRowState.throttledPaused ||
-      TaskCenterRowState.stale => const Color(EditingBayTokens.statusWarn),
+      TaskCenterRowState.stale => Color(palette.statusWarn),
       TaskCenterRowState.failed ||
-      TaskCenterRowState.blockedByDependency =>
-        const Color(EditingBayTokens.statusError),
-      TaskCenterRowState.completed => const Color(EditingBayTokens.statusOk),
-      TaskCenterRowState.canceled => const Color(EditingBayTokens.disabled),
+      TaskCenterRowState.blockedByDependency => Color(palette.statusError),
+      TaskCenterRowState.completed => Color(palette.statusOk),
+      TaskCenterRowState.canceled => Color(palette.disabled),
     };
   }
 
@@ -206,16 +305,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     required String label,
     required String tooltip,
     required VoidCallback? onPressed,
-    Color? foregroundColor,
+    required EditingBayPalette palette,
     IconData? icon,
-    bool? selected,
+    Color? foregroundColor,
+    bool selected = false,
   }) {
+    final enabled = onPressed != null;
+    final fg = foregroundColor ?? Color(palette.textPrimary);
     return MergeSemantics(
-      key: key,
       child: Semantics(
         button: true,
+        enabled: enabled,
         selected: selected,
-        enabled: onPressed != null,
         label: tooltip,
         child: Tooltip(
           message: tooltip,
@@ -225,21 +326,21 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               minHeight: EditingBayTokens.minTouch,
             ),
             child: TextButton(
+              key: key,
               onPressed: onPressed,
               style: TextButton.styleFrom(
-                foregroundColor:
-                    foregroundColor ?? const Color(EditingBayTokens.textPrimary),
+                foregroundColor: fg,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(
                   EditingBayTokens.minTouch,
                   EditingBayTokens.minTouch,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: EditingBayTokens.iconSize),
+                    Icon(icon, size: 16, color: fg),
                     const SizedBox(width: 4),
                   ],
                   Text(label),
@@ -266,84 +367,120 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final store =
+        WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared;
+    final palette = EditingBayPalette.of(context);
     return AnimatedBuilder(
-      animation: c.session,
+      animation: Listenable.merge(<Listenable>[c.session, store]),
       builder: (context, _) {
+        final locale = store.locale;
+        final direction = store.chromeDirection;
+        final isRtl = direction == TextDirection.rtl;
         final summary = buildTaskCenterSummary(c, showDemoJobs: _showDemoJobs);
         final visibleItems = summary.filteredItems(_filter);
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 600;
-            final maxPanelHeight = isNarrow ? 260.0 : 320.0;
+        return Directionality(
+          textDirection: direction,
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: Color(palette.textPrimary)),
+            child: IconTheme.merge(
+              data: IconThemeData(color: Color(palette.textPrimary)),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 600;
+                  final maxPanelHeight = isNarrow ? 260.0 : 320.0;
 
-            return Container(
-              key: const Key('background-task-center-panel'),
-              constraints: BoxConstraints(maxHeight: maxPanelHeight),
-              decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surface),
-                border: const Border(
-                  top: BorderSide(color: Color(EditingBayTokens.hairline)),
-                ),
-                borderRadius: isNarrow
-                    ? const BorderRadius.vertical(
-                        top: Radius.circular(EditingBayTokens.cardRadius),
-                      )
-                    : BorderRadius.zero,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(c, summary, isNarrow),
-                  LinearProgressIndicator(
-                    key: const Key('task-center-overall-progress'),
-                    value: summary.overallProgress,
-                    minHeight: 3,
-                    backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                    color: summary.failedCount > 0
-                        ? const Color(EditingBayTokens.statusError)
-                        : (summary.isPlaybackPaused || summary.staleCount > 0
-                            ? const Color(EditingBayTokens.statusWarn)
-                            : const Color(EditingBayTokens.statusInfo)),
-                  ),
-                  _buildFilterBar(summary),
-                  Flexible(
-                    child: visibleItems.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: const Text(
-                                '当前筛选下暂无后台任务',
-                                key: Key('task-center-empty-filter'),
-                                style: TextStyle(
-                                  color: Color(EditingBayTokens.textSecondary),
-                                ),
-                              ),
-                            ),
+                  return Material(
+                    key: const Key('background-task-center-panel'),
+                    color: Color(palette.surface),
+                    borderRadius: isNarrow
+                        ? const BorderRadius.vertical(
+                            top: Radius.circular(EditingBayTokens.cardRadius),
                           )
-                        : SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var i = 0; i < visibleItems.length; i++) ...[
-                                  if (i > 0) const SizedBox(height: 6),
-                                  _buildTaskRow(c, visibleItems[i], isNarrow),
-                                ],
-                              ],
-                            ),
+                        : BorderRadius.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: Container(
+                      constraints: BoxConstraints(maxHeight: maxPanelHeight),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: Color(palette.hairline)),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildHeader(c, summary, isNarrow, locale, isRtl, palette),
+                          LinearProgressIndicator(
+                            key: const Key('task-center-overall-progress'),
+                            value: summary.overallProgress,
+                            minHeight: 3,
+                            backgroundColor: Color(palette.surfaceRaised),
+                            color: summary.failedCount > 0
+                                ? Color(palette.statusError)
+                                : (summary.isPlaybackPaused ||
+                                          summary.staleCount > 0
+                                      ? Color(palette.statusWarn)
+                                      : Color(palette.statusInfo)),
                           ),
-                  ),
-                ],
+                          _buildFilterBar(summary, locale, isRtl, palette),
+                          Flexible(
+                            child: visibleItems.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        _opsCatalog.text(
+                                          locale,
+                                          WorkbenchOpsKey.taskEmptyFilter,
+                                        ),
+                                        key: const Key(
+                                          'task-center-empty-filter',
+                                        ),
+                                        style: TextStyle(
+                                          color: Color(palette.textSecondary),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : SingleChildScrollView(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < visibleItems.length;
+                                          i++
+                                        ) ...[
+                                          if (i > 0) const SizedBox(height: 6),
+                                          _buildTaskRow(
+                                            c,
+                                            visibleItems[i],
+                                            isNarrow,
+                                            locale,
+                                            isRtl,
+                                            palette,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -353,10 +490,31 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     ProfessionalWorkbenchController c,
     TaskCenterSummary summary,
     bool isNarrow,
+    StudioUiLocale locale,
+    bool isRtl,
+    EditingBayPalette palette,
   ) {
-    final status = _overviewStatus(summary);
+    final status = _overviewStatus(summary, locale, palette);
+    final summaryText =
+        _opsCatalog.text(locale, WorkbenchOpsKey.taskSummaryLine, {
+          'running': summary.runningCount,
+          'queued': summary.queuedCount,
+        }) +
+        (summary.staleExportCount > 0
+            ? _opsCatalog.text(locale, WorkbenchOpsKey.taskSummaryStaleSuffix, {
+                'count': summary.staleExportCount,
+              })
+            : '') +
+        (summary.failedCount > 0
+            ? _opsCatalog.text(
+                locale,
+                WorkbenchOpsKey.taskSummaryFailedSuffix,
+                {'count': summary.failedCount},
+              )
+            : '');
+
     return Container(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -369,10 +527,10 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
             spacing: 8,
             runSpacing: 4,
             children: [
-              const Text(
-                '任务中心',
+              Text(
+                _opsCatalog.text(locale, WorkbenchOpsKey.taskTitle),
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -385,7 +543,7 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(palette.surface),
                     border: Border.all(color: status.color),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
@@ -402,11 +560,9 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                 ),
               ),
               Text(
-                '进行中 ${summary.runningCount} · 排队 ${summary.queuedCount}'
-                '${summary.staleExportCount > 0 ? " · 导出需重排 ${summary.staleExportCount}" : ""}'
-                '${summary.failedCount > 0 ? " · 失败 ${summary.failedCount}" : ""}',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                summaryText,
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -419,18 +575,24 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                 key: const Key('task-center-playback-pause-badge'),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
-                  border: Border.all(
-                    color: const Color(EditingBayTokens.statusWarn),
-                  ),
+                  color: Color(palette.surface),
+                  border: Border.all(color: Color(palette.statusWarn)),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                 ),
                 child: Text(
-                  isNarrow ? '播放暂停' : '播放暂停 · 播放中已暂停后台任务',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusWarn),
+                  isNarrow
+                      ? _opsCatalog.text(
+                          locale,
+                          WorkbenchOpsKey.taskPlaybackPausedShort,
+                        )
+                      : _opsCatalog.text(
+                          locale,
+                          WorkbenchOpsKey.taskPlaybackPausedLong,
+                        ),
+                  style: TextStyle(
+                    color: Color(palette.statusWarn),
                     fontSize: 12,
                   ),
                 ),
@@ -443,60 +605,87 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                 key: BackgroundTaskCenterPanel.copiedNoticeKey,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
-                  border: Border.all(
-                    color: const Color(EditingBayTokens.statusOk),
-                  ),
+                  color: Color(palette.surface),
+                  border: Border.all(color: Color(palette.statusOk)),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                 ),
-                child: const Text(
-                  '已复制任务摘要',
+                child: Text(
+                  _opsCatalog.text(locale, WorkbenchOpsKey.taskCopiedSummary),
                   style: TextStyle(
-                    color: Color(EditingBayTokens.statusOk),
+                    color: Color(palette.statusOk),
                     fontSize: 12,
                   ),
                 ),
               ),
             ),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
               _touchButton(
                 key: BackgroundTaskCenterPanel.demoModeToggleKey,
-                label: _showDemoJobs ? '隐藏示例' : '演示模式',
-                tooltip: _showDemoJobs ? '仅显示真实后台任务' : '显示演示模式示例作业',
-                icon: Icons.science_outlined,
+                label: _showDemoJobs
+                    ? _opsCatalog.text(locale, WorkbenchOpsKey.taskDemoHide)
+                    : _opsCatalog.text(locale, WorkbenchOpsKey.taskDemoShow),
+                tooltip: _showDemoJobs
+                    ? _opsCatalog.text(
+                        locale,
+                        WorkbenchOpsKey.taskDemoHideTooltip,
+                      )
+                    : _opsCatalog.text(
+                        locale,
+                        WorkbenchOpsKey.taskDemoShowTooltip,
+                      ),
+                icon: _showDemoJobs ? Icons.visibility_off : Icons.science,
                 selected: _showDemoJobs,
                 foregroundColor: _showDemoJobs
-                    ? const Color(EditingBayTokens.statusWarn)
-                    : const Color(EditingBayTokens.textSecondary),
-                onPressed: () {
-                  setState(() => _showDemoJobs = !_showDemoJobs);
-                },
+                    ? Color(palette.statusWarn)
+                    : Color(palette.textSecondary),
+                palette: palette,
+                onPressed: () => setState(() {
+                  _showDemoJobs = !_showDemoJobs;
+                  _copiedNoticeVisible = false;
+                }),
               ),
               if (summary.totalCount > 0)
                 _touchButton(
                   key: BackgroundTaskCenterPanel.copySummaryKey,
-                  label: '复制摘要',
-                  tooltip: '复制确定性任务队列摘要',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskCopySummary,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskCopySummaryTooltip,
+                  ),
                   icon: Icons.copy_outlined,
-                  foregroundColor: const Color(EditingBayTokens.accent),
+                  foregroundColor: Color(palette.accent),
                   selected: _copiedNoticeVisible,
-                  onPressed: () {
-                    _copySummary(summary);
-                  },
+                  palette: palette,
+                  onPressed: () => _copySummary(summary),
                 ),
               _touchButton(
                 key: const Key('task-center-toggle-pause'),
-                label: summary.isManuallyPaused ? '恢复全部' : '暂停全部',
-                tooltip: summary.isManuallyPaused ? '恢复全部后台任务' : '暂停全部后台任务',
+                label: summary.isManuallyPaused
+                    ? _opsCatalog.text(locale, WorkbenchOpsKey.taskResumeAll)
+                    : _opsCatalog.text(locale, WorkbenchOpsKey.taskPauseAll),
+                tooltip: summary.isManuallyPaused
+                    ? _opsCatalog.text(
+                        locale,
+                        WorkbenchOpsKey.taskResumeAllTooltip,
+                      )
+                    : _opsCatalog.text(
+                        locale,
+                        WorkbenchOpsKey.taskPauseAllTooltip,
+                      ),
                 icon: summary.isManuallyPaused ? Icons.play_arrow : Icons.pause,
                 foregroundColor: summary.isManuallyPaused
-                    ? const Color(EditingBayTokens.statusOk)
-                    : const Color(EditingBayTokens.statusWarn),
+                    ? Color(palette.statusOk)
+                    : Color(palette.statusWarn),
+                palette: palette,
                 onPressed: () {
                   if (summary.isManuallyPaused) {
                     c.backgroundCoordinator.resumeAll();
@@ -508,9 +697,16 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               ),
               _touchButton(
                 key: const Key('task-center-clear-finished'),
-                label: '清理已完成',
-                tooltip: '清理已完成与已取消任务记录',
+                label: _opsCatalog.text(
+                  locale,
+                  WorkbenchOpsKey.taskClearFinished,
+                ),
+                tooltip: _opsCatalog.text(
+                  locale,
+                  WorkbenchOpsKey.taskClearFinishedTooltip,
+                ),
                 icon: Icons.cleaning_services_outlined,
+                palette: palette,
                 onPressed: summary.hasFinishedItems
                     ? () {
                         c.backgroundCoordinator.clearFinished();
@@ -520,19 +716,29 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               ),
               _touchButton(
                 key: const Key('task-center-close'),
-                label: '收起',
-                tooltip: '收起任务中心',
+                label: _opsCatalog.text(locale, WorkbenchOpsKey.taskCollapse),
+                tooltip: _opsCatalog.text(
+                  locale,
+                  WorkbenchOpsKey.taskCollapseTooltip,
+                ),
                 icon: Icons.expand_more,
+                palette: palette,
                 onPressed: widget.onClose,
               ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterBar(TaskCenterSummary summary) {
+  Widget _buildFilterBar(
+    TaskCenterSummary summary,
+    StudioUiLocale locale,
+    bool isRtl,
+    EditingBayPalette palette,
+  ) {
     return SizedBox(
       height: EditingBayTokens.minTouch,
       child: SingleChildScrollView(
@@ -542,16 +748,21 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
           children: [
             for (final filter in TaskCenterFilter.values)
               Padding(
-                padding: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsetsDirectional.only(end: 4),
                 child: _touchButton(
                   key: Key('task-center-filter-${filter.name}'),
                   label:
-                      '${filter.labelZh} (${summary.filteredItems(filter).length})',
-                  tooltip: '筛选${filter.labelZh}任务',
+                      '${_filterLabel(locale, filter)} (${summary.filteredItems(filter).length})',
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskFilterTooltip,
+                    {'filter': _filterLabel(locale, filter)},
+                  ),
                   selected: _filter == filter,
                   foregroundColor: _filter == filter
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.textSecondary),
+                      ? Color(palette.accent)
+                      : Color(palette.textSecondary),
+                  palette: palette,
                   onPressed: () => setState(() {
                     _filter = filter;
                     _copiedNoticeVisible = false;
@@ -568,132 +779,148 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
     ProfessionalWorkbenchController c,
     TaskCenterItem item,
     bool isNarrow,
+    StudioUiLocale locale,
+    bool isRtl,
+    EditingBayPalette palette,
   ) {
-    final badgeColor = _colorForState(item.state);
+    final stateColor = _colorForState(item.state, palette);
+    final kindLabel = _localizeKindLabel(locale, item.kindLabelZh);
+    final titleLabel = _localizeItemTitle(locale, item);
+    final stateLabel = _rowStateLabel(locale, item.state);
+
     return Container(
       key: Key('task-center-row-${item.id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        color: Color(palette.surfaceRaised),
+        border: Border.all(color: Color(palette.hairline)),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      item.kindLabelZh,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.accent),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                  if (item.isDemo) ...[
-                    const SizedBox(width: 6),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Container(
-                      key: Key('task-center-demo-badge-${item.id}'),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.statusWarn)
-                            .withValues(alpha: 0.18),
+                        color: Color(palette.surface),
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(EditingBayTokens.statusWarn),
+                      ),
+                      child: Text(
+                        kindLabel,
+                        style: TextStyle(
+                          color: Color(palette.accent),
+                          fontSize: 11,
                         ),
                       ),
-                      child: const Text(
-                        '示例',
-                        style: TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                    ),
+                    if (item.isDemo)
+                      Container(
+                        key: Key('task-center-demo-badge-${item.id}'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
                         ),
+                        decoration: BoxDecoration(
+                          color: Color(palette.statusWarn).withValues(
+                            alpha: 0.14,
+                          ),
+                          border: Border.all(color: Color(palette.statusWarn)),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          _opsCatalog.text(
+                            locale,
+                            WorkbenchOpsKey.taskDemoBadge,
+                          ),
+                          style: TextStyle(
+                            color: Color(palette.statusWarn),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      titleLabel,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: isNarrow ? 180 : 380,
-                    ),
-                    child: Text(
-                      item.titleZh,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item.state.labelZh,
-                    key: Key('task-center-state-${item.id}'),
-                    style: TextStyle(
-                      color: badgeColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+              const SizedBox(width: 8),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  stateLabel,
+                  style: TextStyle(
+                    color: stateColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    item.isProgressIndeterminate
-                        ? '处理中'
-                        : '${item.progressPercent}%',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
-                      fontSize: 12,
-                    ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  item.isProgressIndeterminate
+                      ? _opsCatalog.text(locale, WorkbenchOpsKey.taskProcessing)
+                      : '${item.progressPercent}%',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 12,
                   ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          if (locale != StudioUiLocale.zhHans) ...[
+            const SizedBox(height: 2),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  item.id,
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
           LinearProgressIndicator(
             value: item.isProgressIndeterminate ? null : item.progress,
-            minHeight: 4,
-            backgroundColor: const Color(EditingBayTokens.surface),
-            color: badgeColor,
+            minHeight: 3,
+            backgroundColor: Color(palette.surface),
+            color: stateColor,
           ),
           if (item.reasonZh != null && item.reasonZh!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               item.reasonZh!,
-              key: Key('task-center-reason-${item.id}'),
               style: TextStyle(
-                color: item.state == TaskCenterRowState.failed ||
-                        item.state == TaskCenterRowState.blockedByDependency
-                    ? const Color(EditingBayTokens.statusError)
-                    : const Color(EditingBayTokens.textSecondary),
-                fontSize: 12,
+                color: item.state == TaskCenterRowState.failed
+                    ? Color(palette.statusError)
+                    : Color(palette.textSecondary),
+                fontSize: 11,
               ),
             ),
           ],
@@ -705,10 +932,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canPauseExport)
                 _touchButton(
                   key: Key('task-center-pause-export-${item.id}'),
-                  label: '暂停导出',
-                  tooltip: '暂停导出任务 ${item.targetLabel}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionPauseExport,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionPauseExportTooltip,
+                    {'target': isRtl ? _isolateLtr(item.targetLabel) : item.targetLabel},
+                  ),
                   icon: Icons.pause,
-                  foregroundColor: const Color(EditingBayTokens.statusWarn),
+                  foregroundColor: Color(palette.statusWarn),
+                  palette: palette,
                   onPressed: () {
                     c.pauseRenderJob(item.id);
                   },
@@ -716,10 +951,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canResumeExport)
                 _touchButton(
                   key: Key('task-center-resume-export-${item.id}'),
-                  label: '恢复导出',
-                  tooltip: '恢复导出任务 ${item.targetLabel}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionResumeExport,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionResumeExportTooltip,
+                    {'target': isRtl ? _isolateLtr(item.targetLabel) : item.targetLabel},
+                  ),
                   icon: Icons.play_arrow,
-                  foregroundColor: const Color(EditingBayTokens.statusOk),
+                  foregroundColor: Color(palette.statusOk),
+                  palette: palette,
                   onPressed: () {
                     c.resumeRenderJob(item.id);
                   },
@@ -727,10 +970,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canReenqueueStale)
                 _touchButton(
                   key: Key('task-center-reenqueue-${item.id}'),
-                  label: '重新入队',
-                  tooltip: '重新入队过期导出任务 ${item.targetLabel}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionReenqueue,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionReenqueueTooltip,
+                    {'target': isRtl ? _isolateLtr(item.targetLabel) : item.targetLabel},
+                  ),
                   icon: Icons.refresh,
-                  foregroundColor: const Color(EditingBayTokens.statusWarn),
+                  foregroundColor: Color(palette.statusWarn),
+                  palette: palette,
                   onPressed: () {
                     c.reEnqueueStaleExport(item.id);
                   },
@@ -738,10 +989,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canRerunStaleBackground)
                 _touchButton(
                   key: Key('task-center-rerun-${item.id}'),
-                  label: '重跑',
-                  tooltip: '重跑过期任务 ${item.titleZh}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionRerun,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionRerunTooltip,
+                    {'title': titleLabel},
+                  ),
                   icon: Icons.replay,
-                  foregroundColor: const Color(EditingBayTokens.statusWarn),
+                  foregroundColor: Color(palette.statusWarn),
+                  palette: palette,
                   onPressed: () {
                     c.backgroundCoordinator.rerunStaleJob(item.id);
                     c.session.refreshUi();
@@ -750,10 +1009,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canRetry)
                 _touchButton(
                   key: Key('task-center-retry-${item.id}'),
-                  label: '重试',
-                  tooltip: '重试失败任务 ${item.titleZh}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionRetry,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionRetryTooltip,
+                    {'title': titleLabel},
+                  ),
                   icon: Icons.refresh,
-                  foregroundColor: const Color(EditingBayTokens.accent),
+                  foregroundColor: Color(palette.accent),
+                  palette: palette,
                   onPressed: () {
                     if (item.isExportJob) {
                       c.queue.retry(item.id);
@@ -766,10 +1033,18 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
               if (item.canCancel)
                 _touchButton(
                   key: Key('task-center-cancel-${item.id}'),
-                  label: '取消',
-                  tooltip: '取消任务 ${item.titleZh}',
+                  label: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionCancel,
+                  ),
+                  tooltip: _opsCatalog.text(
+                    locale,
+                    WorkbenchOpsKey.taskActionCancelTooltip,
+                    {'title': titleLabel},
+                  ),
                   icon: Icons.close,
-                  foregroundColor: const Color(EditingBayTokens.statusError),
+                  foregroundColor: Color(palette.statusError),
+                  palette: palette,
                   onPressed: () async {
                     if (item.isExportJob) {
                       await c.cancelRender(item.id);
