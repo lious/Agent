@@ -10,7 +10,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_import_roundtrip_asr_strips_i18n.dart';
 
 enum _BilingualIssueFilter { all, blocking, warnings }
 
@@ -39,6 +39,7 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
   static const Key filterEmptyKey = Key('bilingual_caption_filter_empty');
   static const Key separateFeaturesNoteKey =
       Key('bilingual_caption_separate_features_note');
+  static const Key technicalLtrKey = Key('c47-bilingual-technical-ltr');
 
   static Key formatToggleKey(doc.CaptionFormat format) {
     switch (format) {
@@ -143,17 +144,20 @@ class CaptionBilingualSidecarAuditStrip extends StatefulWidget {
 
 class _CaptionBilingualSidecarAuditStripState
     extends State<CaptionBilingualSidecarAuditStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentPrimary = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionImportRoundtripAsrStripsStrings get _t =>
+      CaptionImportRoundtripAsrStripsStrings.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentPrimary => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   late doc.CaptionFormat _format;
   late doc.BilingualStack _stack;
@@ -258,20 +262,20 @@ class _CaptionBilingualSidecarAuditStripState
   String _stackLabel(doc.BilingualStack stack) {
     switch (stack) {
       case doc.BilingualStack.secondaryBelow:
-        return '主上副下';
+        return _t.bilingualStackSecondaryBelow;
       case doc.BilingualStack.primaryBelow:
-        return '副上主下';
+        return _t.bilingualStackPrimaryBelow;
     }
   }
 
   String _statusHeadline(doc.BilingualCaptionSidecarAuditReport report) {
     if (!report.ready) {
-      return '已阻断（不可导出）';
+      return _t.roundtripStatusBlocked;
     }
     if (report.lossless) {
-      return '可导出（无损）';
+      return _t.bilingualStatusExact;
     }
-    return '可导出（有损/降级）';
+    return _t.bilingualStatusLossy;
   }
 
   Color _statusAccent(doc.BilingualCaptionSidecarAuditReport report) {
@@ -358,7 +362,7 @@ class _CaptionBilingualSidecarAuditStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(color: _textMuted, fontSize: 11)),
+          Text(label, style: TextStyle(color: _textMuted, fontSize: 11)),
           const SizedBox(height: 2),
           Text(
             value,
@@ -374,7 +378,7 @@ class _CaptionBilingualSidecarAuditStripState
   }
 
   String _joinScripts(List<String> scripts) =>
-      scripts.isEmpty ? '无' : scripts.join(', ');
+      scripts.isEmpty ? _t.noneWord : scripts.join(', ');
 
   @override
   Widget build(BuildContext context) {
@@ -415,8 +419,8 @@ class _CaptionBilingualSidecarAuditStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '双语字幕边车预检与字形/安全区/往返审计',
+              Text(
+                _t.bilingualTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -435,7 +439,7 @@ class _CaptionBilingualSidecarAuditStripState
                 Semantics(
                   liveRegion: true,
                   child: _buildBadge(
-                    '已复制双语审计摘要',
+                    _t.bilingualCopiedBadge,
                     _accentReady,
                     key: CaptionBilingualSidecarAuditStrip.copiedBadgeKey,
                   ),
@@ -493,7 +497,7 @@ class _CaptionBilingualSidecarAuditStripState
                       vertical: 12,
                     ),
                   ),
-                  child: const Text('重新审计双语边车'),
+                  child: Text(_t.bilingualRerunBtn),
                 ),
               ),
                 ),
@@ -517,7 +521,7 @@ class _CaptionBilingualSidecarAuditStripState
                     ),
                     backgroundColor: _bgRaised,
                     foregroundColor: _textPrimary,
-                    side: const BorderSide(color: _borderColor),
+                    side: BorderSide(color: _borderColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
@@ -528,7 +532,7 @@ class _CaptionBilingualSidecarAuditStripState
                       vertical: 12,
                     ),
                   ),
-                  child: const Text('复制双语审计摘要'),
+                  child: Text(_t.bilingualCopyBtn),
                 ),
               ),
                 ),
@@ -545,10 +549,10 @@ class _CaptionBilingualSidecarAuditStripState
                 'lossless: ${report.lossless}',
                 report.lossless ? _accentReady : _accentWarn,
               ),
-              if (report.hasRtl) _buildBadge('含 RTL 双向脚本', _accentPrimary),
-              if (report.hasEmoji) _buildBadge('含 Emoji 字形', _accentPrimary),
+              if (report.hasRtl) _buildBadge(_t.bilingualBadgeRtl, _accentPrimary),
+              if (report.hasEmoji) _buildBadge(_t.bilingualBadgeEmoji, _accentPrimary),
               if (report.fallbackFontUsed)
-                _buildBadge('ASS 字体已回退', _accentWarn),
+                _buildBadge(_t.bilingualBadgeFallback, _accentWarn),
             ],
           ),
           const SizedBox(height: 10),
@@ -557,44 +561,44 @@ class _CaptionBilingualSidecarAuditStripState
             runSpacing: 8,
             children: [
               _buildMetricTile(
-                '往返条数',
+                _t.bilingualMetricRoundtripCount,
                 '${report.roundtrippedCueCount} / ${report.cueCount}',
               ),
-              _buildMetricTile('主轨脚本', _joinScripts(report.primaryScripts)),
-              _buildMetricTile('副轨脚本', _joinScripts(report.secondaryScripts)),
-              _buildMetricTile('合并脚本', _joinScripts(report.combinedScripts)),
+              _buildMetricTile(_t.bilingualMetricPrimaryScripts, _joinScripts(report.primaryScripts)),
+              _buildMetricTile(_t.bilingualMetricSecondaryScripts, _joinScripts(report.secondaryScripts)),
+              _buildMetricTile(_t.bilingualMetricCombinedScripts, _joinScripts(report.combinedScripts)),
               _buildMetricTile(
-                '缺失脚本',
+                _t.bilingualMetricMissingScripts,
                 _joinScripts(report.missingScripts),
                 valueColor: report.missingScripts.isNotEmpty
                     ? _accentBlocked
                     : _accentReady,
               ),
               _buildMetricTile(
-                'ASS 选用字体',
-                report.resolvedAssFontFamily ?? '未解析/不适用',
+                _t.bilingualMetricAssFont,
+                report.resolvedAssFontFamily ?? _t.bilingualMetricAssFontNa,
               ),
               _buildMetricTile(
-                '安全区布局',
+                _t.bilingualMetricSafeArea,
                 !report.layoutChecked
-                    ? '未校验'
-                    : '压缩:${report.layoutCompressed} / 下限钳制:${report.layoutClamped}',
+                    ? _t.bilingualSafeAreaUnchecked
+                    : _t.bilingualSafeAreaValue(report.layoutCompressed, report.layoutClamped),
                 valueColor: (report.layoutCompressed || report.layoutClamped)
                     ? _accentWarn
                     : _accentReady,
               ),
               _buildMetricTile(
-                '文本/时码匹配',
-                '文本:${report.exactTextMatch} / 时码:${report.exactTimingMatch}',
+                _t.bilingualMetricMatch,
+                _t.bilingualMatchValue(report.exactTextMatch, report.exactTimingMatch),
               ),
               _buildMetricTile(
-                '最大起止漂移',
-                '起 ${report.maxStartDriftMs.toStringAsFixed(2)}ms · 止 ${report.maxEndDriftMs.toStringAsFixed(2)}ms',
+                _t.bilingualMetricMaxDrift,
+                _t.bilingualDriftValue(report.maxStartDriftMs.toStringAsFixed(2), report.maxEndDriftMs.toStringAsFixed(2)),
               ),
               _buildMetricTile(
-                '量化受影响条',
+                _t.bilingualMetricQuantized,
                 report.quantizedCueIds.isEmpty
-                    ? '无'
+                    ? _t.noneWord
                     : report.quantizedCueIds.join(', '),
               ),
             ],
@@ -607,20 +611,20 @@ class _CaptionBilingualSidecarAuditStripState
             children: [
               _buildToggleButton(
                 key: CaptionBilingualSidecarAuditStrip.filterAllKey,
-                label: '全部问题 ($totalIssueCount)',
+                label: _t.filterAllIssues(totalIssueCount),
                 selected: _issueFilter == _BilingualIssueFilter.all,
                 onPressed: () => _selectIssueFilter(_BilingualIssueFilter.all),
               ),
               _buildToggleButton(
                 key: CaptionBilingualSidecarAuditStrip.filterBlockingKey,
-                label: '仅阻断 ($blockingCount)',
+                label: _t.filterBlockingOnly(blockingCount),
                 selected: _issueFilter == _BilingualIssueFilter.blocking,
                 onPressed: () =>
                     _selectIssueFilter(_BilingualIssueFilter.blocking),
               ),
               _buildToggleButton(
                 key: CaptionBilingualSidecarAuditStrip.filterWarningsKey,
-                label: '仅告警 ($warningCount)',
+                label: _t.filterWarningsOnly(warningCount),
                 selected: _issueFilter == _BilingualIssueFilter.warnings,
                 onPressed: () =>
                     _selectIssueFilter(_BilingualIssueFilter.warnings),
@@ -644,11 +648,11 @@ class _CaptionBilingualSidecarAuditStripState
                 ),
                 child: Text(
                   _issueFilter == _BilingualIssueFilter.blocking
-                      ? '当前筛选下无 Fail-Closed 阻断项。'
+                      ? _t.bilingualEmptyBlocking
                       : _issueFilter == _BilingualIssueFilter.warnings
-                          ? '当前筛选下无导出/导入告警。'
-                          : '当前双语边车审计无阻断或告警项。',
-                  style: const TextStyle(color: _textMuted, fontSize: 12),
+                          ? _t.bilingualEmptyWarnings
+                          : _t.bilingualEmptyAll,
+                  style: TextStyle(color: _textMuted, fontSize: 12),
                 ),
               ),
             ),
@@ -670,8 +674,8 @@ class _CaptionBilingualSidecarAuditStripState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Fail-Closed 阻断项',
+                  Text(
+                    _t.bilingualBlockingTitle,
                     style: TextStyle(
                       color: _accentBlocked,
                       fontSize: 12,
@@ -684,7 +688,7 @@ class _CaptionBilingualSidecarAuditStripState
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         '• ${issue.code}: ${issue.description}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textPrimary,
                           fontSize: 12,
                         ),
@@ -710,8 +714,8 @@ class _CaptionBilingualSidecarAuditStripState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '导出/导入告警（导出 ${report.exportWarnings.length} · 导入 ${report.importWarnings.length}）',
-                    style: const TextStyle(
+                    _t.bilingualWarningsTitle(report.exportWarnings.length, report.importWarnings.length),
+                    style: TextStyle(
                       color: _accentWarn,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -723,7 +727,7 @@ class _CaptionBilingualSidecarAuditStripState
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         '• $warning',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textMuted,
                           fontSize: 12,
                         ),
@@ -745,15 +749,19 @@ class _CaptionBilingualSidecarAuditStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '仅审计双语独立字幕边车，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返。',
-                  style: TextStyle(color: _textMuted, fontSize: 12),
+                Directionality(
+                  key: CaptionBilingualSidecarAuditStrip.technicalLtrKey,
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    _t.bilingualHonestyNotice,
+                    style: TextStyle(color: _textMuted, fontSize: 12),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Semantics(
                   liveRegion: true,
-                  child: const Text(
-                    CaptionBilingualSidecarAuditStrip.separateFeaturesNotice,
+                  child: Text(
+                    _t.separateFeaturesNotice,
                     key: CaptionBilingualSidecarAuditStrip
                         .separateFeaturesNoteKey,
                     style: TextStyle(color: _textMuted, fontSize: 12),

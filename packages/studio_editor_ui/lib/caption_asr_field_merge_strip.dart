@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/caption_asr_field_merge_planner.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_import_roundtrip_asr_strips_i18n.dart';
 
 enum _AsrDecisionFilter { all, protected, applied }
 
@@ -33,6 +33,7 @@ class CaptionAsrFieldMergeStrip extends StatefulWidget {
   static const Key filterProtectedKey = Key('caption_asr_filter_protected');
   static const Key filterAppliedKey = Key('caption_asr_filter_applied');
   static const Key filterEmptyKey = Key('caption_asr_filter_empty');
+  static const Key technicalLtrKey = Key('c47-asr-merge-technical-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'asrNeverOverwritesManual=true',
@@ -82,17 +83,20 @@ class CaptionAsrFieldMergeStrip extends StatefulWidget {
 }
 
 class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionImportRoundtripAsrStripsStrings get _t =>
+      CaptionImportRoundtripAsrStripsStrings.of(context);
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _raisedColor => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
   static const double _minTouch = EditingBayTokens.minTouch;
 
   late bool _allowRemoveMissingUnprotected;
@@ -193,19 +197,19 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
 
   (String, Color) _resolveStatusBadge(CaptionAsrFieldMergePlan? plan) {
     if (_validationError != null || plan == null) {
-      return ('校验失败（Fail-Closed）', _accentBlock);
+      return (_t.asrStatusValidationFailed, _accentBlock);
     }
     if (!plan.ready) {
-      return ('存在阻断（未放行）', _accentBlock);
+      return (_t.asrStatusBlocked, _accentBlock);
     }
     if (plan.blockedOverrideCount > 0 ||
         plan.blockedManualDeleteCueIds.isNotEmpty) {
-      return ('就绪（手改受保护 · 已拦截覆盖）', _accentWarn);
+      return (_t.asrStatusReadyProtectedBlocked, _accentWarn);
     }
     if (plan.decisions.isNotEmpty) {
-      return ('就绪（手改受保护）', _accentReady);
+      return (_t.asrStatusReadyProtected, _accentReady);
     }
-    return ('就绪（空载无字幕）', _textSecondary);
+    return (_t.asrStatusReadyEmpty, _textSecondary);
   }
 
   Widget _buildStatusBadge(String label, Color color) {
@@ -254,8 +258,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
-                    '字幕 ASR 字段级手改保护 · 输入校验失败（Fail-Closed）',
+                  Text(
+                    _t.asrErrorTitle,
                     style: TextStyle(
                       color: _accentBlock,
                       fontWeight: FontWeight.w700,
@@ -267,8 +271,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
               ),
               const SizedBox(height: 6),
               Text(
-                _validationError ?? '未知校验错误',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
+                _validationError ?? _t.asrUnknownValidationError,
+                style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             ],
           ),
@@ -302,8 +306,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '字幕 ASR 重跑手改保护（studio.captionAsrFieldMergePlan.v1）',
+              Text(
+                _t.asrTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
@@ -319,16 +323,16 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
             runSpacing: 8,
             children: [
               _metricPill(
-                '受保护手改字段：${plan.protectedManualFieldCount}',
+                _t.asrMetricProtected(plan.protectedManualFieldCount),
                 _accentReady,
               ),
               _metricPill(
-                '应用 ASR 字段：${plan.appliedAsrFieldCount}',
+                _t.asrMetricApplied(plan.appliedAsrFieldCount),
                 _textPrimary,
               ),
-              _metricPill('拦截覆盖：${plan.blockedOverrideCount}', _accentWarn),
+              _metricPill(_t.asrMetricBlockedOverride(plan.blockedOverrideCount), _accentWarn),
               _metricPill(
-                '重叠冲突对：${plan.overlapConflictPairs.length}',
+                _t.asrMetricOverlapPairs(plan.overlapConflictPairs.length),
                 plan.overlapConflictPairs.isEmpty
                     ? _textSecondary
                     : _accentBlock,
@@ -341,12 +345,12 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _honestyChip('ASR 绝不覆盖手改 (${plan.asrNeverOverwritesManual})'),
-              _honestyChip('绝不烧录字幕 (${plan.neverBurnsInCaptions})'),
+              _honestyChip(_t.asrHonestyNeverOverwrite(plan.asrNeverOverwritesManual)),
+              _honestyChip(_t.asrHonestyNeverBurnIn(plan.neverBurnsInCaptions)),
               _honestyChip(
-                '不宣称任意 ASS 无损 (${plan.arbitraryAssLosslessClaimed})',
+                _t.asrHonestyAssLossless(plan.arbitraryAssLosslessClaimed),
               ),
-              _honestyChip('仅云端 Linux 验证 (${plan.verifiedOnLinuxOnly})'),
+              Directionality(key: CaptionAsrFieldMergeStrip.technicalLtrKey, textDirection: TextDirection.ltr, child: _honestyChip(_t.asrHonestyLinuxOnly(plan.verifiedOnLinuxOnly))),
             ],
           ),
           const SizedBox(height: 10),
@@ -386,9 +390,9 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                         ),
                         child: Text(
                           _allowRemoveMissingUnprotected
-                              ? '策略：允许移除缺失的未保护 ASR 句（手改句仍严格拦截删除）'
-                              : '策略：保留缺失的未保护 ASR 句（点此切换为允许移除）',
-                          style: const TextStyle(
+                              ? _t.asrPolicyAllowRemove
+                              : _t.asrPolicyKeepMissing,
+                          style: TextStyle(
                             color: _textPrimary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -408,7 +412,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                   child: OutlinedButton(
                     style: _chipButtonStyle(active: _copiedSummary),
                     onPressed: () => _copySummary(plan),
-                    child: const Text('复制合并摘要'),
+                    child: Text(_t.asrCopyBtn),
                   ),
                 ),
               ),
@@ -426,8 +430,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: _accentReady),
                     ),
-                    child: const Text(
-                      '已复制确定性合并摘要',
+                    child: Text(
+                      _t.asrCopiedBadge,
                       style: TextStyle(
                         color: _accentReady,
                         fontSize: 11,
@@ -455,7 +459,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                       active: _filter == _AsrDecisionFilter.all,
                     ),
                     onPressed: () => _setFilter(_AsrDecisionFilter.all),
-                    child: Text('全部 (${plan.decisions.length})'),
+                    child: Text(_t.filterAllCount(plan.decisions.length)),
                   ),
                 ),
               ),
@@ -470,7 +474,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                       active: _filter == _AsrDecisionFilter.protected,
                     ),
                     onPressed: () => _setFilter(_AsrDecisionFilter.protected),
-                    child: Text('手改保护/拦截 ($protectedCount)'),
+                    child: Text(_t.asrFilterProtected(protectedCount)),
                   ),
                 ),
               ),
@@ -485,7 +489,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                       active: _filter == _AsrDecisionFilter.applied,
                     ),
                     onPressed: () => _setFilter(_AsrDecisionFilter.applied),
-                    child: Text('仅 ASR 更新 ($appliedCount)'),
+                    child: Text(_t.asrFilterApplied(appliedCount)),
                   ),
                 ),
               ),
@@ -504,8 +508,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                   border: Border.all(color: _accentWarn),
                 ),
                 child: Text(
-                  '拦截手改删除：${plan.blockedManualDeleteCueIds.join(', ')}',
-                  style: const TextStyle(color: _accentWarn, fontSize: 12),
+                  _t.asrBlockedDeleteBanner(plan.blockedManualDeleteCueIds.join(', ')),
+                  style: TextStyle(color: _accentWarn, fontSize: 12),
                 ),
               ),
             ),
@@ -523,8 +527,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                   border: Border.all(color: _accentBlock),
                 ),
                 child: Text(
-                  '阻断项：${plan.blockingIssues.join(' · ')}',
-                  style: const TextStyle(color: _accentBlock, fontSize: 12),
+                  _t.asrBlockingBanner(plan.blockingIssues.join(' · ')),
+                  style: TextStyle(color: _accentBlock, fontSize: 12),
                 ),
               ),
             ),
@@ -542,8 +546,8 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _borderColor),
                 ),
-                child: const Text(
-                  '当前筛选条件下无匹配字幕决策',
+                child: Text(
+                  _t.asrFilterEmpty,
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
               ),
@@ -576,7 +580,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
               children: [
                 Text(
                   decision.cueId,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -584,21 +588,23 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
                 ),
                 Text(
                   decision.action.name,
-                  style: const TextStyle(color: _textSecondary, fontSize: 11),
+                  style: TextStyle(color: _textSecondary, fontSize: 11),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               decision.mergedText,
-              style: const TextStyle(color: _textPrimary, fontSize: 12),
+              style: TextStyle(color: _textPrimary, fontSize: 12),
             ),
             const SizedBox(height: 4),
             Text(
-              '保留手改: ${decision.preservedManualFields.isEmpty ? "无" : decision.preservedManualFields.join(", ")} · '
-              '应用 ASR: ${decision.appliedAsrFields.isEmpty ? "无" : decision.appliedAsrFields.join(", ")} · '
-              '拦截覆盖: ${decision.blockedAsrOverrideFields.isEmpty ? "无" : decision.blockedAsrOverrideFields.join(", ")}',
-              style: const TextStyle(color: _textSecondary, fontSize: 11),
+              _t.asrDecisionDetail(
+                        preserved: decision.preservedManualFields,
+                        applied: decision.appliedAsrFields,
+                        blocked: decision.blockedAsrOverrideFields,
+                      ),
+              style: TextStyle(color: _textSecondary, fontSize: 11),
             ),
           ],
         ),
@@ -666,7 +672,7 @@ class _CaptionAsrFieldMergeStripState extends State<CaptionAsrFieldMergeStrip> {
       ),
       child: Text(
         label,
-        style: const TextStyle(color: _textSecondary, fontSize: 10),
+        style: TextStyle(color: _textSecondary, fontSize: 10),
       ),
     );
   }

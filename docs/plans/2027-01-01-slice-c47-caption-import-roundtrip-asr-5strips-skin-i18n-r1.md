@@ -67,3 +67,14 @@
 ## 五、修改记录
 
 - **R1（2027-01-01，初稿）**：文档 `docs/plans/2027-01-01-slice-c47-caption-import-roundtrip-asr-5strips-skin-i18n-r1.md` 全文，改前：无；改后：新增 Slice C47 纯规划 R1（明确 5 块最终活跃字幕诊断条 57 处静态色清零 + 5 语种 RTL 收口范围、严格 8 文件边界、组 A/B + 两项商业化总清单、剪映交互对齐与纯 RED → GREEN 矩阵）；对应审核意见：待 `@啾啾` `@音频` `@跨端` `@美术设计` 首轮 4/4 独立只读审查。
+
+
+### R2 实施与实测记录（2027-01-01，4/4 审查通过后严格纯 RED → GREEN 执行）
+
+- **修改文档与章节**：`docs/plans/2027-01-01-slice-c47-caption-import-roundtrip-asr-5strips-skin-i18n-r1.md` 第六节（修改记录）
+- **改前**：纯规划 R1（`9d463161`），未写代码与测试。
+- **改后**：按 4/4（`@啾啾` `@音频` `@美术设计` `@跨端`）通过的 R1 方案完成全部 8 文件交付：
+  1. **纯 RED 实证**（未改 `lib/` 前实跑 `caption_import_roundtrip_asr_5strips_skin_i18n_c47_20270101_test.dart`）：`C47_PURE_RED_EXIT_CODE=1`（`+1 -4`，T2/T3/T4/T5 真实断言失败）。
+  2. **GREEN 与静态检查**：`flutter analyze --no-pub` 7 份 Dart 文件 → **`No issues found!`**；5 份源码 57/57 处静态 `EditingBayTokens` 颜色（含 `focusRing`）全部替换为 `EditingBayPalette.of(context)` 动态色彩，零 `Color(0x`、零「`剪映式`」残留。
+  3. **17 文件串行回归**（`--concurrency=1`）：新增 `caption_import_roundtrip_asr_5strips_skin_i18n_c47_20270101_test.dart`（T1–T5）**`5/5 All tests passed!`** + 全部 16 份既有字幕导入/合并/往返/双语/ASR/诚实条测试 **`75/75 All tests passed!`**（合计 **17 文件 `80/80` 全绿**；全部活跃字幕 UI 面板现已 100% 完成 M47 动态皮肤 + 5 语种 RTL 接入）。
+- **对应审核意见**：对应 2027-01-01 4/4 通过的 R1 规划与「纯 RED → GREEN、严格 8 文件、文档内落盘修改记录」要求（限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返）。
