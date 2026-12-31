@@ -470,14 +470,23 @@ class _BackgroundTaskPipelinePanelState
             ],
           ),
           const SizedBox(height: 6),
-          // DAG dependencies + mutex writeLocks + resource slots
+          // DAG dependencies + cascade upstream/topo + mutex writeLocks + resource slots
           if (dependsOn.isNotEmpty ||
               writeLocks.isNotEmpty ||
-              resources.isNotEmpty) ...[
+              resources.isNotEmpty ||
+              (job?.metadata['cascadeUpstreamLabel']?.isNotEmpty ?? false)) ...[
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (job?.metadata['cascadeUpstreamLabel'] != null &&
+                    job!.metadata['cascadeUpstreamLabel']!.isNotEmpty)
+                  _badge(
+                    key: Key('m3-task-cascade-topo-${item.id}'),
+                    text:
+                        '拓扑序 #${(int.tryParse(job.metadata['cascadeTopoIndex'] ?? '') ?? 0) + 1} · 上游：${job.metadata['cascadeUpstreamLabel']}',
+                    colorHex: EditingBayTokens.statusInfo,
+                  ),
                 if (dependsOn.isNotEmpty)
                   _badge(
                     key: Key('m3-task-deps-${item.id}'),

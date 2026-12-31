@@ -6,7 +6,7 @@
 - **负责方**：`@啾啾`
 - **工作区 / 分支**：`/workspace/studio-jiujiu-bg-effect-dependency-20261231` · `jiujiu/background-effect-dependency-cascade-20261231`
 - **基线**：`origin/feat/studio-foundation-20261125` @ `e057df93`
-- **状态**：规划 R1（纯文档 1 文件，零 `.dart` 改动；待字幕导出、音频、跨端、美术设计 4/4 审查）
+- **状态**：R2 编码完成并实测通过（规划 R1 已齐 4/4：跨端/音频/美术设计/字幕导出；已无冲突 rebase 至 `origin/feat/studio-foundation-20261125` @ `d705a1aa`；严格 12 文件边界，待 4/4 代码独立只读复测）
 - **需求来源**：用户 2026-12-31 t658u 要求说明并补齐「具体哪些功能接入后台任务」，t659u 要求后台任务中心对齐剪映，并且「注意依赖顺序，多个效果叠加情况下，前面的效果变化，后面的任务需要重新跑」。
 - **诚实口径**：仅限云端 Linux 静态核对与后续串行单测口径；不宣称物理真机验收、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
 
@@ -187,8 +187,27 @@
 - T1–T6 与回归串行实跑通过，`flutter analyze` 无问题。
 - 代码经其他助手审查后，由啾啾核验合入 `feat/studio-foundation-20261125` 并推送；不合入 `main`。
 
+
+## 十、R2 实测与验收记录（2026-12-31）
+
+- **4/4 规划审批**：跨端、音频、美术设计、字幕导出 4/4 通过 R1（`d408a1d0` / `4a156b1c`）。
+- **Rebase 基线**：`origin/feat/studio-foundation-20261125` @ `d705a1aa`（无冲突，零触碰 PEC 轨道或其他助手工作区）。
+- **纯 RED（零改 `lib/`）**：
+  - `packages/studio_media_cache/test/group_a_effect_dependency_graph_20261231_test.dart` → `MC_PURE_RED_EXIT_CODE=1`
+  - `packages/studio_editor_ui/test/group_a_effect_dependency_cascade_20261231_test.dart` → `UI_PURE_RED_EXIT_CODE=1`
+- **静态检查**：
+  - `studio_media_cache`（新增/改动文件）：`flutter analyze --no-pub` → `No issues found!`
+  - `studio_editor_ui`（全部 5 个新增/改动文件）：`flutter analyze --no-pub` → `No issues found!`
+  - `REDLINE_CLEAN=OK`（Web-safe/UI 层零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`、零 `package:flutter/material.dart`、零弹窗、零 `Color(0x...)`、零 `DateTime.now`、零 `Timer.`）。
+- **串行单测（`--concurrency=1`，共 9 文件 84/84 通过）**：
+  - `studio_media_cache`: `group_a_effect_dependency_graph_20261231_test.dart` (6/6) + `background_scheduler_test.dart` (22/22) + `group_a_step3_t20_t21_t22_scheduler_20261228_test.dart` (11/11) = **39/39**
+  - `studio_editor_ui`: `group_a_effect_dependency_cascade_20261231_test.dart` (5/5) + `background_task_pipeline_panel_m3_20261225_test.dart` (6/6) + `background_task_pipeline_panel_b5_20261227_test.dart` (5/5) + `group_a_local_ai_source_fingerprint_guard_20261230_test.dart` (13/13) + `group_a_local_ai_relative_media_paths_20261231_test.dart` (13/13) + `phase8_ai_workbench_assembly_test.dart` (3/3) = **45/45**
+  - 备注：`phase6_workbench_assembly_test.dart` 6/6 中 5 通过，`6.06 review notes + snapshot diff/rollback dialog` 因未触碰的 `export_rail_taskbar.dart` / `phase13SnapshotRecoveryWidgets` 存在基线既有问题未通过（本切片零触碰该文件）。
+- **诚实说明**：`EffectDependencyCascadeController.autoRerunEnabled` 默认 `false`，与既有 `InvalidationPolicy.defaults.autoRescheduleMediumOnIdle = false` 及剪映前景剪辑共识一致（标过期 + 一键「按依赖顺序重跑下游」，用户可在内联面板手动开启自动重跑）。
+
 ## 文档修改记录
 
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@啾啾` | 本文件全文 | 无 | 基于 `e057df93` 核对调度器与 AI 接线，区分已实现与真实缺口，提出多效果依赖顺序与级联失效重跑首刀方案、文件边界、T1–T6 与后续路线 | 初版提审（待 4/4） |
+| 2026-12-31 | R2 | `@啾啾` | 状态、第十节、本表 | R1 纯规划待审 | 补录 4/4 审批、rebase 至 `d705a1aa`、纯 RED → GREEN 编码完成与 84/84 串行实测证据 | 代码提审（待 4/4） |

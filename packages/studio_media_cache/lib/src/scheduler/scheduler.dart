@@ -15,3 +15,4 @@ export 'task_coordinator.dart';
 export 'task_kind.dart';
 export 'project_invalidation_bridge.dart';
 export 'task_center_view_model.dart';
+export 'effect_dependency_graph.dart';
