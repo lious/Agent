@@ -1,0 +1,733 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:studio_contracts/studio_contracts.dart';
+import 'package:studio_document/studio_document.dart';
+import 'package:studio_media/studio_media.dart';
+import 'package:studio_motion_fx/studio_motion_fx.dart';
+import 'package:studio_sdk/product_shell_program_audio_evaluator.dart';
+import 'package:test/test.dart';
+
+Map<String, dynamic> _withRetime(
+  Map<String, dynamic> doc,
+  Map<String, Map<String, dynamic>> retime,
+) {
+  final copy = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
+  patchProductShellClipRetime(copy, clipRetimeByClipId: retime);
+  return copy;
+}
+
+Map<String, dynamic> _q(int n, [int d = 1]) => Q.of(n, d).toJson();
+
+Float32List _sineStereo(int frames, {int sampleRate = 48000, double freq = 440.0}) {
+  final out = Float32List(frames * 2);
+  for (var i = 0; i < frames; i++) {
+    final t = i / sampleRate;
+    out[i * 2] = 0.5 * math.sin(2.0 * math.pi * freq * t);
+    out[i * 2 + 1] = -0.25 * math.sin(2.0 * math.pi * freq * t);
+  }
+  return out;
+}
+
+Map<String, dynamic> _clip({
+  required String id,
+  required String trackId,
+  required String assetId,
+  int startNum = 0,
+  int startDen = 1,
+  int durNum = 1,
+  int durDen = 10,
+  int rateNum = 2,
+  int rateDen = 1,
+  bool muted = false,
+  bool enabled = true,
+  String sourceKind = 'asset',
+  List<String>? effectIds,
+}) => {
+      'id': id,
+      'trackId': trackId,
+      'enabled': enabled,
+      'muted': muted,
+      'source': {
+        'kind': sourceKind,
+        'id': assetId,
+        'version': '1',
+      },
+      'timeMap': {
+        'kind': 'linear',
+        'rate': _q(rateNum, rateDen),
+      },
+      'timelineRange': {
+        'start': _q(startNum, startDen),
+        'duration': _q(durNum, durDen),
+      },
+      'sourceRange': {
+        'start': _q(0, 1),
+        'duration': _q(durNum * rateNum, durDen * rateDen),
+      },
+      'effectIds': effectIds ?? <String>[],
+    };
+
+Map<String, dynamic> _baseDoc({
+  required List<Map<String, dynamic>> sequences,
+  List<Map<String, dynamic>>? linkGroups,
+  List<Map<String, dynamic>>? transitions,
+  List<Map<String, dynamic>>? effects,
+}) => {
+      'rootSequenceId': sequences.first['id'],
+      'assets': <Map<String, dynamic>>[],
+      'sequences': sequences,
+      'audioBuses': [
+        {
+          'id': 'bus-master',
+          'name': 'Master',
+          'inputBusIds': <String>[],
+          'gainDb': 0.0,
+          'pan': 0.0,
+          'muted': false,
+          'solo': false,
+          'effectIds': <String>[],
+        },
+      ],
+      'linkGroups': linkGroups ?? <Map<String, dynamic>>[],
+      'transitions': transitions ?? <Map<String, dynamic>>[],
+      'effects': effects ?? <Map<String, dynamic>>[],
+    };
+
+Float32List _runPipeline({
+  required Map<String, dynamic> projectDocument,
+  required bool includeEmbeddedAudioInProgramAudio,
+  required Map<String, Float32List> pcmByAssetId,
+  required int sampleCount,
+}) {
+  final planned = planProductShellProgramAudioRetime(
+    projectDocument: projectDocument,
+    includeEmbeddedAudioInProgramAudio: includeEmbeddedAudioInProgramAudio,
+  );
+  final rawCurves = projectDocument['_clipAudioGainCurvesByClipId'];
+  final curves = rawCurves is Map ? rawCurves : const <String, dynamic>{};
+
+  final segments = <Map<String, dynamic>>[];
+  final pcmByIndex = <Float32List?>[];
+  for (final item in planned) {
+    final c = item.contribution;
+    final start = sampleIndex(c.rootStart, 48000, Rounding.tiesToEven).toInt();
+    final end = sampleIndex(
+      c.rootStart + c.rootDuration,
+      48000,
+      Rounding.tiesToEven,
+    ).toInt();
+    final destN = end - start;
+    final decodeN = sampleIndex(
+      c.leafSourceDuration,
+      48000,
+      Rounding.tiesToEven,
+    ).toInt();
+    final seg = <String, dynamic>{
+      'destStart': start,
+      'sampleCount': destN,
+      'decodeSampleCount': decodeN,
+      'trackId': c.rootTrackId,
+      'busId': c.busId,
+      'gainDb': c.composedGainDb,
+      if (!c.isNested && curves[c.leafClipId] != null)
+        'audioGainCurve': curves[c.leafClipId],
+      if (item.pecAudioRetime != null) 'pecAudioRetime': item.pecAudioRetime,
+      if (item.pecPreservePitch) 'pecPreservePitch': true,
+      ...nestedAudioSegmentFields(projectDocument, c),
+    };
+    final pcm = mapProgramAudioSegmentStereoPcm(
+      source: Float32List.fromList(pcmByAssetId[c.leafAssetId]!),
+      decodeFrames: decodeN,
+      destFrames: destN,
+      segment: seg,
+    );
+    segments.add(seg);
+    pcmByIndex.add(pcm);
+  }
+
+  final graph = AudioBusGraph(
+    [
+      for (final b in projectDocument['audioBuses'] as List)
+        AudioBus.fromJson(Map<String, dynamic>.from(b as Map)),
+    ],
+    'bus-master',
+  );
+  final out = Float32List(sampleCount * 2);
+  var cursor = 0;
+  mixProgramAudioSegmentsWithMixerToSink(
+    graph: graph,
+    segments: segments,
+    pcmByIndex: pcmByIndex,
+    sampleCount: sampleCount,
+    onBlock: (block) {
+      out.setRange(cursor, cursor + block.length, block);
+      cursor += block.length;
+    },
+  );
+  return out;
+}
+
+void main() {
+  group('T3: audio.gainDb curve & gain envelope act in forward local time after preservePitch', () {
+    test('gainDb ramp from -12 dB to 0 dB scales start quieter than end after WSOLA', () {
+      const destN = 4800; // 0.1s
+      const decodeN = 9600; // 0.2s @ 2x
+      final doc = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-1',
+            'duration': _q(1, 10),
+            'masterBusId': 'bus-master',
+            'tracks': [
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'busId': 'bus-master',
+                'items': [_clip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', rateNum: 2)],
+              },
+            ],
+          },
+        ],
+      );
+      final patched = _withRetime(doc, const {
+        'clip-a1': {'preservePitch': true},
+      });
+      patched['_clipAudioGainCurvesByClipId'] = {
+        'clip-a1': KeyframeTrack(
+          property: 'audio.gainDb',
+          keys: [
+            BezierKeyframe(time: 0.0, value: -12.0),
+            BezierKeyframe(time: 0.1, value: 0.0),
+          ],
+        ).toJson(),
+      };
+
+      final src = _sineStereo(decodeN);
+      final mixed = _runPipeline(
+        projectDocument: patched,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': src},
+        sampleCount: destN,
+      );
+      final rawWsola = mapProgramAudioSegmentStereoPcm(
+        source: Float32List.fromList(src),
+        decodeFrames: decodeN,
+        destFrames: destN,
+        segment: {
+          'rate': Q.of(2).toJson(),
+          'pecPreservePitch': true,
+        },
+      );
+
+      double rms(Float32List pcm, int from, int to) {
+        var sum = 0.0;
+        for (var i = from; i < to; i++) {
+          sum += pcm[i * 2] * pcm[i * 2];
+        }
+        return math.sqrt(sum / (to - from));
+      }
+
+      final startGainRatio = rms(mixed, 0, 480) / rms(rawWsola, 0, 480);
+      final endGainRatio = rms(mixed, destN - 480, destN) / rms(rawWsola, destN - 480, destN);
+      // -12 dB ~= 0.251, 0 dB = 1.0 -> end is ~3-4x louder than start.
+      expect(startGainRatio, lessThan(0.35));
+      expect(endGainRatio, greaterThan(0.85));
+    });
+  });
+
+  group('T4: Monitor vs export (job-pinned clone) sample-exact parity & embedded audio mode', () {
+    test('monitor and export job-pinned clone produce bit-identical mix.f32', () {
+      const destN = 4800;
+      const decodeN = 9600;
+      final base = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-1',
+            'duration': _q(1, 10),
+            'masterBusId': 'bus-master',
+            'tracks': [
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'busId': 'bus-master',
+                'items': [_clip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', rateNum: 2)],
+              },
+            ],
+          },
+        ],
+      );
+      final extracted = extractClipRetimeByClipId(const {
+        'clip-a1': {'preservePitch': true},
+      });
+      expect(extracted, isNotNull);
+      expect(ClipRetimeSpec.fromProfessionalClipConfig(extracted!['clip-a1']).isIdentity, isTrue);
+
+      final monitorDoc = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        extracted,
+      );
+      final exportCloneDoc = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        (jsonDecode(jsonEncode(extracted)) as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)),
+        ),
+      );
+      final src = _sineStereo(decodeN);
+      final monPcm = _runPipeline(
+        projectDocument: monitorDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': src},
+        sampleCount: destN,
+      );
+      final expPcm = _runPipeline(
+        projectDocument: exportCloneDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': src},
+        sampleCount: destN,
+      );
+      expect(monPcm.buffer.asUint32List(), equals(expPcm.buffer.asUint32List()));
+    });
+
+    test('embedded audio mode hits video clip itself for preservePitch', () {
+      final doc = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-1',
+            'duration': _q(1, 10),
+            'masterBusId': 'bus-master',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'busId': 'bus-master',
+                'items': [_clip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1', rateNum: 2)],
+              },
+            ],
+          },
+        ],
+      );
+      final patched = _withRetime(doc, const {
+        'clip-v1': {'preservePitch': true},
+      });
+      final planned = planProductShellProgramAudioRetime(
+        projectDocument: patched,
+        includeEmbeddedAudioInProgramAudio: true,
+      );
+      expect(planned.length, 1);
+      expect(planned.single.contribution.leafClipId, 'clip-v1');
+      expect(planned.single.pecPreservePitch, isTrue);
+    });
+  });
+
+  group('T5: Link group rules (own, unlinked, full linkGroup inheritance, conflict)', () {
+    Map<String, dynamic> linkedDoc({required List<Map<String, dynamic>> linkGroups}) =>
+        _baseDoc(
+          sequences: [
+            {
+              'id': 'seq-1',
+              'duration': _q(1, 10),
+              'masterBusId': 'bus-master',
+              'tracks': [
+                {
+                  'id': 'V1',
+                  'kind': 'video',
+                  'enabled': true,
+                  'muted': false,
+                  'solo': false,
+                  'gainDb': 0.0,
+                  'busId': 'bus-master',
+                  'items': [_clip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1', rateNum: 2)],
+                },
+                {
+                  'id': 'A1',
+                  'kind': 'audio',
+                  'enabled': true,
+                  'muted': false,
+                  'solo': false,
+                  'gainDb': 0.0,
+                  'busId': 'bus-master',
+                  'items': [_clip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', rateNum: 2)],
+                },
+              ],
+            },
+          ],
+          linkGroups: linkGroups,
+        );
+
+    test('unlinked (no linkGroups): video preservePitch does NOT affect audio clip; audio own setting hits', () {
+      final unlinked = _withRetime(
+        linkedDoc(linkGroups: const []),
+        const {
+          'clip-v1': {'preservePitch': true},
+        },
+      );
+      final p1 = planProductShellProgramAudioRetime(
+        projectDocument: unlinked,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(p1.single.pecPreservePitch, isFalse);
+
+      final ownAudio = _withRetime(
+        linkedDoc(linkGroups: const []),
+        const {
+          'clip-a1': {'preservePitch': true},
+        },
+      );
+      final p2 = planProductShellProgramAudioRetime(
+        projectDocument: ownAudio,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(p2.single.pecPreservePitch, isTrue);
+    });
+
+    test('full linkGroup inherits preservePitch from video partner; explicit true/false conflict throws CLIP_RETIME_INVALID', () {
+      final withLink = _withRetime(
+        linkedDoc(
+          linkGroups: const [
+            {
+              'id': 'lg-1',
+              'anchorClipId': 'clip-v1',
+              'members': [
+                {'clipId': 'clip-v1'},
+                {'clipId': 'clip-a1'},
+              ],
+            },
+          ],
+        ),
+        const {
+          'clip-v1': {'preservePitch': true},
+        },
+      );
+      final inherited = planProductShellProgramAudioRetime(
+        projectDocument: withLink,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(inherited.single.pecPreservePitch, isTrue);
+
+      final conflict = _withRetime(
+        linkedDoc(
+          linkGroups: const [
+            {
+              'id': 'lg-1',
+              'anchorClipId': 'clip-v1',
+              'members': [
+                {'clipId': 'clip-v1'},
+                {'clipId': 'clip-v2'},
+                {'clipId': 'clip-a1'},
+              ],
+            },
+          ],
+        ),
+        const {
+          'clip-v1': {'preservePitch': true},
+          'clip-v2': {'pecReverse': true, 'preservePitch': false},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: conflict,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_INVALID'),
+        ),
+      );
+    });
+  });
+
+  group('T7: Fail-closed invalid config, preservePitch-only nested & transition refusal, unrelated clip allowed', () {
+    test('non-bool preservePitch throws CLIP_RETIME_INVALID', () {
+      final doc = _withRetime(
+        _baseDoc(
+          sequences: [
+            {
+              'id': 'seq-1',
+              'duration': _q(1, 10),
+              'masterBusId': 'bus-master',
+              'tracks': [
+                {
+                  'id': 'A1',
+                  'kind': 'audio',
+                  'enabled': true,
+                  'muted': false,
+                  'solo': false,
+                  'gainDb': 0.0,
+                  'busId': 'bus-master',
+                  'items': [_clip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', rateNum: 2)],
+                },
+              ],
+            },
+          ],
+        ),
+        const {
+          'clip-a1': {'preservePitch': 123},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: doc,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_INVALID'),
+        ),
+      );
+    });
+
+    test('preservePitch-only (no reverse/freeze) on nested path refuses with UNSUPPORTED_EDIT_TECHNIQUE; unrelated clip succeeds', () {
+      final childSeq = {
+        'id': 'seq-child',
+        'version': '1',
+        'duration': _q(1, 10),
+        'masterBusId': 'bus-master',
+        'tracks': [
+          {
+            'id': 'A-child',
+            'kind': 'audio',
+            'enabled': true,
+            'muted': false,
+            'solo': false,
+            'gainDb': 0.0,
+            'busId': 'bus-master',
+            'items': [
+              _clip(
+                id: 'clip-inner',
+                trackId: 'A-child',
+                assetId: 'asset-inner',
+                rateNum: 2,
+              ),
+            ],
+          },
+        ],
+      };
+      final rootSeq = {
+        'id': 'seq-root',
+        'duration': _q(2, 10),
+        'masterBusId': 'bus-master',
+        'tracks': [
+          {
+            'id': 'A1',
+            'kind': 'audio',
+            'enabled': true,
+            'muted': false,
+            'solo': false,
+            'gainDb': 0.0,
+            'busId': 'bus-master',
+            'items': [
+              {
+                'id': 'clip-nest',
+                'trackId': 'A1',
+                'enabled': true,
+                'muted': false,
+                'source': {
+                  'kind': 'sequence',
+                  'id': 'seq-child',
+                  'version': '1',
+                },
+                'timeMap': {'kind': 'linear', 'rate': _q(1)},
+                'timelineRange': {'start': _q(0), 'duration': _q(1, 10)},
+                'sourceRange': {'start': _q(0), 'duration': _q(1, 10)},
+                'effectIds': <String>[],
+              },
+              _clip(
+                id: 'clip-unrelated',
+                trackId: 'A1',
+                assetId: 'asset-u',
+                startNum: 1,
+                startDen: 10,
+                durNum: 1,
+                durDen: 10,
+                rateNum: 2,
+              ),
+            ],
+          },
+        ],
+      };
+      final base = _baseDoc(sequences: [rootSeq, childSeq]);
+
+      // 1) Nested leaf clip has ONLY preservePitch: true (no reverse/freeze) -> MUST refuse.
+      final nestedLeafRefused = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-inner': {'preservePitch': true},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: nestedLeafRefused,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE'),
+        ),
+      );
+
+      // 2) Nested host sequence item has ONLY preservePitch: true -> MUST refuse.
+      final nestedHostRefused = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-nest': {'preservePitch': true},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: nestedHostRefused,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE'),
+        ),
+      );
+
+      // 3) Nested audio exists, ONLY unrelated ordinary clip has preservePitch: true -> MUST succeed.
+      final unrelatedOk = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-unrelated': {'preservePitch': true},
+        },
+      );
+      final planned = planProductShellProgramAudioRetime(
+        projectDocument: unrelatedOk,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(planned.length, 2);
+      final unrelatedItem = planned.firstWhere(
+        (p) => p.contribution.leafClipId == 'clip-unrelated',
+      );
+      expect(unrelatedItem.pecPreservePitch, isTrue);
+    });
+
+    test('preservePitch-only (no reverse/freeze) on transition endpoint (direct & via linkGroup) refuses with CLIP_RETIME_TRANSITION_UNSUPPORTED', () {
+      final base = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-1',
+            'duration': _q(2, 10),
+            'masterBusId': 'bus-master',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  _clip(id: 'clip-v1', trackId: 'V1', assetId: 'asset-v1', rateNum: 2),
+                ],
+              },
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  _clip(id: 'clip-a1', trackId: 'A1', assetId: 'asset-a1', rateNum: 2),
+                  _clip(
+                    id: 'clip-a2',
+                    trackId: 'A1',
+                    assetId: 'asset-a2',
+                    startNum: 1,
+                    startDen: 10,
+                    rateNum: 1,
+                  ),
+                ],
+              },
+            ],
+          },
+        ],
+        linkGroups: const [
+          {
+            'id': 'lg-1',
+            'anchorClipId': 'clip-v1',
+            'members': [
+              {'clipId': 'clip-v1'},
+              {'clipId': 'clip-a1'},
+            ],
+          },
+        ],
+        transitions: const [
+          {
+            'id': 'tr-1',
+            'enabled': true,
+            'leftClipId': 'clip-a1',
+            'rightClipId': 'clip-a2',
+          },
+        ],
+      );
+
+      // Direct preservePitch-only on leftClipId (rate 2) -> refuse
+      final directRefused = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-a1': {'preservePitch': true},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: directRefused,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
+          ),
+        ),
+      );
+
+      // Inherited via linkGroup from clip-v1 -> refuse
+      final inheritedRefused = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-v1': {'preservePitch': true},
+        },
+      );
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: inheritedRefused,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
+          ),
+        ),
+      );
+
+      // preservePitch-only on rate==1 rightClipId (no actual time scaling) -> allowed
+      final rate1Allowed = _withRetime(
+        jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
+        const {
+          'clip-a2': {'preservePitch': true},
+        },
+      );
+      final planned = planProductShellProgramAudioRetime(
+        projectDocument: rate1Allowed,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(planned.length, 2);
+    });
+  });
+}
