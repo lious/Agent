@@ -668,7 +668,7 @@ class ProfessionalInspector extends StatelessWidget {
       value: c.flag('pecFreeze'),
       onChanged: (v) => c.set('pecFreeze', v),
     ),
-    _toggle(c, 'preservePitch', '保调请求（需 DSP 后端）'),
+    _toggle(c, 'preservePitch', '变速保调（该片段节目音频，恒定速率）'),
     _choice(
       c,
       'mask',
@@ -680,7 +680,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频（保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频，恒定速率变速保调已接入该片段节目音频（变速曲线与分段 timeMap 保调显式拒绝；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -702,11 +702,11 @@ class ProfessionalInspector extends StatelessWidget {
         key: Key('d3-motion-property-status-$id'),
       ),
     const Text(
-      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（画面与该片段节目音频）」「定格（画面保持首帧，该片段节目音频静音）」开关。默认未链接模式下，勾选视频片段不会自动作用于音轨上的独立音频片段：仅当该片段自身有节目音频贡献（如内嵌音频模式或选中音频片段），或工程保留完整链接组且音频端未单独设置时，音频才按采样帧倒序或静音；保调未接入。',
+      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（画面与该片段节目音频）」「定格（画面保持首帧，该片段节目音频静音）」开关。默认未链接模式下，勾选视频片段不会自动作用于音轨上的独立音频片段：仅当该片段自身有节目音频贡献（如内嵌音频模式或选中音频片段），或工程保留完整链接组且音频端未单独设置时，音频才按采样帧倒序或静音；保调见下方说明。',
       key: Key('d3-reverse-freeze-reason'),
     ),
     const Text(
-      '保调请求仅为元数据，需 DSP 后端，不改变输出音频。',
+      '变速保调使用纯 Dart WSOLA，作用于该片段节目音频：仅恒定速率且速率不为 1 时生效，速率为 1 或定格时不改变输出；变速曲线与分段 timeMap 显式拒绝；短于 20 ms 的片段退化为线性重采样，不保证保调。默认未链接模式下，视频片段的开关不会自动作用于音轨上的独立音频片段。文档级 RateStretch 保调仍拒绝。',
       key: Key('d3-preserve-pitch-note'),
     ),
     const Text(

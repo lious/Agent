@@ -3357,6 +3357,7 @@ class ProfessionalWorkbenchController {
             entry.key: parseMappedClipAudioGainCurve(entry.value)!,
     };
     final clipRetimeByClipId = <String, motion.ClipRetimeSpec>{};
+    final explicitPreservePitchByClipId = <String, bool>{};
     final rawClipRetimes = motion.extractClipRetimeByClipId(
       data['clips'],
       clipIds: {for (final c in session.clips) c.id},
@@ -3366,10 +3367,14 @@ class ProfessionalWorkbenchController {
         for (final entry in rawClipRetimes.entries) {
           clipRetimeByClipId[entry.key] =
               motion.ClipRetimeSpec.fromProfessionalClipConfig(entry.value);
+          final parsedPitch = motion.parseClipPreservePitch(entry.value);
+          if (entry.value.containsKey('preservePitch')) {
+            explicitPreservePitchByClipId[entry.key] = parsedPitch;
+          }
         }
       } on motion.ClipRetimeException catch (e) {
         writeFailure(
-          '片段倒放/定格配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
+          '片段倒放/定格/保调配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
         );
         return null;
       }
@@ -3419,6 +3424,28 @@ class ProfessionalWorkbenchController {
       }
       return inherited ?? motion.ClipRetimeSpec.identity;
     }
+    bool resolvePreservePitch(String clipId) {
+      final own = explicitPreservePitchByClipId[clipId];
+      if (own == true) return true;
+      bool? inherited;
+      for (final members in linkGroups) {
+        if (!members.contains(clipId)) continue;
+        for (final otherId in members) {
+          if (otherId == clipId) continue;
+          final partner = explicitPreservePitchByClipId[otherId];
+          if (partner == null) continue;
+          if (inherited == null) {
+            inherited = partner;
+          } else if (inherited != partner) {
+            throw const motion.ClipRetimeException(
+              motion.clipRetimeInvalidCode,
+              'conflicting preservePitch configs within link group',
+            );
+          }
+        }
+      }
+      return inherited == true;
+    }
     const curveEvaluator = motion.KeyframeEvaluator();
 
     var endUs = 0;
@@ -3445,19 +3472,71 @@ class ProfessionalWorkbenchController {
       var any = false;
       for (final clip in loaded.where((c) => c.trackId == track.id && !c.muted)) {
         final motion.ClipRetimeSpec clipRetime;
+        final bool preservePitch;
         try {
           clipRetime = resolveClipRetime(clip.id);
+          preservePitch = resolvePreservePitch(clip.id);
         } on motion.ClipRetimeException catch (e) {
           writeFailure(
-            '片段倒放/定格配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
+            '片段倒放/定格/保调配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
           );
           return null;
         }
         if (clipRetime.freeze) continue;
+        if (preservePitch && document != null) {
+          final docClip = _documentClipIn(document, clip.id);
+          if (docClip != null) {
+            final hasSpeedCurve =
+                doc.speedCurveMapForClip(document, docClip) != null;
+            final rawTimeMap = docClip['timeMap'];
+            final hasPiecewise =
+                rawTimeMap is Map && rawTimeMap['kind'] != 'linear';
+            if (hasSpeedCurve || hasPiecewise) {
+              writeFailure(
+                '片段 ${clip.id} 变速保调不支持变速曲线或分段 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
+              );
+              return null;
+            }
+          }
+        }
         final buffer = pcm[clip.id]!;
         final startFrame = (clip.startUs * sampleRate / 1e6).round();
         final clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
         final sourceStart = clip.sourceInUs * sampleRate / 1e6;
+        final srcWindowFrames = math.max(0, (clipFrames * clip.rate).round());
+        final usePreservePitch = preservePitch &&
+            clipFrames > 0 &&
+            (srcWindowFrames != clipFrames || (clip.rate - 1.0).abs() > 1e-6);
+        Float32List? preservePitchStereo;
+        if (usePreservePitch) {
+          final srcStartFrame = sourceStart.round();
+          final interleaved = Float32List(srcWindowFrames * 2);
+          final leftPlane = buffer.planes[0];
+          final rightPlane =
+              buffer.planes.length > 1 ? buffer.planes[1] : buffer.planes[0];
+          for (var s = 0; s < srcWindowFrames; s++) {
+            final idx = srcStartFrame + s;
+            if (idx >= 0 && idx < buffer.frames) {
+              interleaved[s * 2] = leftPlane[idx];
+              interleaved[s * 2 + 1] = rightPlane[idx];
+            }
+          }
+          var scaled = audio.wsolaTimeScaleStereoPcm(
+            source: interleaved,
+            destFrames: clipFrames,
+            sampleRate: sampleRate,
+          );
+          if (clipRetime.reverse && clipFrames > 1) {
+            final rev = Float32List(clipFrames * 2);
+            for (var k = 0; k < clipFrames; k++) {
+              final mirror = clipFrames - 1 - k;
+              rev[k * 2] = scaled[mirror * 2];
+              rev[k * 2 + 1] = scaled[mirror * 2 + 1];
+            }
+            scaled = rev;
+          }
+          preservePitchStereo = scaled;
+        }
         final effect = document == null
             ? null
             : _clipGainEffectIn(document, clip.id);
@@ -3497,12 +3576,15 @@ class ProfessionalWorkbenchController {
         for (var i = 0; i < clipFrames; i++) {
           final dest = startFrame + i;
           if (dest < 0 || dest >= frames) continue;
-          final sourceIndex =
-              (sourceStart +
-                      (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
-                          clip.rate)
-                  .round();
-          if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
+          var sourceIndex = 0;
+          if (preservePitchStereo == null) {
+            sourceIndex =
+                (sourceStart +
+                        (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
+                            clip.rate)
+                    .round();
+            if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
+          }
           double clipGain;
           if (!useKeys && audioCurve == null) {
             clipGain = staticClipGain;
@@ -3544,8 +3626,17 @@ class ProfessionalWorkbenchController {
             clipGain = previousGain;
           }
           for (var ch = 0; ch < channels; ch++) {
-            final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
-            var sample = buffer.planes[srcCh][sourceIndex] * clipGain * faderLinear;
+            final double rawSample;
+            if (preservePitchStereo != null) {
+              // Mono duplicates planes[0] to right; >=2 channels map ch 0->L, ch>=1->R.
+              rawSample = ch == 0
+                  ? preservePitchStereo[i * 2]
+                  : preservePitchStereo[i * 2 + 1];
+            } else {
+              final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
+              rawSample = buffer.planes[srcCh][sourceIndex];
+            }
+            var sample = rawSample * clipGain * faderLinear;
             if (channels >= 2) {
               if (ch == 0) sample *= panGains.left;
               if (ch == 1) sample *= panGains.right;
