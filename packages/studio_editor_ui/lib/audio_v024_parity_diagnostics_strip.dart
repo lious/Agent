@@ -99,17 +99,19 @@ class AudioV024ParityDiagnosticsStrip extends StatefulWidget {
 
 class _AudioV024ParityDiagnosticsStripState
     extends State<AudioV024ParityDiagnosticsStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accent = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentPass = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentFail = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
+
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accent => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentPass => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentFail => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   dsp.V024AutomationManualGainParityReport? _report;
   String? _error;
@@ -189,7 +191,7 @@ class _AudioV024ParityDiagnosticsStripState
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: _accentWarn,
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -266,7 +268,7 @@ class _AudioV024ParityDiagnosticsStripState
             children: [
               Text(
                 s.scenarioId,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -296,19 +298,19 @@ class _AudioV024ParityDiagnosticsStripState
             children: [
               Text(
                 '上限 ${s.ceilingDb.toStringAsFixed(2)} dB · 实测真峰值 ${s.measuredTruePeakDbtp.toStringAsFixed(2)} dBTP',
-                style: const TextStyle(color: _textMuted, fontSize: 11),
+                style: TextStyle(color: _textMuted, fontSize: 11),
               ),
               Text(
                 'preview512 最大差 ${s.preview512VsExportMaxDiff.toStringAsExponential(2)}',
-                style: const TextStyle(color: _textPrimary, fontSize: 11),
+                style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
                 'preview1024 最大差 ${s.preview1024VsExportMaxDiff.toStringAsExponential(2)}',
-                style: const TextStyle(color: _textPrimary, fontSize: 11),
+                style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
                 '默认导出旁路差 ${s.defaultExportBypassMaxDiff.toStringAsExponential(2)}',
-                style: const TextStyle(color: _textPrimary, fontSize: 11),
+                style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
                 'I-009 手动增益保留：${s.manualGainPreserved ? "是" : "否"}',
@@ -327,6 +329,7 @@ class _AudioV024ParityDiagnosticsStripState
 
   @override
   Widget build(BuildContext context) {
+    _palette = EditingBayPalette.of(context);
     final report = _report;
     final defaultExportUsesLimiter = report?.defaultExportUsesLimiter ?? false;
     final v024OfficialGateFlipped = report?.v024OfficialGateFlipped ?? false;
@@ -367,7 +370,7 @@ class _AudioV024ParityDiagnosticsStripState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               '音频 V-024 自动化与手动增益一致度只读诊断',
               style: TextStyle(
                 color: _textPrimary,
@@ -389,7 +392,7 @@ class _AudioV024ParityDiagnosticsStripState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       '固定诚实口径（只读，不提供 Limiter 门禁或 syncLock 开关）',
                       style: TextStyle(
                         color: _accentWarn,
@@ -465,7 +468,7 @@ class _AudioV024ParityDiagnosticsStripState
                           onPressed: () => _copySummary(report),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _textPrimary,
-                            side: const BorderSide(color: _borderColor),
+                            side: BorderSide(color: _borderColor),
                             minimumSize: const Size(
                               EditingBayTokens.minTouch,
                               EditingBayTokens.minTouch,
@@ -492,7 +495,7 @@ class _AudioV024ParityDiagnosticsStripState
                           color: _accentPass.withValues(alpha: 0.5),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         '已复制只读摘要',
                         style: TextStyle(
                           color: _accentPass,
@@ -518,7 +521,7 @@ class _AudioV024ParityDiagnosticsStripState
                   ),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: _accentFail, fontSize: 12),
+                    style: TextStyle(color: _accentFail, fontSize: 12),
                   ),
                 ),
               ),
@@ -555,7 +558,7 @@ class _AudioV024ParityDiagnosticsStripState
                   ),
                   Text(
                     '${report.sampleRate} Hz · ${report.durationSeconds.toStringAsFixed(2)}s · 共 ${report.scenarios.length} 组场景',
-                    style: const TextStyle(color: _textMuted, fontSize: 12),
+                    style: TextStyle(color: _textMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -593,7 +596,7 @@ class _AudioV024ParityDiagnosticsStripState
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _borderColor),
                     ),
-                    child: const Text(
+                    child: Text(
                       '当前筛选条件下无匹配场景。',
                       style: TextStyle(color: _textMuted, fontSize: 12),
                     ),

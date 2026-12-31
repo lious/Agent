@@ -270,6 +270,7 @@ class _AudioEnvelopeLoudnessStripState
   String? _feedbackText;
   bool _feedbackIsError = false;
   bool _copiedSummary = false;
+  EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
   int _customFadeMs = AudioEnvelopeLoudnessStrip.defaultCustomFadeMs;
 
   @override
@@ -481,6 +482,32 @@ class _AudioEnvelopeLoudnessStripState
     return outcome.ok;
   }
 
+  bool _hasFadeNetChange(
+    List<Map<String, dynamic>> existing,
+    List<({doc.Q time, double valueDb, String interpolation})> targets,
+  ) {
+    final existingMap = <String, ({double valueDb, String interpolation})>{};
+    for (final kf in existing) {
+      final t = _parseQ(
+        ((kf['localTime'] ?? kf['time']) as Map?)?.cast<String, dynamic>(),
+      );
+      final rawVal = kf['value'] ?? kf['valueDb'] ?? 0.0;
+      final val = rawVal is num ? rawVal.toDouble() : 0.0;
+      final interp = kf['interpolation'] as String? ?? 'linear';
+      existingMap['${t.n}/${t.d}'] = (valueDb: val, interpolation: interp);
+    }
+    for (final target in targets) {
+      final key = '${target.time.n}/${target.time.d}';
+      final cur = existingMap[key];
+      if (cur == null ||
+          (cur.valueDb - target.valueDb).abs() > 1e-6 ||
+          cur.interpolation != target.interpolation) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _applyFadePreset({
     required doc.ProjectDocument document,
     required List<Map<String, dynamic>> tracks,
@@ -560,6 +587,16 @@ class _AudioEnvelopeLoudnessStripState
     final label = isFadeIn
         ? '音频淡入 ${(durationMs / 1000).toStringAsFixed(1)}s'
         : '音频淡出 ${(durationMs / 1000).toStringAsFixed(1)}s';
+    if (!_hasFadeNetChange(
+      _gainKeyframes(document, clipId),
+      <({doc.Q time, double valueDb, String interpolation})>[
+        (time: t0, valueDb: v0, interpolation: 'linear'),
+        if (t1 != t0) (time: t1, valueDb: v1, interpolation: 'linear'),
+      ],
+    )) {
+      _setFeedback('当前片段已应用$label，无需重复写入（保留 Redo 历史）', isError: false);
+      return;
+    }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
       okMessage: '已应用$label（1 步可撤销）',
@@ -661,6 +698,16 @@ class _AudioEnvelopeLoudnessStripState
     final secLabel = '${(_customFadeMs / 1000).toStringAsFixed(1)}s';
     final clampNote = plan.clampedForOverlap ? '（已按片段时长防重叠缩放）' : '';
     final label = '双端对称淡入淡出 $secLabel';
+    if (!_hasFadeNetChange(
+      _gainKeyframes(document, clipId),
+      <({doc.Q time, double valueDb, String interpolation})>[
+        for (final pt in plan.points)
+          (time: pt.localTime, valueDb: pt.valueDb, interpolation: 'linear'),
+      ],
+    )) {
+      _setFeedback('当前片段已应用$label，无需重复写入（保留 Redo 历史）', isError: false);
+      return;
+    }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
       okMessage: '已应用$label$clampNote（1 步可撤销）',
@@ -769,13 +816,13 @@ class _AudioEnvelopeLoudnessStripState
     bool danger = false,
   }) {
     final bg = active
-        ? const Color(EditingBayTokens.accent)
+        ? Color(_palette.accent)
         : danger
-            ? const Color(EditingBayTokens.statusError)
-            : const Color(EditingBayTokens.surfaceRaised);
+            ? Color(_palette.statusError)
+            : Color(_palette.surfaceRaised);
     final fg = (active || danger)
-        ? const Color(EditingBayTokens.onAccent)
-        : const Color(EditingBayTokens.textPrimary);
+        ? Color(_palette.onAccent)
+        : Color(_palette.textPrimary);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -800,7 +847,7 @@ class _AudioEnvelopeLoudnessStripState
               shape: RoundedRectangleBorder(
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
-                side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+                side: BorderSide(color: Color(_palette.hairline)),
               ),
             ),
             child: Text(label, softWrap: false),
@@ -820,7 +867,7 @@ class _AudioEnvelopeLoudnessStripState
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: Color(colorToken)),
       ),
@@ -847,10 +894,10 @@ class _AudioEnvelopeLoudnessStripState
             'GR ${(report?.maxGainReductionDb ?? 0.0).toStringAsFixed(1)} dB';
 
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(_palette.surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(_palette.hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -863,12 +910,12 @@ class _AudioEnvelopeLoudnessStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '只读响度诊断与诚实锁（云端 Linux 本机口径，非真机/导出门禁）',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                 ),
               ),
               _touchButton(
@@ -880,7 +927,7 @@ class _AudioEnvelopeLoudnessStripState
                 _badge(
                   '已复制确定性音频摘要',
                   key: AudioEnvelopeLoudnessStrip.copiedBadgeKey,
-                  colorToken: EditingBayTokens.statusOk,
+                  colorToken: _palette.statusOk,
                   liveRegion: true,
                 ),
             ],
@@ -888,9 +935,9 @@ class _AudioEnvelopeLoudnessStripState
           const SizedBox(height: 6),
           Text(
             summary,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(_palette.textSecondary),
             ),
           ),
           const SizedBox(height: 8),
@@ -899,7 +946,7 @@ class _AudioEnvelopeLoudnessStripState
             runSpacing: 6,
             children: [
               for (final lock in AudioEnvelopeLoudnessStrip.permanentHonestyLocks)
-                _badge(lock, colorToken: EditingBayTokens.statusWarn),
+                _badge(lock, colorToken: _palette.statusWarn),
             ],
           ),
         ],
@@ -910,6 +957,7 @@ class _AudioEnvelopeLoudnessStripState
 
   @override
   Widget build(BuildContext context) {
+    _palette = EditingBayPalette.of(context);
     final listenables = <Listenable>[
       widget.controller.session,
       if (widget.loudnessController != null) widget.loudnessController!,
@@ -968,37 +1016,37 @@ class _AudioEnvelopeLoudnessStripState
             ? '多选歧义（$selectedAudioClipCount 条音频片段）· 请单选 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB'
             : '目标片段：${targetClipName ?? '无'} · $keyframeCount 个关键帧 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB';
         final badgeColorToken = ambiguousSelection
-            ? EditingBayTokens.statusError
-            : EditingBayTokens.accent;
+            ? _palette.statusError
+            : _palette.accent;
 
         final String statusLabel;
         final int statusColorToken;
         if (ambiguousSelection) {
           statusLabel = '状态：多选歧义（请单选音频片段）';
-          statusColorToken = EditingBayTokens.statusError;
+          statusColorToken = _palette.statusError;
         } else if (masterMuted) {
           statusLabel = '状态：主总线已静音';
-          statusColorToken = EditingBayTokens.statusWarn;
+          statusColorToken = _palette.statusWarn;
         } else if (masterGainDb > 0.0 ||
             (lc?.lastReading?.truePeakDbTp ?? -99.0) > -1.0) {
           statusLabel = '状态：主总线电平告警';
-          statusColorToken = EditingBayTokens.statusWarn;
+          statusColorToken = _palette.statusWarn;
         } else if (targetClipId == null) {
           statusLabel = '状态：无可用音频片段';
-          statusColorToken = EditingBayTokens.textSecondary;
+          statusColorToken = _palette.textSecondary;
         } else if (keyframeCount > 0) {
           statusLabel = '状态：已设包络 $keyframeCount 点（就绪）';
-          statusColorToken = EditingBayTokens.statusOk;
+          statusColorToken = _palette.statusOk;
         } else {
           statusLabel = '状态：待设包络（就绪）';
-          statusColorToken = EditingBayTokens.statusInfo;
+          statusColorToken = _palette.statusInfo;
         }
 
         return Material(
-          color: const Color(EditingBayTokens.surface),
+          color: Color(_palette.surface),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            side: BorderSide(color: Color(_palette.hairline)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
@@ -1011,12 +1059,12 @@ class _AudioEnvelopeLoudnessStripState
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text(
+                  Text(
                     '音频淡入淡出包络 · 主总线混音 · 只读响度诊断（Slice A6/A15）',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(_palette.textPrimary),
                     ),
                   ),
                   _badge(
@@ -1063,9 +1111,9 @@ class _AudioEnvelopeLoudnessStripState
                     : ambiguousSelection
                         ? '包络目标：AMBIGUOUS_AUDIO_SELECTION（多选了 $selectedAudioClipCount 条音频片段）· syncLock=${effectiveTrack['syncLock']}（只读不改写）'
                         : '包络目标：${effectiveTrack['name']} / ${targetClipName ?? '无片段'} · 音量关键帧数：$keyframeCount · syncLock=${effectiveTrack['syncLock']}（只读不改写）',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(_palette.textSecondary),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1157,10 +1205,10 @@ class _AudioEnvelopeLoudnessStripState
                 '主总线 Master Bus：${masterGainDb.toStringAsFixed(1)} dB · '
                 '声像 ${masterPan.toStringAsFixed(1)} · '
                 '${masterMuted ? '已静音' : '正常'}${masterSolo ? ' · 独奏' : ''}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1261,14 +1309,14 @@ class _AudioEnvelopeLoudnessStripState
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(_palette.surfaceRaised),
                       borderRadius:
                           BorderRadius.circular(EditingBayTokens.cardRadius),
                       border: Border.all(
                         color: Color(
                           _feedbackIsError
-                              ? EditingBayTokens.statusError
-                              : EditingBayTokens.statusOk,
+                              ? _palette.statusError
+                              : _palette.statusOk,
                         ),
                       ),
                     ),
@@ -1278,8 +1326,8 @@ class _AudioEnvelopeLoudnessStripState
                         fontSize: 12,
                         color: Color(
                           _feedbackIsError
-                              ? EditingBayTokens.statusError
-                              : EditingBayTokens.statusOk,
+                              ? _palette.statusError
+                              : _palette.statusOk,
                         ),
                       ),
                     ),
@@ -1298,7 +1346,7 @@ class _AudioEnvelopeLoudnessStripState
                     _badge(
                       '自定义淡入淡出时长：${(_customFadeMs / 1000).toStringAsFixed(1)}s',
                       key: AudioEnvelopeLoudnessStrip.customFadeValueKey,
-                      colorToken: EditingBayTokens.statusInfo,
+                      colorToken: _palette.statusInfo,
                       liveRegion: true,
                     ),
                     _touchButton(

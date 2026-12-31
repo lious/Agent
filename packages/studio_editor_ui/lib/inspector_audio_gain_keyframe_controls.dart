@@ -268,14 +268,13 @@ final class _AudioSelectionResolution {
   final bool isFallbackToFirst;
 }
 
+enum _GainStatusTone { error, warn, ok, info, muted }
+
 final class _GainStatusBadge {
-  const _GainStatusBadge({
-    required this.label,
-    required this.colorValue,
-  });
+  const _GainStatusBadge({required this.label, required this.tone});
 
   final String label;
-  final int colorValue;
+  final _GainStatusTone tone;
 }
 
 List<_GainKeyframeEntry> _extractGainKeyframesInRawDoc(
@@ -472,31 +471,31 @@ _GainStatusBadge _resolveStatusBadge({
   if (resolution.ambiguous) {
     return const _GainStatusBadge(
       label: '状态：多选歧义（请单选音频片段）',
-      colorValue: EditingBayTokens.statusError,
+      tone: _GainStatusTone.error,
     );
   }
   final target = resolution.target;
   if (target == null) {
     return const _GainStatusBadge(
       label: '状态：无可用音频片段',
-      colorValue: EditingBayTokens.textSecondary,
+      tone: _GainStatusTone.muted,
     );
   }
   if (localTime == null) {
     return const _GainStatusBadge(
       label: '状态：播放头超出片段范围',
-      colorValue: EditingBayTokens.statusWarn,
+      tone: _GainStatusTone.warn,
     );
   }
   if (target.keyframeCount > 0) {
     return _GainStatusBadge(
       label: '状态：已打点 ${target.keyframeCount} 个（就绪）',
-      colorValue: EditingBayTokens.statusOk,
+      tone: _GainStatusTone.ok,
     );
   }
   return const _GainStatusBadge(
     label: '状态：待打点（就绪）',
-    colorValue: EditingBayTokens.statusInfo,
+    tone: _GainStatusTone.info,
   );
 }
 
@@ -615,20 +614,19 @@ class _InspectorAudioGainKeyframeControlsState
     );
   }
 
-  Color _badgeColorFor(EditingBayPalette palette, int legacyColorValue) {
-    if (legacyColorValue == EditingBayTokens.statusError) {
-      return Color(palette.statusError);
+  Color _badgeColorFor(EditingBayPalette palette, _GainStatusTone tone) {
+    switch (tone) {
+      case _GainStatusTone.error:
+        return Color(palette.statusError);
+      case _GainStatusTone.warn:
+        return Color(palette.statusWarn);
+      case _GainStatusTone.ok:
+        return Color(palette.statusOk);
+      case _GainStatusTone.info:
+        return Color(palette.statusInfo);
+      case _GainStatusTone.muted:
+        return Color(palette.textSecondary);
     }
-    if (legacyColorValue == EditingBayTokens.statusWarn) {
-      return Color(palette.statusWarn);
-    }
-    if (legacyColorValue == EditingBayTokens.statusOk) {
-      return Color(palette.statusOk);
-    }
-    if (legacyColorValue == EditingBayTokens.statusInfo) {
-      return Color(palette.statusInfo);
-    }
-    return Color(palette.textSecondary);
   }
 
   void _addGainKeyframe() {
@@ -1060,13 +1058,13 @@ class _InspectorAudioGainKeyframeControlsState
                         color: Color(palette.surfaceRaised),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: _badgeColorFor(palette, badge.colorValue),
+                          color: _badgeColorFor(palette, badge.tone),
                         ),
                       ),
                       child: Text(
                         badge.label,
                         style: TextStyle(
-                          color: _badgeColorFor(palette, badge.colorValue),
+                          color: _badgeColorFor(palette, badge.tone),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
