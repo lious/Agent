@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/audio_keyframes_2panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_editor_ui/audio_workbench_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
@@ -468,34 +470,36 @@ String _formatSecondsStatic(doc.Q q) =>
 _GainStatusBadge _resolveStatusBadge({
   required _AudioSelectionResolution resolution,
   required doc.Q? localTime,
+  AudioKeyframes2PanelsI18n? a48,
 }) {
+  final i18n = a48 ?? AudioKeyframes2PanelsI18n.forLocale(StudioUiLocale.zhHans);
   if (resolution.ambiguous) {
-    return const _GainStatusBadge(
-      label: '状态：多选歧义（请单选音频片段）',
+    return _GainStatusBadge(
+      label: i18n.badgeAmbiguous,
       tone: _GainStatusTone.error,
     );
   }
   final target = resolution.target;
   if (target == null) {
-    return const _GainStatusBadge(
-      label: '状态：无可用音频片段',
+    return _GainStatusBadge(
+      label: i18n.badgeNoClip,
       tone: _GainStatusTone.muted,
     );
   }
   if (localTime == null) {
-    return const _GainStatusBadge(
-      label: '状态：播放头超出片段范围',
+    return _GainStatusBadge(
+      label: i18n.badgeOutOfRange,
       tone: _GainStatusTone.warn,
     );
   }
   if (target.keyframeCount > 0) {
     return _GainStatusBadge(
-      label: '状态：已打点 ${target.keyframeCount} 个（就绪）',
+      label: i18n.badgeReadyWithCount(target.keyframeCount),
       tone: _GainStatusTone.ok,
     );
   }
-  return const _GainStatusBadge(
-    label: '状态：待打点（就绪）',
+  return _GainStatusBadge(
+    label: i18n.badgeReadyEmpty,
     tone: _GainStatusTone.info,
   );
 }
@@ -509,13 +513,19 @@ class _InspectorAudioGainKeyframeControlsState
   bool _summaryCopied = false;
   String? _lastObservedContextKey;
 
-  static const List<(double, String, Key)> _gainPresets =
+  List<(double, String, Key)> _localizedGainPresets(
+    AudioKeyframes2PanelsI18n a48,
+  ) =>
       <(double, String, Key)>[
-    (0.0, '0 dB 复原', InspectorAudioGainKeyframeControls.preset0Key),
-    (-6.0, '-6 dB', InspectorAudioGainKeyframeControls.presetNeg6Key),
-    (-12.0, '-12 dB', InspectorAudioGainKeyframeControls.presetNeg12Key),
-    (-96.0, '-96 dB 静音', InspectorAudioGainKeyframeControls.presetNeg96Key),
-  ];
+        (0.0, a48.preset0Label, InspectorAudioGainKeyframeControls.preset0Key),
+        (-6.0, '-6 dB', InspectorAudioGainKeyframeControls.presetNeg6Key),
+        (-12.0, '-12 dB', InspectorAudioGainKeyframeControls.presetNeg12Key),
+        (
+          -96.0,
+          a48.presetNeg96Label,
+          InspectorAudioGainKeyframeControls.presetNeg96Key,
+        ),
+      ];
 
   @override
   void initState() {
@@ -638,7 +648,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+            AudioKeyframes2PanelsI18n.of(context).errAmbiguousSingle;
       });
       return;
     }
@@ -647,7 +657,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).errClipNotFound;
       });
       return;
     }
@@ -662,7 +672,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'PLAYHEAD_OUT_OF_CLIP：播放头不在目标音频片段范围内，请先将播放头移至该片段内';
+            AudioKeyframes2PanelsI18n.of(context).errPlayheadOutOfClip;
       });
       return;
     }
@@ -674,7 +684,7 @@ class _InspectorAudioGainKeyframeControlsState
         interpolation: _interpolation,
       ),
       okMessage:
-          '已写入音频音量关键帧（${target.id} @ ${_formatSeconds(localTime)}，${_gainDb.toStringAsFixed(1)} dB）',
+          AudioKeyframes2PanelsI18n.of(context).inspectorWroteKf(target.id, _formatSeconds(localTime), _gainDb.toStringAsFixed(1)),
       idPrefix: 'pro-gain-kf',
     );
     setState(() {
@@ -692,7 +702,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+            AudioKeyframes2PanelsI18n.of(context).errAmbiguousSingle;
       });
       return;
     }
@@ -701,7 +711,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).errClipNotFound;
       });
       return;
     }
@@ -716,14 +726,14 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'PLAYHEAD_OUT_OF_CLIP：播放头不在目标音频片段范围内，请先将播放头移至该片段内';
+            AudioKeyframes2PanelsI18n.of(context).errPlayheadOutOfClip;
       });
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.RemoveGainKeyframe(target.id, localTime),
       okMessage:
-          '已移除音频音量关键帧（${target.id} @ ${_formatSeconds(localTime)}）',
+          AudioKeyframes2PanelsI18n.of(context).inspectorRemovedKf(target.id, _formatSeconds(localTime)),
       idPrefix: 'pro-gain-kf',
     );
     setState(() {
@@ -742,7 +752,7 @@ class _InspectorAudioGainKeyframeControlsState
       _isError = false;
       _summaryCopied = false;
       _inlineFeedback =
-          '已定位至关键帧（${target.id} @ ${_formatSeconds(kf.localTime)}，${kf.valueDb.toStringAsFixed(1)} dB）';
+          AudioKeyframes2PanelsI18n.of(context).inspectorLocatedKf(target.id, _formatSeconds(kf.localTime), kf.valueDb.toStringAsFixed(1));
     });
   }
 
@@ -754,7 +764,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+            AudioKeyframes2PanelsI18n.of(context).errAmbiguousSingle;
       });
       return;
     }
@@ -762,7 +772,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'SELECTION_REQUIRED：请先在时间线显式单选目标音频片段再清空关键帧';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).errSelectionRequiredClear;
       });
       return;
     }
@@ -771,7 +781,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = false;
         _summaryCopied = false;
-        _inlineFeedback = '当前音频片段暂无可清空的音量关键帧';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorNoKfClear;
       });
       return;
     }
@@ -784,7 +794,7 @@ class _InspectorAudioGainKeyframeControlsState
     );
     final outcome = widget.controller.applyDocumentEditOperation(
       compound,
-      okMessage: '已清空 ${target.id} 全部 ${target.keyframes.length} 个音量关键帧（支持单步撤销）',
+      okMessage: AudioKeyframes2PanelsI18n.of(context).inspectorClearedAll(target.id, target.keyframes.length),
       idPrefix: 'pro-gain-kf-clear',
     );
     setState(() {
@@ -802,7 +812,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+            AudioKeyframes2PanelsI18n.of(context).errAmbiguousSingle;
       });
       return;
     }
@@ -811,7 +821,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用音频片段';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).errClipNotFound;
       });
       return;
     }
@@ -819,7 +829,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = false;
         _summaryCopied = false;
-        _inlineFeedback = '当前音频片段暂无音量关键帧，未写入包络剪贴板';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorNoKfCopy;
       });
       return;
     }
@@ -837,7 +847,7 @@ class _InspectorAudioGainKeyframeControlsState
     setState(() {
       _isError = false;
       _summaryCopied = false;
-      _inlineFeedback = '已复制 ${target.id} 的 ${target.keyframes.length} 枚音量关键帧包络';
+      _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorCopiedEnvelope(target.id, target.keyframes.length);
     });
   }
 
@@ -849,7 +859,7 @@ class _InspectorAudioGainKeyframeControlsState
         _isError = true;
         _summaryCopied = false;
         _inlineFeedback =
-            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+            AudioKeyframes2PanelsI18n.of(context).errAmbiguousSingle;
       });
       return;
     }
@@ -857,7 +867,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = '请先选中要粘贴的目标音频片段';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorSelectPasteTarget;
       });
       return;
     }
@@ -866,7 +876,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = true;
         _summaryCopied = false;
-        _inlineFeedback = 'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝粘贴包络';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorFieldLockedPaste;
       });
       return;
     }
@@ -875,7 +885,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = false;
         _summaryCopied = false;
-        _inlineFeedback = '包络剪贴板为空，请先复制一条音频片段的音量关键帧';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorClipboardEmpty;
       });
       return;
     }
@@ -887,7 +897,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = false;
         _summaryCopied = false;
-        _inlineFeedback = '包络剪贴板无可粘贴的关键帧，未写入撤销栈';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorClipboardNoPasteable;
       });
       return;
     }
@@ -903,7 +913,7 @@ class _InspectorAudioGainKeyframeControlsState
       setState(() {
         _isError = false;
         _summaryCopied = false;
-        _inlineFeedback = '目标片段包络已一致，无需重复粘贴';
+        _inlineFeedback = AudioKeyframes2PanelsI18n.of(context).inspectorEnvelopeIdentical;
       });
       return;
     }
@@ -920,19 +930,19 @@ class _InspectorAudioGainKeyframeControlsState
     ];
     final notices = <String>[];
     if (plan.clampedTimeCount > 0) {
-      notices.add('${plan.clampedTimeCount} 枚超出片段时长已对齐到边界');
+      notices.add(AudioKeyframes2PanelsI18n.of(context).pasteClampedTime(plan.clampedTimeCount));
     }
     if (plan.deduplicatedCount > 0) {
-      notices.add('合并重叠点 ${plan.deduplicatedCount} 枚');
+      notices.add(AudioKeyframes2PanelsI18n.of(context).pasteDedup(plan.deduplicatedCount));
     }
     if (plan.clampedGainCount > 0) {
-      notices.add('${plan.clampedGainCount} 枚增益已钳制到 -96..+12 dB');
+      notices.add(AudioKeyframes2PanelsI18n.of(context).pasteClampedGain(plan.clampedGainCount));
     }
-    final noticeSuffix = notices.isEmpty ? '' : '（其中 ${notices.join('，')}）';
+    final noticeSuffix = AudioKeyframes2PanelsI18n.of(context).pasteNoticeWrapper(notices);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops, label: 'a38-paste-gain-envelope'),
       okMessage:
-          '已粘贴 ${plan.keyframes.length} 枚音量关键帧至 ${target.id}（1 步可撤销）$noticeSuffix',
+          AudioKeyframes2PanelsI18n.of(context).inspectorPastedOk(plan.keyframes.length, target.id, noticeSuffix),
       idPrefix: 'pro-gain-kf-paste',
     );
     setState(() {
@@ -967,17 +977,18 @@ class _InspectorAudioGainKeyframeControlsState
     _AudioSelectionResolution resolution,
     doc.Q? localTime,
   ) {
+    final a48 = AudioKeyframes2PanelsI18n.of(context);
     if (resolution.ambiguous) {
-      return '状态：已多选多个音频片段，请单选一条音频片段';
+      return a48.summaryAmbiguous;
     }
     final target = resolution.target;
     if (target == null) {
-      return '状态：当前序列无可用音频片段';
+      return a48.summaryNoClip;
     }
     final timeLabel = localTime == null
-        ? '播放头不在当前片段内'
-        : '局部时间 ${_formatSeconds(localTime)}';
-    return '目标：${target.id} · $timeLabel · 已打点 ${target.keyframeCount} 个';
+        ? a48.summaryOutOfClip
+        : a48.summaryLocalTime(_formatSeconds(localTime));
+    return a48.summaryTargetLine(target.id, timeLabel, target.keyframeCount);
   }
 
   @override
@@ -986,7 +997,8 @@ class _InspectorAudioGainKeyframeControlsState
       listenable: widget.controller.session,
       builder: (context, _) {
         final palette = EditingBayPalette.of(context);
-    final i18n = AudioWorkbenchStrings.of(context);
+        final i18n = AudioWorkbenchStrings.of(context);
+        final a48 = AudioKeyframes2PanelsI18n.of(context);
         final document = widget.controller.nleDocument;
         final resolution = _resolveAudioTarget(document);
         final target = resolution.target;
@@ -1010,15 +1022,21 @@ class _InspectorAudioGainKeyframeControlsState
             target != null &&
             navState.nextKeyframe != null;
         final positionBadgeLabel = resolution.ambiguous
-            ? '关键帧定位：多选歧义已禁用'
+            ? a48.navDisabledAmbiguous
             : target == null || navState.total == 0
-                ? '关键帧定位：暂无关键帧'
+                ? a48.navEmpty
                 : navState.matchedKeyframe != null
-                    ? '命中第 ${navState.matchedIndex + 1}/${navState.total} 个关键帧（${navState.matchedKeyframe!.valueDb.toStringAsFixed(1)} dB · ${navState.matchedKeyframe!.interpolation == 'hold' ? '阶梯' : '线性'}）'
-                    : '当前播放头未命中关键帧（共 ${navState.total} 个）';
+                    ? a48.navMatched(
+                        navState.matchedIndex + 1,
+                        navState.total,
+                        navState.matchedKeyframe!.valueDb.toStringAsFixed(1),
+                        navState.matchedKeyframe!.interpolation == 'hold',
+                      )
+                    : a48.navUnmatched(navState.total);
         final badge = _resolveStatusBadge(
           resolution: resolution,
           localTime: localTime,
+          a48: a48,
         );
         final canCopySummary = !resolution.ambiguous && target != null;
 
@@ -1041,11 +1059,22 @@ class _InspectorAudioGainKeyframeControlsState
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   Text(
-                    '音频片段音量关键帧（SetGainKeyframe，[-96, 12] dB）',
+                    a48.inspectorTitle,
                     style: TextStyle(
                       color: Color(palette.textPrimary),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('a48_gain_keyframe_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      'SetGainKeyframe · [-96, 12] dB',
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                   Semantics(
@@ -1095,7 +1124,7 @@ class _InspectorAudioGainKeyframeControlsState
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    '已复制音频关键帧确定性摘要（零时钟）',
+                    a48.copiedDeterministicSummary,
                     key: InspectorAudioGainKeyframeControls.copiedNoticeKey,
                     style: TextStyle(
                       color: Color(palette.statusOk),
@@ -1147,7 +1176,7 @@ class _InspectorAudioGainKeyframeControlsState
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final preset in _gainPresets)
+                  for (final preset in _localizedGainPresets(a48))
                     MergeSemantics(
                       child: Semantics(
                         button: true,
@@ -1348,7 +1377,7 @@ class _InspectorAudioGainKeyframeControlsState
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    i18n.localizeFeedback(_inlineFeedback!),
+                    _inlineFeedback!,
                     key: InspectorAudioGainKeyframeControls.inlineFeedbackKey,
                     style: TextStyle(
                       color: _isError
