@@ -11,7 +11,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_import_roundtrip_asr_strips_i18n.dart';
 
 enum _RoundtripCueDiffFilter { all, drifted, exact }
 
@@ -37,6 +37,7 @@ class CaptionSidecarRoundtripAuditStrip extends StatefulWidget {
   static const Key blockingIssuesKey = Key('roundtrip-blocking-issues');
   static const Key warningsListKey = Key('roundtrip-warnings-list');
   static const Key honestyNoticeKey = Key('roundtrip-honesty-notice');
+  static const Key technicalLtrKey = Key('c47-roundtrip-technical-ltr');
 
   static Key formatChipKey(doc.CaptionFormat format) {
     switch (format) {
@@ -103,17 +104,20 @@ class CaptionSidecarRoundtripAuditStrip extends StatefulWidget {
 
 class _CaptionSidecarRoundtripAuditStripState
     extends State<CaptionSidecarRoundtripAuditStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentPrimary = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionImportRoundtripAsrStripsStrings get _t =>
+      CaptionImportRoundtripAsrStripsStrings.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentPrimary => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   late doc.CaptionFormat _format;
   late doc.CaptionSidecarRoundtripAuditReport _report;
@@ -209,12 +213,12 @@ class _CaptionSidecarRoundtripAuditStripState
 
   String _statusHeadline(doc.CaptionSidecarRoundtripAuditReport report) {
     if (!report.ready) {
-      return '已阻断（不可导出）';
+      return _t.roundtripStatusBlocked;
     }
     if (report.lossless) {
-      return '可导出（精确无损）';
+      return _t.roundtripStatusExact;
     }
-    return '可导出（非无损）';
+    return _t.roundtripStatusLossy;
   }
 
   Color _statusColor(doc.CaptionSidecarRoundtripAuditReport report) {
@@ -300,7 +304,7 @@ class _CaptionSidecarRoundtripAuditStripState
       color: _bgSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: _borderColor),
+        side: BorderSide(color: _borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -314,8 +318,8 @@ class _CaptionSidecarRoundtripAuditStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                const Text(
-                  '字幕边车往返保真度审计',
+                Text(
+                  _t.roundtripTitle,
                   style: TextStyle(
                     color: _textPrimary,
                     fontSize: 15,
@@ -364,8 +368,8 @@ class _CaptionSidecarRoundtripAuditStripState
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: _accentReady),
                           ),
-                          child: const Text(
-                            '已复制往返审计摘要',
+                          child: Text(
+                            _t.roundtripCopiedBadge,
                             style: TextStyle(
                               color: _accentReady,
                               fontSize: 12,
@@ -456,14 +460,14 @@ class _CaptionSidecarRoundtripAuditStripState
                             120,
                             EditingBayTokens.minTouch,
                           ),
-                          side: const BorderSide(color: _borderColor),
+                          side: BorderSide(color: _borderColor),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                           ),
                         ),
-                        child: const Text('重新审计往返保真度'),
+                        child: Text(_t.roundtripRerunBtn),
                       ),
                     ),
                   ),
@@ -488,14 +492,14 @@ class _CaptionSidecarRoundtripAuditStripState
                             120,
                             EditingBayTokens.minTouch,
                           ),
-                          side: const BorderSide(color: _borderColor),
+                          side: BorderSide(color: _borderColor),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                           ),
                         ),
-                        child: const Text('复制审计摘要'),
+                        child: Text(_t.roundtripCopyBtn),
                       ),
                     ),
                   ),
@@ -509,7 +513,7 @@ class _CaptionSidecarRoundtripAuditStripState
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                side: const BorderSide(color: _borderColor),
+                side: BorderSide(color: _borderColor),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
@@ -519,8 +523,8 @@ class _CaptionSidecarRoundtripAuditStripState
                   runSpacing: 6,
                   children: [
                     Text(
-                      '条目：源 ${report.sourceCueCount} / 往返 ${report.roundtrippedCueCount}',
-                      style: const TextStyle(color: _textPrimary, fontSize: 12),
+                      _t.roundtripCueCount(report.sourceCueCount, report.roundtrippedCueCount),
+                      style: TextStyle(color: _textPrimary, fontSize: 12),
                     ),
                     Text(
                       'ready=${report.ready}',
@@ -539,16 +543,16 @@ class _CaptionSidecarRoundtripAuditStripState
                       ),
                     ),
                     Text(
-                      '文本一致：${report.exactTextMatch ? "是" : "否"}',
-                      style: const TextStyle(color: _textMuted, fontSize: 12),
+                      _t.roundtripTextMatch(report.exactTextMatch),
+                      style: TextStyle(color: _textMuted, fontSize: 12),
                     ),
                     Text(
-                      '时间码一致：${report.exactTimingMatch ? "是" : "否"}',
-                      style: const TextStyle(color: _textMuted, fontSize: 12),
+                      _t.roundtripTimingMatch(report.exactTimingMatch),
+                      style: TextStyle(color: _textMuted, fontSize: 12),
                     ),
                     Text(
-                      '最大漂移：起 ${report.maxStartDriftMs.toStringAsFixed(3)}ms / 止 ${report.maxEndDriftMs.toStringAsFixed(3)}ms',
-                      style: const TextStyle(color: _textPrimary, fontSize: 12),
+                      _t.roundtripMaxDrift(report.maxStartDriftMs.toStringAsFixed(3), report.maxEndDriftMs.toStringAsFixed(3)),
+                      style: TextStyle(color: _textPrimary, fontSize: 12),
                     ),
                   ],
                 ),
@@ -565,7 +569,7 @@ class _CaptionSidecarRoundtripAuditStripState
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
-                    side: const BorderSide(color: _accentBlocked),
+                    side: BorderSide(color: _accentBlocked),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
@@ -573,8 +577,8 @@ class _CaptionSidecarRoundtripAuditStripState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '阻断项（fail-closed）',
+                        Text(
+                          _t.roundtripBlockingTitle,
                           style: TextStyle(
                             color: _accentBlocked,
                             fontSize: 12,
@@ -587,7 +591,7 @@ class _CaptionSidecarRoundtripAuditStripState
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               '${issue.code}: ${issue.description}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _textPrimary,
                                 fontSize: 12,
                               ),
@@ -607,7 +611,7 @@ class _CaptionSidecarRoundtripAuditStripState
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  side: const BorderSide(color: _borderColor),
+                  side: BorderSide(color: _borderColor),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
@@ -616,8 +620,8 @@ class _CaptionSidecarRoundtripAuditStripState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '逐条往返漂移明细（量化受影响：${report.quantizedCueIds.length} 条）',
-                        style: const TextStyle(
+                        _t.roundtripDriftSectionTitle(report.quantizedCueIds.length),
+                        style: TextStyle(
                           color: _textPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -630,19 +634,19 @@ class _CaptionSidecarRoundtripAuditStripState
                         children: [
                           _buildFilterChip(
                             key: CaptionSidecarRoundtripAuditStrip.filterAllKey,
-                            label: '全部 (${report.cueDiffs.length})',
+                            label: _t.filterAllCount(report.cueDiffs.length),
                             filter: _RoundtripCueDiffFilter.all,
                           ),
                           _buildFilterChip(
                             key: CaptionSidecarRoundtripAuditStrip
                                 .filterDriftedKey,
-                            label: '仅漂移/差异 (${driftedDiffs.length})',
+                            label: _t.roundtripFilterDrifted(driftedDiffs.length),
                             filter: _RoundtripCueDiffFilter.drifted,
                           ),
                           _buildFilterChip(
                             key: CaptionSidecarRoundtripAuditStrip
                                 .filterExactKey,
-                            label: '精确无损 (${exactDiffs.length})',
+                            label: _t.roundtripFilterExact(exactDiffs.length),
                             filter: _RoundtripCueDiffFilter.exact,
                           ),
                         ],
@@ -659,15 +663,15 @@ class _CaptionSidecarRoundtripAuditStripState
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
                               ),
-                              side: const BorderSide(color: _borderColor),
+                              side: BorderSide(color: _borderColor),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: const SizedBox(
+                            child: SizedBox(
                               width: double.infinity,
                               child: Padding(
                                 padding: EdgeInsets.all(10),
                                 child: Text(
-                                  '当前筛选条件下无匹配字幕条目。',
+                                  _t.roundtripFilterEmpty,
                                   style: TextStyle(
                                     color: _textMuted,
                                     fontSize: 12,
@@ -709,7 +713,7 @@ class _CaptionSidecarRoundtripAuditStripState
                                     alignment: WrapAlignment.spaceBetween,
                                     children: [
                                       Text(
-                                        '${diff.cueId} · 文本${diff.textExact ? "一致" : "差异"} · 时间${diff.timingExact ? "一致" : "量化漂移"}',
+                                        _t.roundtripCueRowHeader(cueId: diff.cueId, textExact: diff.textExact, timingExact: diff.timingExact),
                                         style: TextStyle(
                                           color: quantizedSet.contains(
                                             diff.cueId,
@@ -725,8 +729,8 @@ class _CaptionSidecarRoundtripAuditStripState
                                         ),
                                       ),
                                       Text(
-                                        '起 ${diff.startDriftMs.toStringAsFixed(3)}ms / 止 ${diff.endDriftMs.toStringAsFixed(3)}ms',
-                                        style: const TextStyle(
+                                        _t.roundtripCueRowDrift(diff.startDriftMs.toStringAsFixed(3), diff.endDriftMs.toStringAsFixed(3)),
+                                        style: TextStyle(
                                           color: _textMuted,
                                           fontSize: 12,
                                         ),
@@ -764,8 +768,8 @@ class _CaptionSidecarRoundtripAuditStripState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '边车告警（导出 ${report.exportWarnings.length} / 导入 ${report.importWarnings.length}）',
-                          style: const TextStyle(
+                          _t.roundtripWarningsHeader(report.exportWarnings.length, report.importWarnings.length),
+                          style: TextStyle(
                             color: _accentWarn,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -776,7 +780,7 @@ class _CaptionSidecarRoundtripAuditStripState
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               desc,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _textPrimary,
                                 fontSize: 12,
                               ),
@@ -789,10 +793,14 @@ class _CaptionSidecarRoundtripAuditStripState
               ),
             ],
             const SizedBox(height: 10),
-            const Text(
-              '仅审计独立字幕边车往返，绝不烧录字幕进 MP4 或预览帧，也不宣称任意 ASS 无损往返。',
-              key: CaptionSidecarRoundtripAuditStrip.honestyNoticeKey,
-              style: TextStyle(color: _textMuted, fontSize: 11),
+            Directionality(
+              key: CaptionSidecarRoundtripAuditStrip.technicalLtrKey,
+              textDirection: TextDirection.ltr,
+              child: Text(
+                _t.roundtripHonestyNotice,
+                key: CaptionSidecarRoundtripAuditStrip.honestyNoticeKey,
+                style: TextStyle(color: _textMuted, fontSize: 11),
+              ),
             ),
           ],
         ),

@@ -9,7 +9,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_import_roundtrip_asr_strips_i18n.dart';
 
 enum _MergeIssueFilter { all, blocking, warnings }
 
@@ -47,6 +47,7 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
   static const Key filterWarningsKey = Key('caption-merge-filter-warnings');
   static const Key filterEmptyKey = Key('caption-merge-filter-empty');
   static const Key blockingListKey = Key('caption-merge-blocking-list');
+  static const Key technicalLtrKey = Key('c47-import-merge-technical-ltr');
 
   static Key formatToggleKey(doc.CaptionFormat format) => switch (format) {
     doc.CaptionFormat.srt => const Key('caption-merge-format-srt'),
@@ -142,17 +143,20 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
 
 class _CaptionSidecarImportMergeStripState
     extends State<CaptionSidecarImportMergeStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accent = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionImportRoundtripAsrStripsStrings get _t =>
+      CaptionImportRoundtripAsrStripsStrings.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accent => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   late doc.CaptionFormat _format;
   late doc.CaptionSidecarImportMergeMode _mode;
@@ -202,7 +206,7 @@ class _CaptionSidecarImportMergeStripState
       setState(() {
         _plan = null;
         _copiedSummary = false;
-        _emptyHint = '请先粘贴或传入 SRT / WebVTT / ASS 字幕边车文本。';
+        _emptyHint = mounted ? _t.importDiagEmptyError : '请先粘贴或传入 SRT / WebVTT / ASS 字幕边车文本。';
       });
       return;
     }
@@ -251,9 +255,12 @@ class _CaptionSidecarImportMergeStripState
   };
 
   String _modeLabel(doc.CaptionSidecarImportMergeMode mode) => switch (mode) {
-    doc.CaptionSidecarImportMergeMode.replaceUnlocked => '保留手改并替换未锁定',
-    doc.CaptionSidecarImportMergeMode.appendNonOverlapping => '仅追加无重叠',
-    doc.CaptionSidecarImportMergeMode.strictNonOverlapping => '严格无重叠',
+    doc.CaptionSidecarImportMergeMode.replaceUnlocked =>
+      _t.mergeModeReplaceUnlocked,
+    doc.CaptionSidecarImportMergeMode.appendNonOverlapping =>
+      _t.mergeModeAppendNonOverlapping,
+    doc.CaptionSidecarImportMergeMode.strictNonOverlapping =>
+      _t.mergeModeStrictNonOverlapping,
   };
 
   Widget _buildToggleButton({
@@ -328,13 +335,13 @@ class _CaptionSidecarImportMergeStripState
     final String label;
     final Color color;
     if (plan == null) {
-      label = '状态：未生成预案';
+      label = _t.mergeStatusNone;
       color = _textMuted;
     } else if (plan.ok) {
-      label = '状态：预案就绪';
+      label = _t.mergeStatusReady;
       color = _accentReady;
     } else {
-      label = '状态：预案已阻断';
+      label = _t.mergeStatusBlocked;
       color = _accentBlocked;
     }
     return Semantics(
@@ -405,8 +412,8 @@ class _CaptionSidecarImportMergeStripState
             spacing: 8,
             runSpacing: 8,
             children: [
-              const Text(
-                '字幕边车安全合并导入（行内预案）',
+              Text(
+                _t.mergeTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -417,17 +424,21 @@ class _CaptionSidecarImportMergeStripState
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
-            '字幕边车仅写入文档字幕轨，绝不烧录进 MP4 或预览帧；手改字段与锁定字幕轨受 fail-closed 保护。',
+          Text(
+            _t.mergeHonestyBanner,
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 4),
           Semantics(
             liveRegion: true,
-            child: const Text(
-              CaptionSidecarImportMergeStrip.separateFeaturesNotice,
-              key: CaptionSidecarImportMergeStrip.separateFeaturesNoteKey,
-              style: TextStyle(color: _textMuted, fontSize: 12),
+            child: Directionality(
+              key: CaptionSidecarImportMergeStrip.technicalLtrKey,
+              textDirection: TextDirection.ltr,
+              child: Text(
+                _t.separateFeaturesNotice,
+                key: CaptionSidecarImportMergeStrip.separateFeaturesNoteKey,
+                style: TextStyle(color: _textMuted, fontSize: 12),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -486,19 +497,19 @@ class _CaptionSidecarImportMergeStripState
               }
             },
             maxLines: 5,
-            style: const TextStyle(color: _textPrimary, fontSize: 12),
+            style: TextStyle(color: _textPrimary, fontSize: 12),
             decoration: InputDecoration(
               filled: true,
               fillColor: _bgCard,
-              hintText: '粘贴 SRT / WebVTT / ASS 边车内容…',
-              hintStyle: const TextStyle(color: _textMuted),
+              hintText: _t.mergeInputHint,
+              hintStyle: TextStyle(color: _textMuted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-                borderSide: const BorderSide(color: _borderColor),
+                borderSide: BorderSide(color: _borderColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-                borderSide: const BorderSide(color: _borderColor),
+                borderSide: BorderSide(color: _borderColor),
               ),
             ),
           ),
@@ -533,7 +544,7 @@ class _CaptionSidecarImportMergeStripState
                       ),
                     ),
                   ),
-                  child: const Text('生成合并预案'),
+                  child: Text(_t.mergeRunBtn),
                 ),
               ),
                 ),
@@ -565,7 +576,7 @@ class _CaptionSidecarImportMergeStripState
                       ),
                     ),
                   ),
-                  child: const Text('确认合并至工程'),
+                  child: Text(_t.mergeApplyBtn),
                 ),
               ),
                 ),
@@ -589,14 +600,14 @@ class _CaptionSidecarImportMergeStripState
                     ),
                     backgroundColor: _bgCard,
                     foregroundColor: _textPrimary,
-                    side: const BorderSide(color: _borderColor),
+                    side: BorderSide(color: _borderColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
                     ),
                   ),
-                  child: const Text('清空输入'),
+                  child: Text(_t.mergeClearBtn),
                 ),
               ),
                 ),
@@ -621,14 +632,14 @@ class _CaptionSidecarImportMergeStripState
                       ),
                       backgroundColor: _bgRaised,
                       foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
+                      side: BorderSide(color: _borderColor),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                       ),
                     ),
-                    child: const Text('复制预案摘要'),
+                    child: Text(_t.mergeCopyBtn),
                   ),
                 ),
                   ),
@@ -651,8 +662,8 @@ class _CaptionSidecarImportMergeStripState
                       color: _accentReady.withValues(alpha: 0.5),
                     ),
                   ),
-                  child: const Text(
-                    '已复制合并预案摘要',
+                  child: Text(
+                    _t.mergeCopiedBadge,
                     style: TextStyle(
                       color: _accentReady,
                       fontSize: 12,
@@ -669,7 +680,7 @@ class _CaptionSidecarImportMergeStripState
               liveRegion: true,
               child: Text(
                 _emptyHint!,
-                style: const TextStyle(color: _accentWarn, fontSize: 12),
+                style: TextStyle(color: _accentWarn, fontSize: 12),
               ),
             ),
           ],
@@ -706,7 +717,7 @@ class _CaptionSidecarImportMergeStripState
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          plan.ok ? '可安全合并' : '已阻断 fail-closed',
+                          plan.ok ? _t.mergePlanSafe : _t.mergePlanBlocked,
                           style: TextStyle(
                             color: plan.ok ? _accentReady : _accentBlocked,
                             fontSize: 12,
@@ -716,7 +727,7 @@ class _CaptionSidecarImportMergeStripState
                       ),
                       Text(
                         '${_formatLabel(plan.format)} · ${_modeLabel(plan.mode)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textMuted,
                           fontSize: 12,
                         ),
@@ -730,30 +741,30 @@ class _CaptionSidecarImportMergeStripState
                     children: [
                       _buildStatChip(
                         key: CaptionSidecarImportMergeStrip.countImportedKey,
-                        label: '新增 ${plan.importedCueIds.length}',
+                        label: _t.mergeCountImported(plan.importedCueIds.length),
                         accent: _accentReady,
                       ),
                       _buildStatChip(
                         key: CaptionSidecarImportMergeStrip.countPreservedKey,
-                        label: '保留手改 ${plan.preservedManualCueIds.length}',
+                        label: _t.mergeCountPreserved(plan.preservedManualCueIds.length),
                         accent: _textPrimary,
                       ),
                       _buildStatChip(
                         key: CaptionSidecarImportMergeStrip.countSkippedKey,
-                        label: '跳过冲突 ${plan.skippedCueIds.length}',
+                        label: _t.mergeCountSkipped(plan.skippedCueIds.length),
                         accent: _accentWarn,
                       ),
                       _buildStatChip(
                         key: CaptionSidecarImportMergeStrip.countDroppedKey,
-                        label: '替换未锁定 ${plan.droppedUnlockedCueIds.length}',
+                        label: _t.mergeCountDropped(plan.droppedUnlockedCueIds.length),
                         accent: _textMuted,
                       ),
                     ],
                   ),
                   if (plan.ok && widget.onApplyMergePlan == null) ...[
                     const SizedBox(height: 8),
-                    const Text(
-                      '当前为只读预案模式（未接入宿主写回回调），已禁用「确认合并至工程」。',
+                    Text(
+                      _t.mergeReadOnlyNotice,
                       style: TextStyle(color: _textMuted, fontSize: 12),
                     ),
                   ],
@@ -764,7 +775,7 @@ class _CaptionSidecarImportMergeStripState
                     children: [
                       _buildToggleButton(
                         key: CaptionSidecarImportMergeStrip.filterAllKey,
-                        label: '全部问题 ($totalIssueCount)',
+                        label: _t.filterAllIssues(totalIssueCount),
                         selected: _issueFilter == _MergeIssueFilter.all,
                         onPressed: () {
                           setState(() {
@@ -775,7 +786,7 @@ class _CaptionSidecarImportMergeStripState
                       ),
                       _buildToggleButton(
                         key: CaptionSidecarImportMergeStrip.filterBlockingKey,
-                        label: '仅阻断 ($blockingCount)',
+                        label: _t.filterBlockingOnly(blockingCount),
                         selected: _issueFilter == _MergeIssueFilter.blocking,
                         onPressed: () {
                           setState(() {
@@ -786,7 +797,7 @@ class _CaptionSidecarImportMergeStripState
                       ),
                       _buildToggleButton(
                         key: CaptionSidecarImportMergeStrip.filterWarningsKey,
-                        label: '仅告警 ($warningCount)',
+                        label: _t.filterWarningsOnly(warningCount),
                         selected: _issueFilter == _MergeIssueFilter.warnings,
                         onPressed: () {
                           setState(() {
@@ -812,8 +823,8 @@ class _CaptionSidecarImportMergeStripState
                           ),
                           border: Border.all(color: _borderColor),
                         ),
-                        child: const Text(
-                          '当前筛选条件下无匹配阻断或合并告警。',
+                        child: Text(
+                          _t.mergeFilterEmpty,
                           style: TextStyle(color: _textMuted, fontSize: 12),
                         ),
                       ),
@@ -821,8 +832,8 @@ class _CaptionSidecarImportMergeStripState
                   ],
                   if (showWarnings) ...[
                     const SizedBox(height: 10),
-                    const Text(
-                      '合并告警',
+                    Text(
+                      _t.mergeWarningsTitle,
                       style: TextStyle(
                         color: _accentWarn,
                         fontSize: 12,
@@ -835,7 +846,7 @@ class _CaptionSidecarImportMergeStripState
                         padding: const EdgeInsets.only(bottom: 3),
                         child: Text(
                           '• $warn',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _textPrimary,
                             fontSize: 12,
                           ),
@@ -848,8 +859,8 @@ class _CaptionSidecarImportMergeStripState
                       key: CaptionSidecarImportMergeStrip.blockingListKey,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '阻断原因（fail-closed）',
+                        Text(
+                          _t.mergeBlockingTitle,
                           style: TextStyle(
                             color: _accentBlocked,
                             fontSize: 12,
@@ -862,7 +873,7 @@ class _CaptionSidecarImportMergeStripState
                             padding: const EdgeInsets.only(bottom: 3),
                             child: Text(
                               '• [${issue.code}] ${issue.description}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _accentBlocked,
                                 fontSize: 12,
                               ),

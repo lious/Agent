@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
-import 'workbench_editing_bay_theme.dart';
+import 'caption_import_roundtrip_asr_strips_i18n.dart';
 
 class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
   const CaptionSidecarImportDiagnosticsStrip({
@@ -39,6 +39,7 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
   static const Key internalOverlapsKey = Key('caption-internal-overlaps-list');
   static const Key manualConflictsKey = Key('caption-manual-conflicts-list');
   static const Key warningsListKey = Key('caption-import-warnings-list');
+  static const Key technicalLtrKey = Key('c47-import-diag-technical-ltr');
 
   static Key formatChipKey(doc.CaptionFormat format) => switch (format) {
     doc.CaptionFormat.srt => const Key('caption-format-srt'),
@@ -99,6 +100,10 @@ class CaptionSidecarImportDiagnosticsStrip extends StatefulWidget {
 
 class _CaptionSidecarImportDiagnosticsStripState
     extends State<CaptionSidecarImportDiagnosticsStrip> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionImportRoundtripAsrStripsStrings get _t =>
+      CaptionImportRoundtripAsrStripsStrings.of(context);
+
   late doc.CaptionFormat _format;
   late final TextEditingController _textController;
   doc.CaptionSidecarImportReport? _report;
@@ -144,7 +149,7 @@ class _CaptionSidecarImportDiagnosticsStripState
     if (text.trim().isEmpty) {
       setState(() {
         _report = null;
-        _parseError = '请先粘贴或传入 SRT / WebVTT / ASS 字幕边车文本。';
+        _parseError = mounted ? _t.importDiagEmptyError : '请先粘贴或传入 SRT / WebVTT / ASS 字幕边车文本。';
         _copiedSummary = false;
       });
       return;
@@ -165,14 +170,15 @@ class _CaptionSidecarImportDiagnosticsStripState
     } on StudioException catch (e) {
       setState(() {
         _report = null;
-        _parseError =
-            '预检拒绝 (${e.code})：${e.path.isNotEmpty ? e.path : '字幕格式或结构未通过校验'}';
+        _parseError = mounted
+            ? _t.importDiagRejected(e.code, e.path)
+            : '预检拒绝 (${e.code})：${e.path.isNotEmpty ? e.path : '字幕格式或结构未通过校验'}';
         _copiedSummary = false;
       });
     } catch (e) {
       setState(() {
         _report = null;
-        _parseError = '预检失败：$e';
+        _parseError = mounted ? _t.importDiagFailed(e) : '预检失败：$e';
         _copiedSummary = false;
       });
     }
@@ -233,13 +239,13 @@ class _CaptionSidecarImportDiagnosticsStripState
   }
 
   Widget _buildInfoChip(String label, {Key? key, required ThemeData theme}) {
-    const surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-    const hairline = Color(EditingBayTokens.hairline);
-    const textPrimary = Color(EditingBayTokens.textPrimary);
+    final surfaceRaised = Color(_palette.surfaceRaised);
+    final hairline = Color(_palette.hairline);
+    final textPrimary = Color(_palette.textPrimary);
     return Chip(
       key: key,
       backgroundColor: surfaceRaised,
-      side: const BorderSide(color: hairline),
+      side: BorderSide(color: hairline),
       label: Text(
         label,
         style: theme.textTheme.labelSmall?.copyWith(color: textPrimary),
@@ -289,16 +295,16 @@ class _CaptionSidecarImportDiagnosticsStripState
         report != null && report.importReady && report.manualConflicts.isEmpty;
     final canApply = isSafeReady && widget.onApplyVerifiedReport != null;
 
-    const surface = Color(EditingBayTokens.surface);
-    const surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-    const hairline = Color(EditingBayTokens.hairline);
-    const accent = Color(EditingBayTokens.accent);
-    const onAccent = Color(EditingBayTokens.onAccent);
-    const textPrimary = Color(EditingBayTokens.textPrimary);
-    const textSecondary = Color(EditingBayTokens.textSecondary);
-    const statusOk = Color(EditingBayTokens.statusOk);
-    const statusWarn = Color(EditingBayTokens.statusWarn);
-    const statusError = Color(EditingBayTokens.statusError);
+    final surface = Color(_palette.surface);
+    final surfaceRaised = Color(_palette.surfaceRaised);
+    final hairline = Color(_palette.hairline);
+    final accent = Color(_palette.accent);
+    final onAccent = Color(_palette.onAccent);
+    final textPrimary = Color(_palette.textPrimary);
+    final textSecondary = Color(_palette.textSecondary);
+    final statusOk = Color(_palette.statusOk);
+    final statusWarn = Color(_palette.statusWarn);
+    final statusError = Color(_palette.statusError);
 
     final Widget statusBadgeContent;
     if (report != null) {
@@ -307,20 +313,20 @@ class _CaptionSidecarImportDiagnosticsStripState
             ? const Key('caption-import-ready-badge')
             : const Key('caption-import-blocked-badge'),
         label: isSafeReady
-            ? '可安全预检通过 · ${report.cues.length} 条'
-            : '存在阻塞冲突 · 已拦截合入',
+            ? _t.importDiagStatusReady(report.cues.length)
+            : _t.importDiagStatusBlocked,
         color: isSafeReady ? statusOk : statusError,
         theme: theme,
       );
     } else if (_parseError != null) {
       statusBadgeContent = _buildStatusPill(
-        label: '预检未通过',
+        label: _t.importDiagStatusFailed,
         color: statusError,
         theme: theme,
       );
     } else {
       statusBadgeContent = _buildStatusPill(
-        label: '待预检',
+        label: _t.importDiagStatusIdle,
         color: textSecondary,
         theme: theme,
       );
@@ -345,7 +351,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.subtitles_outlined,
                       size: EditingBayTokens.iconSize,
                       color: accent,
@@ -353,7 +359,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        '字幕边车导入预检（纯边车，绝不烧录）',
+                        _t.importDiagTitle,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: textPrimary,
                           fontWeight: FontWeight.w600,
@@ -378,7 +384,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                         child: _buildStatusPill(
                           key: CaptionSidecarImportDiagnosticsStrip
                               .copiedBadgeKey,
-                          label: '已复制预检摘要',
+                          label: _t.importDiagCopiedBadge,
                           color: statusOk,
                           theme: theme,
                         ),
@@ -460,27 +466,27 @@ class _CaptionSidecarImportDiagnosticsStripState
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  borderSide: const BorderSide(color: hairline),
+                  borderSide: BorderSide(color: hairline),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  borderSide: const BorderSide(color: hairline),
+                  borderSide: BorderSide(color: hairline),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  borderSide: const BorderSide(
-                    color: Color(EditingBayTokens.focusRing),
+                  borderSide: BorderSide(
+                    color: Color(_palette.focusRing),
                   ),
                 ),
                 isDense: true,
-                labelText: '字幕边车文本（SRT / WebVTT / ASS）',
-                labelStyle: const TextStyle(color: textSecondary),
-                hintText: '粘贴边车文本后点击「立即预检」查看重叠、手改保护与样式告警',
-                hintStyle: const TextStyle(color: textSecondary),
+                labelText: _t.importDiagFieldLabel,
+                labelStyle: TextStyle(color: textSecondary),
+                hintText: _t.importDiagFieldHint,
+                hintStyle: TextStyle(color: textSecondary),
               ),
             ),
             const SizedBox(height: 10),
@@ -504,14 +510,14 @@ class _CaptionSidecarImportDiagnosticsStripState
                           EditingBayTokens.minTouch,
                         ),
                         foregroundColor: textPrimary,
-                        side: const BorderSide(color: hairline),
+                        side: BorderSide(color: hairline),
                       ),
                       onPressed: _runInspection,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.fact_check_outlined,
                         size: EditingBayTokens.iconSize,
                       ),
-                      label: const Text('立即预检'),
+                      label: Text(_t.importDiagInspectBtn),
                     ),
                   ),
                 ),
@@ -535,11 +541,11 @@ class _CaptionSidecarImportDiagnosticsStripState
                       onPressed: canApply
                           ? () => widget.onApplyVerifiedReport!(report)
                           : null,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.check_circle_outline,
                         size: EditingBayTokens.iconSize,
                       ),
-                      label: const Text('确认合入（宿主执行）'),
+                      label: Text(_t.importDiagApplyBtn),
                     ),
                   ),
                 ),
@@ -558,14 +564,14 @@ class _CaptionSidecarImportDiagnosticsStripState
                           EditingBayTokens.minTouch,
                         ),
                         foregroundColor: textSecondary,
-                        side: const BorderSide(color: hairline),
+                        side: BorderSide(color: hairline),
                       ),
                       onPressed: _clearAll,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_sweep_outlined,
                         size: EditingBayTokens.iconSize,
                       ),
-                      label: const Text('清空'),
+                      label: Text(_t.importDiagClearBtn),
                     ),
                   ),
                 ),
@@ -586,14 +592,14 @@ class _CaptionSidecarImportDiagnosticsStripState
                             EditingBayTokens.minTouch,
                           ),
                           foregroundColor: accent,
-                          side: const BorderSide(color: hairline),
+                          side: BorderSide(color: hairline),
                         ),
                         onPressed: () => _copySummary(report),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.copy_all_outlined,
                           size: EditingBayTokens.iconSize,
                         ),
-                        label: const Text('复制预检摘要'),
+                        label: Text(_t.importDiagCopyBtn),
                       ),
                     ),
                   ),
@@ -624,10 +630,10 @@ class _CaptionSidecarImportDiagnosticsStripState
                 runSpacing: 6,
                 children: [
                   _buildInfoChip(
-                    '格式: ${_formatLabel(report.format)}',
+                    _t.importDiagFormatChip(_formatLabel(report.format)),
                     theme: theme,
                   ),
-                  _buildInfoChip('条目: ${report.cues.length}', theme: theme),
+                  _buildInfoChip(_t.importDiagCountChip(report.cues.length), theme: theme),
                   if (report.hasRtl)
                     _buildInfoChip(
                       'RTL',
@@ -642,18 +648,18 @@ class _CaptionSidecarImportDiagnosticsStripState
                     ),
                   if (report.hasMultiline)
                     _buildInfoChip(
-                      '多行',
+                      _t.importDiagMultilineChip,
                       key: const Key('caption-feature-multiline'),
                       theme: theme,
                     ),
                   if (report.hasNonIntegerTimecodes)
                     _buildInfoChip(
-                      '非整数时码',
+                      _t.importDiagNonIntegerChip,
                       key: const Key('caption-feature-non-integer-timecode'),
                       theme: theme,
                     ),
                   for (final script in report.detectedScripts)
-                    _buildInfoChip('脚本: $script', theme: theme),
+                    _buildInfoChip(_t.importDiagScriptChip(script), theme: theme),
                 ],
               ),
               if (report.internalOverlaps.isNotEmpty) ...[
@@ -667,7 +673,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                     borderColor: statusError.withValues(alpha: 0.6),
                     padding: const EdgeInsets.all(10),
                     child: Text(
-                      '导入边车内部存在 ${report.internalOverlaps.length} 处精确有理数时间重叠（CAPTION_OVERLAP），已按 fail-closed 拦截。',
+                      _t.importDiagOverlapBanner(report.internalOverlaps.length),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: statusError,
                       ),
@@ -689,7 +695,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '手改/锁定字幕轨冲突（${report.manualConflicts.length} 处，绝不静默覆盖）：',
+                          _t.importDiagManualConflictsHeader(report.manualConflicts.length),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: statusError,
                             fontWeight: FontWeight.w600,
@@ -705,7 +711,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                                 borderRadius: BorderRadius.circular(
                                   EditingBayTokens.cardRadius,
                                 ),
-                                side: const BorderSide(color: hairline),
+                                side: BorderSide(color: hairline),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
@@ -733,16 +739,19 @@ class _CaptionSidecarImportDiagnosticsStripState
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            '• 导入 #${conflict.importedCueIndex + 1} 与现有 ${conflict.existingCueId} 冲突'
-                                            '${conflict.trackLocked ? '（锁定字幕轨）' : ''}'
-                                            '${conflict.manualFields.isNotEmpty ? '（手改字段: ${conflict.manualFields.join(', ')}）' : ''}',
+                                            _t.importDiagManualConflictItem(
+                                    indexOneBased: conflict.importedCueIndex + 1,
+                                    existingCueId: conflict.existingCueId,
+                                    trackLocked: conflict.trackLocked,
+                                    manualFields: conflict.manualFields,
+                                  ),
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(color: textPrimary),
                                           ),
                                         ),
                                         if (widget.onSelectConflictCueId !=
                                             null)
-                                          const Icon(
+                                          Icon(
                                             Icons.my_location_outlined,
                                             size: EditingBayTokens.iconSize,
                                             color: accent,
@@ -774,7 +783,7 @@ class _CaptionSidecarImportDiagnosticsStripState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '样式/子集降级告警（${report.warningDescriptions.length} 条）：',
+                          _t.importDiagWarningsHeader(report.warningDescriptions.length),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: statusWarn,
                             fontWeight: FontWeight.w600,
@@ -795,10 +804,14 @@ class _CaptionSidecarImportDiagnosticsStripState
               ],
               if (widget.onApplyVerifiedReport == null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  '当前以只读预检模式运行（宿主未注入合入回调）；不修改工程且绝不烧录字幕。',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: textSecondary,
+                Directionality(
+                  key: CaptionSidecarImportDiagnosticsStrip.technicalLtrKey,
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    _t.importDiagReadOnlyNotice,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: textSecondary,
+                    ),
                   ),
                 ),
               ],
