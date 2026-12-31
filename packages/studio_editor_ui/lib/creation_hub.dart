@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_editor_ui/workbench_theme_switcher_panel.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
@@ -17,6 +18,7 @@ class CreationHubScreen extends StatefulWidget {
   static const Key screenKey = Key('creation-hub-screen');
   static const Key bottomNavKey = Key('creation-hub-bottom-nav');
   static const Key honestyBadgeKey = Key('creation-hub-honesty-badge');
+  static const Key themeToggleKey = Key('creation-hub-theme-toggle');
   static const Key webBannerKey = Key('creation-hub-web-banner');
   static const Key handoffKey = Key('creation-hub-handoff');
   static const Key startKey = Key('creation-hub-start');
@@ -93,6 +95,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   final TextEditingController _renameController = TextEditingController();
   final GlobalKey _inlinePanelKey = GlobalKey();
   bool _languagePickerOpen = false;
+  bool _themeBarOpen = false;
   final FocusNode _languageToggleFocusNode = FocusNode();
 
   CreationDraftsController get drafts => widget.drafts;
@@ -191,6 +194,35 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             onPressed: () {
               setState(() {
                 _languagePickerOpen = !_languagePickerOpen;
+                if (_languagePickerOpen) _themeBarOpen = false;
+              });
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _themeToggleButton(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: _themeBarOpen,
+        enabled: true,
+        label: '外观主题',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: IconButton(
+            key: CreationHubScreen.themeToggleKey,
+            tooltip: '外观主题',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () {
+              setState(() {
+                _themeBarOpen = !_themeBarOpen;
+                if (_themeBarOpen) _languagePickerOpen = false;
               });
             },
           ),
@@ -201,18 +233,20 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WorkbenchLocaleHost(
-      store: _localeStore,
-      builder: (context) {
-        return ListenableBuilder(
-          listenable: drafts,
-          builder: (context, _) {
-            final compact = profile.showBottomNavigation;
-            final body = _body(context);
-            return KeyedSubtree(
-              key: CreationHubScreen.screenKey,
-              child: Material(
-                color: const Color(EditingBayTokens.canvas),
+    Widget buildContent(BuildContext context) {
+      return WorkbenchLocaleHost(
+        store: _localeStore,
+        builder: (context) {
+          return ListenableBuilder(
+            listenable: drafts,
+            builder: (context, _) {
+              final compact = profile.showBottomNavigation;
+              final palette = EditingBayPalette.of(context);
+              final body = _body(context);
+              return KeyedSubtree(
+                key: CreationHubScreen.screenKey,
+                child: Material(
+                  color: palette.canvasColor,
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
@@ -221,24 +255,33 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                     Expanded(child: body),
                     if (compact) _bottomNav(context),
                   ],
+                  ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+              );
+            },
+          );
+        },
+      );
+    }
+    if (WorkbenchThemeHost.maybeControllerOf(context) != null) {
+      return buildContent(context);
+    }
+    return WorkbenchThemeHost(
+      child: Builder(builder: buildContent),
     );
   }
 
   Widget _desktopNav(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Material(
-      color: const Color(EditingBayTokens.surface),
+      color: palette.surfaceColor,
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         height: 56,
         child: Row(
           children: [
             _navButton(
+              palette: palette,
               key: 'creation-hub-nav-home',
               icon: Icons.home_outlined,
               label: workbenchTr(context, 'hub.create'),
@@ -246,6 +289,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
               onTap: () => drafts.setSection(CreationHubSection.home),
             ),
             _navButton(
+              palette: palette,
               key: 'creation-hub-nav-drafts',
               icon: Icons.video_library_outlined,
               label: workbenchTr(context, 'hub.drafts'),
@@ -253,6 +297,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
               onTap: () => drafts.setSection(CreationHubSection.drafts),
             ),
             _navButton(
+              palette: palette,
               key: 'creation-hub-nav-templates',
               icon: Icons.auto_awesome_motion_outlined,
               label: workbenchTr(context, 'hub.templates'),
@@ -261,12 +306,14 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             ),
             const Spacer(),
             _navButton(
+              palette: palette,
               key: 'creation-hub-nav-settings',
               icon: Icons.settings_outlined,
               label: workbenchTr(context, 'common.settingsCapabilities'),
               selected: false,
               onTap: onOpenSettings,
             ),
+            _themeToggleButton(context),
             _languageToggleButton(context),
           ],
         ),
@@ -310,6 +357,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   }
 
   Widget _navButton({
+    required EditingBayPalette palette,
     required String key,
     required IconData icon,
     required String label,
@@ -324,7 +372,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
         icon: Icon(icon),
         label: Text(label),
         style: TextButton.styleFrom(
-          foregroundColor: selected ? Color(EditingBayTokens.accent) : null,
+          foregroundColor: selected ? palette.accentColor : null,
         ),
       ),
     );
@@ -368,6 +416,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
+              if (compact) _themeToggleButton(context),
               if (compact) _languageToggleButton(context),
             ],
           ),
@@ -385,6 +434,11 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                   });
                 },
               ),
+            ),
+          if (_themeBarOpen)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: WorkbenchThemeQuickBar(),
             ),
           const SizedBox(height: 4),
           Semantics(
@@ -532,14 +586,14 @@ key: const Key('creation-hub-image-edit'),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Material(
-                color: const Color(EditingBayTokens.surface),
+                color: EditingBayPalette.of(context).surfaceColor,
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  side: const BorderSide(
-                    color: Color(EditingBayTokens.hairline),
+                  side: BorderSide(
+                    color: EditingBayPalette.of(context).hairlineColor,
                   ),
                 ),
                 child: Padding(
@@ -741,6 +795,7 @@ key: const Key('creation-hub-image-edit'),
   }
 
   Widget _draftCard(BuildContext context, CreationDraft draft) {
+    final palette = EditingBayPalette.of(context);
     final showInlinePanel =
         _activeDraftId == draft.id && _inlineMode != _DraftInlineMode.none;
     return Padding(
@@ -749,11 +804,11 @@ key: const Key('creation-hub-image-edit'),
         cursor: SystemMouseCursors.click,
         child: Material(
           key: CreationHubScreen.draftCardKey(draft.id),
-          color: const Color(EditingBayTokens.surface),
+          color: palette.surfaceColor,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            side: BorderSide(color: palette.hairlineColor),
           ),
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -797,6 +852,7 @@ key: const Key('creation-hub-image-edit'),
   }
 
   Widget _inlineDraftActionPanel(BuildContext context, CreationDraft draft) {
+    final palette = EditingBayPalette.of(context);
     final minTouch = const Size(
       EditingBayTokens.minTouch,
       EditingBayTokens.minTouch,
@@ -807,11 +863,11 @@ key: const Key('creation-hub-image-edit'),
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Material(
           key: CreationHubScreen.inlineDraftPanelKey(draft.id),
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: palette.surfaceRaisedColor,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            side: BorderSide(color: palette.hairlineColor),
           ),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -849,7 +905,7 @@ key: const Key('creation-hub-image-edit'),
               key: const Key('draft-menu-delete'),
               style: OutlinedButton.styleFrom(
                 minimumSize: minTouch,
-                foregroundColor: const Color(EditingBayTokens.statusError),
+                foregroundColor: Color(palette.statusError),
               ),
               onPressed: () => _startInlineDeleteConfirm(draft),
               child: Text(workbenchTr(context, 'hub.delete')),
@@ -868,7 +924,7 @@ key: const Key('creation-hub-image-edit'),
             Text(
               workbenchTr(context, 'hub.renameDraft'),
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: const Color(EditingBayTokens.textPrimary),
+                color: palette.textPrimaryColor,
               ),
             ),
             const SizedBox(height: 8),
@@ -909,7 +965,7 @@ key: const Key('creation-hub-image-edit'),
             Text(
               workbenchTr(context, 'hub.deleteConfirm', {'title': draft.title}),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: const Color(EditingBayTokens.statusError),
+                color: Color(palette.statusError),
               ),
             ),
             const SizedBox(height: 8),
@@ -921,8 +977,8 @@ key: const Key('creation-hub-image-edit'),
                   key: const Key('creation-hub-confirm-delete'),
                   style: FilledButton.styleFrom(
                     minimumSize: minTouch,
-                    backgroundColor: const Color(EditingBayTokens.statusError),
-                    foregroundColor: const Color(EditingBayTokens.onAccent),
+                    backgroundColor: Color(palette.statusError),
+                    foregroundColor: palette.onAccentColor,
                   ),
                   onPressed: () {
                     drafts.delete(draft.id);
