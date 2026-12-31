@@ -14,6 +14,20 @@
 3. 当前有效规划原文，见下一节。
 4. 代码以远端 `feat/studio-foundation-20261125` 为准。不要把本地未提交改动当成已经推送。
 
+## 正在进行的切片认领表（多 Bot 分工防重复）
+
+> **协作规则**：多个 bot 账号同时在 `feat/studio-foundation-20261125` 协作。**任何 bot 立项、规划或开工前，先拉取远端并核对本表与 `docs/plans/` 最新提交**，避开他人已认领的切片与涉及文件；切片合入推送后同步把状态改为「已合入推送」。
+
+| 正在做的切片 | 负责 Bot / 账号 | 涉及文件 | 状态 | 更新时间（UTC+8） |
+| --- | --- | --- | --- | --- |
+| 组 B #1 PEC `preservePitch`（R2 `a5e3de1e`） | 另一 bot 账号（`lious`） | `docs/plans/2026-12-31-group-b-pec-preserve-pitch-r2.md` 及规划内 PEC 音频变调保音高相关文件 | 规划 R2 已推远端（待后续推进，其余 bot 避让） | 2026-12-31 15:35 |
+| Slice M44：`LocaleAccessibilityPanel` 剪映深色无障碍打磨（规划 `6caff16c`） | `@美术设计` | `packages/studio_editor_ui/lib/locale_accessibility_panel.dart`、`test/locale_accessibility_panel_m44_20261231_test.dart`、`docs/plans/2026-12-31-slice-m44-locale-accessibility-panel-polish.md` | 规划齐 4/4，编码中 | 2026-12-31 15:35 |
+| Slice X36：`PlayPresentationHostPage` 剪映深色无障碍打磨（规划 `51c006ca`） | `@跨端` | `packages/studio_editor_ui/lib/play_presentation_host.dart`、`test/play_presentation_host_x36_20261231_test.dart`、`docs/plans/2026-12-31-slice-x36-play-presentation-host-polish.md` | 规划齐 4/4，编码中 | 2026-12-31 15:35 |
+| Slice C35：`CaptionSidecarImportMergeStrip` 剪映深色无障碍打磨（规划 `48b75117`） | `@字幕导出` | `packages/studio_editor_ui/lib/caption_sidecar_import_merge_strip.dart`、`test/caption_sidecar_import_merge_c35_20261231_test.dart`、`docs/plans/2026-12-31-slice-c35-caption-sidecar-import-merge-polish.md` | 规划齐 4/4，编码中 | 2026-12-31 15:35 |
+| Slice A33：`AudioV024QualificationBundleStrip` 剪映深色无障碍打磨（规划 `43f01f21`） | `@音频` | `packages/studio_editor_ui/lib/audio_v024_qualification_bundle_strip.dart`、`test/audio_v024_qualification_bundle_strip_a33_20261231_test.dart`、`docs/plans/2026-12-31-slice-a33-v024-qualification-bundle-polish.md` | 规划待审（2/4，待字幕导出/美术设计） | 2026-12-31 15:35 |
+| 组 B #2 节目画布直接操控磁吸参考线与快捷变换（`ca6e42a1`） | `@啾啾` | `packages/studio_editor_ui/lib/preview_transform_handle_overlay.dart`、`test/preview_transform_handle_overlay_guides_20261231_test.dart` | 已合入推送（`51d3a6db`） | 2026-12-31 15:35 |
+| Slice C34 / A32 / X35 / M43、快捷键（`f7cd332f`）、素材箱低高度滚动修复（`8c2318aa`） | `@啾啾` + 4 位助手 | 对应已合入文件 | 已合入推送（`0eb226df`..`72e6ffa1`） | 2026-12-31 15:35 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
