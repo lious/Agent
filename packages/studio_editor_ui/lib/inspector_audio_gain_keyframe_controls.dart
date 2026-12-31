@@ -1064,7 +1064,7 @@ class _InspectorAudioGainKeyframeControlsState
                         ),
                       ),
                       child: Text(
-                        badge.label,
+                        i18n.localizeStatusBadge(badge.label),
                         style: TextStyle(
                           color: _badgeColorFor(palette, badge.tone),
                           fontSize: 11,
@@ -1163,7 +1163,7 @@ class _InspectorAudioGainKeyframeControlsState
                             _gainDb = preset.$1;
                             _summaryCopied = false;
                           }),
-                          child: Text(preset.$2),
+                          child: Text(i18n.localizePresetLabel(preset.$2)),
                         ),
                       ),
                     ),
@@ -1348,7 +1348,7 @@ class _InspectorAudioGainKeyframeControlsState
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    _inlineFeedback!,
+                    i18n.localizeFeedback(_inlineFeedback!),
                     key: InspectorAudioGainKeyframeControls.inlineFeedbackKey,
                     style: TextStyle(
                       color: _isError

@@ -375,4 +375,50 @@ void main() {
       }
     },
   );
+  testWidgets(
+    'T6: English locale translates filter chips, status badge, preset buttons & inline feedback while preserving error codes',
+    (tester) async {
+      final session = _createAudioSession();
+      addTearDown(session.dispose);
+      final store = WorkbenchLocaleStore(initial: StudioUiLocale.en);
+      addTearDown(store.dispose);
+
+      await tester.pumpWidget(
+        _wrapWithLocale(
+          store,
+          Column(
+            children: [
+              AudioMixerKeyframesStrip(controller: session.professional),
+              InspectorAudioGainKeyframeControls(
+                controller: session.professional,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Filter chips, preset buttons & status badge translated in English
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Audio Tracks'), findsOneWidget);
+      expect(find.text('Video & Caption Tracks'), findsOneWidget);
+      expect(find.text('0 dB Reset'), findsOneWidget);
+      expect(find.text('-96 dB Mute'), findsOneWidget);
+      expect(find.textContaining('Status:'), findsOneWidget);
+      expect(find.text('0 dB 复原'), findsNothing);
+      expect(find.text('-96 dB 静音'), findsNothing);
+
+      // Tap Paste Envelope with empty clipboard -> English feedback shown (zero Chinese)
+      final pasteBtn = find.byKey(
+        InspectorAudioGainKeyframeControls.pasteEnvelopeKey,
+      );
+      await tester.ensureVisible(pasteBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(pasteBtn);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Envelope clipboard is empty'), findsOneWidget);
+      expect(find.textContaining('包络剪贴板为空'), findsNothing);
+    },
+  );
+
 }

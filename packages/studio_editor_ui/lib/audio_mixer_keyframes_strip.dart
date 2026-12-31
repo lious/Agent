@@ -614,10 +614,13 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     );
   }
 
-  String _filterLabel(_MixerTrackFilter filter) => switch (filter) {
-        _MixerTrackFilter.all => '全部',
-        _MixerTrackFilter.audio => '音频轨',
-        _MixerTrackFilter.visual => '视频与字幕轨',
+  String _filterLabel(
+    _MixerTrackFilter filter,
+    AudioWorkbenchStrings i18n,
+  ) => switch (filter) {
+        _MixerTrackFilter.all => i18n.filterAll,
+        _MixerTrackFilter.audio => i18n.filterAudio,
+        _MixerTrackFilter.visual => i18n.filterVisual,
       };
 
   List<_MixerTrackRow> _applyTrackFilter(List<_MixerTrackRow> tracks) {
@@ -1240,7 +1243,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       mutedAudioTrackCount: mutedAudioCount,
       soloAudioTrackCount: soloAudioCount,
       visualCaptionTrackCount: visualCaptionCount,
-      activeFilterLabel: _filterLabel(_trackFilter),
+      activeFilterLabel: _filterLabel(_trackFilter, i18n),
       targetClipLabel: selectedClip?.label,
       ambiguousSelection: target.ambiguousSelection,
       staticGainDb: target.ambiguousSelection ? null : selectedClip?.staticGainDb,
@@ -1338,7 +1341,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ),
               ),
               child: Text(
-                _feedbackMessage!,
+                i18n.localizeFeedback(_feedbackMessage!),
                 style: TextStyle(
                   color: Color(
                     _feedbackIsError
@@ -1365,17 +1368,17 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              for (final entry in const <(_MixerTrackFilter, Key, String)>[
-                (_MixerTrackFilter.all, AudioMixerKeyframesStrip.filterAllKey, '全部'),
+              for (final entry in <(_MixerTrackFilter, Key, String)>[
+                (_MixerTrackFilter.all, AudioMixerKeyframesStrip.filterAllKey, i18n.filterAll),
                 (
                   _MixerTrackFilter.audio,
                   AudioMixerKeyframesStrip.filterAudioKey,
-                  '音频轨',
+                  i18n.filterAudio,
                 ),
                 (
                   _MixerTrackFilter.visual,
                   AudioMixerKeyframesStrip.filterVisualKey,
-                  '视频与字幕轨',
+                  i18n.filterVisual,
                 ),
               ])
                 _touchButton(
@@ -1416,7 +1419,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ),
               ),
               child: Text(
-                '当前筛选「${_filterLabel(_trackFilter)}」下暂无轨道。',
+                i18n.emptyFilterState(_filterLabel(_trackFilter, i18n)),
                 style: TextStyle(
                   color: Color(palette.textSecondary),
                   fontSize: 12,

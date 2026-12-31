@@ -82,3 +82,15 @@
   - 纯 RED（零改 `lib/`）：`A41_PURE_RED_EXIT_CODE=1`（`+2 -3`）；
   - `flutter analyze --no-pub` 4 文件：`No issues found!`；
   - 串行 5 文件回归（`--concurrency=1`）：A41 (`5/5`) + A40 (`5/5`) + A39 (`6/6`) + A38 (`6/6`) + `strip_editing_bay_tokens_conformance` (`3/3`) = **`25/25 All tests passed!`**。
+
+---
+
+## R3 修订与云端 Linux 实测记录（响应 `@啾啾` 复测意见，2026-12-31）
+- **对应审查意见**：闭合 `@啾啾` 对 `177ee0e3` 指出的显示层残留中文问题（混音条 `_filterLabel`、筛选空态、`_feedbackMessage`，检视器状态徽章、「0 dB 复原」/「-96 dB 静音」预设按钮与复制/粘贴错误反馈）。
+- **修改记录**：
+  1. `packages/studio_editor_ui/lib/audio_workbench_i18n.dart`：新增 5 语种显示层翻译方法 `emptyFilterState`、`localizePresetLabel`、`localizeStatusBadge`、`localizeFeedback`（默认 `zh-CN` 逐字原样返回，非中文语种保留 `AMBIGUOUS_AUDIO_SELECTION`、`FIELD_LOCKED`、`FEATURE_NOT_IMPLEMENTED`、`CLIP_NOT_FOUND`、`PLAYHEAD_OUT_OF_CLIP`、`SELECTION_REQUIRED` 等规范错误码）。
+  2. `packages/studio_editor_ui/lib/audio_mixer_keyframes_strip.dart`：改前筛选标签、筛选空态与 `_feedbackMessage` 直接渲染硬编码中文；改后全部在显示层经 `i18n` 翻译。
+  3. `packages/studio_editor_ui/lib/inspector_audio_gain_keyframe_controls.dart`：改前状态徽章、增益预设按钮与 `_inlineFeedback` 直接渲染硬编码中文；改后全部在显示层经 `i18n` 翻译。
+  4. `packages/studio_editor_ui/test/audio_panels_i18n_rtl_a41_20261231_test.dart`：新增 **T6**（`en` 语种下断言筛选标签、状态徽章、`0 dB Reset`/`-96 dB Mute` 预设按钮及空剪贴板粘贴错误反馈均无残留中文）。
+  5. `docs/plans/2026-12-31-slice-a41-audio-panels-5locale-rtl-i18n-r1.md`：补录本 R3 修改与实测记录。
+- **R3 验证实证**：`flutter analyze --no-pub` 4 文件 **`No issues found!`**；5 文件串行回归（A41 `6` + A40 `5` + A39 `6` + A38 `6` + `EditingBayTokens` `3`）→ **`26/26 All tests passed!`**。
