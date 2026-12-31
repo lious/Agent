@@ -7,7 +7,13 @@ import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_session.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
 import 'closed_items_entry_shell.dart';
+import 'nested_compound_editor_i18n.dart';
+
+part 'nested_compound_editor_controller.dart';
 
 Map<String, dynamic> _range(int start, int duration) => {
   'start': doc.Q.of(start, 1000000).toJson(),
@@ -41,6 +47,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   /// Slice A: open pinned nest via openNested into the timeline area.
   /// Does not mark persistable edit and does not run §9 writeback.
   void enterClosedNestedReadonly({String? nestClipId}) {
+    if (isNestedEditorActive) {
+      status('请先退出当前复合片段编辑界面');
+      return;
+    }
     final project = nleDocument;
     final id = firstNestClipId(
       project,
@@ -1657,6 +1667,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   }
 
   void enterNestedEditable({String? nestClipId}) {
+    if (isNestedEditorActive) {
+      status('请先退出当前复合片段编辑界面');
+      return;
+    }
     final id = _findNestClipId(prefer: nestClipId ?? clip?.id);
     if (id == null) {
       status('没有复合片段可进入');

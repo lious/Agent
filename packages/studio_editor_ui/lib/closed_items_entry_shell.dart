@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/desktop_interaction.dart' as ix;
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 
 /// Six platforms listed separately per design.md §3.
@@ -269,23 +270,155 @@ class CompoundClipEntryPanel extends StatelessWidget {
   }
 }
 
-/// In-timeline breadcrumb surface for a read-only nested open.
+/// Display-only breadcrumb descriptor for the editable nested compound surface.
+final class NestedEditorBreadcrumbs {
+  const NestedEditorBreadcrumbs({
+    required this.labels,
+    required this.currentIndex,
+    required this.backTooltip,
+    required this.chromeDirection,
+    required this.minTouchTarget,
+    required this.onSelectDepth,
+    required this.onBack,
+    this.trailingActions = const <Widget>[],
+  });
+
+  final List<String> labels;
+  final int currentIndex;
+  final String backTooltip;
+  final TextDirection chromeDirection;
+  final double minTouchTarget;
+  final ValueChanged<int> onSelectDepth;
+  final VoidCallback onBack;
+  final List<Widget> trailingActions;
+}
+
+/// In-timeline breadcrumb surface for read-only nested open or editable nested compound editing.
 class NestedTimelineBreadcrumbSurface extends StatelessWidget {
   const NestedTimelineBreadcrumbSurface({
     super.key,
-    required this.state,
+    this.state,
+    this.editable,
     required this.platform,
     required this.onReturn,
     this.child,
-  });
+  }) : assert((state == null) != (editable == null));
 
-  final NestedTimelineViewState state;
+  final NestedTimelineViewState? state;
+  final NestedEditorBreadcrumbs? editable;
   final ClosedItemsPlatform platform;
   final VoidCallback onReturn;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
+    final edit = editable;
+    if (edit != null) {
+      final palette = EditingBayPalette.of(context);
+      final min = edit.minTouchTarget;
+      final isRtl = edit.chromeDirection == TextDirection.rtl;
+      return Directionality(
+        textDirection: edit.chromeDirection,
+        child: Material(
+          key: const Key('nested-editor-surface'),
+          color: palette.surfaceColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+                  child: Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: min,
+                          minHeight: min,
+                        ),
+                        child: IconButton(
+                          key: const Key('nested-editor-back'),
+                          tooltip: edit.backTooltip,
+                          constraints: BoxConstraints(
+                            minWidth: min,
+                            minHeight: min,
+                          ),
+                          icon: Icon(
+                            isRtl ? Icons.arrow_forward : Icons.arrow_back,
+                            color: palette.textPrimaryColor,
+                            size: 18,
+                          ),
+                          onPressed: edit.onBack,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < edit.labels.length; i++) ...[
+                                if (i > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                    ),
+                                    child: Icon(
+                                      isRtl
+                                          ? Icons.chevron_left
+                                          : Icons.chevron_right,
+                                      size: 16,
+                                      color: palette.textSecondaryColor,
+                                    ),
+                                  ),
+                                Semantics(
+                                  selected: i == edit.currentIndex,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minWidth: min,
+                                      minHeight: min,
+                                    ),
+                                    child: TextButton(
+                                      key: Key('nested-editor-crumb-$i'),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: i == edit.currentIndex
+                                            ? palette.accentColor
+                                            : palette.textPrimaryColor,
+                                        minimumSize: Size(min, min),
+                                      ),
+                                      onPressed: i == edit.currentIndex
+                                          ? null
+                                          : () => edit.onSelectDepth(i),
+                                      child: Text(edit.labels[i]),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (edit.trailingActions.isNotEmpty)
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: edit.trailingActions,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Divider(height: 1, color: palette.hairlineColor),
+              Expanded(child: child ?? const SizedBox.shrink()),
+            ],
+          ),
+        ),
+      );
+    }
+    final readonlyState = state!;
     final min = platform.minTouchTarget;
     return Material(
       key: const Key('closed-nested-surface'),
@@ -307,12 +440,12 @@ class NestedTimelineBreadcrumbSurface extends StatelessWidget {
                     child: TextButton(
                       key: const Key('closed-nested-breadcrumb-parent'),
                       onPressed: onReturn,
-                      child: Text(state.parentLabel),
+                      child: Text(readonlyState.parentLabel),
                     ),
                   ),
                   const Text(' › '),
                   Text(
-                    state.childLabel,
+                    readonlyState.childLabel,
                     key: const Key('closed-nested-breadcrumb-child'),
                   ),
                   const Spacer(),
@@ -329,15 +462,15 @@ class NestedTimelineBreadcrumbSurface extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
-              'openNested ${state.sequenceId}@${state.version}'
-              '${state.fromRetainedSource ? ' · retained' : ''}',
+              'openNested ${readonlyState.sequenceId}@${readonlyState.version}'
+              '${readonlyState.fromRetainedSource ? ' · retained' : ''}',
               key: const Key('closed-nested-pin-label'),
             ),
           ),
           const Divider(height: 1),
           Expanded(
             child: child ??
-                NestedReadonlySequenceSummary(sequence: state.sequence),
+                NestedReadonlySequenceSummary(sequence: readonlyState.sequence),
           ),
         ],
       ),

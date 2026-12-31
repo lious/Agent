@@ -458,6 +458,7 @@ final class _Snapshot {
     this.inPointUs,
     this.outPointUs,
     this.actionLabel,
+    this.nestedEditContext,
   });
 
   final Map<String, dynamic> professional;
@@ -482,11 +483,13 @@ final class _Snapshot {
   /// Semantic name of the edit that moved the timeline away from this
   /// snapshot (e.g. '调色面板应用'). Null falls back to '撤销步 #N'.
   final String? actionLabel;
+  final NestedEditorEditContext? nestedEditContext;
 
   _Snapshot copyWith({
     List<WorkbenchClip>? clips,
     List<WorkbenchTrack>? tracks,
     String? actionLabel,
+    NestedEditorEditContext? nestedEditContext,
   }) => _Snapshot(
     professional: professional,
     keyframes: keyframes,
@@ -507,6 +510,7 @@ final class _Snapshot {
     inPointUs: inPointUs,
     outPointUs: outPointUs,
     actionLabel: actionLabel ?? this.actionLabel,
+    nestedEditContext: nestedEditContext ?? this.nestedEditContext,
   );
 }
 
@@ -1265,6 +1269,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int _cachedPanelHasChangesVersion = -1;
   bool _cachedPanelHasChanges = false;
   int _transactionDepth = 0;
+  bool get hasActiveEditTransaction => _transactionDepth > 0;
+
+  void attachNestedEditContextToLastUndo(NestedEditorEditContext context) {
+    if (_undo.isEmpty) return;
+    _undo[_undo.length - 1] = _undo.last.copyWith(nestedEditContext: context);
+  }
   late List<WorkbenchClip> _clips;
   late List<WorkbenchTrack> _tracks;
   List<AppliedPrefab> _appliedPrefabs = const [];
@@ -5060,6 +5070,42 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool isTrackLocked(String trackId) => trackById(trackId).locked;
 
   void handleShortcut(DesktopShortcutId id) {
+    if (professional.isNestedEditorActive) {
+      switch (id) {
+        case DesktopShortcutId.undo:
+          undoActiveScope();
+          return;
+        case DesktopShortcutId.redo:
+          redoActiveScope();
+          return;
+        case DesktopShortcutId.escape:
+          professional.handleNestedEditorEscape();
+          return;
+        case DesktopShortcutId.goStart:
+          professional.handleNestedEditorGoEdge(toEnd: false);
+          return;
+        case DesktopShortcutId.goEnd:
+          professional.handleNestedEditorGoEdge(toEnd: true);
+          return;
+        case DesktopShortcutId.split:
+        case DesktopShortcutId.splitAll:
+        case DesktopShortcutId.deleteSelection:
+        case DesktopShortcutId.extractSelection:
+        case DesktopShortcutId.duplicateSelection:
+        case DesktopShortcutId.trimInToHead:
+        case DesktopShortcutId.trimOutToHead:
+        case DesktopShortcutId.copy:
+        case DesktopShortcutId.paste:
+        case DesktopShortcutId.selectAll:
+        case DesktopShortcutId.markIn:
+        case DesktopShortcutId.markOut:
+        case DesktopShortcutId.toggleMarker:
+          professional.reportNestedEditorUnsupportedShortcut();
+          return;
+        default:
+          break;
+      }
+    }
     switch (id) {
       case DesktopShortcutId.playPause:
         isPlaying = !isPlaying;
@@ -6768,16 +6814,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _undo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    final undoneLabel = _undo.last.actionLabel;
+    final popped = _undo.removeLast();
+    final undoneLabel = popped.actionLabel;
+    final undoneNested = popped.nestedEditContext;
     _appendHistoryEntry(
       _redo,
-      undoneLabel == null ? _snap() : _snap().copyWith(actionLabel: undoneLabel),
+      _snap().copyWith(
+        actionLabel: undoneLabel,
+        nestedEditContext: undoneNested,
+      ),
     );
-    _restore(_undo.removeLast());
+    _restore(popped);
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    professional.onNestedEditorHistoryRestored(undoneNested);
     _notifyHistoryRestored();
     notifyListeners();
   }
@@ -6786,15 +6838,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _redo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    final redoneLabel = _redo.last.actionLabel;
+    final popped = _redo.removeLast();
+    final redoneLabel = popped.actionLabel;
+    final redoneNested = popped.nestedEditContext;
     _pushGlobalUndoEntry(
-      redoneLabel == null ? _snap() : _snap().copyWith(actionLabel: redoneLabel),
+      _snap().copyWith(
+        actionLabel: redoneLabel,
+        nestedEditContext: redoneNested,
+      ),
     );
-    _restore(_redo.removeLast());
+    _restore(popped);
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    professional.onNestedEditorHistoryRestored(redoneNested);
     _notifyHistoryRestored();
     notifyListeners();
   }
@@ -6815,6 +6873,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _pendingRetimeTransitionRemoval = null;
     _professional = {};
     professional.clearInputs();
+    professional.clearNestedEditorOnDraftChange();
     professional.resetTransientSyncEditOptions();
     professional.resetRenderQueueForProjectSwitch();
     professional.setUnsavedQueueMigrationBlocked(false);
