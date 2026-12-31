@@ -9,6 +9,8 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as dsp;
+import 'package:studio_editor_ui/audio_envelope_v024_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 enum _V024ParityFilter { all, failed, passed }
@@ -100,6 +102,7 @@ class AudioV024ParityDiagnosticsStrip extends StatefulWidget {
 class _AudioV024ParityDiagnosticsStripState
     extends State<AudioV024ParityDiagnosticsStrip> {
   EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
+  AudioEnvelopeV024Strings _strings = AudioEnvelopeV024Strings.forLocale(StudioUiLocale.zhHans);
 
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
@@ -281,7 +284,7 @@ class _AudioV024ParityDiagnosticsStripState
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  s.passed ? '通过' : '未通过',
+                  s.passed ? _strings.v024Passed : _strings.v024Failed,
                   style: TextStyle(
                     color: badgeColor,
                     fontSize: 11,
@@ -297,23 +300,23 @@ class _AudioV024ParityDiagnosticsStripState
             runSpacing: 4,
             children: [
               Text(
-                '上限 ${s.ceilingDb.toStringAsFixed(2)} dB · 实测真峰值 ${s.measuredTruePeakDbtp.toStringAsFixed(2)} dBTP',
+                '${_strings.v024Ceiling} ${s.ceilingDb.toStringAsFixed(2)} dB · ${_strings.v024MeasuredTruePeak} ${s.measuredTruePeakDbtp.toStringAsFixed(2)} dBTP',
                 style: TextStyle(color: _textMuted, fontSize: 11),
               ),
               Text(
-                'preview512 最大差 ${s.preview512VsExportMaxDiff.toStringAsExponential(2)}',
+                '${_strings.v024Preview512Diff} ${s.preview512VsExportMaxDiff.toStringAsExponential(2)}',
                 style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
-                'preview1024 最大差 ${s.preview1024VsExportMaxDiff.toStringAsExponential(2)}',
+                '${_strings.v024Preview1024Diff} ${s.preview1024VsExportMaxDiff.toStringAsExponential(2)}',
                 style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
-                '默认导出旁路差 ${s.defaultExportBypassMaxDiff.toStringAsExponential(2)}',
+                '${_strings.v024DefaultBypassDiff} ${s.defaultExportBypassMaxDiff.toStringAsExponential(2)}',
                 style: TextStyle(color: _textPrimary, fontSize: 11),
               ),
               Text(
-                'I-009 手动增益保留：${s.manualGainPreserved ? "是" : "否"}',
+                '${_strings.v024ManualGainPreserved}${s.manualGainPreserved ? _strings.yesWord : _strings.noWord}',
                 style: TextStyle(
                   color: s.manualGainPreserved ? _accentPass : _accentFail,
                   fontSize: 11,
@@ -330,6 +333,7 @@ class _AudioV024ParityDiagnosticsStripState
   @override
   Widget build(BuildContext context) {
     _palette = EditingBayPalette.of(context);
+    _strings = AudioEnvelopeV024Strings.of(context);
     final report = _report;
     final defaultExportUsesLimiter = report?.defaultExportUsesLimiter ?? false;
     final v024OfficialGateFlipped = report?.v024OfficialGateFlipped ?? false;
@@ -371,7 +375,7 @@ class _AudioV024ParityDiagnosticsStripState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '音频 V-024 自动化与手动增益一致度只读诊断',
+              _strings.v024Title,
               style: TextStyle(
                 color: _textPrimary,
                 fontSize: 15,
@@ -393,7 +397,7 @@ class _AudioV024ParityDiagnosticsStripState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '固定诚实口径（只读，不提供 Limiter 门禁或 syncLock 开关）',
+                      _strings.v024HonestyBannerTitle,
                       style: TextStyle(
                         color: _accentWarn,
                         fontSize: 12,
@@ -401,21 +405,25 @@ class _AudioV024ParityDiagnosticsStripState
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _buildHonestyChip(
-                          'defaultExportUsesLimiter: $defaultExportUsesLimiter',
-                        ),
-                        _buildHonestyChip(
-                          'v024OfficialGateFlipped: $v024OfficialGateFlipped',
-                        ),
-                        _buildHonestyChip(
-                          'verifiedOnLinuxCpuOnly: $verifiedOnLinuxCpuOnly',
-                        ),
-                        _buildHonestyChip('I-023 仍开放'),
-                      ],
+                    Directionality(
+                      key: const Key('a42-v024-technical-ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _buildHonestyChip(
+                            'defaultExportUsesLimiter: $defaultExportUsesLimiter',
+                          ),
+                          _buildHonestyChip(
+                            'v024OfficialGateFlipped: $v024OfficialGateFlipped',
+                          ),
+                          _buildHonestyChip(
+                            'verifiedOnLinuxCpuOnly: $verifiedOnLinuxCpuOnly',
+                          ),
+                          _buildHonestyChip(_strings.v024I023StillOpen),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -447,7 +455,7 @@ class _AudioV024ParityDiagnosticsStripState
                             EditingBayTokens.minTouch,
                           ),
                         ),
-                        child: const Text('运行本地纯 Dart 诊断'),
+                        child: Text(_strings.v024RunButton),
                       ),
                     ),
                   ),
@@ -474,7 +482,7 @@ class _AudioV024ParityDiagnosticsStripState
                               EditingBayTokens.minTouch,
                             ),
                           ),
-                          child: const Text('复制只读摘要'),
+                          child: Text(_strings.v024CopySummaryButton),
                         ),
                       ),
                     ),
@@ -496,7 +504,7 @@ class _AudioV024ParityDiagnosticsStripState
                         ),
                       ),
                       child: Text(
-                        '已复制只读摘要',
+                        _strings.v024CopiedBadge,
                         style: TextStyle(
                           color: _accentPass,
                           fontSize: 12,
@@ -520,7 +528,7 @@ class _AudioV024ParityDiagnosticsStripState
                     border: Border.all(color: _accentFail),
                   ),
                   child: Text(
-                    _error!,
+                    _strings.localizeV024Error(_error!),
                     style: TextStyle(color: _accentFail, fontSize: 12),
                   ),
                 ),
@@ -547,7 +555,7 @@ class _AudioV024ParityDiagnosticsStripState
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        report.allPassed ? '本地纯 Dart 场景全部通过' : '存在未通过场景',
+                        report.allPassed ? _strings.v024AllPassed : _strings.v024HasFailed,
                         style: TextStyle(
                           color: report.allPassed ? _accentPass : _accentFail,
                           fontSize: 12,
@@ -557,7 +565,7 @@ class _AudioV024ParityDiagnosticsStripState
                     ),
                   ),
                   Text(
-                    '${report.sampleRate} Hz · ${report.durationSeconds.toStringAsFixed(2)}s · 共 ${report.scenarios.length} 组场景',
+                    _strings.v024ReportMeta(report.sampleRate, report.durationSeconds, report.scenarios.length),
                     style: TextStyle(color: _textMuted, fontSize: 12),
                   ),
                 ],
@@ -569,17 +577,17 @@ class _AudioV024ParityDiagnosticsStripState
                 children: [
                   _buildFilterChip(
                     key: AudioV024ParityDiagnosticsStrip.filterAllKey,
-                    label: '全部场景 ($totalCount)',
+                    label: _strings.filterAllLabel(totalCount),
                     value: _V024ParityFilter.all,
                   ),
                   _buildFilterChip(
                     key: AudioV024ParityDiagnosticsStrip.filterFailedKey,
-                    label: '仅未通过 ($failedCount)',
+                    label: _strings.filterFailedLabel(failedCount),
                     value: _V024ParityFilter.failed,
                   ),
                   _buildFilterChip(
                     key: AudioV024ParityDiagnosticsStrip.filterPassedKey,
-                    label: '仅通过 ($passedCount)',
+                    label: _strings.filterPassedLabel(passedCount),
                     value: _V024ParityFilter.passed,
                   ),
                 ],
@@ -597,7 +605,7 @@ class _AudioV024ParityDiagnosticsStripState
                       border: Border.all(color: _borderColor),
                     ),
                     child: Text(
-                      '当前筛选条件下无匹配场景。',
+                      _strings.v024FilterEmpty,
                       style: TextStyle(color: _textMuted, fontSize: 12),
                     ),
                   ),
