@@ -217,6 +217,17 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
 
 const int _maxWebExportRasterSplitSubSegmentsPerSegment = 32;
 const int _maxWebExportRasterSplitTotalSubSegments = 64;
+const int _maxWebExportRecipeUtf8Bytes = 4 * 1024 * 1024;
+
+bool _supportsNativeLinearRasterKeyframes(WasmStudioMedia media) {
+  try {
+    final raw = media.capabilities;
+    final caps = raw['value'] is Map ? raw['value'] as Map : raw;
+    return caps['linearRasterKeyframesV1'] == true;
+  } catch (_) {
+    return false;
+  }
+}
 
 const List<String> _webExportTransitionProgressFields = [
   'mixFramesQ16',
@@ -280,6 +291,7 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
   required List<int> compiledFrameCounts,
   required int fpsNum,
   required int fpsDen,
+  bool supportsRasterEffectsFrames = false,
 }) {
   final animated = clips.any(
     (clip) => clip['enabled'] != false && clipHasAnimatedRaster(json, clip),
@@ -441,6 +453,14 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
       } else {
         out.add(_withWebExportRasterEffects(seg, values[0]));
       }
+      continue;
+    }
+
+    if (supportsRasterEffectsFrames) {
+      final copy = Map<String, dynamic>.from(seg);
+      copy.remove('rasterEffects');
+      copy['rasterEffectsFrames'] = values;
+      out.add(copy);
       continue;
     }
 
@@ -723,29 +743,22 @@ void registerWasmEncodeS1Override({
     if (lastEnd < frameCount) {
       throw const StudioException('WEB_WASM_EXPORT_DURATION_SHORT');
     }
-    final exportSegments = _splitWebExportRasterKeyframeSegments(
-      graph: graph,
-      json: json,
-      clips: clips,
-      segments: segments,
-      compiledFrameCounts: compiledFrameCounts,
-      fpsNum: fpsNum,
-      fpsDen: fpsDen,
-    );
-
-    // Monitor path: composePixels for delivery frame 0 (same S1 native source).
-    final monitor = await compositor.composePixels(
-      ProgramCompositorInput(
-        snapshot: snapshot,
-        deliveryFrameIndex: 0,
-        limiterChoice: limiterChoice,
-      ),
-    );
-
     const virtOut = '/export/out.mp4';
     WasmStudioMedia.unmountPath(virtOut);
     final media = WasmStudioMedia.create(ns);
     try {
+      final supportsRasterFrames = _supportsNativeLinearRasterKeyframes(media);
+      final exportSegments = _splitWebExportRasterKeyframeSegments(
+        graph: graph,
+        json: json,
+        clips: clips,
+        segments: segments,
+        compiledFrameCounts: compiledFrameCounts,
+        fpsNum: fpsNum,
+        fpsDen: fpsDen,
+        supportsRasterEffectsFrames: supportsRasterFrames,
+      );
+
       var ew = outputSelection.customWidth ?? compositor.canvasWidth;
       var eh = outputSelection.customHeight ?? compositor.canvasHeight;
       if (ew.isOdd) ew += 1;
@@ -762,6 +775,23 @@ void registerWasmEncodeS1Override({
         'captureFrames': captures,
         'segments': exportSegments,
       };
+      final recipeUtf8Bytes = utf8.encode(jsonEncode(recipe)).length;
+      if (recipeUtf8Bytes > _maxWebExportRecipeUtf8Bytes) {
+        throw StudioException(
+          'RECIPE_LIMIT',
+          'web export recipe is $recipeUtf8Bytes UTF-8 bytes (limit $_maxWebExportRecipeUtf8Bytes)',
+        );
+      }
+
+      // Monitor path: composePixels for delivery frame 0 (same S1 native source).
+      final monitor = await compositor.composePixels(
+        ProgramCompositorInput(
+          snapshot: snapshot,
+          deliveryFrameIndex: 0,
+          limiterChoice: limiterChoice,
+        ),
+      );
+
       final value = media.exportProgram(recipe);
       final mp4 = _readMemfsFile(virtOut);
       final stashKey = outputPath.startsWith('blob:') ||
