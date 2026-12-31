@@ -243,7 +243,8 @@ void main() {
         final panelSection = source.substring(panelStart);
         expect(panelSection, isNot(contains('Color(0x')));
         expect(panelSection, contains('EditingBayTokens.minTouch'));
-        expect(panelSection, contains('EditingBayTokens.accent'));
+        expect(panelSection, contains('EditingBayPalette.of(context)'));
+      expect(panelSection, contains('palette.accent'));
         expect(panelSection, contains('runSpacing:'));
       },
     );

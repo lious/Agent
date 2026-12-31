@@ -125,7 +125,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
 
   final EditorCloudGatewayController controller;
 
-  static ButtonStyle _panelActionStyle({required bool active}) {
+  static ButtonStyle _panelActionStyle(EditingBayPalette palette, {required bool active}) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -134,15 +134,15 @@ class CloudJobsQuotaPanel extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? palette.accent : palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? palette.onAccent : palette.textPrimary,
       ),
-      disabledForegroundColor: const Color(EditingBayTokens.disabled),
+      disabledForegroundColor: Color(palette.disabled),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? palette.accent : palette.hairline,
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -150,15 +150,17 @@ class CloudJobsQuotaPanel extends StatelessWidget {
   }
 
   static Widget _framedSection({
+    required EditingBayPalette palette,
     required Widget child,
-    int borderToken = EditingBayTokens.hairline,
+    int? borderToken,
   }) {
+    final resolvedBorder = borderToken ?? palette.hairline;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: Color(borderToken)),
+          side: BorderSide(color: Color(resolvedBorder)),
           borderRadius: BorderRadius.circular(10),
         ),
         clipBehavior: Clip.antiAlias,
@@ -174,14 +176,14 @@ class CloudJobsQuotaPanel extends StatelessWidget {
     return 'Dispatch';
   }
 
-  static Widget _summaryBadge(EditorCloudGatewayController controller) {
+  static Widget _summaryBadge(EditingBayPalette palette, EditorCloudGatewayController controller) {
     final nextStep = _nextStepLabel(controller);
     final circuitLabel = controller.circuitOpen ? 'Open' : 'Closed';
     final borderToken = controller.circuitOpen
-        ? EditingBayTokens.statusError
+        ? palette.statusError
         : (controller.lastJob != null
-              ? EditingBayTokens.statusOk
-              : EditingBayTokens.statusInfo);
+              ? palette.statusOk
+              : palette.statusInfo);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Align(
@@ -189,7 +191,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
         child: DecoratedBox(
           key: const Key('cloud-active-summary-badge'),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surfaceRaised),
+            color: Color(palette.surfaceRaised),
             border: Border.all(color: Color(borderToken)),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -197,8 +199,8 @@ class CloudJobsQuotaPanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
               'Credits: ${controller.remainingCredits} · Circuit: $circuitLabel · Next: $nextStep',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -211,6 +213,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -242,11 +245,12 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              _summaryBadge(controller),
+              _summaryBadge(palette, controller),
               _framedSection(
+                  palette: palette,
                 borderToken: controller.circuitOpen
-                    ? EditingBayTokens.statusError
-                    : EditingBayTokens.hairline,
+                    ? palette.statusError
+                    : palette.hairline,
                 child: ListTile(
                   key: const Key('cloud-budget-indicator'),
                   title: Text(
@@ -263,7 +267,8 @@ class CloudJobsQuotaPanel extends StatelessWidget {
               ),
               if (quote != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusInfo,
+                  palette: palette,
+                  borderToken: palette.statusInfo,
                   child: ListTile(
                     key: const Key('cloud-quote-preview'),
                     title: Text(
@@ -277,7 +282,8 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                 ),
               if (controller.lastConfirmation != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusOk,
+                  palette: palette,
+                  borderToken: palette.statusOk,
                   child: ListTile(
                     key: const Key('cloud-confirmation'),
                     title: const Text('Quote confirmed'),
@@ -286,7 +292,8 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                 ),
               if (job != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusOk,
+                  palette: palette,
+                  borderToken: palette.statusOk,
                   child: ListTile(
                     key: const Key('cloud-outbox-status'),
                     title: Text('Outbox: ${job.state.name}'),
@@ -297,7 +304,8 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                 ),
               if (controller.lastError != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusError,
+                  palette: palette,
+                  borderToken: palette.statusError,
                   child: ListTile(
                     key: const Key('cloud-last-error'),
                     title: Text('${controller.lastError}'),
@@ -313,7 +321,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                     children: [
                       OutlinedButton(
                         key: const Key('cloud-quote-image'),
-                        style: _panelActionStyle(active: nextStep == 'Quote'),
+                        style: _panelActionStyle(palette, active: nextStep == 'Quote'),
                         onPressed: () {
                           try {
                             controller.quote(
@@ -326,7 +334,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                       ),
                       OutlinedButton(
                         key: const Key('cloud-confirm-quote'),
-                        style: _panelActionStyle(active: nextStep == 'Confirm'),
+                        style: _panelActionStyle(palette, active: nextStep == 'Confirm'),
                         onPressed: controller.lastQuote == null
                             ? null
                             : controller.confirmQuote,
@@ -334,7 +342,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                       ),
                       OutlinedButton(
                         key: const Key('cloud-submit-job'),
-                        style: _panelActionStyle(active: nextStep == 'Submit'),
+                        style: _panelActionStyle(palette, active: nextStep == 'Submit'),
                         onPressed: () async {
                           try {
                             await controller.submit(
@@ -348,6 +356,7 @@ class CloudJobsQuotaPanel extends StatelessWidget {
                       OutlinedButton(
                         key: const Key('cloud-dispatch-job'),
                         style: _panelActionStyle(
+                    palette,
                           active: nextStep == 'Dispatch',
                         ),
                         onPressed: controller.lastJob == null

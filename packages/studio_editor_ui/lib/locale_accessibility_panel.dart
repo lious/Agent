@@ -164,6 +164,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -223,7 +224,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                 autofocus: true,
                 child: FocusTraversalGroup(
                   policy: OrderedTraversalPolicy(),
-                  child: _panelBody(controller),
+                  child: _panelBody(palette, controller),
                 ),
               ),
             ),
@@ -233,7 +234,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
     );
   }
 
-  static ButtonStyle _panelActionStyle({required bool active}) {
+  static ButtonStyle _panelActionStyle(EditingBayPalette palette, {required bool active}) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -241,33 +242,33 @@ class LocaleAccessibilityPanel extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? palette.accent : palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? palette.onAccent : palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? palette.accent : palette.hairline,
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
   }
 
-  static Widget _framedSection({required Widget child}) {
+  static Widget _framedSection(EditingBayPalette palette, {required Widget child}) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: child,
     );
   }
 
-  Widget _panelBody(EditorLocaleA11yController controller) {
+  Widget _panelBody(EditingBayPalette palette, EditorLocaleA11yController controller) {
     final announcement = controller.liveAnnouncement;
     return Material(
       type: MaterialType.transparency,
@@ -316,15 +317,15 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Color(
                       controller.isRtl
-                          ? EditingBayTokens.accent
-                          : EditingBayTokens.surfaceRaised,
+                          ? palette.accent
+                          : palette.surfaceRaised,
                     ),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: Color(
                         controller.isRtl
-                            ? EditingBayTokens.accent
-                            : EditingBayTokens.hairline,
+                            ? palette.accent
+                            : palette.hairline,
                       ),
                     ),
                   ),
@@ -333,8 +334,8 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                     style: TextStyle(
                       color: Color(
                         controller.isRtl
-                            ? EditingBayTokens.onAccent
-                            : EditingBayTokens.textSecondary,
+                            ? palette.onAccent
+                            : palette.textSecondary,
                       ),
                       fontWeight: FontWeight.w600,
                     ),
@@ -347,12 +348,13 @@ class LocaleAccessibilityPanel extends StatelessWidget {
               container: true,
               label: announcement ?? '',
               child: _framedSection(
+                  palette,
                 child: ListTile(
                   key: liveRegionKey,
                   title: Text(
                     announcement ?? '—',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                    style: TextStyle(
+                      color: Color(palette.textPrimary),
                     ),
                   ),
                 ),
@@ -373,6 +375,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                         child: OutlinedButton(
                           key: localeKeyFor(locale),
                           style: _panelActionStyle(
+                    palette,
                             active: controller.locale == locale,
                           ),
                           onPressed: () => controller.selectLocale(locale),
@@ -390,6 +393,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                       child: OutlinedButton(
                         key: rtlPreviewKey,
                         style: _panelActionStyle(
+                    palette,
                           active: controller.coordinator.forceRtlPreview,
                         ),
                         onPressed: () => controller.setForceRtlPreview(
@@ -443,6 +447,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                         child: OutlinedButton(
                           key: textScaleKeyFor(scale),
                           style: _panelActionStyle(
+                    palette,
                             active: controller.textScale == scale,
                           ),
                           onPressed: () => controller.setTextScale(scale),
@@ -460,6 +465,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                       child: OutlinedButton(
                         key: playPauseKey,
                         style: _panelActionStyle(
+                    palette,
                           active: controller.coordinator.playing,
                         ),
                         onPressed: controller.playPause,
@@ -480,7 +486,7 @@ class LocaleAccessibilityPanel extends StatelessWidget {
                       selected: false,
                       child: OutlinedButton(
                         key: exportStatusKey,
-                        style: _panelActionStyle(active: false),
+                        style: _panelActionStyle(palette, active: false),
                         onPressed: () => controller.announceExport(done: true),
                         child: Text(controller.t('status.exportDone')),
                       ),
@@ -490,20 +496,21 @@ class LocaleAccessibilityPanel extends StatelessWidget {
               ),
             ),
             _framedSection(
+                  palette,
               child: ListTile(
                 key: shortcutCheatsheetKey,
                 title: Text(
                   controller.t('shortcut.cheatsheet'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                   ),
                 ),
                 subtitle: Text(
                   EditorShortcutRegistry.bindings
                       .map((binding) => controller.t(binding.messageKey))
                       .join(' · '),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
                   ),
                 ),
               ),

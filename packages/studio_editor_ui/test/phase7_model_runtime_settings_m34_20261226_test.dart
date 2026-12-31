@@ -170,8 +170,9 @@ void main() {
     test('T5: static Web-safe, EditingBayTokens and zero-dialog/clock redline guard', () {
       final src = File('lib/phase7_model_runtime_settings.dart').readAsStringSync();
       expect(src, contains('workbench_editing_bay_theme.dart'));
-      expect(src, contains('EditingBayTokens.surface'));
-      expect(src, contains('EditingBayTokens.surfaceRaised'));
+      expect(src, contains('EditingBayPalette.of(context)'));
+      expect(src, contains('palette.surface'));
+      expect(src, contains('palette.surfaceRaised'));
       expect(src, contains('EditingBayTokens.cardRadius'));
       expect(src, contains('EditingBayTokens.minTouch'));
       expect(src, contains('liveRegion: true'));

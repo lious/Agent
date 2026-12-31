@@ -265,7 +265,8 @@ void main() {
           );
         }
         expect(codeOnly.contains('EditingBayTokens.minTouch'), isTrue);
-        expect(codeOnly.contains('EditingBayTokens.accent'), isTrue);
+        expect(codeOnly.contains('EditingBayPalette.of(context)'), isTrue);
+      expect(codeOnly.contains('palette.accent'), isTrue);
       },
     );
   });
