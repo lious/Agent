@@ -1072,7 +1072,7 @@ void main() {
     );
   });
 
-  group('T3: inner leaf transform2d, size mismatch padding & outer transform refusal', () {
+  group('T3: inner leaf transform2d, size mismatch padding & outer offscreen transform', () {
     test(
       'T3: inner leaf transform2d + smaller source padAlpha=0 + LUT alpha=0 protection',
       () async {
@@ -1116,28 +1116,97 @@ void main() {
       },
     );
 
+    Uint8List refTranslateX(Uint8List rgba, int w, int h, double tx) {
+      final out = Uint8List(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          var u = x - tx;
+          final ru = u.roundToDouble();
+          if ((u - ru).abs() < 1e-9) u = ru;
+          final ix = u.floor();
+          final fx = u - ix;
+          final dstOff = (y * w + x) * 4;
+          if (fx == 0.0) {
+            if (ix >= 0 && ix < w) {
+              final srcOff = (y * w + ix) * 4;
+              if (rgba[srcOff + 3] != 0) {
+                out[dstOff] = rgba[srcOff];
+                out[dstOff + 1] = rgba[srcOff + 1];
+                out[dstOff + 2] = rgba[srcOff + 2];
+                out[dstOff + 3] = rgba[srcOff + 3];
+              }
+            }
+            continue;
+          }
+          var alphaAcc = 0.0;
+          var rAcc = 0.0;
+          var gAcc = 0.0;
+          var bAcc = 0.0;
+          for (final (sxp, wx) in [(ix, 1.0 - fx), (ix + 1, fx)]) {
+            if (wx == 0.0 || sxp < 0 || sxp >= w) continue;
+            final srcOff = (y * w + sxp) * 4;
+            final srcA = rgba[srcOff + 3];
+            if (srcA == 0) continue;
+            final wt = wx * srcA / 255.0;
+            alphaAcc += wt;
+            rAcc += decodeBt709(rgba[srcOff]) * wt;
+            gAcc += decodeBt709(rgba[srcOff + 1]) * wt;
+            bAcc += decodeBt709(rgba[srcOff + 2]) * wt;
+          }
+          final outA = (alphaAcc * 255.0).round().clamp(0, 255);
+          if (outA == 0) continue;
+          out[dstOff] = encodeBt709(rAcc / alphaAcc);
+          out[dstOff + 1] = encodeBt709(gAcc / alphaAcc);
+          out[dstOff + 2] = encodeBt709(bAcc / alphaAcc);
+          out[dstOff + 3] = outA;
+        }
+      }
+      return out;
+    }
+
     test(
-      'T3: outer non-identity or keyframed transform2d refused before sampling',
+      'T3: outer non-identity and identity-keyframed transform2d rendered offscreen',
       () async {
         final snap = _snapshot(grades: {'nest-1': _outerGrade});
-        for (final outerTf in [
-          (ProjectDocument d) => _transform(d, 'nest-1', translateX: 1.5),
-          (ProjectDocument d) => _transform(
-            d,
+        final baseInner = _referenceMultiLeafCompound(
+          outW: 8,
+          outH: 8,
+          innerBg: const [0, 0, 0, 1],
+          leaves: [
+            (rgba: leaf1Rgba, w: 8, h: 8, grade: null, opacity: 1.0),
+            (rgba: leaf2Rgba, w: 8, h: 8, grade: null, opacity: 1.0),
+          ],
+          outerGrade: _outerGrade,
+        );
+        final shiftedInner = refTranslateX(baseInner, 8, 8, 1.5);
+        final expectedShifted = _rootStack(8, 8, const [0, 0, 0, 1], [
+          (rgba: shiftedInner, opacityQ16: 65536),
+        ]);
+        for (final multi in [false, true]) {
+          final baseDoc = multi
+              ? _asMulti(_multiLeafDoc(leafCount: 2))
+              : _multiLeafDoc(leafCount: 2);
+          final noTfOut = await _render(
+            _MultiLeafSampler(leafMap).source(() => baseDoc),
+            snap,
+          );
+          final shiftedDoc = _transform(baseDoc, 'nest-1', translateX: 1.5);
+          final shiftedOut = await _render(
+            _MultiLeafSampler(leafMap).source(() => shiftedDoc),
+            snap,
+          );
+          expect(shiftedOut.rgba, orderedEquals(expectedShifted));
+
+          final idKfDoc = _transform(
+            baseDoc,
             'nest-1',
             keyframes: [(Q.of(0), 0.0), (Q.of(2), 0.0)],
-          ),
-        ]) {
-          for (final multi in [false, true]) {
-            var doc = outerTf(_multiLeafDoc(leafCount: 2));
-            if (multi) doc = _asMulti(doc);
-            final sampler = _MultiLeafSampler(leafMap);
-            await expectLater(
-              _render(sampler.source(() => doc), snap),
-              _nestReject,
-            );
-            expect(sampler.totalCalls, 0);
-          }
+          );
+          final idKfOut = await _render(
+            _MultiLeafSampler(leafMap).source(() => idKfDoc),
+            snap,
+          );
+          expect(idKfOut.rgba, orderedEquals(noTfOut.rgba));
         }
       },
     );
@@ -1593,7 +1662,12 @@ void main() {
         await expectLater(
           _render(
             sampler.source(() => doc),
-            _snapshot(grades: {'nest-1': _outerGrade}),
+            _snapshot(
+              grades: {'nest-1': _outerGrade},
+              masks: {
+                'leaf-v2': {'mask': 'circle'},
+              },
+            ),
           ),
           _nestReject,
         );

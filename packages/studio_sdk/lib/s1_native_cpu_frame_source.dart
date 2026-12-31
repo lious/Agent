@@ -100,6 +100,7 @@ final class _CompoundInnerNestedStep extends _CompoundInnerStep {
     required this.opacityQ16,
     required this.innerBackgroundRgba8,
     required this.innerSteps,
+    this.transform2d,
   });
 
   final String clipId;
@@ -108,6 +109,7 @@ final class _CompoundInnerNestedStep extends _CompoundInnerStep {
   final int opacityQ16;
   final List<int> innerBackgroundRgba8;
   final List<_CompoundInnerStep> innerSteps;
+  final Map<String, double>? transform2d;
 }
 
 /// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null when the
@@ -120,6 +122,8 @@ typedef _CompoundGradePlan = ({
   List<int>? innerBackgroundRgba8,
   int outerOpacityQ16,
   String? childSeqId,
+  Map<String, double>? rootTransform2d,
+  bool offscreenContainerTransforms,
 });
 
 final class NestedRenderedRgbaLayer {
@@ -2708,6 +2712,8 @@ final class S1NativeCpuFrameSource {
         innerBackgroundRgba8: null,
         outerOpacityQ16: 65536,
         childSeqId: null,
+        rootTransform2d: null,
+        offscreenContainerTransforms: false,
       );
     }
 
@@ -2730,8 +2736,14 @@ final class S1NativeCpuFrameSource {
       innerBackgroundRgba8 = const [0, 0, 0, 0];
     }
 
-    // Outer clip's OWN transform2d (not the leaf-composed layer transform).
-    _refuseOpaqueInnerOuterTransform(docJson, compound, l0);
+    // Outer clip's OWN transform2d (evaluated at root container localTime).
+    final rootTransform2d = _compoundContainerTransform(docJson, compound, l0);
+    final offscreenContainerTransforms = _hasOffscreenContainerTransforms(
+      docJson: docJson,
+      compoundIds: compoundIds,
+      rootTransform2d: rootTransform2d,
+      innerSteps: innerSteps,
+    );
 
     final outerOpacityQ16 = _outerCompoundOpacityQ16(docJson, compound, l0);
     return (
@@ -2741,6 +2753,8 @@ final class S1NativeCpuFrameSource {
       innerBackgroundRgba8: innerBackgroundRgba8,
       outerOpacityQ16: outerOpacityQ16,
       childSeqId: childSeqId,
+      rootTransform2d: rootTransform2d,
+      offscreenContainerTransforms: offscreenContainerTransforms,
     );
   }
 
@@ -2840,7 +2854,11 @@ final class S1NativeCpuFrameSource {
             if (speedCurveMapForClip(docJson, clip) != null) {
               throw _nestSnapshotEffectUnsupported;
             }
-            _refuseOpaqueInnerOuterTransform(docJson, clip, localTime);
+            final containerTransform2d = _compoundContainerTransform(
+              docJson,
+              clip,
+              localTime,
+            );
             final grandSeqId = src['id'];
             if (grandSeqId is! String) throw _nestSnapshotEffectUnsupported;
             final grandSeq = _compoundSequenceById(docJson, grandSeqId);
@@ -2879,6 +2897,7 @@ final class S1NativeCpuFrameSource {
                 opacityQ16: opQ16,
                 innerBackgroundRgba8: grandBg,
                 innerSteps: grandSteps,
+                transform2d: containerTransform2d,
               ),
             );
           } else {
@@ -2961,6 +2980,164 @@ final class S1NativeCpuFrameSource {
     return bytes;
   }
 
+  /// Evaluates a compound container's own transform2d at [localTime], returning
+  /// null when absent, disabled, or geometrically identity (including 360 deg
+  /// multiples and anchor-only identity).
+  static Map<String, double>? _compoundContainerTransform(
+    Map<String, dynamic> docJson,
+    Map<String, dynamic> clip,
+    Q localTime,
+  ) {
+    final p = clipTransform2d(docJson, clip, localTime);
+    if (p == null) return null;
+    if (p['translateX'] == 0 &&
+        p['translateY'] == 0 &&
+        p['scaleX'] == 1 &&
+        p['scaleY'] == 1 &&
+        (p['rotationDeg']!.remainder(360.0) == 0)) {
+      return null;
+    }
+    return p;
+  }
+
+  static bool _stepsHaveContainerTransform(List<_CompoundInnerStep> steps) {
+    for (final step in steps) {
+      if (step is _CompoundInnerNestedStep) {
+        if (step.transform2d != null) return true;
+        if (_stepsHaveContainerTransform(step.innerSteps)) return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _hasOffscreenContainerTransforms({
+    required Map<String, dynamic> docJson,
+    required Set<String> compoundIds,
+    required Map<String, double>? rootTransform2d,
+    required List<_CompoundInnerStep> innerSteps,
+  }) {
+    if (rootTransform2d != null) return true;
+    if (_stepsHaveContainerTransform(innerSteps)) return true;
+    final seqs = docJson['sequences'];
+    if (seqs is! List) return false;
+    for (final rawSeq in seqs) {
+      if (rawSeq is! Map) continue;
+      final tracks = rawSeq['tracks'];
+      if (tracks is! List) continue;
+      for (final rawTrack in tracks) {
+        if (rawTrack is! Map) continue;
+        final items = rawTrack['items'];
+        if (items is! List) continue;
+        for (final item in items) {
+          if (item is! Map || !compoundIds.contains(item['id'])) continue;
+          for (final e in admittedClipEffects(docJson, item)) {
+            if (e['type'] != 'transform2d' || e['enabled'] == false) continue;
+            final keyframes = e['keyframes'];
+            if (keyframes is List && keyframes.isNotEmpty) return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Applies an offscreen compound container's own [transform2d] to [rgba]
+  /// using inverse bilinear resampling in linear-light premultiplied alpha.
+  static Uint8List _transformCompoundContainerRgba({
+    required Uint8List rgba,
+    required int width,
+    required int height,
+    required Map<String, double>? transform2d,
+  }) {
+    if (transform2d == null) return rgba;
+    final expectedBytes = width * height * 4;
+    if (rgba.length != expectedBytes) {
+      throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+    }
+    final tx = transform2d['translateX']!;
+    final ty = transform2d['translateY']!;
+    final sx = transform2d['scaleX']!;
+    final sy = transform2d['scaleY']!;
+    final ax = transform2d['anchorX']! * width;
+    final ay = transform2d['anchorY']! * height;
+    final rad = transform2d['rotationDeg']!.remainder(360.0) * math.pi / 180.0;
+    final cosR = math.cos(rad);
+    final sinR = math.sin(rad);
+
+    final out = Uint8List(expectedBytes);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final dx = x + 0.5 - tx - ax;
+        final dy = y + 0.5 - ty - ay;
+        var u = (cosR * dx + sinR * dy) / sx + ax - 0.5;
+        var v = (-sinR * dx + cosR * dy) / sy + ay - 0.5;
+        final ru = u.roundToDouble();
+        if ((u - ru).abs() < 1e-9) u = ru;
+        final rv = v.roundToDouble();
+        if ((v - rv).abs() < 1e-9) v = rv;
+
+        final ix = u.floor();
+        final iy = v.floor();
+        final fx = u - ix;
+        final fy = v - iy;
+
+        final dstOff = (y * width + x) * 4;
+        if ((fx == 0.0 || fx == 1.0) && (fy == 0.0 || fy == 1.0)) {
+          final sxp = fx == 1.0 ? ix + 1 : ix;
+          final syp = fy == 1.0 ? iy + 1 : iy;
+          if (sxp >= 0 && sxp < width && syp >= 0 && syp < height) {
+            final srcOff = (syp * width + sxp) * 4;
+            if (rgba[srcOff + 3] != 0) {
+              out[dstOff] = rgba[srcOff];
+              out[dstOff + 1] = rgba[srcOff + 1];
+              out[dstOff + 2] = rgba[srcOff + 2];
+              out[dstOff + 3] = rgba[srcOff + 3];
+            }
+          }
+          continue;
+        }
+
+        final wxs0 = 1.0 - fx;
+        final wxs1 = fx;
+        final wys0 = 1.0 - fy;
+        final wys1 = fy;
+
+        var alphaAcc = 0.0;
+        var rAcc = 0.0;
+        var gAcc = 0.0;
+        var bAcc = 0.0;
+
+        for (var j = 0; j < 2; j++) {
+          final wy = j == 0 ? wys0 : wys1;
+          if (wy == 0.0) continue;
+          final syp = iy + j;
+          if (syp < 0 || syp >= height) continue;
+          for (var i = 0; i < 2; i++) {
+            final wx = i == 0 ? wxs0 : wxs1;
+            if (wx == 0.0) continue;
+            final sxp = ix + i;
+            if (sxp < 0 || sxp >= width) continue;
+            final srcOff = (syp * width + sxp) * 4;
+            final srcA = rgba[srcOff + 3];
+            if (srcA == 0) continue;
+            final w = wx * wy * srcA / 255.0;
+            alphaAcc += w;
+            rAcc += decodeBt709(rgba[srcOff]) * w;
+            gAcc += decodeBt709(rgba[srcOff + 1]) * w;
+            bAcc += decodeBt709(rgba[srcOff + 2]) * w;
+          }
+        }
+        final outA = (alphaAcc * 255.0).round().clamp(0, 255);
+        if (outA == 0) continue;
+        out[dstOff] = encodeBt709(rAcc / alphaAcc);
+        out[dstOff + 1] = encodeBt709(gAcc / alphaAcc);
+        out[dstOff + 2] = encodeBt709(bAcc / alphaAcc);
+        out[dstOff + 3] = outA;
+      }
+    }
+    return out;
+  }
+
   /// The outer compound clip's own enabled transform2d must be absent, disabled
   /// or statically identity; any keyframe or a non-identity value refuses.
   static void _refuseOpaqueInnerOuterTransform(
@@ -3028,11 +3205,16 @@ final class S1NativeCpuFrameSource {
     required ProjectDocument sampleDoc,
     required String rootCompoundId,
     required List<_CompoundContainerHop> hops,
+    bool stripContainerTransforms = false,
   }) {
     final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
     final removedTrackIds = <String>{};
     final removedClipIds = <String>{};
     final pathClipIds = <String>{rootCompoundId, for (final h in hops) h.clipId};
+    final containerClipIds = <String>{
+      rootCompoundId,
+      for (var i = 0; i < hops.length - 1; i++) hops[i].clipId,
+    };
     final seqs = copyJson['sequences'];
     if (seqs is! List) throw _nestSnapshotEffectUnsupported;
 
@@ -3076,9 +3258,10 @@ final class S1NativeCpuFrameSource {
       if (!isolated) throw _nestSnapshotEffectUnsupported;
     }
 
-    // Strip opacity effects on path clips so previewLayerDocumentAt returns
-    // unscaled leaf pixels.
-    final strippedOpacityEffectIds = <Object?>{};
+    // Strip opacity effects on path clips (and container transform2d effects
+    // when offscreen container transforms are active) so previewLayerDocumentAt
+    // returns unscaled leaf pixels with only leaf-own transform2d applied.
+    final strippedEffectIds = <Object?>{};
     final effects = copyJson['effects'];
     if (effects is List) {
       effects.removeWhere((raw) {
@@ -3092,13 +3275,20 @@ final class S1NativeCpuFrameSource {
         if (kind == 'clip' &&
             pathClipIds.contains(id) &&
             raw['type'] == 'opacity') {
-          strippedOpacityEffectIds.add(raw['id']);
+          strippedEffectIds.add(raw['id']);
+          return true;
+        }
+        if (stripContainerTransforms &&
+            kind == 'clip' &&
+            containerClipIds.contains(id) &&
+            raw['type'] == 'transform2d') {
+          strippedEffectIds.add(raw['id']);
           return true;
         }
         return false;
       });
     }
-    if (strippedOpacityEffectIds.isNotEmpty) {
+    if (strippedEffectIds.isNotEmpty) {
       for (final rawSeq in seqs) {
         if (rawSeq is! Map) continue;
         final tracks = rawSeq['tracks'];
@@ -3112,7 +3302,7 @@ final class S1NativeCpuFrameSource {
                 pathClipIds.contains(item['id']) &&
                 item['effectIds'] is List) {
               (item['effectIds'] as List).removeWhere(
-                strippedOpacityEffectIds.contains,
+                strippedEffectIds.contains,
               );
             }
           }
@@ -3169,6 +3359,7 @@ final class S1NativeCpuFrameSource {
     required int outputWidth,
     required int outputHeight,
     required NormalizedTimelineSnapshot snapshot,
+    required bool offscreenContainerTransforms,
   }) async {
     final expectedBytes = outputWidth * outputHeight * 4;
     var inner = Uint8List(expectedBytes);
@@ -3210,7 +3401,16 @@ final class S1NativeCpuFrameSource {
             outputWidth: outputWidth,
             outputHeight: outputHeight,
             snapshot: snapshot,
+            offscreenContainerTransforms: offscreenContainerTransforms,
           );
+          if (nested.transform2d != null) {
+            childRgba = _transformCompoundContainerRgba(
+              rgba: childRgba,
+              width: outputWidth,
+              height: outputHeight,
+              transform2d: nested.transform2d,
+            );
+          }
           final oC = nested.opacityQ16;
           if (oC != 65536) {
             childRgba = Uint8List.fromList(childRgba);
@@ -3227,6 +3427,7 @@ final class S1NativeCpuFrameSource {
               ...ancestorHops,
               (seqId: childSeqId, trackId: leaf.trackId, clipId: leaf.leafId),
             ],
+            stripContainerTransforms: offscreenContainerTransforms,
           );
           final layer = await previewLayerDocumentAt!(isolatedDoc, time);
           var lw = layer.width;
@@ -3284,19 +3485,31 @@ final class S1NativeCpuFrameSource {
     required int outputWidth,
     required int outputHeight,
     required NormalizedTimelineSnapshot snapshot,
-  }) => _renderCompoundNodeRgba(
-    rootCompoundId: plan.compoundId,
-    clipId: plan.compoundId,
-    childSeqId: plan.childSeqId!,
-    innerBackgroundRgba8: plan.innerBackgroundRgba8!,
-    innerSteps: plan.innerSteps,
-    ancestorHops: const <_CompoundContainerHop>[],
-    sampleDoc: sampleDoc,
-    time: time,
-    outputWidth: outputWidth,
-    outputHeight: outputHeight,
-    snapshot: snapshot,
-  );
+  }) async {
+    var out = await _renderCompoundNodeRgba(
+      rootCompoundId: plan.compoundId,
+      clipId: plan.compoundId,
+      childSeqId: plan.childSeqId!,
+      innerBackgroundRgba8: plan.innerBackgroundRgba8!,
+      innerSteps: plan.innerSteps,
+      ancestorHops: const <_CompoundContainerHop>[],
+      sampleDoc: sampleDoc,
+      time: time,
+      outputWidth: outputWidth,
+      outputHeight: outputHeight,
+      snapshot: snapshot,
+      offscreenContainerTransforms: plan.offscreenContainerTransforms,
+    );
+    if (plan.rootTransform2d != null) {
+      out = _transformCompoundContainerRgba(
+        rgba: out,
+        width: outputWidth,
+        height: outputHeight,
+        transform2d: plan.rootTransform2d,
+      );
+    }
+    return out;
+  }
 
   /// Builds the same single-track sampling copy used by the multi-track loop.
   static Map<String, dynamic> _compoundSingleTrackJson(

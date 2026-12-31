@@ -1774,12 +1774,60 @@ void main() {
           return ProjectDocument.fromJson(j);
         }
 
-        // 3. Intermediate non-identity transform2d
-        await expectFailClosed(
-          doc: _transform(base3(), 'nest-inner', translateX: 12),
-          expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          grades: const {'nest-outer': _outerGrade},
-        );
+        // 3. Intermediate non-identity transform2d (now admitted offscreen by PEC 2-c3-a)
+        {
+          final grandLeafRgba = _leftHalf(8, 8, 220, 90, 40);
+          final offCanvasDoc = _transform(base3(), 'nest-inner', translateX: 12);
+          final offSampler = _RecursiveSampler({
+            'leaf-grand': (w: 8, h: 8, rgba: grandLeafRgba),
+          });
+          final offPair = await _renderPair(
+            doc: offCanvasDoc,
+            sampler: offSampler,
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+          );
+          expect(
+            offPair.preview,
+            orderedEquals(_rootStack(8, 8, const [0, 0, 0, 1], const [])),
+          );
+
+          final visDoc = _transform(base3(), 'nest-inner', translateX: 2);
+          final visSampler = _RecursiveSampler({
+            'leaf-grand': (w: 8, h: 8, rgba: grandLeafRgba),
+          });
+          final visPair = await _renderPair(
+            doc: visDoc,
+            sampler: visSampler,
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+          );
+          final shiftedLeaf = Uint8List(8 * 8 * 4);
+          for (var y = 0; y < 8; y++) {
+            for (var x = 2; x < 8; x++) {
+              final srcOff = (y * 8 + (x - 2)) * 4;
+              final dstOff = (y * 8 + x) * 4;
+              shiftedLeaf[dstOff] = grandLeafRgba[srcOff];
+              shiftedLeaf[dstOff + 1] = grandLeafRgba[srcOff + 1];
+              shiftedLeaf[dstOff + 2] = grandLeafRgba[srcOff + 2];
+              shiftedLeaf[dstOff + 3] = grandLeafRgba[srcOff + 3];
+            }
+          }
+          final expectedVis = _rootStack(8, 8, const [0, 0, 0, 1], [
+            (rgba: _gPrime(shiftedLeaf, _outerGrade), opacityQ16: 65536),
+          ]);
+          expect(visPair.preview, orderedEquals(expectedVis));
+
+          // Valid transform combined with still-unsupported masked adjustment layer fails closed with 0 samples.
+          await expectFailClosed(
+            doc: _transform(base3(), 'nest-inner', translateX: 2),
+            expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
+            grades: const {'nest-outer': _outerGrade},
+            adjustments: const {
+              'adj-grand': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
+            },
+          );
+        }
 
         // 4. Deep track-0 adjustment layer
         await expectFailClosed(
