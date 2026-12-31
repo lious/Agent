@@ -716,7 +716,7 @@ class _CaptionBatchDiagnosticsPanelState
   final TextEditingController _importTextController = TextEditingController();
   doc.CaptionFormat _importFormat = doc.CaptionFormat.srt;
   doc.CaptionSidecarImportMergeMode _importMode =
-      doc.CaptionSidecarImportMergeMode.replaceUnlocked;
+      doc.CaptionSidecarImportMergeMode.appendNonOverlapping;
   String? _importResultText;
   bool _importResultIsError = false;
   String? _selectedCueId;
@@ -1170,16 +1170,58 @@ class _CaptionBatchDiagnosticsPanelState
     });
   }
 
+  doc.Q? _readSequenceDuration() {
+    final sequences = widget.controller.nleDocument.toJson()['sequences'];
+    if (sequences is! List || sequences.isEmpty) return null;
+    final first = sequences.first;
+    if (first is! Map<String, dynamic>) return null;
+    final dur = first['duration'];
+    if (dur is! Map<String, dynamic>) return null;
+    final nRaw = dur['n'];
+    final dRaw = dur['d'];
+    if (nRaw == null || dRaw == null) return null;
+    final n = nRaw is int ? BigInt.from(nRaw) : BigInt.tryParse('$nRaw');
+    final d = dRaw is int ? BigInt.from(dRaw) : BigInt.tryParse('$dRaw');
+    if (n == null || d == null || d <= BigInt.zero) return null;
+    return doc.Q(n, d);
+  }
+
+  String _formatImportBlockingMessage(
+    List<doc.CaptionSidecarPreflightIssue> issues,
+  ) {
+    if (issues.isEmpty) {
+      return '未找到有效字幕，请检查所选格式和粘贴的内容';
+    }
+    final codes = issues.map((i) => i.code).toSet();
+    if (codes.contains('CAPTION_TRACK_LOCKED')) {
+      return '字幕轨已锁定，请先解锁字幕轨后再导入';
+    }
+    if (codes.contains('MANUAL_FIELD_LOCKED')) {
+      return '严格模式下有导入字幕与已手改字幕时间重叠，未执行导入';
+    }
+    if (codes.any((c) => c.contains('OVERLAP'))) {
+      return '导入字幕与现有字幕时间重叠，未执行导入';
+    }
+    if (codes.any((c) => c.contains('TOO_LARGE') || c.contains('LIMIT'))) {
+      return '导入内容超出长度或条数限制，请分批导入';
+    }
+    return '未找到有效字幕，请检查所选格式和粘贴的内容';
+  }
+
+  void _setImportError(String message) {
+    setState(() {
+      _copiedSummary = false;
+      _importResultText = message;
+      _importResultIsError = true;
+      _statusMessage = message;
+      _statusIsError = true;
+    });
+  }
+
   void _applySidecarImport() {
     final rawText = _importTextController.text;
     if (rawText.trim().isEmpty) {
-      setState(() {
-        _copiedSummary = false;
-        _importResultText = '请先粘贴 SRT / WebVTT / ASS 旁挂字幕内容';
-        _importResultIsError = true;
-        _statusMessage = _importResultText;
-        _statusIsError = true;
-      });
+      _setImportError('请先粘贴 SRT、WebVTT 或 ASS 字幕内容');
       return;
     }
     final plan = doc.planCaptionSidecarImportMerge(
@@ -1190,25 +1232,47 @@ class _CaptionBatchDiagnosticsPanelState
       fontPolicy: widget.assFontPolicy,
     );
     if (!plan.ok || plan.merged == null) {
-      final issueText = plan.blockingIssues.isEmpty
-          ? '旁挂字幕导入被拦截'
-          : plan.blockingIssues
-                .map((i) => '${i.code}: ${i.description}')
-                .join('；');
-      setState(() {
-        _copiedSummary = false;
-        _importResultText = issueText;
-        _importResultIsError = true;
-        _statusMessage = issueText;
-        _statusIsError = true;
-      });
+      _setImportError(_formatImportBlockingMessage(plan.blockingIssues));
       return;
     }
+    // Fail-closed: never wipe unlocked cues when 0 valid cues were imported
+    if (plan.importedCueIds.isEmpty) {
+      if (plan.skippedCueIds.isNotEmpty) {
+        _setImportError('所有待导入字幕均与现有受保护字幕时间重叠，未执行导入');
+      } else {
+        _setImportError('未找到有效字幕，请检查所选格式和粘贴的内容');
+      }
+      return;
+    }
+    final importedIdSet = plan.importedCueIds.toSet();
+    final importedCues = plan.merged!.cues
+        .where((c) => importedIdSet.contains(c.id))
+        .toList(growable: false);
+    // Fail-closed: reject blank-body cues (e.g. timestamp-only SRT blocks)
+    if (importedCues.any((c) => c.text.trim().isEmpty)) {
+      _setImportError('导入内容包含空白字幕条，请补充正文后再导入');
+      return;
+    }
+    // Fail-closed: reject cues exceeding project sequence duration before commit
+    final seqDuration = _readSequenceDuration();
+    if (seqDuration != null &&
+        importedCues.any((c) => c.range.end > seqDuration)) {
+      _setImportError('导入字幕的结束时间超出当前工程时长，未执行导入，请调整字幕时间或延长工程时长');
+      return;
+    }
+
+    final detailParts = <String>[
+      '保留手改 ${plan.preservedManualCueIds.length} 条',
+      if (plan.droppedUnlockedCueIds.isNotEmpty)
+        '替换未手改 ${plan.droppedUnlockedCueIds.length} 条',
+      if (plan.skippedCueIds.isNotEmpty)
+        '跳过冲突 ${plan.skippedCueIds.length} 条',
+    ];
     final baseSummary =
-        '已导入 ${plan.importedCueIds.length} 条字幕（保留手改 ${plan.preservedManualCueIds.length} 条，跳过冲突 ${plan.skippedCueIds.length} 条）';
+        '已导入 ${plan.importedCueIds.length} 条字幕（${detailParts.join('，')}）';
     final warningText = plan.warningDescriptions.isEmpty
         ? ''
-        : '；告警：${plan.warningDescriptions.join('；')}';
+        : '；样式提示：${plan.warningDescriptions.join('；')}';
     final fullSummary = '$baseSummary$warningText';
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(plan.merged!, automatic: false),
@@ -1224,7 +1288,9 @@ class _CaptionBatchDiagnosticsPanelState
         _statusMessage = outcome.message;
         _statusIsError = false;
       } else {
-        final err = '${outcome.code}: ${outcome.message}';
+        final err = outcome.code == 'FIELD_LOCKED'
+            ? '字幕轨已锁定，请先解锁字幕轨后再导入'
+            : '字幕导入失败：${outcome.message}';
         _importResultText = err;
         _importResultIsError = true;
         _statusMessage = err;

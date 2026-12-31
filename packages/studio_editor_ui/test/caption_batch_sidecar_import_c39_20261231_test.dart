@@ -99,7 +99,10 @@ Widget _wrapPanel(
       child: Scaffold(
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(12),
-          child: CaptionBatchDiagnosticsPanel(key: ValueKey(controller), controller: controller),
+          child: CaptionBatchDiagnosticsPanel(
+            key: ValueKey(controller),
+            controller: controller,
+          ),
         ),
       ),
     ),
@@ -149,9 +152,41 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,{\\an8}ASS 样式字幕
 ''';
 
+const String _headerOnlyVtt = '''
+WEBVTT
+
+NOTE only a comment
+''';
+
+const String _headerOnlyAss = '''
+[Script Info]
+ScriptType: v4.00+
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+''';
+
+const String _blankBodySrt = '''
+1
+00:00:04,000 --> 00:00:05,000
+
+''';
+
+const String _overDurationSrt = '''
+1
+00:00:05,000 --> 00:00:07,000
+超出六秒工程时长
+''';
+
+const String _allConflictSrt = '''
+1
+00:00:00,200 --> 00:00:01,200
+全部与手改冲突
+''';
+
 void main() {
   testWidgets(
-    'T1: empty project imports SRT (Emoji/RTL/multiline) & VTT cleanly with 1-step Undo/Redo',
+    'T1: empty project imports SRT (Emoji/RTL/multiline) & VTT cleanly with 1-step Undo/Redo (default mode is appendNonOverlapping)',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -159,6 +194,17 @@ void main() {
       final controller = _controllerWith(_loadDocument(customCues: const []));
       await tester.pumpWidget(_wrapPanel(controller));
       await tester.pumpAndSettle();
+
+      // Default mode is appendNonOverlapping (safer non-destructive default)
+      final semanticsHandle = tester.ensureSemantics();
+      try {
+        final appendNode = tester.getSemantics(
+          find.byKey(CaptionBatchDiagnosticsPanel.importModeAppendKey),
+        );
+        expect(appendNode.flagsCollection.isSelected, ui.Tristate.isTrue);
+      } finally {
+        semanticsHandle.dispose();
+      }
 
       final input = find.byKey(
         CaptionBatchDiagnosticsPanel.importTextInputKey,
@@ -181,7 +227,6 @@ void main() {
       expect(cues[0].text, '第一行 🎬\n第二行 مرحبا');
       expect(cues[1].text, '导入成功 🚀');
 
-      // 1-step Undo restores empty project; 1-step Redo restores imported cues
       controller.session.undo();
       await tester.pumpAndSettle();
       expect(_readDocCues(controller), isEmpty);
@@ -189,21 +234,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(_readDocCues(controller).length, 2);
 
-      // Switch to VTT + appendNonOverlapping and import _sampleVtt
+      // Switch to VTT (already in default appendNonOverlapping) and append
       final vttBtn = find.byKey(
         CaptionBatchDiagnosticsPanel.importFormatVttKey,
       );
       await tester.ensureVisible(vttBtn);
       await tester.pumpAndSettle();
       await tester.tap(vttBtn);
-      await tester.pumpAndSettle();
-
-      final appendBtn = find.byKey(
-        CaptionBatchDiagnosticsPanel.importModeAppendKey,
-      );
-      await tester.ensureVisible(appendBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(appendBtn);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(input);
@@ -223,14 +260,22 @@ void main() {
   );
 
   testWidgets(
-    'T2: replaceUnlocked preserves manual cues & skips overlapping import; strictNonOverlapping fails closed on overlap',
+    'T2: default append keeps unlocked cues; replaceUnlocked reports droppedUnlocked count; strict fails closed with natural Chinese',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // 1) replaceUnlocked: cap-manual [0,2) is preserved, overlapping SRT cue 1 [0,1.5) is skipped, unlocked cap-auto [2,4) is replaced by SRT cue 2 [2,3.5)
-      final controller = _controllerWith(_loadDocument());
-      await tester.pumpWidget(_wrapPanel(controller));
+      // 1) Default appendNonOverlapping keeps both cap-manual & cap-auto, appends non-overlapping VTT
+      final appendCtrl = _controllerWith(_loadDocument());
+      await tester.pumpWidget(_wrapPanel(appendCtrl));
+      await tester.pumpAndSettle();
+
+      final vttBtn = find.byKey(
+        CaptionBatchDiagnosticsPanel.importFormatVttKey,
+      );
+      await tester.ensureVisible(vttBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(vttBtn);
       await tester.pumpAndSettle();
 
       final input = find.byKey(
@@ -238,7 +283,7 @@ void main() {
       );
       await tester.ensureVisible(input);
       await tester.pumpAndSettle();
-      await tester.enterText(input, _sampleSrt);
+      await tester.enterText(input, _sampleVtt);
       await tester.pumpAndSettle();
 
       final applyBtn = find.byKey(
@@ -249,17 +294,39 @@ void main() {
       await tester.tap(applyBtn);
       await tester.pumpAndSettle();
 
-      final cues = _readDocCues(controller);
+      expect(_readDocCues(appendCtrl).length, 3);
+      expect(_readDocCues(appendCtrl)[1].text, '未手改旧字幕');
+
+      // 2) Explicit replaceUnlocked preserves cap-manual, replaces cap-auto, and explicitly reports 替换未手改 1 条
+      final replaceCtrl = _controllerWith(_loadDocument());
+      await tester.pumpWidget(_wrapPanel(replaceCtrl));
+      await tester.pumpAndSettle();
+
+      final replaceBtn = find.byKey(
+        CaptionBatchDiagnosticsPanel.importModeReplaceUnlockedKey,
+      );
+      await tester.ensureVisible(replaceBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(replaceBtn);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(input);
+      await tester.pumpAndSettle();
+      await tester.enterText(input, _sampleSrt);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(applyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+
+      final cues = _readDocCues(replaceCtrl);
       expect(cues.length, 2);
       expect(cues[0].id, 'cap-manual');
-      expect(cues[0].text, '手改受保护字幕');
       expect(cues[1].text, '导入成功 🚀');
-      expect(
-        find.byKey(CaptionBatchDiagnosticsPanel.importResultKey),
-        findsOneWidget,
-      );
+      expect(find.textContaining('替换未手改 1 条'), findsAtLeastNWidgets(1));
 
-      // 2) strictNonOverlapping fails closed on overlap without mutating doc or pushing undo
+      // 3) strictNonOverlapping fails closed on overlap without mutating doc or pushing undo
       final strictCtrl = _controllerWith(_loadDocument());
       await tester.pumpWidget(_wrapPanel(strictCtrl));
       await tester.pumpAndSettle();
@@ -285,17 +352,17 @@ void main() {
 
       expect(strictCtrl.session.undoDepth, undoBefore);
       expect(_readDocCues(strictCtrl)[1].text, '未手改旧字幕');
-      expect(find.textContaining('MANUAL_FIELD_LOCKED'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('与已手改字幕时间重叠'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('边车'), findsNothing);
     },
   );
 
   testWidgets(
-    'T3: ASS import surfaces subset warnings honestly; empty/invalid input & locked track fail closed',
+    'T3: ASS import surfaces subset warnings; empty input & locked track fail closed with natural Chinese copy',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // 1) Empty input fails closed without undo push
       final emptyCtrl = _controllerWith(_loadDocument(customCues: const []));
       await tester.pumpWidget(_wrapPanel(emptyCtrl));
       await tester.pumpAndSettle();
@@ -310,7 +377,7 @@ void main() {
       expect(emptyCtrl.session.undoDepth, undoBeforeEmpty);
       expect(_readDocCues(emptyCtrl), isEmpty);
 
-      // 2) ASS import on empty project succeeds and surfaces subset warning description
+      // ASS import on empty project succeeds and surfaces subset warning
       final assBtn = find.byKey(
         CaptionBatchDiagnosticsPanel.importFormatAssKey,
       );
@@ -339,7 +406,7 @@ void main() {
         findsOneWidget,
       );
 
-      // 3) Locked caption track refuses import with FIELD_LOCKED
+      // Locked caption track refuses import with natural Chinese copy
       final locked = _controllerWith(
         _loadDocument(customCues: const [], lockCaptionTrack: true),
       );
@@ -356,12 +423,111 @@ void main() {
       await tester.pumpAndSettle();
       expect(_readDocCues(locked), isEmpty);
       expect(locked.session.undoDepth, undoBeforeLocked);
-      expect(find.textContaining('CAPTION_TRACK_LOCKED'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('字幕轨已锁定'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('边车'), findsNothing);
     },
   );
 
   testWidgets(
-    'T4: import controls expose MergeSemantics, button/selected/enabled semantics & >=48x48dp targets across 3 viewports',
+    'T4: R3 safety guards: header-only VTT/ASS, all-conflict SRT, blank-body SRT & over-duration cues fail closed without deleting unlocked cues or throwing DURATION_MISMATCH',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final ctrl = _controllerWith(_loadDocument());
+      await tester.pumpWidget(_wrapPanel(ctrl));
+      await tester.pumpAndSettle();
+
+      // Switch to replaceUnlocked to prove header-only/all-conflict/blank/over-duration NEVER wipe cap-auto!
+      final replaceBtn = find.byKey(
+        CaptionBatchDiagnosticsPanel.importModeReplaceUnlockedKey,
+      );
+      await tester.ensureVisible(replaceBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(replaceBtn);
+      await tester.pumpAndSettle();
+
+      final input = find.byKey(
+        CaptionBatchDiagnosticsPanel.importTextInputKey,
+      );
+      final applyBtn = find.byKey(
+        CaptionBatchDiagnosticsPanel.importApplyButtonKey,
+      );
+
+      // (a) Header/NOTE-only VTT
+      await tester.ensureVisible(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatVttKey),
+      );
+      await tester.tap(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatVttKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(input, _headerOnlyVtt);
+      await tester.pumpAndSettle();
+      final undo0 = ctrl.session.undoDepth;
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.session.undoDepth, undo0);
+      expect(_readDocCues(ctrl).length, 2);
+      expect(_readDocCues(ctrl)[1].text, '未手改旧字幕');
+
+      // (b) Header-only ASS
+      await tester.ensureVisible(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatAssKey),
+      );
+      await tester.tap(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatAssKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(input, _headerOnlyAss);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.session.undoDepth, undo0);
+      expect(_readDocCues(ctrl).length, 2);
+
+      // (c) All-conflict SRT
+      await tester.ensureVisible(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatSrtKey),
+      );
+      await tester.tap(
+        find.byKey(CaptionBatchDiagnosticsPanel.importFormatSrtKey),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(input, _allConflictSrt);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.session.undoDepth, undo0);
+      expect(_readDocCues(ctrl).length, 2);
+
+      // (d) Blank-body SRT
+      await tester.enterText(input, _blankBodySrt);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.session.undoDepth, undo0);
+      expect(_readDocCues(ctrl).length, 2);
+
+      // (e) Over-duration SRT (ends at 7s > 6.006s project duration) -> fail closed, no DURATION_MISMATCH
+      await tester.enterText(input, _overDurationSrt);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(applyBtn);
+      await tester.tap(applyBtn);
+      await tester.pumpAndSettle();
+      expect(ctrl.session.undoDepth, undo0);
+      expect(_readDocCues(ctrl).length, 2);
+      expect(find.textContaining('超出当前工程时长'), findsAtLeastNWidgets(1));
+      expect(() => ctrl.nleDocument, returnsNormally);
+    },
+  );
+
+  testWidgets(
+    'T5: import controls expose MergeSemantics, button/selected/enabled semantics & >=48x48dp targets across 3 viewports',
     (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       try {
@@ -406,7 +572,7 @@ void main() {
   );
 
   testWidgets(
-    'T5: honesty locks & zero burn-in remain intact and copied badge resets after import',
+    'T6: honesty locks & zero burn-in remain intact and copied badge resets after import',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -436,12 +602,20 @@ void main() {
         findsOneWidget,
       );
 
+      final vttBtn = find.byKey(
+        CaptionBatchDiagnosticsPanel.importFormatVttKey,
+      );
+      await tester.ensureVisible(vttBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(vttBtn);
+      await tester.pumpAndSettle();
+
       final input = find.byKey(
         CaptionBatchDiagnosticsPanel.importTextInputKey,
       );
       await tester.ensureVisible(input);
       await tester.pumpAndSettle();
-      await tester.enterText(input, _sampleSrt);
+      await tester.enterText(input, _sampleVtt);
       await tester.pumpAndSettle();
 
       final applyBtn = find.byKey(
@@ -460,7 +634,7 @@ void main() {
     },
   );
 
-  test('T6: static Web-safe & redline guard on caption_batch_diagnostics_panel.dart', () {
+  test('T7: static Web-safe & redline guard on caption_batch_diagnostics_panel.dart', () {
     final source = File(
       'lib/caption_batch_diagnostics_panel.dart',
     ).readAsStringSync();

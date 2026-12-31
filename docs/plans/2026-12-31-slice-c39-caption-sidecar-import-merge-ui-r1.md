@@ -60,3 +60,14 @@
   - 纯 RED（零改 `lib/`）：`C39_PURE_RED_EXIT_CODE=1`（新 Keys 尚未实现，精准编译失败）。
   - 静态检查：`flutter analyze --no-pub lib/caption_batch_diagnostics_panel.dart test/caption_batch_sidecar_import_c39_20261231_test.dart` → **`No issues found!`**。
   - 串行 7 文件回归（`--concurrency=1`）：`C39 (6)` + `C38 (6)` + `C37 (6)` + `C36 (6)` + `C2 (7)` + `C20 (5)` + `EditingBayTokens (3)` → **`39/39 All tests passed!`**。
+
+### R3（2026-12-31，响应 `@啾啾` 对 `2fa37c83` 复测拒绝的 4 项修正）
+- **对应审核轮次**：`@啾啾` 对 Slice C39 代码 `2fa37c83` 的 4 点复测意见。
+- **修改文档与小节**：本文件（`docs/plans/2026-12-31-slice-c39-caption-sidecar-import-merge-ui-r1.md`「文档修改记录」）及 3 文件边界内代码与测试：
+  1. **默认合并模式**：改前默认 `replaceUnlocked`（易误删完全不重叠的未手改字幕且未汇报删减数）；改后默认 **`appendNonOverlapping`（「仅追加不重叠」）**，并在 `replaceUnlocked` 实际替换未手改字幕时于页内明示「替换未手改 N 条」（`droppedUnlockedCueIds.length`）。
+  2. **空/仅头部/全冲突/空白正文提交前拦截**：改前 `plan.ok == true` 时即便 `importedCueIds` 为空或包含空白正文条仍会执行 `SetCaptions` 误删原有未手改字幕；改后在 `SetCaptions` 前拦截 `importedCueIds.isEmpty` 与任意 `text.trim().isEmpty` 条目，零写入、零入撤销栈。
+  3. **超工程时长提交前拦截**：改前未校验导入字幕结束时间与工程时长，超长字幕写入后读取工程触发 `DURATION_MISMATCH at /sequences/0/duration`；改后在 3 文件边界内读取当前序列 `duration`（精确 `Q`）并在 `SetCaptions` 前拦截 `range.end > seqDuration`，零写入、零入撤销栈并给出自然中文提示。
+  4. **面向用户自然中文文案**：改前直接拼接内部术语（「边车解析失败」「已拒绝合入」及重复英文错误码）；改后通过 `_formatImportBlockingMessage` 统一映射为面向用户的自然中文提示。
+- **R3 验证实证**（云端 Linux 串行测试口径）：
+  - `flutter analyze --no-pub lib/caption_batch_diagnostics_panel.dart test/caption_batch_sidecar_import_c39_20261231_test.dart` → **`No issues found!`**；
+  - 串行 7 文件回归（`--concurrency=1`）：C39（含新增 T4 五项安全边界）`7` + C38 `6` + C37 `6` + C36 `6` + C2 `7` + C20 `5` + EditingBayTokens `3` → **`40/40 All tests passed!`**。
