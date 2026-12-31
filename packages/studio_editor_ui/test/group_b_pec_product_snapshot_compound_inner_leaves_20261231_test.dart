@@ -1439,7 +1439,7 @@ void main() {
     }
   });
 
-  testWidgets('T5: default opaque inner background rejects graded leaf', (
+  testWidgets('T5: default opaque inner background renders graded leaf composite', (
     tester,
   ) async {
     final p = _Product();
@@ -1448,7 +1448,18 @@ void main() {
     expect(_seq(p.json, 'seq-child')['backgroundRGBA'], [0, 0, 0, 1]);
     final snaps = await _both(tester, p);
     expect(snaps.$1.clipColorGradesByClipId, {'leaf-v1': _leafGrade});
-    await _rejectBoth(p, snaps);
+    final preview = await _render(_source(p.c.nleDocument, _src), snaps.$1);
+    final exported = await _render(
+      _source(
+        ProjectDocument.fromJson(p.c.debugExportFixedProjectJson!),
+        _src,
+      ),
+      snaps.$2,
+    );
+    // Opaque leaf graded, composited over the opaque black inner background.
+    expect(preview.rgba, orderedEquals(_grade(_src, _leafGrade)));
+    expect(exported.rgba, orderedEquals(_grade(_src, _leafGrade)));
+    _samePixels(preview, exported);
   });
 
   testWidgets('T5: transparent compound applies semitransparency once', (
