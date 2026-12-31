@@ -48,6 +48,7 @@ class _InspectorRemainingTransitionsControlsState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final c = widget.controller;
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null) {
@@ -141,9 +142,9 @@ class _InspectorRemainingTransitionsControlsState
                 children: [
                   Text(
                     '柔边 ${_lumaSoftness.toStringAsFixed(2)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                     ),
                   ),
                   Expanded(
@@ -164,11 +165,11 @@ class _InspectorRemainingTransitionsControlsState
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  const Text(
+                  Text(
                     '反转亮度方向',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                     ),
                   ),
                   ConstrainedBox(
@@ -232,15 +233,15 @@ class _InspectorRemainingTransitionsControlsState
                         key: Key('inspector-clock-dir-$dir'),
                         label: Text(dir == 'clockwise' ? '顺时针' : '逆时针'),
                         selected: _clockDirection == dir,
-                        selectedColor: const Color(EditingBayTokens.accent),
-                        backgroundColor: const Color(
-                          EditingBayTokens.surfaceRaised,
+                        selectedColor: Color(palette.accent),
+                        backgroundColor: Color(
+                          palette.surfaceRaised,
                         ),
                         labelStyle: TextStyle(
                           fontSize: 12,
                           color: _clockDirection == dir
-                              ? const Color(EditingBayTokens.onAccent)
-                              : const Color(EditingBayTokens.textPrimary),
+                              ? Color(palette.onAccent)
+                              : Color(palette.textPrimary),
                         ),
                         onSelected: (_) =>
                             setState(() => _clockDirection = dir),
@@ -310,15 +311,15 @@ class _InspectorRemainingTransitionsControlsState
                         key: Key('inspector-zoom-mode-$mode'),
                         label: Text(mode == 'zoomIn' ? '拉近放大' : '拉远缩小'),
                         selected: _zoomMode == mode,
-                        selectedColor: const Color(EditingBayTokens.accent),
-                        backgroundColor: const Color(
-                          EditingBayTokens.surfaceRaised,
+                        selectedColor: Color(palette.accent),
+                        backgroundColor: Color(
+                          palette.surfaceRaised,
                         ),
                         labelStyle: TextStyle(
                           fontSize: 12,
                           color: _zoomMode == mode
-                              ? const Color(EditingBayTokens.onAccent)
-                              : const Color(EditingBayTokens.textPrimary),
+                              ? Color(palette.onAccent)
+                              : Color(palette.textPrimary),
                         ),
                         onSelected: (_) => setState(() => _zoomMode = mode),
                       ),
@@ -371,16 +372,18 @@ class _InspectorRemainingTransitionsControlsState
     required bool active,
     required String activeDetail,
     required Widget child,
-  }) => Container(
+  }) {
+    final palette = EditingBayPalette.of(context);
+    return Container(
     key: key,
     child: Material(
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         side: BorderSide(
           color: Color(
-            active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+            active ? palette.accent : palette.hairline,
           ),
         ),
       ),
@@ -397,10 +400,10 @@ class _InspectorRemainingTransitionsControlsState
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(EditingBayTokens.textPrimary),
+                    color: Color(palette.textPrimary),
                   ),
                 ),
                 Container(
@@ -412,8 +415,8 @@ class _InspectorRemainingTransitionsControlsState
                   decoration: BoxDecoration(
                     color: Color(
                       active
-                          ? EditingBayTokens.accent
-                          : EditingBayTokens.surfaceRaised,
+                          ? palette.accent
+                          : palette.surfaceRaised,
                     ),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
@@ -421,8 +424,8 @@ class _InspectorRemainingTransitionsControlsState
                     border: Border.all(
                       color: Color(
                         active
-                            ? EditingBayTokens.accent
-                            : EditingBayTokens.hairline,
+                            ? palette.accent
+                            : palette.hairline,
                       ),
                     ),
                   ),
@@ -433,8 +436,8 @@ class _InspectorRemainingTransitionsControlsState
                       fontWeight: FontWeight.w600,
                       color: Color(
                         active
-                            ? EditingBayTokens.onAccent
-                            : EditingBayTokens.textSecondary,
+                            ? palette.onAccent
+                            : palette.textSecondary,
                       ),
                     ),
                   ),
@@ -448,19 +451,22 @@ class _InspectorRemainingTransitionsControlsState
       ),
     ),
   );
+  }
 
   Widget _frameSlider({
     required Key key,
     required String label,
     required int value,
     required ValueChanged<int> onChanged,
-  }) => Row(
+  }) {
+    final palette = EditingBayPalette.of(context);
+    return Row(
     children: [
       Text(
         '$label ${value}f',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
-          color: Color(EditingBayTokens.textSecondary),
+          color: Color(palette.textSecondary),
         ),
       ),
       Expanded(
@@ -475,6 +481,7 @@ class _InspectorRemainingTransitionsControlsState
       ),
     ],
   );
+  }
 
   Widget _actionRow({
     required Key applyKey,
@@ -514,23 +521,26 @@ class _InspectorRemainingTransitionsControlsState
     ],
   );
 
-  Widget _errorBanner(Key key, String message) => Padding(
+  Widget _errorBanner(Key key, String message) {
+    final palette = EditingBayPalette.of(context);
+    return Padding(
     padding: const EdgeInsets.only(top: 6),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.statusError)),
+        border: Border.all(color: Color(palette.statusError)),
       ),
       child: Text(
         message,
         key: key,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
-          color: Color(EditingBayTokens.statusError),
+          color: Color(palette.statusError),
         ),
       ),
     ),
   );
+  }
 }

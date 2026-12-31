@@ -91,37 +91,38 @@ class Preview3DPanel extends StatelessWidget {
 
   final EditorPreview3DController controller;
 
-  ButtonStyle _touchButtonStyle({bool primary = false}) {
+  ButtonStyle _touchButtonStyle(EditingBayPalette palette, {bool primary = false}) {
     const minSize = Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch);
     if (primary) {
       return OutlinedButton.styleFrom(
         minimumSize: minSize,
-        backgroundColor: const Color(EditingBayTokens.accent),
-        foregroundColor: const Color(EditingBayTokens.onAccent),
-        side: const BorderSide(color: Color(EditingBayTokens.accent)),
+        backgroundColor: Color(palette.accent),
+        foregroundColor: Color(palette.onAccent),
+        side: BorderSide(color: Color(palette.accent)),
       );
     }
     return OutlinedButton.styleFrom(
       minimumSize: minSize,
-      backgroundColor: const Color(EditingBayTokens.surface),
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      backgroundColor: Color(palette.surface),
+      foregroundColor: Color(palette.textPrimary),
+      side: BorderSide(color: Color(palette.hairline)),
     );
   }
 
   Widget _framedSection({
+    required EditingBayPalette palette,
     required Widget child,
-    int borderColorToken = EditingBayTokens.hairline,
-    int backgroundColorToken = EditingBayTokens.surfaceRaised,
+    int? borderColorToken,
+    int? backgroundColorToken,
     EdgeInsetsGeometry padding = const EdgeInsets.all(10),
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Material(
-        color: Color(backgroundColorToken),
+        color: Color(backgroundColorToken ?? palette.surfaceRaised),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: BorderSide(color: Color(borderColorToken)),
+          side: BorderSide(color: Color(borderColorToken ?? palette.hairline)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
@@ -129,28 +130,28 @@ class Preview3DPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusBadge(Preview3DLoadResult? load) {
+  Widget _buildStatusBadge(EditingBayPalette palette, Preview3DLoadResult? load) {
     final String label;
     final int borderToken;
     final int textToken;
     if (load == null) {
       label = 'Idle · Wireframe';
-      borderToken = EditingBayTokens.hairline;
-      textToken = EditingBayTokens.textSecondary;
+      borderToken = palette.hairline;
+      textToken = palette.textSecondary;
     } else if (load.admitted) {
       label = 'Admitted · ${load.triangleCount} tris';
-      borderToken = EditingBayTokens.statusOk;
-      textToken = EditingBayTokens.statusOk;
+      borderToken = palette.statusOk;
+      textToken = palette.statusOk;
     } else {
       label = 'Refused';
-      borderToken = EditingBayTokens.statusError;
-      textToken = EditingBayTokens.statusError;
+      borderToken = palette.statusError;
+      textToken = palette.statusError;
     }
     return Container(
       key: const Key('preview-3d-status-badge'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: Color(borderToken)),
       ),
@@ -167,6 +168,7 @@ class Preview3DPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -175,10 +177,10 @@ class Preview3DPanel extends StatelessWidget {
         final bool isAdmitted = load != null && load.admitted;
         final bool isRefused = load != null && !load.admitted;
         final int viewportBorderToken = isAdmitted
-            ? EditingBayTokens.statusOk
+            ? palette.statusOk
             : isRefused
-            ? EditingBayTokens.statusError
-            : EditingBayTokens.hairline;
+            ? palette.statusError
+            : palette.hairline;
 
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.preview3d,
@@ -190,8 +192,8 @@ class Preview3DPanel extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('glTF / 3D preview'),
-                _buildStatusBadge(load),
+                Text('glTF / 3D preview', style: TextStyle(color: Color(palette.textPrimary))),
+                _buildStatusBadge(palette, load),
               ],
             ),
             children: [
@@ -208,8 +210,9 @@ class Preview3DPanel extends StatelessWidget {
                 ),
               ),
               _framedSection(
+      palette: palette,
                 borderColorToken: viewportBorderToken,
-                backgroundColorToken: EditingBayTokens.surface,
+                backgroundColorToken: palette.surface,
                 padding: const EdgeInsets.all(8),
                 child: Center(
                   child: ConstrainedBox(
@@ -219,7 +222,7 @@ class Preview3DPanel extends StatelessWidget {
                       child: SizedBox(
                         key: const Key('preview-3d-viewport'),
                         child: CustomPaint(
-                          painter: _WireframePainter(frame),
+                          painter: _WireframePainter(frame, palette),
                           child: const SizedBox.expand(),
                         ),
                       ),
@@ -229,8 +232,9 @@ class Preview3DPanel extends StatelessWidget {
               ),
               if (isAdmitted)
                 _framedSection(
-                  borderColorToken: EditingBayTokens.statusOk,
-                  backgroundColorToken: EditingBayTokens.surface,
+      palette: palette,
+                  borderColorToken: palette.statusOk,
+                  backgroundColorToken: palette.surface,
                   padding: EdgeInsets.zero,
                   child: ListTile(
                     key: const Key('preview-3d-stats'),
@@ -246,8 +250,9 @@ class Preview3DPanel extends StatelessWidget {
                 ),
               if (isRefused)
                 _framedSection(
-                  borderColorToken: EditingBayTokens.statusError,
-                  backgroundColorToken: EditingBayTokens.surface,
+      palette: palette,
+                  borderColorToken: palette.statusError,
+                  backgroundColorToken: palette.surface,
                   padding: EdgeInsets.zero,
                   child: ListTile(
                     key: const Key('preview-3d-error'),
@@ -255,15 +260,16 @@ class Preview3DPanel extends StatelessWidget {
                   ),
                 ),
               _framedSection(
+      palette: palette,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 8),
                       child: Text(
                         'Fixtures & validation',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -275,19 +281,19 @@ class Preview3DPanel extends StatelessWidget {
                       children: [
                         OutlinedButton(
                           key: const Key('preview-3d-load-cube'),
-                          style: _touchButtonStyle(primary: !isAdmitted),
+                          style: _touchButtonStyle(palette, primary: !isAdmitted),
                           onPressed: controller.loadUnitCube,
                           child: const Text('Load unit cube'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-load-extension'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.loadUnsupportedExtension,
                           child: const Text('Test required extension'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-load-external'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.loadExternalUri,
                           child: const Text('Test external URI'),
                         ),
@@ -297,15 +303,16 @@ class Preview3DPanel extends StatelessWidget {
                 ),
               ),
               _framedSection(
+      palette: palette,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(bottom: 8),
                       child: Text(
                         'Camera orbit & history',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -317,49 +324,49 @@ class Preview3DPanel extends StatelessWidget {
                       children: [
                         OutlinedButton(
                           key: const Key('preview-3d-yaw-left'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.yawLeft,
                           child: const Text('Yaw −'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-yaw-right'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.yawRight,
                           child: const Text('Yaw +'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-pitch-up'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.pitchUp,
                           child: const Text('Pitch +'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-pitch-down'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.pitchDown,
                           child: const Text('Pitch −'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-zoom-in'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.zoomIn,
                           child: const Text('Zoom in'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-zoom-out'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.zoomOut,
                           child: const Text('Zoom out'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-reset'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.resetCamera,
                           child: const Text('Reset camera'),
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-undo'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.canUndo
                               ? controller.undoCamera
                               : null,
@@ -367,7 +374,7 @@ class Preview3DPanel extends StatelessWidget {
                         ),
                         OutlinedButton(
                           key: const Key('preview-3d-redo'),
-                          style: _touchButtonStyle(),
+                          style: _touchButtonStyle(palette, ),
                           onPressed: controller.canRedo
                               ? controller.redoCamera
                               : null,
@@ -387,23 +394,24 @@ class Preview3DPanel extends StatelessWidget {
 }
 
 final class _WireframePainter extends CustomPainter {
-  const _WireframePainter(this.frame);
+  const _WireframePainter(this.frame, this.palette);
   final WireframeFrame? frame;
+  final EditingBayPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final background = Paint()..color = const Color(EditingBayTokens.canvas);
+    final background = Paint()..color = Color(palette.canvas);
     canvas.drawRect(Offset.zero & size, background);
     final current = frame;
     if (current == null) return;
     final sx = current.width == 0 ? 1.0 : size.width / current.width;
     final sy = current.height == 0 ? 1.0 : size.height / current.height;
     final boundsPaint = Paint()
-      ..color = const Color(EditingBayTokens.statusInfo)
+      ..color = Color(palette.statusInfo)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final meshPaint = Paint()
-      ..color = const Color(EditingBayTokens.textPrimary)
+      ..color = Color(palette.textPrimary)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     void draw(List<ProjectedLine> lines, Paint paint) {
@@ -422,5 +430,5 @@ final class _WireframePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WireframePainter oldDelegate) =>
-      oldDelegate.frame != frame;
+      oldDelegate.frame != frame || oldDelegate.palette != palette;
 }

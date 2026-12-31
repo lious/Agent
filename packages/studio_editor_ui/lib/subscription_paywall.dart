@@ -80,17 +80,18 @@ class SubscriptionPaywallPanel extends StatelessWidget {
   final EditorSubscriptionController controller;
 
   Widget _sectionCard({
+    required EditingBayPalette palette,
     required Key key,
     required Widget child,
-    int borderColor = EditingBayTokens.hairline,
+    int? borderColor,
   }) {
     return Material(
       key: key,
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: BorderSide(color: Color(borderColor)),
+        side: BorderSide(color: Color(borderColor ?? palette.hairline)),
       ),
       child: Padding(padding: const EdgeInsets.all(10), child: child),
     );
@@ -98,6 +99,7 @@ class SubscriptionPaywallPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final primaryButtonStyle = OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -105,9 +107,9 @@ class SubscriptionPaywallPanel extends StatelessWidget {
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      backgroundColor: const Color(EditingBayTokens.accent),
-      foregroundColor: const Color(EditingBayTokens.onAccent),
-      side: const BorderSide(color: Color(EditingBayTokens.accent)),
+      backgroundColor: Color(palette.accent),
+      foregroundColor: Color(palette.onAccent),
+      side: BorderSide(color: Color(palette.accent)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
@@ -119,8 +121,8 @@ class SubscriptionPaywallPanel extends StatelessWidget {
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      foregroundColor: Color(palette.textPrimary),
+      side: BorderSide(color: Color(palette.hairline)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
@@ -139,11 +141,11 @@ class SubscriptionPaywallPanel extends StatelessWidget {
           panel: EditingBayPanelId.subscriptionPaywall,
           child: Material(
             key: const Key('subscription-paywall-surface'),
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+              side: BorderSide(color: Color(palette.hairline)),
             ),
             child: ExpansionTile(
               leading: editingBayPanelLeading(
@@ -151,17 +153,17 @@ class SubscriptionPaywallPanel extends StatelessWidget {
               ),
               key: const Key('subscription-paywall-panel'),
               childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              title: const Text(
+              title: Text(
                 'Subscription and entitlements',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
                 '${snap.product.displayName} · ${snap.state.name}',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                 ),
               ),
               children: [
@@ -178,15 +180,15 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                         controller.simulated && !controller.liveStoreConnected
                             ? 'simulated / not connected to live store'
                             : 'store connection state unknown',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(palette.textPrimary),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'This is a code-layer simulator. It is not StoreKit, Play Billing, Microsoft Store, or a live web checkout, and it is not a V-022 pass.',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ),
                     ),
@@ -194,6 +196,7 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _sectionCard(
+      palette: palette,
                   key: const Key('subscription-entitlement-card'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,15 +206,15 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           'Current plan: ${snap.product.displayName}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         subtitle: Text(
                           'SKU ${snap.productId}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                           ),
                         ),
                       ),
@@ -220,15 +223,15 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           'Entitlement: ${snap.state.name}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                           ),
                         ),
                         subtitle: Text(
                           'Local editing available: ${controller.localEditingAvailable}'
                           '${snap.transactionKey == null ? '' : ' · txn ${snap.transactionKey}'}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                           ),
                         ),
                       ),
@@ -237,8 +240,8 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           quotaLabel,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                           ),
                         ),
                         subtitle: Padding(
@@ -246,9 +249,9 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                           child: LinearProgressIndicator(
                             key: const Key('subscription-quota-bar'),
                             value: limit <= 0 ? 0 : remaining / limit,
-                            color: const Color(EditingBayTokens.accent),
-                            backgroundColor: const Color(
-                              EditingBayTokens.hairline,
+                            color: Color(palette.accent),
+                            backgroundColor: Color(
+                              palette.hairline,
                             ),
                           ),
                         ),
@@ -258,17 +261,18 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _sectionCard(
+      palette: palette,
                   key: const Key('subscription-plans-card'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const ListTile(
+                      ListTile(
                         key: Key('subscription-plan-comparison'),
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           'Plan comparison (catalog prices, not live store)',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(palette.textPrimary),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -277,14 +281,14 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                         const SizedBox(height: 6),
                         Material(
                           key: Key('subscription-plan-${plan.productId}'),
-                          color: const Color(EditingBayTokens.surface),
+                          color: Color(palette.surface),
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
-                            side: const BorderSide(
-                              color: Color(EditingBayTokens.hairline),
+                            side: BorderSide(
+                              color: Color(palette.hairline),
                             ),
                           ),
                           child: Padding(
@@ -294,17 +298,17 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                               children: [
                                 Text(
                                   '${plan.displayName} · ${plan.listPriceMinorUnits / 100} ${plan.currency}',
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.textPrimary),
+                                  style: TextStyle(
+                                    color: Color(palette.textPrimary),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Period ${plan.billingPeriod.name} · credits ${plan.includedCloudCredits}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Color(
-                                      EditingBayTokens.textSecondary,
+                                      palette.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -336,6 +340,7 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _sectionCard(
+      palette: palette,
                   key: const Key('subscription-actions-card'),
                   child: Wrap(
                     spacing: 8,
@@ -367,12 +372,13 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                   Semantics(
                     liveRegion: true,
                     child: _sectionCard(
+      palette: palette,
                       key: const Key('subscription-last-error'),
-                      borderColor: EditingBayTokens.statusError,
+                      borderColor: palette.statusError,
                       child: Text(
                         '${controller.lastError}',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusError),
+                        style: TextStyle(
+                          color: Color(palette.statusError),
                         ),
                       ),
                     ),
@@ -384,23 +390,24 @@ class SubscriptionPaywallPanel extends StatelessWidget {
                   Semantics(
                     liveRegion: true,
                     child: _sectionCard(
+      palette: palette,
                       key: const Key('subscription-revocation'),
-                      borderColor: EditingBayTokens.statusWarn,
+                      borderColor: palette.statusWarn,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
                             'Grant revoked or refunded (${snap.state.name})',
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.statusWarn),
+                            style: TextStyle(
+                              color: Color(palette.statusWarn),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          Text(
                             'Local free features stay available. Paid cloud features stay locked.',
                             style: TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                              color: Color(palette.textSecondary),
                             ),
                           ),
                         ],
