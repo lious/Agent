@@ -750,7 +750,7 @@ void main() {
       expect(disabledOk.single.contribution.leafClipId, 'clip-normal');
     });
 
-    test('native transition (transitions & effects, direct & via linkGroup inheritance) throws CLIP_RETIME_TRANSITION_UNSUPPORTED', () {
+    test('native transition (transitions & effects, direct & via linkGroup inheritance) admits pecReverse & pecFreeze', () {
       Map<String, dynamic> trDoc({
         List<Map<String, dynamic>>? transitions,
         List<Map<String, dynamic>>? effects,
@@ -787,55 +787,61 @@ void main() {
       }
 
       // 1. Direct transition leg hit on transitions[]
+      final directPlan = planProductShellProgramAudioRetime(
+        projectDocument: trDoc(
+          transitions: [
+            {'id': 'tr-1', 'enabled': true, 'leftClipId': 'clip-a1', 'rightClipId': 'clip-a2'},
+          ],
+          retime: const {
+            'clip-a1': {'pecReverse': true},
+          },
+        ),
+        includeEmbeddedAudioInProgramAudio: false,
+      );
       expect(
-        () => planProductShellProgramAudioRetime(
-          projectDocument: trDoc(
-            transitions: [
-              {'id': 'tr-1', 'enabled': true, 'leftClipId': 'clip-a1', 'rightClipId': 'clip-a2'},
-            ],
-            retime: const {
-              'clip-a1': {'pecReverse': true},
-            },
-          ),
-          includeEmbeddedAudioInProgramAudio: false,
-        ),
-        throwsA(
-          isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_TRANSITION_UNSUPPORTED'),
-        ),
+        directPlan.singleWhere((p) => p.contribution.leafClipId == 'clip-a1').pecAudioRetime,
+        'reverse',
+      );
+      expect(
+        directPlan.singleWhere((p) => p.contribution.leafClipId == 'clip-a2').pecAudioRetime,
+        isNull,
       );
 
       // 2. Link-group inherited leg hit on effects[] transition
-      expect(
-        () => planProductShellProgramAudioRetime(
-          projectDocument: trDoc(
-            effects: [
-              {
-                'id': 'fx-tr-1',
-                'kind': 'lumaWipe',
-                'enabled': true,
-                'parameters': {'leftClipId': 'clip-a1', 'rightClipId': 'clip-a2'},
-              },
-            ],
-            linkGroups: [
-              {
-                'id': 'lg-tr',
-                'anchorClipId': 'clip-v2',
-                'members': [
-                  {'clipId': 'clip-v2', 'offset': _q(0)},
-                  {'clipId': 'clip-a2', 'offset': _q(0)},
-                ],
-                'syncPolicy': 'preserve',
-              },
-            ],
-            retime: const {
-              'clip-v2': {'pecFreeze': true},
+      final inheritedPlan = planProductShellProgramAudioRetime(
+        projectDocument: trDoc(
+          effects: [
+            {
+              'id': 'fx-tr-1',
+              'kind': 'lumaWipe',
+              'enabled': true,
+              'parameters': {'leftClipId': 'clip-a1', 'rightClipId': 'clip-a2'},
             },
-          ),
-          includeEmbeddedAudioInProgramAudio: false,
+          ],
+          linkGroups: [
+            {
+              'id': 'lg-tr',
+              'anchorClipId': 'clip-v2',
+              'members': [
+                {'clipId': 'clip-v2', 'offset': _q(0)},
+                {'clipId': 'clip-a2', 'offset': _q(0)},
+              ],
+              'syncPolicy': 'preserve',
+            },
+          ],
+          retime: const {
+            'clip-v2': {'pecFreeze': true},
+          },
         ),
-        throwsA(
-          isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_TRANSITION_UNSUPPORTED'),
-        ),
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(
+        inheritedPlan.singleWhere((p) => p.contribution.leafClipId == 'clip-a1').pecAudioRetime,
+        isNull,
+      );
+      expect(
+        inheritedPlan.singleWhere((p) => p.contribution.leafClipId == 'clip-a2').pecAudioRetime,
+        'silence',
       );
     });
   });

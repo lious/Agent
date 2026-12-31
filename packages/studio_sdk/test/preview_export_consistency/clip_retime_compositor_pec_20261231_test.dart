@@ -680,28 +680,21 @@ void main() {
           nativeFrameSource: S1NativeCpuFrameSource(
             liveDocument: () => singleTransDoc,
             previewDocumentAt: (_, _) async => _frame(8, 8, src),
+            previewIsolatedTransitionLegAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          singleComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                retime: {
-                  'clip-a': {'pecReverse': true},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final singleOut = await singleComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              retime: {
+                'clip-a': {'pecReverse': true},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        expect(singleOut.rgba, equals(src));
 
         final allNineUpperOps = <EditOperation>[
           SetDissolve('clip-top-a', 'clip-top-b', Q.of(1, 5), Q.of(1, 5)),
@@ -763,26 +756,18 @@ void main() {
               previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
             ).call,
           );
-          await expectLater(
-            upperComp.composePixels(
-              ProgramCompositorInput(
-                snapshot: _snapshot(
-                  retime: {
-                    'clip-top-a': {'pecFreeze': true},
-                  },
-                ),
-                deliveryFrameIndex: 10,
-                limiterChoice: const ProgramLimiterChoice(enabled: false),
+          final upperOut = await upperComp.composePixels(
+            ProgramCompositorInput(
+              snapshot: _snapshot(
+                retime: {
+                  'clip-top-a': {'pecFreeze': true},
+                },
               ),
-            ),
-            throwsA(
-              isA<StudioException>().having(
-                (e) => e.code,
-                'code',
-                'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-              ),
+              deliveryFrameIndex: 10,
+              limiterChoice: const ProgramLimiterChoice(enabled: false),
             ),
           );
+          expect(upperOut.rgba.length, 8 * 8 * 4);
         }
 
         final botTransDoc = applyEdit(
@@ -812,26 +797,18 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
-        await expectLater(
-          botComp.composePixels(
-            ProgramCompositorInput(
-              snapshot: _snapshot(
-                retime: {
-                  'clip-bot-b': {'pecReverse': true},
-                },
-              ),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
+        final botOut = await botComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              retime: {
+                'clip-bot-b': {'pecReverse': true},
+              },
             ),
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
         );
+        expect(botOut.rgba, equals(src));
 
         final simpleDoc = _buildDoc(
           canvasWidth: 8,

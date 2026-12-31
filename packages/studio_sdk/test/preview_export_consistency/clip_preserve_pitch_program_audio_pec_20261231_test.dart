@@ -611,7 +611,7 @@ void main() {
       expect(unrelatedItem.pecPreservePitch, isTrue);
     });
 
-    test('preservePitch-only (no reverse/freeze) on transition endpoint (direct & via linkGroup) refuses with CLIP_RETIME_TRANSITION_UNSUPPORTED', () {
+    test('preservePitch-only (no reverse/freeze) on transition endpoint (direct & via linkGroup) is admitted', () {
       final base = _baseDoc(
         sequences: [
           {
@@ -674,46 +674,40 @@ void main() {
         ],
       );
 
-      // Direct preservePitch-only on leftClipId (rate 2) -> refuse
-      final directRefused = _withRetime(
+      // Direct preservePitch-only on leftClipId (rate 2) -> admitted
+      final directAdmitted = _withRetime(
         jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
         const {
           'clip-a1': {'preservePitch': true},
         },
       );
+      final directPlan = planProductShellProgramAudioRetime(
+        projectDocument: directAdmitted,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
       expect(
-        () => planProductShellProgramAudioRetime(
-          projectDocument: directRefused,
-          includeEmbeddedAudioInProgramAudio: false,
-        ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-          ),
-        ),
+        directPlan
+            .singleWhere((p) => p.contribution.leafClipId == 'clip-a1')
+            .pecPreservePitch,
+        isTrue,
       );
 
-      // Inherited via linkGroup from clip-v1 -> refuse
-      final inheritedRefused = _withRetime(
+      // Inherited via linkGroup from clip-v1 -> admitted
+      final inheritedAdmitted = _withRetime(
         jsonDecode(jsonEncode(base)) as Map<String, dynamic>,
         const {
           'clip-v1': {'preservePitch': true},
         },
       );
+      final inheritedPlan = planProductShellProgramAudioRetime(
+        projectDocument: inheritedAdmitted,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
       expect(
-        () => planProductShellProgramAudioRetime(
-          projectDocument: inheritedRefused,
-          includeEmbeddedAudioInProgramAudio: false,
-        ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-          ),
-        ),
+        inheritedPlan
+            .singleWhere((p) => p.contribution.leafClipId == 'clip-a1')
+            .pecPreservePitch,
+        isTrue,
       );
 
       // preservePitch-only on rate==1 rightClipId (no actual time scaling) -> allowed
@@ -1045,18 +1039,15 @@ void main() {
         const {'clip-v1': {'preservePitch': true}},
       ]) {
         final doc = _withRetime(transBase, retimeMap);
+        final plan = planProductShellProgramAudioRetime(
+          projectDocument: doc,
+          includeEmbeddedAudioInProgramAudio: false,
+        );
         expect(
-          () => planProductShellProgramAudioRetime(
-            projectDocument: doc,
-            includeEmbeddedAudioInProgramAudio: false,
-          ),
-          throwsA(
-            isA<StudioException>().having(
-              (e) => e.code,
-              'code',
-              'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-            ),
-          ),
+          plan
+              .singleWhere((p) => p.contribution.leafClipId == 'clip-a1')
+              .pecPreservePitch,
+          isTrue,
         );
       }
     });
@@ -1304,7 +1295,7 @@ void main() {
         ),
       );
 
-      // Transition endpoint with speedCurve + preservePitch still throws CLIP_RETIME_TRANSITION_UNSUPPORTED
+      // Transition endpoint with speedCurve + preservePitch is admitted
       final transBase = _baseDoc(
         sequences: [
           {
@@ -1357,20 +1348,17 @@ void main() {
       transBase['effects'] = [
         speedCurveEffect(id: 'fx-sc-a1', clipId: 'clip-a1'),
       ];
+      final speedCurvePlan = planProductShellProgramAudioRetime(
+        projectDocument: _withRetime(transBase, const {
+          'clip-a1': {'preservePitch': true},
+        }),
+        includeEmbeddedAudioInProgramAudio: false,
+      );
       expect(
-        () => planProductShellProgramAudioRetime(
-          projectDocument: _withRetime(transBase, const {
-            'clip-a1': {'preservePitch': true},
-          }),
-          includeEmbeddedAudioInProgramAudio: false,
-        ),
-        throwsA(
-          isA<StudioException>().having(
-            (e) => e.code,
-            'code',
-            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
-          ),
-        ),
+        speedCurvePlan
+            .singleWhere((p) => p.contribution.leafClipId == 'clip-a1')
+            .pecPreservePitch,
+        isTrue,
       );
 
       // Non-bool preservePitch still throws CLIP_RETIME_INVALID

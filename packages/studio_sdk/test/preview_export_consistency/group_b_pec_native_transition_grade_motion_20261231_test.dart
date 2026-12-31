@@ -1127,7 +1127,7 @@ void main() {
       throwsA(isA<StudioException>().having((e) => e.code, 'code', 'CLIP_MOTION_MASK_INVALID')),
     );
 
-    // 3) Reverse/freeze still fail-closed on single & bottom transitions
+    // 3) Reverse/freeze combined with color grade admitted on single & bottom transitions
     for (final entry in [
       (doc: singleDoc, clipId: 'clip-a'),
       (doc: dualDoc, clipId: 'clip-bot-a'),
@@ -1142,16 +1142,17 @@ void main() {
           previewLayerDocumentAt: (_, _) async => _frame(4, 4, _solidRgba(4, 4, 80, 80, 80, 255)),
         ).call,
       );
-      await expectLater(
-        comp.composePixels(
-          ProgramCompositorInput(
-            snapshot: _snapshot(retimes: {entry.clipId: {'pecReverse': true}}),
-            deliveryFrameIndex: 10,
-            limiterChoice: const ProgramLimiterChoice(enabled: false),
+      final out = await comp.composePixels(
+        ProgramCompositorInput(
+          snapshot: _snapshot(
+            grades: {entry.clipId: {'exposure': 0.5}},
+            retimes: {entry.clipId: {'pecReverse': true}},
           ),
+          deliveryFrameIndex: 10,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
         ),
-        throwsA(isA<StudioException>().having((e) => e.code, 'code', 'CLIP_RETIME_TRANSITION_UNSUPPORTED')),
       );
+      expect(out.rgba.length, 4 * 4 * 4);
     }
   });
 
