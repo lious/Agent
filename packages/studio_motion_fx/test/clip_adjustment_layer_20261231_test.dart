@@ -316,5 +316,191 @@ void main() {
         expect(halfOpacityOut[3], 210);
       },
     );
+
+    test(
+      'T5 (Full-Grade R2 T1): blendClipAdjustmentLayerRgba8 handles opacity, intensity keyframes, shape masks, alpha preservation, and invalid lengths',
+      () {
+        final base = _solidRgba(8, 8, 40, 80, 120, 177);
+        final target = _solidRgba(8, 8, 200, 160, 40, 33);
+
+        // Disabled spec -> returns copy of base unchanged
+        final disabledSpec = parseClipAdjustmentLayerSpec({
+          'adjustment': false,
+        });
+        expect(
+          blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: disabledSpec,
+            localTimeSec: 0.0,
+          ),
+          orderedEquals(base),
+        );
+
+        // Enabled spec without mask: opacity 0.0, 0.5, 1.0
+        final fullSpec = parseClipAdjustmentLayerSpec({'adjustment': true});
+        expect(
+          blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: fullSpec,
+            localTimeSec: 0.0,
+            layerOpacity: 0.0,
+          ),
+          orderedEquals(base),
+        );
+
+        final halfOut = blendClipAdjustmentLayerRgba8(
+          baseRgba: base,
+          targetRgba: target,
+          width: 8,
+          height: 8,
+          spec: fullSpec,
+          localTimeSec: 0.0,
+          layerOpacity: 0.5,
+        );
+        expect(halfOut.sublist(0, 4), [120, 120, 80, 177]);
+
+        final fullOut = blendClipAdjustmentLayerRgba8(
+          baseRgba: base,
+          targetRgba: target,
+          width: 8,
+          height: 8,
+          spec: fullSpec,
+          localTimeSec: 0.0,
+          layerOpacity: 1.0,
+        );
+        expect(fullOut.sublist(0, 4), [200, 160, 40, 177]);
+
+        // intensityTrack keyframes across localTimeSec
+        final track = KeyframeTrack(
+          property: 'opacity',
+          schema: AnimatedPropertySchema.registered('opacity'),
+          keys: [
+            BezierKeyframe(time: 0.0, value: 0.0),
+            BezierKeyframe(time: 1.0, value: 1.0),
+          ],
+        );
+        final animSpec = parseClipAdjustmentLayerSpec({
+          'adjustment': true,
+          'curve': {'opacity': track.toJson()},
+        });
+        expect(
+          blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: animSpec,
+            localTimeSec: 0.0,
+          ).sublist(0, 4),
+          [40, 80, 120, 177],
+        );
+        expect(
+          blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: animSpec,
+            localTimeSec: 0.5,
+          ).sublist(0, 4),
+          [120, 120, 80, 177],
+        );
+        expect(
+          blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: animSpec,
+            localTimeSec: 1.0,
+          ).sublist(0, 4),
+          [200, 160, 40, 177],
+        );
+
+        // Shape masks: ellipse (circle) + rectangle + feather + maskInvert
+        final centerIdx = (4 * 8 + 4) * 4;
+        final ellipseSpec = parseClipAdjustmentLayerSpec({
+          'adjustment': true,
+          'mask': 'ellipse',
+          'feather': 0.0,
+          'maskInvert': false,
+        });
+        final ellipseOut = blendClipAdjustmentLayerRgba8(
+          baseRgba: base,
+          targetRgba: target,
+          width: 8,
+          height: 8,
+          spec: ellipseSpec,
+          localTimeSec: 0.0,
+        );
+        expect(ellipseOut.sublist(0, 4), [40, 80, 120, 177]);
+        expect(ellipseOut.sublist(centerIdx, centerIdx + 4), [200, 160, 40, 177]);
+
+        final invRectSpec = parseClipAdjustmentLayerSpec({
+          'adjustment': true,
+          'mask': 'rectangle',
+          'feather': 0.0,
+          'maskInvert': true,
+        });
+        final invRectOut = blendClipAdjustmentLayerRgba8(
+          baseRgba: base,
+          targetRgba: target,
+          width: 8,
+          height: 8,
+          spec: invRectSpec,
+          localTimeSec: 0.0,
+        );
+        expect(invRectOut.sublist(0, 4), [200, 160, 40, 177]);
+        expect(invRectOut.sublist(centerIdx, centerIdx + 4), [40, 80, 120, 177]);
+
+        final featherSpec = parseClipAdjustmentLayerSpec({
+          'adjustment': true,
+          'mask': 'rectangle',
+          'feather': 0.25,
+          'maskInvert': false,
+        });
+        final featherOut = blendClipAdjustmentLayerRgba8(
+          baseRgba: base,
+          targetRgba: target,
+          width: 8,
+          height: 8,
+          spec: featherSpec,
+          localTimeSec: 0.0,
+        );
+        expect(featherOut.sublist(centerIdx, centerIdx + 4), [200, 160, 40, 177]);
+        expect(featherOut[0], lessThan(featherOut[centerIdx]));
+        expect(featherOut[3], 177);
+
+        // Invalid buffer lengths throw ArgumentError
+        expect(
+          () => blendClipAdjustmentLayerRgba8(
+            baseRgba: Uint8List(4),
+            targetRgba: target,
+            width: 8,
+            height: 8,
+            spec: fullSpec,
+            localTimeSec: 0.0,
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          () => blendClipAdjustmentLayerRgba8(
+            baseRgba: base,
+            targetRgba: Uint8List(4),
+            width: 8,
+            height: 8,
+            spec: fullSpec,
+            localTimeSec: 0.0,
+          ),
+          throwsArgumentError,
+        );
+      },
+    );
   });
 }
