@@ -488,6 +488,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
     this.bundleListenable,
     this.onResetLiveTelemetry,
     this.initiallyExpanded = false,
+    this.batchProgressSnapshotJson,
   });
 
   static const int supportedStripCount = 11;
@@ -512,6 +513,12 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   );
   static const Key evidenceCopyButtonKey = Key(
     'cross-device-dispatch-evidence-json-copy-button',
+  );
+  static const Key batchProgressCardKey = Key(
+    'cross-device-dispatch-batch-progress-card',
+  );
+  static const Key batchProgressPolicyAlertKey = Key(
+    'cross-device-dispatch-batch-progress-policy-alert',
   );
   static const Key evidenceJsonPreviewKey = Key(
     'cross-device-dispatch-evidence-json-preview',
@@ -679,6 +686,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
   final ValueListenable<CrossDeviceDispatchLiveBundle?>? bundleListenable;
   final VoidCallback? onResetLiveTelemetry;
   final bool initiallyExpanded;
+  final Map<String, Object?>? batchProgressSnapshotJson;
 
   @override
   State<CrossDeviceDispatchDiagnosticsDock> createState() =>
@@ -687,6 +695,8 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
 
 class _CrossDeviceDispatchDiagnosticsDockState
     extends State<CrossDeviceDispatchDiagnosticsDock> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+
   late bool _expanded = widget.initiallyExpanded;
   bool _digestExpanded = false;
   bool _evidenceExpanded = false;
@@ -765,10 +775,10 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(_palette.surface),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.hairline),
+                        color: Color(_palette.hairline),
                       ),
                     ),
                     child: Row(
@@ -779,15 +789,15 @@ class _CrossDeviceDispatchDiagnosticsDockState
                               ? Icons.expand_less
                               : Icons.data_object,
                           size: 16,
-                          color: const Color(EditingBayTokens.textPrimary),
+                          color: Color(_palette.textPrimary),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           _evidenceExpanded ? '收起调度证据 JSON' : '展开调度证据 JSON',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(_palette.textPrimary),
                           ),
                         ),
                       ],
@@ -820,19 +830,19 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(_palette.surface),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.hairline),
+                        color: Color(_palette.hairline),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.copy,
                           size: 16,
-                          color: Color(EditingBayTokens.textPrimary),
+                          color: Color(_palette.textPrimary),
                         ),
                         SizedBox(width: 6),
                         Text(
@@ -840,7 +850,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(_palette.textPrimary),
                           ),
                         ),
                       ],
@@ -858,17 +868,17 @@ class _CrossDeviceDispatchDiagnosticsDockState
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.statusOk),
+                      color: Color(_palette.statusOk),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     '已复制 JSON',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Color(EditingBayTokens.statusOk),
+                      color: Color(_palette.statusOk),
                     ),
                   ),
                 )),
@@ -879,19 +889,19 @@ class _CrossDeviceDispatchDiagnosticsDockState
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surface),
+                color: Color(_palette.surface),
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(_palette.hairline),
                 ),
               ),
               child: SelectableText(
                 evidenceJson,
                 key: CrossDeviceDispatchDiagnosticsDock.evidenceJsonPreviewKey,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 11,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                 ),
               ),
             ),
@@ -902,10 +912,10 @@ class _CrossDeviceDispatchDiagnosticsDockState
   }
 
   int _stateColor(ComputeDiagnosticsDataState state) => switch (state) {
-    ComputeDiagnosticsDataState.live => EditingBayTokens.statusOk,
-    ComputeDiagnosticsDataState.emptyNoPeers => EditingBayTokens.statusWarn,
-    ComputeDiagnosticsDataState.emptyNoWorkloads => EditingBayTokens.statusWarn,
-    ComputeDiagnosticsDataState.notCollected => EditingBayTokens.textSecondary,
+    ComputeDiagnosticsDataState.live => _palette.statusOk,
+    ComputeDiagnosticsDataState.emptyNoPeers => _palette.statusWarn,
+    ComputeDiagnosticsDataState.emptyNoWorkloads => _palette.statusWarn,
+    ComputeDiagnosticsDataState.notCollected => _palette.textSecondary,
   };
 
   Widget _buildReadinessCard(ComputeSessionDiagnosticsSnapshot snap) {
@@ -917,36 +927,36 @@ class _CrossDeviceDispatchDiagnosticsDockState
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '执行模式 ${snap.executionMode.name} · 在线节点 ${snap.onlinePeerCount} · 可用远端 ${snap.availableRemoteWorkerCount} · GPL 阻断 ${snap.gplBlockedPeerCount}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(_palette.textPrimary),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             '作业 排队 ${snap.queuedJobs} / 运行 ${snap.runningJobs} / 完成 ${snap.completedJobs} / 取消 ${snap.cancelledJobs} · 拒绝实时事件 ${snap.rejectedLiveEventCount}${snap.lastLiveErrorCode != null ? ' · 最近错误 ${snap.lastLiveErrorCode}' : ''}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(_palette.textSecondary),
             ),
           ),
           if (snap.fallbackReason != null && snap.fallbackReason!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
               '回退原因：${snap.fallbackReason}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: Color(EditingBayTokens.statusWarn),
+                color: Color(_palette.statusWarn),
               ),
             ),
           ],
@@ -963,7 +973,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.canvas),
+                      color: Color(_palette.canvas),
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Color(_stateColor(entry.state))),
                     ),
@@ -979,9 +989,9 @@ class _CrossDeviceDispatchDiagnosticsDockState
                   Expanded(
                     child: Text(
                       '${entry.domain.name}：${entry.reason}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Color(EditingBayTokens.textSecondary),
+                        color: Color(_palette.textSecondary),
                       ),
                     ),
                   ),
@@ -1009,18 +1019,18 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       _digestExpanded
                           ? '收起快照摘要 (SHA-256)'
                           : '快照摘要 $shortDigest…（展开完整 64-hex）',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                     if (_digestExpanded) ...[
                       const SizedBox(height: 4),
                       Text(
                         snap.snapshotDigest,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ),
                     ],
@@ -1038,6 +1048,8 @@ class _CrossDeviceDispatchDiagnosticsDockState
 
   @override
   Widget build(BuildContext context) {
+    // Register direct Theme dependency so live skin/accent switches rebuild even inside ListenableBuilder/LayoutBuilder.
+    EditingBayPalette.of(context);
     final listenable = widget.bundleListenable;
     if (listenable != null) {
       return ValueListenableBuilder<CrossDeviceDispatchLiveBundle?>(
@@ -1076,9 +1088,9 @@ class _CrossDeviceDispatchDiagnosticsDockState
       key: CrossDeviceDispatchDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.canvas),
+        color: Color(_palette.canvas),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1100,30 +1112,30 @@ class _CrossDeviceDispatchDiagnosticsDockState
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.hub_outlined,
                       size: 18,
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(_palette.textPrimary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             '跨端 XD10 调度与审计诊断（11 项）',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(EditingBayTokens.textPrimary),
+                              color: Color(_palette.textPrimary),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '会话 ${widget.sessionId} · 角色 ${effectiveRole.name} · 在线远端节点 $effectivePeerCount',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(EditingBayTokens.textSecondary),
+                              color: Color(_palette.textSecondary),
                             ),
                           ),
                         ],
@@ -1131,7 +1143,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                     ),
                     Icon(
                       _expanded ? Icons.expand_less : Icons.expand_more,
-                      color: const Color(EditingBayTokens.textSecondary),
+                      color: Color(_palette.textSecondary),
                     ),
                   ],
                 ),
@@ -1152,11 +1164,11 @@ class _CrossDeviceDispatchDiagnosticsDockState
                 isLiveStreamBound: isLiveBound,
               );
               final statusColor = switch (statusLabel) {
-                '状态：协同告警' => EditingBayTokens.statusError,
-                '状态：实时流运行' => EditingBayTokens.statusOk,
-                '状态：协同在线' => EditingBayTokens.statusInfo,
-                '状态：空载就绪' => EditingBayTokens.statusWarn,
-                _ => EditingBayTokens.textSecondary,
+                '状态：协同告警' => _palette.statusError,
+                '状态：实时流运行' => _palette.statusOk,
+                '状态：协同在线' => _palette.statusInfo,
+                '状态：空载就绪' => _palette.statusWarn,
+                _ => _palette.textSecondary,
               };
               final isStandaloneUncollected = statusLabel == '状态：单机未采集';
               final activeStripCount = d?.activeStripIds.length ?? 0;
@@ -1176,7 +1188,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(EditingBayTokens.surfaceRaised),
+                          color: Color(_palette.surfaceRaised),
                           borderRadius: BorderRadius.circular(
                             EditingBayTokens.cardRadius,
                           ),
@@ -1228,24 +1240,24 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(EditingBayTokens.surface),
+                                  color: Color(_palette.surface),
                                   borderRadius: BorderRadius.circular(
                                     EditingBayTokens.cardRadius,
                                   ),
                                   border: Border.all(
-                                    color: const Color(
-                                      EditingBayTokens.hairline,
+                                    color: Color(
+                                      _palette.hairline,
                                     ),
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
                                       Icons.copy_all_outlined,
                                       size: 16,
                                       color: Color(
-                                        EditingBayTokens.textPrimary,
+                                        _palette.textPrimary,
                                       ),
                                     ),
                                     SizedBox(width: 6),
@@ -1255,7 +1267,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
                                         color: Color(
-                                          EditingBayTokens.textPrimary,
+                                          _palette.textPrimary,
                                         ),
                                       ),
                                     ),
@@ -1276,19 +1288,19 @@ class _CrossDeviceDispatchDiagnosticsDockState
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surface),
+                            color: Color(_palette.surface),
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                             border: Border.all(
-                              color: const Color(EditingBayTokens.statusOk),
+                              color: Color(_palette.statusOk),
                             ),
                           ),
-                          child: const Text(
+                          child: Text(
                             '已复制摘要',
                             style: TextStyle(
                               fontSize: 11,
-                              color: Color(EditingBayTokens.statusOk),
+                              color: Color(_palette.statusOk),
                             ),
                           ),
                         ),
@@ -1311,17 +1323,17 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(_palette.surface),
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.statusWarn),
+                        color: Color(_palette.statusWarn),
                       ),
                     ),
                     child: Text(
                       lock,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Color(EditingBayTokens.statusWarn),
+                        color: Color(_palette.statusWarn),
                       ),
                     ),
                   ),
@@ -1360,19 +1372,19 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(EditingBayTokens.surface),
+                                color: Color(_palette.surface),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: const Color(EditingBayTokens.hairline),
+                                  color: Color(_palette.hairline),
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.refresh,
                                     size: 16,
-                                    color: Color(EditingBayTokens.textPrimary),
+                                    color: Color(_palette.textPrimary),
                                   ),
                                   SizedBox(width: 6),
                                   Text(
@@ -1381,7 +1393,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: Color(
-                                        EditingBayTokens.textPrimary,
+                                        _palette.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -1401,22 +1413,26 @@ class _CrossDeviceDispatchDiagnosticsDockState
                   ),
                   if (diagnosticsSnapshot != null)
                     _buildReadinessCard(diagnosticsSnapshot),
+                  if (widget.batchProgressSnapshotJson != null)
+                    _buildBatchProgressTelemetryCard(
+                      widget.batchProgressSnapshotJson!,
+                    ),
                   !hasAny
                   ? Container(
                       key: CrossDeviceDispatchDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(_palette.surface),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(_palette.hairline),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         '当前为单机本机回退或尚未采集到真实跨端分片/租约/审计遥测，不伪造远端节点或通过样例。',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ),
                     )
@@ -1564,4 +1580,131 @@ class _CrossDeviceDispatchDiagnosticsDockState
       ),
     );
   }
+
+  Widget _buildBatchProgressTelemetryCard(Map<String, Object?> raw) {
+    final directRtc = raw['directRtcAvailable'];
+    if (directRtc == true) {
+      return Semantics(
+        liveRegion: true,
+        child: Container(
+          key: CrossDeviceDispatchDiagnosticsDock.batchProgressPolicyAlertKey,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Color(_palette.surfaceRaised),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: Color(_palette.statusError)),
+          ),
+          child: Text(
+            '批次遥测已拦截（受控网络策略禁用直连 RTC，已拒绝伪造直连状态）',
+            style: TextStyle(
+              color: Color(_palette.statusError),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final batchOpId = raw['batchOperationId'];
+    final sequence = raw['sequence'];
+    final totalChunks = raw['totalChunks'];
+    final completedChunks = raw['completedChunks'];
+    final failedChunks = raw['failedChunks'];
+    final inFlightChunks = raw['inFlightChunks'];
+    final cancelledChunks = raw['cancelledChunks'];
+    final rawCircuits = raw['circuitStates'];
+    final valid =
+        directRtc == false &&
+        batchOpId is String &&
+        batchOpId.trim().isNotEmpty &&
+        sequence is int &&
+        sequence >= 1 &&
+        totalChunks is int &&
+        totalChunks >= 1 &&
+        completedChunks is int &&
+        completedChunks >= 0 &&
+        failedChunks is int &&
+        failedChunks >= 0 &&
+        inFlightChunks is int &&
+        inFlightChunks >= 0 &&
+        cancelledChunks is int &&
+        cancelledChunks >= 0 &&
+        rawCircuits is Map;
+
+    if (!valid) {
+      return Semantics(
+        liveRegion: true,
+        child: Container(
+          key: CrossDeviceDispatchDiagnosticsDock.batchProgressPolicyAlertKey,
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Color(_palette.surfaceRaised),
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: Color(_palette.statusWarn)),
+          ),
+          child: Text(
+            '批次进度遥测格式不完整，已按 fail-closed 隐藏。',
+            style: TextStyle(
+              color: Color(_palette.statusWarn),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final circuitEntries = rawCircuits.entries
+        .map((e) => '${e.key}: ${e.value}')
+        .toList()
+      ..sort();
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: CrossDeviceDispatchDiagnosticsDock.batchProgressCardKey,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Color(_palette.surfaceRaised),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: Color(_palette.hairline)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '批次进度遥测（$batchOpId · 序号 #$sequence）',
+              style: TextStyle(
+                color: Color(_palette.textPrimary),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '完成 $completedChunks/$totalChunks · 在途 $inFlightChunks · 失败 $failedChunks · 取消 $cancelledChunks · 直连 RTC 禁用',
+              style: TextStyle(
+                color: Color(_palette.textSecondary),
+                fontSize: 11,
+              ),
+            ),
+            if (circuitEntries.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '对端熔断：${circuitEntries.join(' · ')}',
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
 }

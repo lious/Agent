@@ -158,6 +158,8 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
 
 class _CrossDeviceProjectHandoffPanelState
     extends State<CrossDeviceProjectHandoffPanel> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+
   late CrossDeviceHandoffStep _activeStep = widget.initialStep;
   WorkbenchArchiveUiOutcome? _pendingUnpackedOutcome;
   String? _lastAppliedSummary;
@@ -594,6 +596,8 @@ class _CrossDeviceProjectHandoffPanelState
 
   @override
   Widget build(BuildContext context) {
+    // Register direct Theme dependency so live skin/accent switches rebuild even inside ListenableBuilder/LayoutBuilder.
+    EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: widget.session,
       builder: (context, _) {
@@ -610,8 +614,8 @@ class _CrossDeviceProjectHandoffPanelState
           key: CrossDeviceProjectHandoffPanel.panelKey,
           container: true,
           child: _buildSurfaceCard(
-            backgroundColor: const Color(EditingBayTokens.surface),
-            borderColor: const Color(EditingBayTokens.hairline),
+            backgroundColor: Color(_palette.surface),
+            borderColor: Color(_palette.hairline),
             padding: const EdgeInsets.all(12),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -664,16 +668,16 @@ class _CrossDeviceProjectHandoffPanelState
     final Color badgeColor;
     if (totalOffline > 0) {
       badgeLabel = '待重连 $totalOffline 项';
-      badgeColor = const Color(EditingBayTokens.statusWarn);
+      badgeColor = Color(_palette.statusWarn);
     } else if (missingFontCount > 0) {
       badgeLabel = '缺字体 $missingFontCount 项';
-      badgeColor = const Color(EditingBayTokens.statusWarn);
+      badgeColor = Color(_palette.statusWarn);
     } else if (!hasArchivePort) {
       badgeLabel = '仅本地检查';
-      badgeColor = const Color(EditingBayTokens.statusInfo);
+      badgeColor = Color(_palette.statusInfo);
     } else {
       badgeLabel = '就绪可交接';
-      badgeColor = const Color(EditingBayTokens.statusOk);
+      badgeColor = Color(_palette.statusOk);
     }
 
     return Wrap(
@@ -687,15 +691,15 @@ class _CrossDeviceProjectHandoffPanelState
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.devices_other,
               size: EditingBayTokens.iconSizePanel,
-              color: Color(EditingBayTokens.accent),
+              color: Color(_palette.accent),
             ),
-            const Text(
+            Text(
               '跨端同会话与工程交接向导',
               style: TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+                color: Color(_palette.textPrimary),
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -705,7 +709,7 @@ class _CrossDeviceProjectHandoffPanelState
               liveRegion: true,
               container: true,
               child: _buildSurfaceCard(
-                backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+                backgroundColor: Color(_palette.surfaceRaised),
                 borderColor: badgeColor,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Text(
@@ -724,16 +728,16 @@ class _CrossDeviceProjectHandoffPanelState
                 liveRegion: true,
                 container: true,
                 child: _buildSurfaceCard(
-                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                  borderColor: const Color(EditingBayTokens.statusOk),
+                  backgroundColor: Color(_palette.surfaceRaised),
+                  borderColor: Color(_palette.statusOk),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  child: const Text(
+                  child: Text(
                     '已复制交接诊断摘要',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.statusOk),
+                      color: Color(_palette.statusOk),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -765,11 +769,11 @@ class _CrossDeviceProjectHandoffPanelState
                       missingFontCount: missingFontCount,
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(
-                        EditingBayTokens.textPrimary,
+                      foregroundColor: Color(
+                        _palette.textPrimary,
                       ),
-                      side: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      side: BorderSide(
+                        color: Color(_palette.hairline),
                       ),
                       minimumSize: const Size(
                         EditingBayTokens.minTouch,
@@ -798,12 +802,12 @@ class _CrossDeviceProjectHandoffPanelState
                   child: OutlinedButton.icon(
                     onPressed: canRefresh ? _handleRefreshTap : null,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(EditingBayTokens.accent),
-                      disabledForegroundColor: const Color(
-                        EditingBayTokens.textSecondary,
+                      foregroundColor: Color(_palette.accent),
+                      disabledForegroundColor: Color(
+                        _palette.textSecondary,
                       ),
-                      side: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      side: BorderSide(
+                        color: Color(_palette.hairline),
                       ),
                       minimumSize: const Size(
                         EditingBayTokens.minTouch,
@@ -837,8 +841,8 @@ class _CrossDeviceProjectHandoffPanelState
     final bool allReady =
         totalOffline == 0 && missingFontCount == 0 && hasArchivePort;
     final Color statusColor = allReady
-        ? const Color(EditingBayTokens.statusOk)
-        : const Color(EditingBayTokens.statusWarn);
+        ? Color(_palette.statusOk)
+        : Color(_palette.statusWarn);
 
     final String summaryText;
     if (totalOffline > 0) {
@@ -874,7 +878,7 @@ class _CrossDeviceProjectHandoffPanelState
       liveRegion: true,
       container: true,
       child: _buildSurfaceCard(
-        backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+        backgroundColor: Color(_palette.surfaceRaised),
         borderColor: statusColor,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Column(
@@ -895,8 +899,8 @@ class _CrossDeviceProjectHandoffPanelState
                 Expanded(
                   child: Text(
                     summaryText,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                    style: TextStyle(
+                      color: Color(_palette.textPrimary),
                       fontSize: 13,
                     ),
                   ),
@@ -920,7 +924,7 @@ class _CrossDeviceProjectHandoffPanelState
                       child: OutlinedButton(
                         onPressed: () => _selectStep(quickJumpTarget!),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(EditingBayTokens.accent),
+                          foregroundColor: Color(_palette.accent),
                           side: BorderSide(color: statusColor),
                           minimumSize: const Size(
                             EditingBayTokens.minTouch,
@@ -986,11 +990,11 @@ class _CrossDeviceProjectHandoffPanelState
   Widget _buildStepTab(CrossDeviceHandoffStep step) {
     final selected = _activeStep == step;
     final bg = selected
-        ? const Color(EditingBayTokens.accent)
-        : const Color(EditingBayTokens.surfaceRaised);
+        ? Color(_palette.accent)
+        : Color(_palette.surfaceRaised);
     final fg = selected
-        ? const Color(EditingBayTokens.onAccent)
-        : const Color(EditingBayTokens.textPrimary);
+        ? Color(_palette.onAccent)
+        : Color(_palette.textPrimary);
 
     return MergeSemantics(
       key: CrossDeviceProjectHandoffPanel.stepTabKey(step),
@@ -1010,8 +1014,8 @@ class _CrossDeviceProjectHandoffPanelState
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               side: BorderSide(
                 color: selected
-                    ? const Color(EditingBayTokens.accent)
-                    : const Color(EditingBayTokens.hairline),
+                    ? Color(_palette.accent)
+                    : Color(_palette.hairline),
               ),
             ),
             child: InkWell(
@@ -1052,8 +1056,8 @@ class _CrossDeviceProjectHandoffPanelState
   }) {
     return _buildSurfaceCard(
       key: CrossDeviceProjectHandoffPanel.stepCardKey(step),
-      backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-      borderColor: const Color(EditingBayTokens.hairline),
+      backgroundColor: Color(_palette.surfaceRaised),
+      borderColor: Color(_palette.hairline),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -1063,14 +1067,14 @@ class _CrossDeviceProjectHandoffPanelState
               Icon(
                 step.icon,
                 size: EditingBayTokens.iconSize,
-                color: const Color(EditingBayTokens.accent),
+                color: Color(_palette.accent),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   step.label,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(_palette.textPrimary),
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1098,8 +1102,8 @@ class _CrossDeviceProjectHandoffPanelState
         children: [
           Text(
             '会话：${schedule.sessionId} · 角色：${_roleLabel(schedule.localRole)}',
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+            style: TextStyle(
+              color: Color(_palette.textPrimary),
               fontSize: 12,
             ),
           ),
@@ -1108,8 +1112,8 @@ class _CrossDeviceProjectHandoffPanelState
             '模式：$modeLabel · 在线节点 ${schedule.connectedPeerCount} · '
             '可用远端协算 ${schedule.availableRemoteWorkerCount} · '
             '任务（排队 ${schedule.queuedJobs} / 运行 ${schedule.runningJobs} / 完成 ${schedule.completedJobs}）',
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+            style: TextStyle(
+              color: Color(_palette.textSecondary),
               fontSize: 12,
             ),
           ),
@@ -1118,8 +1122,8 @@ class _CrossDeviceProjectHandoffPanelState
             const SizedBox(height: 4),
             Text(
               '回退说明：${schedule.fallbackReason}',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.statusWarn),
+              style: TextStyle(
+                color: Color(_palette.statusWarn),
                 fontSize: 12,
               ),
             ),
@@ -1128,8 +1132,8 @@ class _CrossDeviceProjectHandoffPanelState
             const SizedBox(height: 4),
             Text(
               '诊断快照：${diag.sessionId} · ${diag.executionMode.name}',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.statusInfo),
+              style: TextStyle(
+                color: Color(_palette.statusInfo),
                 fontSize: 12,
               ),
             ),
@@ -1141,16 +1145,16 @@ class _CrossDeviceProjectHandoffPanelState
             children: [
               for (final lock in CrossDeviceProjectHandoffPanel.honestyLocks)
                 _buildSurfaceCard(
-                  backgroundColor: const Color(EditingBayTokens.surface),
-                  borderColor: const Color(EditingBayTokens.statusWarn),
+                  backgroundColor: Color(_palette.surface),
+                  borderColor: Color(_palette.statusWarn),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
                   ),
                   child: Text(
                     lock,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.statusWarn),
+                    style: TextStyle(
+                      color: Color(_palette.statusWarn),
                       fontSize: 11,
                     ),
                   ),
@@ -1179,8 +1183,8 @@ class _CrossDeviceProjectHandoffPanelState
             root == null || root.isEmpty
                 ? '工程根目录：未绑定（序列化将按原始路径或回退相对路径保存）'
                 : '工程根目录：$root（已启用便携相对路径）',
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+            style: TextStyle(
+              color: Color(_palette.textSecondary),
               fontSize: 12,
             ),
           ),
@@ -1189,20 +1193,20 @@ class _CrossDeviceProjectHandoffPanelState
             '素材总数 ${widget.session.media.length} · 离线素材 $offlineCount · 离线字幕外挂 $offlineCaptions',
             style: TextStyle(
               color: (offlineCount + offlineCaptions) == 0
-                  ? const Color(EditingBayTokens.statusOk)
-                  : const Color(EditingBayTokens.statusWarn),
+                  ? Color(_palette.statusOk)
+                  : Color(_palette.statusWarn),
               fontSize: 12,
             ),
           ),
           if (migration != null) ...[
             const SizedBox(height: 6),
             _buildSurfaceCard(
-              backgroundColor: const Color(EditingBayTokens.surface),
+              backgroundColor: Color(_palette.surface),
               borderColor:
                   migration.missingFontRefs.isNotEmpty ||
                       migration.offlineEntryIds.isNotEmpty
-                  ? const Color(EditingBayTokens.statusWarn)
-                  : const Color(EditingBayTokens.hairline),
+                  ? Color(_palette.statusWarn)
+                  : Color(_palette.hairline),
               padding: const EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1211,8 +1215,8 @@ class _CrossDeviceProjectHandoffPanelState
                   Text(
                     '路径迁移记录：历史绝对路径=${migration.hadLegacyAbsolutePaths ? '是' : '否'} · '
                     '已迁移 ${migration.migratedCount} 项 · 丢弃失效代理 ${migration.droppedUnresolvedProxies} 项',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(_palette.textSecondary),
                       fontSize: 11,
                     ),
                   ),
@@ -1221,8 +1225,8 @@ class _CrossDeviceProjectHandoffPanelState
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         '缺失字体引用：${migration.missingFontRefs.join(', ')}',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
+                        style: TextStyle(
+                          color: Color(_palette.statusWarn),
                           fontSize: 11,
                         ),
                       ),
@@ -1249,10 +1253,10 @@ class _CrossDeviceProjectHandoffPanelState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             '支持原素材 / 代理 / 仅链接三档流式归档，解包自动校验完整性（校验失败时 fail-closed 报错，不覆盖当前工程）。',
             style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(_palette.textSecondary),
               fontSize: 12,
             ),
           ),
@@ -1284,16 +1288,16 @@ class _CrossDeviceProjectHandoffPanelState
   Widget _buildPendingUnpackedCard(WorkbenchArchiveUiOutcome outcome) {
     final targetDir = outcome.outputPath?.trim();
     return _buildSurfaceCard(
-      backgroundColor: const Color(EditingBayTokens.surface),
-      borderColor: const Color(EditingBayTokens.accent),
+      backgroundColor: Color(_palette.surface),
+      borderColor: Color(_palette.accent),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             '已解包工程就绪',
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(_palette.textPrimary),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -1302,8 +1306,8 @@ class _CrossDeviceProjectHandoffPanelState
             const SizedBox(height: 4),
             Text(
               '解包目录：$targetDir',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(_palette.textSecondary),
                 fontSize: 11,
               ),
             ),
@@ -1326,8 +1330,8 @@ class _CrossDeviceProjectHandoffPanelState
                       key: CrossDeviceProjectHandoffPanel.applyUnpackedButtonKey,
                       onPressed: _applyingUnpacked ? null : _applyPendingUnpacked,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(EditingBayTokens.accent),
-                        foregroundColor: const Color(EditingBayTokens.onAccent),
+                        backgroundColor: Color(_palette.accent),
+                        foregroundColor: Color(_palette.onAccent),
                         minimumSize: const Size(
                           EditingBayTokens.minTouch,
                           EditingBayTokens.minTouch,
@@ -1351,11 +1355,11 @@ class _CrossDeviceProjectHandoffPanelState
                       key: CrossDeviceProjectHandoffPanel.dismissUnpackedButtonKey,
                       onPressed: _applyingUnpacked ? null : _dismissPendingUnpacked,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(
-                          EditingBayTokens.textPrimary,
+                        foregroundColor: Color(
+                          _palette.textPrimary,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(
+                          color: Color(_palette.hairline),
                         ),
                         minimumSize: const Size(
                           EditingBayTokens.minTouch,
@@ -1380,12 +1384,12 @@ class _CrossDeviceProjectHandoffPanelState
       liveRegion: true,
       container: true,
       child: _buildSurfaceCard(
-        backgroundColor: const Color(EditingBayTokens.surface),
-        borderColor: const Color(EditingBayTokens.statusError),
+        backgroundColor: Color(_palette.surface),
+        borderColor: Color(_palette.statusError),
         child: Text(
           message,
-          style: const TextStyle(
-            color: Color(EditingBayTokens.statusError),
+          style: TextStyle(
+            color: Color(_palette.statusError),
             fontSize: 12,
           ),
         ),
@@ -1402,16 +1406,16 @@ class _CrossDeviceProjectHandoffPanelState
       liveRegion: true,
       container: true,
       child: _buildSurfaceCard(
-        backgroundColor: const Color(EditingBayTokens.surface),
-        borderColor: const Color(EditingBayTokens.statusOk),
+        backgroundColor: Color(_palette.surface),
+        borderColor: Color(_palette.statusOk),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               summary,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(_palette.textPrimary),
                 fontSize: 12,
               ),
             ),
@@ -1433,9 +1437,9 @@ class _CrossDeviceProjectHandoffPanelState
                         onPressed: () =>
                             _selectStep(CrossDeviceHandoffStep.relink),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(EditingBayTokens.accent),
-                          side: const BorderSide(
-                            color: Color(EditingBayTokens.accent),
+                          foregroundColor: Color(_palette.accent),
+                          side: BorderSide(
+                            color: Color(_palette.accent),
                           ),
                           minimumSize: const Size(
                             EditingBayTokens.minTouch,
