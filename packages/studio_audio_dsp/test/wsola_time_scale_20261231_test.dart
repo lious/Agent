@@ -214,4 +214,253 @@ void main() {
       expect(outLonger.every((v) => v.isFinite), isTrue);
     });
   });
+
+  group('T2: wsolaTimeScalePiecewiseStereoPcm', () {
+    test('preserves 440Hz fundamental across 2-segment (0.5x->2.0x) and 3-segment (0.75x->1.0x->1.5x) at 48kHz & 44.1kHz', () {
+      for (final sr in [48000, 44100]) {
+        // 2-segment: 0.5x (0.4s dest from 0.2s src) -> 2.0x (0.4s dest from 0.8s src)
+        final src2 = _sineStereo(frames: sr, sampleRate: sr, freqL: 440.0, freqR: 440.0);
+        final dest2 = (sr * 0.8).round();
+        final midDest2 = (sr * 0.4).round();
+        final midSrc2 = (sr * 0.2).round();
+        final out2 = wsolaTimeScalePiecewiseStereoPcm(
+          source: src2,
+          destFrames: dest2,
+          sampleRate: sr,
+          segments: [
+            WsolaPiecewiseSegment(
+              srcStartFrame: 0,
+              srcEndFrame: midSrc2,
+              destStartFrame: 0,
+              destEndFrame: midDest2,
+            ),
+            WsolaPiecewiseSegment(
+              srcStartFrame: midSrc2,
+              srcEndFrame: sr,
+              destStartFrame: midDest2,
+              destEndFrame: dest2,
+            ),
+          ],
+        );
+        expect(out2.length, dest2 * 2);
+        // Check steady interior of seg 0 and seg 1
+        final seg0Slice = Float32List.sublistView(out2, (sr * 0.05).round() * 2, (sr * 0.35).round() * 2);
+        final seg1Slice = Float32List.sublistView(out2, (sr * 0.45).round() * 2, (sr * 0.75).round() * 2);
+        final f0 = _dominantFreqHz(seg0Slice, sampleRate: sr, channel: 0);
+        final f1 = _dominantFreqHz(seg1Slice, sampleRate: sr, channel: 0);
+        expect((f0 - 440.0).abs(), lessThanOrEqualTo(15.0));
+        expect((f1 - 440.0).abs(), lessThanOrEqualTo(15.0));
+
+        // 3-segment: 0.75x -> 1.0x -> 1.5x
+        final sA = (sr * 0.3).round();
+        final sB = (sr * 0.7).round();
+        final sC = (sr * 1.3).round();
+        final dA = (sr * 0.4).round();
+        final dB = (sr * 0.8).round();
+        final dC = (sr * 1.2).round();
+        final src3 = _sineStereo(frames: sC, sampleRate: sr, freqL: 440.0, freqR: 440.0);
+        final out3 = wsolaTimeScalePiecewiseStereoPcm(
+          source: src3,
+          destFrames: dC,
+          sampleRate: sr,
+          segments: [
+            WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: sA, destStartFrame: 0, destEndFrame: dA),
+            WsolaPiecewiseSegment(srcStartFrame: sA, srcEndFrame: sB, destStartFrame: dA, destEndFrame: dB),
+            WsolaPiecewiseSegment(srcStartFrame: sB, srcEndFrame: sC, destStartFrame: dB, destEndFrame: dC),
+          ],
+        );
+        expect(out3.length, dC * 2);
+        for (final range in [
+          ((sr * 0.05).round(), (sr * 0.35).round()),
+          ((sr * 0.45).round(), (sr * 0.75).round()),
+          ((sr * 0.85).round(), (sr * 1.15).round()),
+        ]) {
+          final sl = Float32List.sublistView(out3, range.$1 * 2, range.$2 * 2);
+          final f = _dominantFreqHz(sl, sampleRate: sr, channel: 0);
+          expect((f - 440.0).abs(), lessThanOrEqualTo(15.0));
+        }
+      }
+    });
+
+    test('5ms raised-cosine crossfade reduces boundary click vs hard splice and avoids DC amplitude dip', () {
+      const sr = 48000;
+      const frames = 24000;
+      // Constant DC +0.5 on left, -0.5 on right across 2 1x segments: complementary weights w_out + w_in == 1.0 guarantee zero amplitude dip
+      final dcSrc = Float32List(frames * 2);
+      for (var i = 0; i < frames; i++) {
+        dcSrc[i * 2] = 0.5;
+        dcSrc[i * 2 + 1] = -0.5;
+      }
+      final dcOut = wsolaTimeScalePiecewiseStereoPcm(
+        source: dcSrc,
+        destFrames: 24000,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 12000, destStartFrame: 0, destEndFrame: 12000),
+          WsolaPiecewiseSegment(srcStartFrame: 12000, srcEndFrame: 24000, destStartFrame: 12000, destEndFrame: 24000),
+        ],
+      );
+      for (var i = 11700; i < 12300; i++) {
+        expect(dcOut[i * 2], closeTo(0.5, 1e-5));
+        expect(dcOut[i * 2 + 1], closeTo(-0.5, 1e-5));
+      }
+
+      // Continuous 440Hz sine across 0.5x -> 2.0x: hard splice has phase-jump click at boundary 12000,
+      // while default 5ms raised-cosine crossfade smooths the boundary jump.
+      final sineSrc = _sineStereo(frames: frames, sampleRate: sr, freqL: 440.0, freqR: 440.0, ampL: 0.8, ampR: 0.8);
+      const segs = [
+        WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 6000, destStartFrame: 0, destEndFrame: 12000),
+        WsolaPiecewiseSegment(srcStartFrame: 6000, srcEndFrame: 24000, destStartFrame: 12000, destEndFrame: 24000),
+      ];
+      final smooth = wsolaTimeScalePiecewiseStereoPcm(
+        source: sineSrc,
+        destFrames: 24000,
+        sampleRate: sr,
+        segments: segs,
+      );
+      final hard = wsolaTimeScalePiecewiseStereoPcm(
+        source: sineSrc,
+        destFrames: 24000,
+        sampleRate: sr,
+        segments: segs,
+        crossfadeFrames: 0,
+      );
+      double maxJump(Float32List buf) {
+        var m = 0.0;
+        for (var i = 11850; i < 12150; i++) {
+          final d = (buf[i * 2] - buf[(i - 1) * 2]).abs();
+          if (d > m) m = d;
+        }
+        return m;
+      }
+      // 440Hz amp 0.8 max natural per-sample delta is 0.8 * 2*pi*440/48000 ≈ 0.046
+      expect(maxJump(smooth), lessThan(maxJump(hard)));
+      expect(maxJump(smooth), lessThan(0.10));
+    });
+
+    test('all-1x piecewise is identity, full-source single segment matches wsolaTimeScaleStereoPcm, and filtered zero-dest single active segment slices strictly', () {
+      const sr = 48000;
+      final src = _sineStereo(frames: 4800, sampleRate: sr, freqL: 440.0, freqR: 330.0);
+
+      // All-1x piecewise identity
+      final idOut = wsolaTimeScalePiecewiseStereoPcm(
+        source: src,
+        destFrames: 4800,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 2400, destStartFrame: 0, destEndFrame: 2400),
+          WsolaPiecewiseSegment(srcStartFrame: 2400, srcEndFrame: 4800, destStartFrame: 2400, destEndFrame: 4800),
+        ],
+      );
+      for (var i = 0; i < src.length; i++) {
+        expect(idOut[i], closeTo(src[i], 1e-6));
+      }
+
+      // Full-source single segment byte-identical to wsolaTimeScaleStereoPcm
+      final singleRef = wsolaTimeScaleStereoPcm(source: src, destFrames: 2400, sampleRate: sr);
+      final singlePw = wsolaTimeScalePiecewiseStereoPcm(
+        source: src,
+        destFrames: 2400,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 4800, destStartFrame: 0, destEndFrame: 2400),
+        ],
+      );
+      expect(singlePw, equals(singleRef));
+
+      // Filtered zero-dest leading segment (destLen == 0, srcLen == 800) -> single active segment
+      // Case A: 1x passthrough must strictly slice [800, 4800), never mixing [0, 800)
+      final tagged = Float32List(4800 * 2);
+      for (var i = 0; i < 800; i++) {
+        tagged[i * 2] = 0.99; // skipped prefix
+        tagged[i * 2 + 1] = -0.99;
+      }
+      for (var i = 800; i < 4800; i++) {
+        tagged[i * 2] = 0.25;
+        tagged[i * 2 + 1] = -0.25;
+      }
+      final filtered1x = wsolaTimeScalePiecewiseStereoPcm(
+        source: tagged,
+        destFrames: 4000,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 800, destStartFrame: 0, destEndFrame: 0),
+          WsolaPiecewiseSegment(srcStartFrame: 800, srcEndFrame: 4800, destStartFrame: 0, destEndFrame: 4000),
+        ],
+      );
+      expect(filtered1x.length, 4000 * 2);
+      for (var i = 0; i < 4000; i++) {
+        expect(filtered1x[i * 2], closeTo(0.25, 1e-6));
+        expect(filtered1x[i * 2 + 1], closeTo(-0.25, 1e-6));
+      }
+
+      // Case B: non-1x WSOLA delegation must strictly slice [800, 4800)
+      final subOnly = Float32List.sublistView(tagged, 800 * 2, 4800 * 2);
+      final expectedSubWsola = wsolaTimeScaleStereoPcm(
+        source: subOnly,
+        destFrames: 2000,
+        sampleRate: sr,
+      );
+      final filteredWsola = wsolaTimeScalePiecewiseStereoPcm(
+        source: tagged,
+        destFrames: 2000,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 800, destStartFrame: 0, destEndFrame: 0),
+          WsolaPiecewiseSegment(srcStartFrame: 800, srcEndFrame: 4800, destStartFrame: 0, destEndFrame: 2000),
+        ],
+      );
+      expect(filteredWsola, equals(expectedSubWsola));
+      for (var i = 0; i < 2000; i++) {
+        expect(filteredWsola[i * 2], closeTo(0.25, 1e-4));
+      }
+    });
+
+    test('short segments (<20ms), NaN/Inf sanitization, extreme rates (0.25x/4.0x) and invalid segments', () {
+      const sr = 48000;
+      final src = _sineStereo(frames: 4800, sampleRate: sr, freqL: 440.0, freqR: 220.0);
+      src[0] = double.nan;
+      src[1] = double.infinity;
+      src[1000] = double.negativeInfinity;
+
+      // Short segments (<20ms) + extreme rates
+      final outShort = wsolaTimeScalePiecewiseStereoPcm(
+        source: src,
+        destFrames: 2400,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 100, destStartFrame: 0, destEndFrame: 400), // 0.25x, <20ms
+          WsolaPiecewiseSegment(srcStartFrame: 100, srcEndFrame: 4800, destStartFrame: 400, destEndFrame: 2400),
+        ],
+      );
+      expect(outShort.length, 4800);
+      expect(outShort.every((v) => v.isFinite), isTrue);
+
+      final outExtreme = wsolaTimeScalePiecewiseStereoPcm(
+        source: src,
+        destFrames: 4800,
+        sampleRate: sr,
+        segments: const [
+          WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 4000, destStartFrame: 0, destEndFrame: 1000), // 4.0x
+          WsolaPiecewiseSegment(srcStartFrame: 4000, srcEndFrame: 4800, destStartFrame: 1000, destEndFrame: 4800), // ~0.21x
+        ],
+      );
+      expect(outExtreme.length, 9600);
+      expect(outExtreme.every((v) => v.isFinite), isTrue);
+
+      // Non-contiguous segments throw ArgumentError
+      expect(
+        () => wsolaTimeScalePiecewiseStereoPcm(
+          source: src,
+          destFrames: 2400,
+          sampleRate: sr,
+          segments: const [
+            WsolaPiecewiseSegment(srcStartFrame: 0, srcEndFrame: 2400, destStartFrame: 0, destEndFrame: 1000),
+            WsolaPiecewiseSegment(srcStartFrame: 2400, srcEndFrame: 4800, destStartFrame: 1200, destEndFrame: 2400),
+          ],
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
 }
