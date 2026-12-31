@@ -71,3 +71,21 @@
 | 轮次 | 日期 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | R1 | 2027-01-01 | `docs/plans/2027-01-01-slice-c45-caption-qa-timeline-delivery-skin-i18n-r1.md` 第 1–5 节 | 无文档 | 基于远端 `df7c5c6a` 新建 Slice C45 纯规划 R1：清零 `caption_qa_autofix_panel.dart`（32 处）与 `caption_timeline_delivery_panel.dart`（26 处）共 58 处静态色并接入 5 语种（含双面板 `_statusMessage` 显示层热切重译）与阿拉伯语 RTL 守卫，确立严格 5 文件零冲突边界与 T1–T5 计划 | 首版提请 4/4 独立只读审查 |
+
+## 七、R2 实现与实测结果（纯 RED → GREEN）
+- **4/4 规划批准**：`@音频`、`@啾啾`、`@美术设计`、`@跨端` 全部独立只读审查通过（`8b8c7c75`）。
+- **纯 RED 实测**：在改动任何 `lib/` 文件前先落盘 `test/caption_qa_timeline_delivery_skin_i18n_c45_20270101_test.dart`，实跑 `flutter test --no-pub --concurrency=1` → `C45_PURE_RED_EXIT_CODE=1`（`+1 -4`：T2 静态色断言失败、T3/T4/T5 失败，确认真实可编译 RED）。
+- **GREEN 实现（严格 5 文件）**：
+  1. 新增 `packages/studio_editor_ui/lib/caption_qa_timeline_i18n.dart`（5 语种 `zh-CN`/`en`/`ja`/`es`/`ar`，复用 `WorkbenchLocaleScope.maybeOf(context)`）。
+  2. 更新 `packages/studio_editor_ui/lib/caption_qa_autofix_panel.dart`：清零全部 **32/32 处**静态 `EditingBayTokens` 颜色引用至 `EditingBayPalette.of(context)`，接入 5 语种、`_statusMessageBuilder` 热切重译与 `qaTechnicalLtrKey`（`c45-qa-technical-ltr`）阿拉伯语 RTL 技术诚实锁定 LTR 保护；保留 `permanentHonestyLocks`、默认 `zh-CN` 100% 文案、既有 Key 与零烧录/手改保护不变量。
+  3. 更新 `packages/studio_editor_ui/lib/caption_timeline_delivery_panel.dart`：清零全部 **26/26 处**静态 `EditingBayTokens` 颜色引用至 `EditingBayPalette.of(context)`，接入 5 语种、`_statusMessageBuilder` 热切重译与 `deliveryTechnicalLtrKey`（`c45-delivery-technical-ltr`）阿拉伯语 RTL 技术摘要 LTR 保护；保留 `permanentHonestyLocks`、默认 `zh-CN` 100% 文案、既有 Key、单步 Undo/Redo 与零烧录不变量。
+  4. 新增 `packages/studio_editor_ui/test/caption_qa_timeline_delivery_skin_i18n_c45_20270101_test.dart`（T1–T5 全部通过；T3 触发时间线编辑改用 `c4-split-cue` 以贴合 `local-video.json` 2s 序列时长）。
+  5. 更新本规划文档 R2 实测结果与修改记录。
+- **静态分析与全量串行回归**（限云端 Linux 静态检查与串行 Flutter Widget 测试口径）：
+  - `flutter analyze --no-pub` 4 份 Dart 文件 → **`No issues found!`**；
+  - 全部 7 份关联测试串行实跑（`--concurrency=1`：`c45` + `c22` + `c6` + `c8` + `c5` + `c21` + `c4`）→ **`37/37 All tests passed!`**。
+
+### R2 修改记录
+| 轮次 | 文档 | 章节 | 改前 | 改后 | 对应审核意见 |
+| --- | --- | --- | --- | --- | --- |
+| R2 | `docs/plans/2027-01-01-slice-c45-caption-qa-timeline-delivery-skin-i18n-r1.md` | 第七节 | 纯规划 R1 待 4/4 放行，尚未编码 | 补充 4/4 放行后纯 RED（`exit=1`）→ GREEN 实现、T3 改用 `c4-split-cue` 适配 2s 序列时长、`flutter analyze` 零告警与 7 文件 `37/37` 全绿记录 | 齐 4/4 放行后按纯 RED → GREEN 落地并同步文档记录 |

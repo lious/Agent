@@ -16,6 +16,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_qa_timeline_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
@@ -54,6 +55,7 @@ class CaptionQaAutoFixPanel extends StatefulWidget {
   static const Key emptyCardKey = Key('c6-qa-empty-card');
   static const Key copySummaryButtonKey = Key('c6-qa-copy-summary');
   static const Key copiedBadgeKey = Key('c6-qa-copied-badge');
+  static const Key qaTechnicalLtrKey = Key('c45-qa-technical-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'sidecarOnlyNoBurnIn=true',
@@ -99,7 +101,7 @@ class CaptionQaAutoFixPanel extends StatefulWidget {
 class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
   late CaptionQaPresetOption _selectedPreset;
   doc.CaptionQaReport? _lastReport;
-  String? _statusMessage;
+  String Function(CaptionQaTimelineStrings)? _statusMessageBuilder;
   bool _statusIsError = false;
   bool _copiedSummary = false;
 
@@ -186,11 +188,16 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
   void _runInspect(List<doc.CaptionCue> cues) {
     final engine = doc.CaptionQaEngine(preset: _selectedPreset.toPreset());
     final report = engine.inspect(_toQaCues(cues));
+    final presetId = _selectedPreset.presetId;
     setState(() {
       _lastReport = report;
-      _statusMessage = report.isClean
-          ? '体检通过（${_selectedPreset.presetId}）：未发现超长行、阅读速率或时长违规'
-          : '体检完成（${_selectedPreset.presetId}）：${report.errorCount} 项错误，${report.warningCount} 项警告';
+      _statusMessageBuilder = report.isClean
+          ? (t) => t.qaInspectCleanStatus(presetId)
+          : (t) => t.qaInspectIssuesStatus(
+              presetId,
+              report.errorCount,
+              report.warningCount,
+            );
       _statusIsError = !report.passed;
       _copiedSummary = false;
     });
@@ -200,8 +207,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
     final captionTrackCount = _countCaptionTracks(document);
     if (captionTrackCount > 1) {
       setState(() {
-        _statusMessage =
-            'MULTIPLE_CAPTION_TRACKS_UNSUPPORTED: 检测到 $captionTrackCount 条字幕轨，当前安全写回仅支持单字幕轨，已保持原文档不变';
+        _statusMessageBuilder = (t) =>
+            t.qaMultiTrackRefusedStatus(captionTrackCount);
         _statusIsError = true;
         _copiedSummary = false;
       });
@@ -209,7 +216,7 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
     }
     if (cues.isEmpty) {
       setState(() {
-        _statusMessage = '当前时间线无字幕，无需自动修复';
+        _statusMessageBuilder = (t) => t.qaNoCuesFixStatus;
         _statusIsError = false;
         _copiedSummary = false;
       });
@@ -268,8 +275,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
     if (updatedCount == 0) {
       setState(() {
         _lastReport = result.reportAfter;
-        _statusMessage =
-            '无需自动修复（已保护手改字幕 ${result.skippedUserEditedCount} 条，未产生空撤销项）';
+        final skipped = result.skippedUserEditedCount;
+        _statusMessageBuilder = (t) => t.qaNothingToFixStatus(skipped);
         _statusIsError = false;
         _copiedSummary = false;
       });
@@ -281,7 +288,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
       store = doc.CaptionStore(nextCues);
     } on StudioException catch (e) {
       setState(() {
-        _statusMessage = '${e.code}: 自动修复后的字幕区间无效或冲突，已保持原文档不变';
+        final code = e.code;
+        _statusMessageBuilder = (t) => t.qaInvalidFixedRangeStatus(code);
         _statusIsError = true;
         _copiedSummary = false;
       });
@@ -298,15 +306,20 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
       if (outcome.ok) {
         _lastReport = result.reportAfter;
       }
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      final skipped = result.skippedUserEditedCount;
+      _statusMessageBuilder = outcome.ok
+          ? (t) => t.qaAutoFixDoneStatus(updatedCount, skipped)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
       _copiedSummary = false;
     });
   }
 
-  Widget _presetButton(CaptionQaPresetOption option) {
+  Widget _presetButton(
+    CaptionQaPresetOption option,
+    EditingBayPalette palette,
+    CaptionQaTimelineStrings t,
+  ) {
     final selected = option == _selectedPreset;
     return MergeSemantics(
       child: Semantics(
@@ -328,17 +341,13 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                 ),
               ),
               backgroundColor: selected
-                  ? const Color(EditingBayTokens.surfaceRaised)
-                  : const Color(EditingBayTokens.surface),
+                  ? Color(palette.surfaceRaised)
+                  : Color(palette.surface),
               foregroundColor: selected
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.textPrimary),
+                  ? Color(palette.accent)
+                  : Color(palette.textPrimary),
               side: BorderSide(
-                color: Color(
-                  selected
-                      ? EditingBayTokens.accent
-                      : EditingBayTokens.hairline,
-                ),
+                color: Color(selected ? palette.accent : palette.hairline),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -349,7 +358,7 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                 _copiedSummary = false;
               });
             },
-            child: Text(option.label),
+            child: Text(t.qaPresetLabel(option.presetId)),
           ),
         ),
       ),
@@ -357,6 +366,7 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
   }
 
   Widget _actionButton({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required VoidCallback? onPressed,
@@ -381,15 +391,13 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                 ),
               ),
               backgroundColor: primary
-                  ? const Color(EditingBayTokens.surfaceRaised)
-                  : const Color(EditingBayTokens.surface),
+                  ? Color(palette.surfaceRaised)
+                  : Color(palette.surface),
               foregroundColor: primary
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.textPrimary),
+                  ? Color(palette.accent)
+                  : Color(palette.textPrimary),
               side: BorderSide(
-                color: Color(
-                  primary ? EditingBayTokens.accent : EditingBayTokens.hairline,
-                ),
+                color: Color(primary ? palette.accent : palette.hairline),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
@@ -411,6 +419,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final t = CaptionQaTimelineStrings.of(context);
     final document = widget.controller.nleDocument;
     final cues = _readCues(document);
     final protectedCount = cues.where((c) => c.manualFields.isNotEmpty).length;
@@ -422,18 +432,19 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
     final String statusBadgeLabel;
     final int statusBadgeColor;
     if (cues.isEmpty) {
-      statusBadgeLabel = '状态：无字幕';
-      statusBadgeColor = EditingBayTokens.textSecondary;
+      statusBadgeLabel = t.qaStatusEmpty;
+      statusBadgeColor = palette.textSecondary;
     } else if (report.errorCount > 0) {
-      statusBadgeLabel = '状态：发现错误';
-      statusBadgeColor = EditingBayTokens.statusError;
+      statusBadgeLabel = t.qaStatusError;
+      statusBadgeColor = palette.statusError;
     } else if (report.warningCount > 0) {
-      statusBadgeLabel = '状态：存在警告';
-      statusBadgeColor = EditingBayTokens.statusWarn;
+      statusBadgeLabel = t.qaStatusWarn;
+      statusBadgeColor = palette.statusWarn;
     } else {
-      statusBadgeLabel = '状态：体检通过';
-      statusBadgeColor = EditingBayTokens.statusOk;
+      statusBadgeLabel = t.qaStatusPassed;
+      statusBadgeColor = palette.statusOk;
     }
+    final statusMessage = _statusMessageBuilder?.call(t);
 
     final bool canCopySummary = cues.isNotEmpty;
     final String? summaryText = canCopySummary
@@ -453,8 +464,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        color: Color(palette.surface),
+        border: Border.all(color: Color(palette.hairline)),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
       child: Column(
@@ -466,10 +477,10 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '字幕规范体检与安全自动修复',
+              Text(
+                t.qaTitle,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
                 ),
@@ -483,7 +494,7 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
@@ -501,8 +512,9 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
               ),
               if (canCopySummary)
                 _actionButton(
+                  palette: palette,
                   key: CaptionQaAutoFixPanel.copySummaryButtonKey,
-                  label: '复制体检摘要',
+                  label: t.copyQaSummaryButton,
                   onPressed: () => _copySummary(summaryText!),
                 ),
               if (canCopySummary && _copiedSummary)
@@ -515,18 +527,16 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
-                      border: Border.all(
-                        color: const Color(EditingBayTokens.statusOk),
-                      ),
+                      border: Border.all(color: Color(palette.statusOk)),
                     ),
-                    child: const Text(
-                      '已复制体检摘要',
+                    child: Text(
+                      t.copiedQaSummaryBadge,
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
+                        color: Color(palette.statusOk),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -541,7 +551,7 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
             runSpacing: 8,
             children: [
               for (final option in CaptionQaPresetOption.values)
-                _presetButton(option),
+                _presetButton(option, palette, t),
             ],
           ),
           const SizedBox(height: 8),
@@ -550,25 +560,28 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
             runSpacing: 8,
             children: [
               _actionButton(
+                palette: palette,
                 key: const Key('c6-qa-inspect-btn'),
-                label: '运行字幕体检',
+                label: t.runQaInspectButton,
                 onPressed: () => _runInspect(cues),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c6-qa-autofix-btn'),
-                label: '一键安全修复',
+                label: t.runAutoFixButton,
                 primary: true,
                 onPressed: () => _runAutoFix(document, cues),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c6-qa-undo-btn'),
-                label: '撤销',
+                label: t.undo,
                 onPressed: widget.controller.session.canUndo
                     ? () {
                         widget.controller.session.undo();
                         setState(() {
                           _lastReport = null;
-                          _statusMessage = '已撤销上一步字幕修改';
+                          _statusMessageBuilder = (s) => s.qaUndoStatus;
                           _statusIsError = false;
                           _copiedSummary = false;
                         });
@@ -576,14 +589,15 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                     : null,
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c6-qa-redo-btn'),
-                label: '重做',
+                label: t.redo,
                 onPressed: widget.controller.session.canRedo
                     ? () {
                         widget.controller.session.redo();
                         setState(() {
                           _lastReport = null;
-                          _statusMessage = '已重做字幕修改';
+                          _statusMessageBuilder = (s) => s.qaRedoStatus;
                           _statusIsError = false;
                           _copiedSummary = false;
                         });
@@ -599,29 +613,34 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
-                ),
+                border: Border.all(color: Color(palette.hairline)),
               ),
-              child: const Text(
-                '当前时间线暂无字幕轨或字幕条；请先在时间线添加字幕后再运行规范体检。',
-                key: Key('c6-qa-empty-state'),
+              child: Text(
+                t.qaEmptyHint,
+                key: const Key('c6-qa-empty-state'),
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
             )
           else ...[
             Text(
-              '预设 ${_selectedPreset.presetId} · 总计 ${cues.length} 条（手改保护 $protectedCount 条） · 错误 ${report.errorCount} / 警告 ${report.warningCount} · 受影响字幕 ${report.affectedCueIds.length} 条',
+              t.qaSummaryLine(
+                presetId: _selectedPreset.presetId,
+                cueCount: cues.length,
+                protectedCount: protectedCount,
+                errorCount: report.errorCount,
+                warningCount: report.warningCount,
+                affectedCount: report.affectedCueIds.length,
+              ),
               key: const Key('c6-qa-summary'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontSize: 12,
               ),
             ),
@@ -640,8 +659,8 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
                         style: TextStyle(
                           color: Color(
                             v.severity == doc.CaptionQaSeverity.error
-                                ? EditingBayTokens.statusError
-                                : EditingBayTokens.statusWarn,
+                                ? palette.statusError
+                                : palette.statusWarn,
                           ),
                           fontSize: 12,
                         ),
@@ -651,28 +670,30 @@ class _CaptionQaAutoFixPanelState extends State<CaptionQaAutoFixPanel> {
               ),
             ],
           ],
-          if (_statusMessage != null) ...[
+          if (statusMessage != null) ...[
             const SizedBox(height: 6),
             Text(
-              _statusMessage!,
+              statusMessage,
               key: const Key('c6-qa-status'),
               style: TextStyle(
                 color: Color(
-                  _statusIsError
-                      ? EditingBayTokens.statusError
-                      : EditingBayTokens.statusOk,
+                  _statusIsError ? palette.statusError : palette.statusOk,
                 ),
                 fontSize: 12,
               ),
             ),
           ],
           const SizedBox(height: 6),
-          const Text(
-            '诚实锁定：previewExportConsistent: false · styleEffectId: null（零 MP4/预览烧录） · arbitraryAssLosslessRoundtrip: false · 仅云端 Linux 纯 Dart/Widget 验证',
-            key: Key('c6-qa-honesty-locks'),
-            style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
-              fontSize: 11,
+          Directionality(
+            key: CaptionQaAutoFixPanel.qaTechnicalLtrKey,
+            textDirection: TextDirection.ltr,
+            child: Text(
+              t.qaHonestyLocksLine,
+              key: const Key('c6-qa-honesty-locks'),
+              style: TextStyle(
+                color: Color(palette.textSecondary),
+                fontSize: 11,
+              ),
             ),
           ),
         ],

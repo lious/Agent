@@ -17,6 +17,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 import 'caption_delivery_diagnostics_builder.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_qa_timeline_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
@@ -45,6 +46,7 @@ class CaptionTimelineDeliveryPanel extends StatefulWidget {
   static const Key emptyCardKey = Key('c4-empty-card');
   static const Key copySummaryButtonKey = Key('c4-copy-delivery-summary');
   static const Key copiedBadgeKey = Key('c4-delivery-copied-badge');
+  static const Key deliveryTechnicalLtrKey = Key('c45-delivery-technical-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'sidecarOnlyNoBurnIn=true',
@@ -91,7 +93,7 @@ class _CaptionTimelineDeliveryPanelState
     extends State<CaptionTimelineDeliveryPanel> {
   String? _selectedCueId;
   late CaptionFontFallbackPreset _fontPreset;
-  String? _statusMessage;
+  String Function(CaptionQaTimelineStrings)? _statusMessageBuilder;
   bool _statusIsError = false;
   bool _copiedSummary = false;
 
@@ -174,6 +176,7 @@ class _CaptionTimelineDeliveryPanelState
   void _commitCueList(
     List<doc.CaptionCue> nextCues, {
     required String okMessage,
+    required String Function(CaptionQaTimelineStrings) okMessageBuilder,
     required String idPrefix,
     String? selectCueId,
   }) {
@@ -181,8 +184,9 @@ class _CaptionTimelineDeliveryPanelState
     try {
       store = doc.CaptionStore(nextCues);
     } on StudioException catch (e) {
+      final code = e.code;
       setState(() {
-        _statusMessage = '${e.code}: 字幕区间冲突或无效，已保持原文档不变';
+        _statusMessageBuilder = (t) => t.deliveryInvalidRangeStatus(code);
         _statusIsError = true;
       });
       return;
@@ -196,9 +200,9 @@ class _CaptionTimelineDeliveryPanelState
       if (outcome.ok && selectCueId != null) {
         _selectedCueId = selectCueId;
       }
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusMessageBuilder = outcome.ok
+          ? okMessageBuilder
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
       _copiedSummary = false;
     });
@@ -224,6 +228,7 @@ class _CaptionTimelineDeliveryPanelState
     _commitCueList(
       [...cues, newCue],
       okMessage: '已新建字幕（$newId）',
+      okMessageBuilder: (t) => t.deliveryAddedStatus(newId),
       idPrefix: 'c4_add_cue',
       selectCueId: newId,
     );
@@ -241,6 +246,7 @@ class _CaptionTimelineDeliveryPanelState
     _commitCueList(
       remaining,
       okMessage: '已删除字幕（$selectedId）',
+      okMessageBuilder: (t) => t.deliveryDeletedStatus(selectedId),
       idPrefix: 'c4_delete_cue',
       selectCueId: nextSelect,
     );
@@ -255,7 +261,7 @@ class _CaptionTimelineDeliveryPanelState
     final margin = doc.Q.of(100, 1000);
     if (target.range.duration < minSplitDur) {
       setState(() {
-        _statusMessage = 'CAPTION_SPLIT_TOO_SHORT: 选中字幕过短（<200ms），无法分割';
+        _statusMessageBuilder = (t) => t.deliverySplitTooShortStatus;
         _statusIsError = true;
       });
       return;
@@ -277,6 +283,7 @@ class _CaptionTimelineDeliveryPanelState
     _commitCueList(
       next,
       okMessage: '已分割字幕（${target.id} → ${target.id} / $rightId）',
+      okMessageBuilder: (t) => t.deliverySplitStatus(target.id, rightId),
       idPrefix: 'c4_split_cue',
       selectCueId: target.id,
     );
@@ -287,7 +294,7 @@ class _CaptionTimelineDeliveryPanelState
     final idx = cues.indexWhere((c) => c.id == selectedId);
     if (idx < 0 || idx + 1 >= cues.length) {
       setState(() {
-        _statusMessage = '无下一条相邻字幕可合并';
+        _statusMessageBuilder = (t) => t.deliveryNoNextToMergeStatus;
         _statusIsError = true;
       });
       return;
@@ -317,6 +324,7 @@ class _CaptionTimelineDeliveryPanelState
     _commitCueList(
       next,
       okMessage: '已合并字幕（${first.id} + ${second.id}）',
+      okMessageBuilder: (t) => t.deliveryMergedStatus(first.id, second.id),
       idPrefix: 'c4_merge_cue',
       selectCueId: first.id,
     );
@@ -336,7 +344,7 @@ class _CaptionTimelineDeliveryPanelState
     final nextEnd = target.range.end + doc.Q.of(endDeltaMs, 1000);
     if (nextStart < doc.Q.of(0) || nextEnd <= nextStart) {
       setState(() {
-        _statusMessage = 'CAPTION_RANGE_INVALID: 起止时间不合法，已保持原区间不变';
+        _statusMessageBuilder = (t) => t.deliveryRangeInvalidStatus;
         _statusIsError = true;
       });
       return;
@@ -359,6 +367,7 @@ class _CaptionTimelineDeliveryPanelState
     _commitCueList(
       next,
       okMessage: '已微调字幕区间（${target.id}）',
+      okMessageBuilder: (t) => t.deliveryNudgedStatus(target.id),
       idPrefix: 'c4_nudge_timing',
       selectCueId: target.id,
     );
@@ -412,6 +421,7 @@ class _CaptionTimelineDeliveryPanelState
       '${(value.n.toDouble() / value.d.toDouble()).toStringAsFixed(2)}s';
 
   Widget _actionButton({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required VoidCallback? onPressed,
@@ -436,15 +446,15 @@ class _CaptionTimelineDeliveryPanelState
                 borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               ),
               backgroundColor: selected
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.surface),
+                  ? Color(palette.accent)
+                  : Color(palette.surface),
               foregroundColor: selected
-                  ? const Color(EditingBayTokens.onAccent)
-                  : const Color(EditingBayTokens.textPrimary),
+                  ? Color(palette.onAccent)
+                  : Color(palette.textPrimary),
               side: BorderSide(
                 color: selected
-                    ? const Color(EditingBayTokens.accent)
-                    : const Color(EditingBayTokens.hairline),
+                    ? Color(palette.accent)
+                    : Color(palette.hairline),
               ),
             ),
             child: Text(label),
@@ -464,6 +474,8 @@ class _CaptionTimelineDeliveryPanelState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final t = CaptionQaTimelineStrings.of(context);
     final document = widget.controller.nleDocument;
     final cues = _readCues(document);
     final selectedId = _resolveSelectedCueId(cues);
@@ -476,19 +488,20 @@ class _CaptionTimelineDeliveryPanelState
     final policy = _buildFontPolicy();
     String fontSummary;
     if (policy == null) {
-      fontSummary =
-          '策略：未指定（ASS_EXPORT_FONT_POLICY_REQUIRED，严格拦截 ASS 导出）';
+      fontSummary = t.fontPolicyMissingSummary;
     } else {
       try {
         final resolved = policy.resolve(texts: cues.map((c) => c.text));
-        final warnText = resolved.warnings.isEmpty
-            ? '0 告警'
-            : '${resolved.warnings.length} 条回退/脚本告警';
-        fontSummary =
-            '请求 ${policy.requestedFontFamily} → 生效 ${resolved.usedFontFamily}（$warnText）';
+        fontSummary = t.fontPolicyResolvedSummary(
+          requested: policy.requestedFontFamily,
+          used: resolved.usedFontFamily,
+          warningCount: resolved.warnings.length,
+        );
       } on StudioException catch (e) {
-        fontSummary =
-            '请求 ${policy.requestedFontFamily} → ${e.code}（回退字体不可用，诚实拦截）';
+        fontSummary = t.fontPolicyBlockedSummary(
+          policy.requestedFontFamily,
+          e.code,
+        );
       }
     }
 
@@ -500,12 +513,11 @@ class _CaptionTimelineDeliveryPanelState
     final bundle = diag.deliveryBundle;
     final baseName = diag.deliveryPackageBaseName ?? 'captions';
 
-    String deliverySummary = '当前无字幕条目，暂无可校验的 SRT/VTT/ASS 侧车交付包。';
-    String gateSummary =
-        '放行门禁：等待字幕条目 · 零烧录（styleEffectId: null）· previewExportConsistent: false · arbitraryAssLosslessRoundtrip: false';
+    String deliverySummary = t.deliverySummaryEmpty;
+    String gateSummary = t.gateSummaryWaiting;
 
-    String statusBadgeLabel = '状态：无字幕';
-    int statusBadgeColor = EditingBayTokens.textSecondary;
+    String statusBadgeLabel = t.deliveryStatusEmpty;
+    int statusBadgeColor = palette.textSecondary;
     String? deterministicSummaryToCopy;
 
     if (manifest != null && bundle != null && manifest.manifestSha256 != null) {
@@ -523,17 +535,19 @@ class _CaptionTimelineDeliveryPanelState
           .map((f) => f.format.name.toUpperCase())
           .join(', ');
       final shortHash = pkg.packageSha256.substring(0, 16);
-      deliverySummary =
-          '交付包 $included · SHA-256: $shortHash… · ${verify.valid ? '校验通过' : '校验失败'}'
-          '${excluded.isEmpty ? '' : ' · 排除: $excluded'}';
-      gateSummary =
-          '放行门禁：${gate.canRelease ? '通过' : '阻断（${gate.violations.length} 项）'}'
-          ' · 零烧录（styleEffectId: null）'
-          ' · previewExportConsistent: false'
-          ' · arbitraryAssLosslessRoundtrip: false';
+      deliverySummary = t.deliveryPackageSummary(
+        included: included,
+        shortHash: shortHash,
+        valid: verify.valid,
+        excluded: excluded,
+      );
+      gateSummary = t.gateEvaluatedSummary(
+        canRelease: gate.canRelease,
+        violationCount: gate.violations.length,
+      );
       if (verify.valid && gate.canRelease) {
-        statusBadgeLabel = '状态：放行就绪';
-        statusBadgeColor = EditingBayTokens.statusOk;
+        statusBadgeLabel = t.deliveryStatusReady;
+        statusBadgeColor = palette.statusOk;
         deterministicSummaryToCopy =
             CaptionTimelineDeliveryPanel.buildDeterministicDeliverySummary(
           cueCount: cues.length,
@@ -545,8 +559,8 @@ class _CaptionTimelineDeliveryPanelState
           canRelease: gate.canRelease,
         );
       } else {
-        statusBadgeLabel = '状态：门禁阻断';
-        statusBadgeColor = EditingBayTokens.statusError;
+        statusBadgeLabel = t.deliveryStatusBlocked;
+        statusBadgeColor = palette.statusError;
       }
     } else if (cues.isNotEmpty) {
       final gateReport = diag.readinessGate;
@@ -556,20 +570,20 @@ class _CaptionTimelineDeliveryPanelState
               .where((f) => !f.canExport)
               .map((f) => '${f.format.name.toUpperCase()}: ${f.blockingIssues.join(",")}')
               .join('; ');
-      deliverySummary =
-          '部分格式受策略拦截（${blocked.isEmpty ? '无可用交付包' : blocked}）';
-      statusBadgeLabel = '状态：策略拦截';
-      statusBadgeColor = EditingBayTokens.statusWarn;
+      deliverySummary = t.deliveryPolicyBlockedSummary(blocked);
+      statusBadgeLabel = t.deliveryStatusPolicyBlocked;
+      statusBadgeColor = palette.statusWarn;
     }
 
     final bool canCopySummary = deterministicSummaryToCopy != null;
+    final statusMessage = _statusMessageBuilder?.call(t);
 
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,10 +593,10 @@ class _CaptionTimelineDeliveryPanelState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                '字幕时间轴编辑与多格式交付门禁（C4）',
+              Text(
+                t.deliveryTitle,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -596,7 +610,7 @@ class _CaptionTimelineDeliveryPanelState
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(palette.surface),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
@@ -614,8 +628,9 @@ class _CaptionTimelineDeliveryPanelState
               ),
               if (canCopySummary)
                 _actionButton(
+                  palette: palette,
                   key: CaptionTimelineDeliveryPanel.copySummaryButtonKey,
-                  label: '复制交付摘要',
+                  label: t.copyDeliverySummaryButton,
                   onPressed: () =>
                       _copyDeterministicSummary(deterministicSummaryToCopy!),
                 ),
@@ -629,18 +644,16 @@ class _CaptionTimelineDeliveryPanelState
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
-                      border: Border.all(
-                        color: const Color(EditingBayTokens.statusOk),
-                      ),
+                      border: Border.all(color: Color(palette.statusOk)),
                     ),
-                    child: const Text(
-                      '已复制交付摘要',
+                    child: Text(
+                      t.copiedDeliverySummaryBadge,
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
+                        color: Color(palette.statusOk),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -656,18 +669,16 @@ class _CaptionTimelineDeliveryPanelState
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surface),
+                color: Color(palette.surface),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
-                ),
+                border: Border.all(color: Color(palette.hairline)),
               ),
-              child: const Text(
-                '当前无字幕条目，点击「新建字幕」在播放头插入。',
+              child: Text(
+                t.deliveryEmptyHint,
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -679,6 +690,7 @@ class _CaptionTimelineDeliveryPanelState
               children: [
                 for (final cue in cues)
                   _actionButton(
+                    palette: palette,
                     key: Key('c4-cue-${cue.id}'),
                     label:
                         '${cue.id} [${_formatSeconds(cue.range.start)}-${_formatSeconds(cue.range.end)}]',
@@ -686,7 +698,7 @@ class _CaptionTimelineDeliveryPanelState
                     onPressed: () {
                       setState(() {
                         _selectedCueId = cue.id;
-                        _statusMessage = null;
+                        _statusMessageBuilder = null;
                         _statusIsError = false;
                         _copiedSummary = false;
                       });
@@ -700,39 +712,44 @@ class _CaptionTimelineDeliveryPanelState
             runSpacing: 8,
             children: [
               _actionButton(
+                palette: palette,
                 key: const Key('c4-add-cue'),
-                label: '新建字幕',
+                label: t.addCueButton,
                 onPressed: () => _addCue(cues),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-delete-cue'),
-                label: '删除选中',
+                label: t.deleteSelectedButton,
                 onPressed: selectedCue == null
                     ? null
                     : () => _deleteSelectedCue(cues, selectedId),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-split-cue'),
-                label: '分割字幕',
+                label: t.splitCueButton,
                 onPressed: selectedCue == null
                     ? null
                     : () => _splitSelectedCue(cues, selectedId),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-merge-next-cue'),
-                label: '合并下一条',
+                label: t.mergeNextButton,
                 onPressed: canMergeNext
                     ? () => _mergeWithNextCue(cues, selectedId)
                     : null,
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-undo'),
-                label: '撤销',
+                label: t.undo,
                 onPressed: widget.controller.session.canUndo
                     ? () {
                         widget.controller.session.undo();
                         setState(() {
-                          _statusMessage = '已撤销一步';
+                          _statusMessageBuilder = (s) => s.deliveryUndoStatus;
                           _statusIsError = false;
                           _copiedSummary = false;
                         });
@@ -740,13 +757,14 @@ class _CaptionTimelineDeliveryPanelState
                     : null,
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-redo'),
-                label: '重做',
+                label: t.redo,
                 onPressed: widget.controller.session.canRedo
                     ? () {
                         widget.controller.session.redo();
                         setState(() {
-                          _statusMessage = '已重做一步';
+                          _statusMessageBuilder = (s) => s.deliveryRedoStatus;
                           _statusIsError = false;
                           _copiedSummary = false;
                         });
@@ -761,8 +779,9 @@ class _CaptionTimelineDeliveryPanelState
             runSpacing: 8,
             children: [
               _actionButton(
+                palette: palette,
                 key: const Key('c4-start-minus'),
-                label: '入点 -100ms',
+                label: t.startMinus100,
                 onPressed: selectedCue == null
                     ? null
                     : () => _nudgeTiming(
@@ -773,8 +792,9 @@ class _CaptionTimelineDeliveryPanelState
                         ),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-start-plus'),
-                label: '入点 +100ms',
+                label: t.startPlus100,
                 onPressed: selectedCue == null
                     ? null
                     : () => _nudgeTiming(
@@ -785,8 +805,9 @@ class _CaptionTimelineDeliveryPanelState
                         ),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-end-minus'),
-                label: '出点 -100ms',
+                label: t.endMinus100,
                 onPressed: selectedCue == null
                     ? null
                     : () => _nudgeTiming(
@@ -797,8 +818,9 @@ class _CaptionTimelineDeliveryPanelState
                         ),
               ),
               _actionButton(
+                palette: palette,
                 key: const Key('c4-end-plus'),
-                label: '出点 +100ms',
+                label: t.endPlus100,
                 onPressed: selectedCue == null
                     ? null
                     : () => _nudgeTiming(
@@ -810,24 +832,24 @@ class _CaptionTimelineDeliveryPanelState
               ),
             ],
           ),
-          if (_statusMessage != null) ...[
+          if (statusMessage != null) ...[
             const SizedBox(height: 8),
             Text(
-              _statusMessage!,
+              statusMessage,
               key: const Key('c4-status'),
               style: TextStyle(
                 color: _statusIsError
-                    ? Color(EditingBayTokens.statusError)
-                    : Color(EditingBayTokens.statusOk),
+                    ? Color(palette.statusError)
+                    : Color(palette.statusOk),
                 fontSize: 12,
               ),
             ),
           ],
           const SizedBox(height: 12),
-          const Text(
-            'ASS 字体回退策略与 SRT/VTT/ASS 交付门禁',
+          Text(
+            t.deliverySectionHeading,
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
               fontWeight: FontWeight.w600,
               fontSize: 12,
             ),
@@ -839,8 +861,9 @@ class _CaptionTimelineDeliveryPanelState
             children: [
               for (final preset in CaptionFontFallbackPreset.values)
                 _actionButton(
+                  palette: palette,
                   key: Key('c4-font-preset-${preset.name}'),
-                  label: preset.label,
+                  label: t.fontPresetLabel(preset.name),
                   selected: _fontPreset == preset,
                   onPressed: () {
                     setState(() {
@@ -852,30 +875,39 @@ class _CaptionTimelineDeliveryPanelState
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            fontSummary,
-            key: const Key('c4-font-summary'),
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            deliverySummary,
-            key: const Key('c4-delivery-summary'),
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            gateSummary,
-            key: const Key('c4-gate-summary'),
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
-              fontSize: 11,
+          Directionality(
+            key: CaptionTimelineDeliveryPanel.deliveryTechnicalLtrKey,
+            textDirection: TextDirection.ltr,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  fontSummary,
+                  key: const Key('c4-font-summary'),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  deliverySummary,
+                  key: const Key('c4-delivery-summary'),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  gateSummary,
+                  key: const Key('c4-gate-summary'),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
