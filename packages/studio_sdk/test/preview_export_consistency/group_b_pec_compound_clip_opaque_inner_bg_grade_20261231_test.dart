@@ -1292,9 +1292,14 @@ void main() {
         );
       });
 
-      test('T5: motion mask on path rejected ($mode)', () async {
-        await reject(
-          m(_compoundDoc()),
+      test('T5: motion mask on path renders ($mode, PEC 2-c3-b1)', () async {
+        final doc = m(_compoundDoc());
+        final unmasked = await _render(
+          _Sampler(leafHalf).source(() => doc),
+          _snapshot(grades: {'nest-1': _outerGrade}),
+        );
+        final masked = await _render(
+          _Sampler(leafHalf).source(() => doc),
           _snapshot(
             grades: {'nest-1': _outerGrade},
             masks: {
@@ -1302,6 +1307,7 @@ void main() {
             },
           ),
         );
+        expect(masked.rgba, isNot(orderedEquals(unmasked.rgba)));
       });
 
       test('T5: outer offscreen transform admitted ($mode)', () async {
@@ -1442,11 +1448,11 @@ void main() {
           doc,
           _snapshot(
             grades: {'nest-1': _outerGrade},
-            masks: {
-              'nest-1': {'mask': 'circle'},
+            retimes: {
+              'leaf-v1': {'pecReverse': true},
             },
           ),
-          reason: 'second track outer transform with unsupported motionMask',
+          reason: 'second track outer transform with unsupported retime',
         );
       },
     );

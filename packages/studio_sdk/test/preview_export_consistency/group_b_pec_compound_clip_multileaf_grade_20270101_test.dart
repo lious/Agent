@@ -1517,17 +1517,14 @@ void main() {
         );
         expect(previewCalls + layerCalls, 0);
 
-        await expectLater(
-          _render(
-            multiOrSingle,
-            _snapshot(
-              grades: grades,
-              masks: {'leaf-grand': {'mask': 'circle'}},
-            ),
+        final maskedPreview = await _render(
+          multiOrSingle,
+          _snapshot(
+            grades: grades,
+            masks: {'leaf-grand': {'mask': 'circle'}},
           ),
-          _nestReject,
         );
-        expect(previewCalls + layerCalls, 0);
+        expect(maskedPreview.rgba, isNot(orderedEquals(preview.rgba)));
       }
       expect(jsonEncode(doc.toJson()), before);
     });
@@ -1576,22 +1573,33 @@ void main() {
       expect(sampler.totalCalls, 0);
     });
 
-    test('T5: mask or retime on any active leaf rejected with 0 samples', () async {
+    test('T5: mask on active leaf renders (PEC 2-c3-b1); retime still rejected with 0 samples', () async {
       final doc = _multiLeafDoc(leafCount: 2);
-      for (final snap in [
+      final unmasked = await _render(
+        _MultiLeafSampler(leafMap).source(() => doc),
+        _snapshot(grades: {'nest-1': _outerGrade}),
+      );
+      final masked = await _render(
+        _MultiLeafSampler(leafMap).source(() => doc),
         _snapshot(
           grades: {'nest-1': _outerGrade},
           masks: {'leaf-v2': {'mask': 'circle'}},
         ),
-        _snapshot(
-          grades: {'nest-1': _outerGrade},
-          retimes: {'leaf-v2': {'pecReverse': true}},
+      );
+      expect(masked.rgba, isNot(orderedEquals(unmasked.rgba)));
+
+      final retimeSampler = _MultiLeafSampler(leafMap);
+      await expectLater(
+        _render(
+          retimeSampler.source(() => doc),
+          _snapshot(
+            grades: {'nest-1': _outerGrade},
+            retimes: {'leaf-v2': {'pecReverse': true}},
+          ),
         ),
-      ]) {
-        final sampler = _MultiLeafSampler(leafMap);
-        await expectLater(_render(sampler.source(() => doc), snap), _nestReject);
-        expect(sampler.totalCalls, 0);
-      }
+        _nestReject,
+      );
+      expect(retimeSampler.totalCalls, 0);
     });
 
     test('T5: root adjustment transition above multi-leaf rejected with 0 samples', () async {
@@ -1664,8 +1672,8 @@ void main() {
             sampler.source(() => doc),
             _snapshot(
               grades: {'nest-1': _outerGrade},
-              masks: {
-                'leaf-v2': {'mask': 'circle'},
+              retimes: {
+                'leaf-v2': {'pecReverse': true},
               },
             ),
           ),

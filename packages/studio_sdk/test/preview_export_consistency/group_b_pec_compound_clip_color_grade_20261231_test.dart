@@ -1253,13 +1253,16 @@ void main() {
         expect(exported.rgba, orderedEquals(expected), reason: entry.name);
         expect(jsonEncode(d.toJson()), before, reason: entry.name);
 
-        await expectReject(
-          doc: d,
-          snapshot: _snapshot(
+        final maskedRec = await _render(
+          _source(d, src),
+          _snapshot(
             grades: grades,
             masks: {'nest-inner': {'mask': 'circle'}},
           ),
-          matcher: _nestReject,
+        );
+        expect(
+          maskedRec.rgba,
+          isNot(orderedEquals(preview.rgba)),
           reason: 'recursive motion mask ${entry.name}',
         );
         final deep = depthNine();

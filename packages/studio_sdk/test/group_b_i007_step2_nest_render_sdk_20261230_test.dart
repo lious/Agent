@@ -194,12 +194,6 @@ void main() {
             },
           );
 
-      final nestedReject = throwsA(
-        isA<StudioException>()
-            .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
-            .having((e) => e.path, 'path', 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED'),
-      );
-
       // Success: transparent inner background [0,0,0,0] + coverage sampling.
       final okDoc = ProjectDocument.fromJson(transparentInner());
       var okPreviewCalls = 0;
@@ -393,29 +387,30 @@ void main() {
       expect(recExport.rgba, orderedEquals(expected));
 
       previewCalls = 0;
-      await expectLater(
-        recSource(
-          ProgramCompositorInput(
-            snapshot: NormalizedTimelineSnapshot(
-              mediaVersionsByClipId: const {},
-              captionEntries: const [],
-              captionFonts: const [],
-              clipGainsByClipId: const {},
-              includeEmbeddedAudioInProgramAudio: false,
-              clipColorGradesByClipId: const {
-                'nest-1': {'saturation': 1.25},
-              },
-              clipMotionMasksByClipId: const {
-                'nest-inner': {'mask': 'circle'},
-              },
-            ),
-            deliveryFrameIndex: 10,
-            limiterChoice: const ProgramLimiterChoice(enabled: false),
+      final recMasked = await recSource(
+        ProgramCompositorInput(
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+            clipColorGradesByClipId: const {
+              'nest-1': {'saturation': 1.25},
+            },
+            clipMotionMasksByClipId: const {
+              'nest-inner': {'mask': 'circle'},
+            },
           ),
+          deliveryFrameIndex: 10,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
         ),
-        nestedReject,
       );
-      expect(previewCalls, 0);
+      expect(recMasked.width, 320);
+      expect(recMasked.height, 180);
+      expect(recMasked.rgba, isNot(orderedEquals(recOut.rgba)));
+      expect(previewCalls, 1);
+      previewCalls = 0;
 
       // Depth 9 remains refused before sampling.
       final deepJson = jsonDecode(recBefore) as Map<String, dynamic>;
