@@ -8,7 +8,6 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'background_task_center_panel.dart';
@@ -16,363 +15,11 @@ import 'local_ai_background_task_i18n.dart';
 import 'local_ai_background_tasks.dart';
 import 'local_ai_task_persistence.dart';
 import 'workbench_editing_bay_theme.dart';
-import 'workbench_locale.dart';
+import 'workbench_settings_progress_ux_3panels_i18n.dart';
 import 'workbench_session.dart';
 
-/// 5-locale string catalog for the top-bar task badge, inline list, and all
-/// [BackgroundTaskKind] enum values (never leaks metadata['titleZh'] in
-/// non-zh locales).
-final class WorkbenchTaskBadgeStrings {
-  const WorkbenchTaskBadgeStrings(this.locale);
-
-  final StudioUiLocale locale;
-
-  static WorkbenchTaskBadgeStrings of(BuildContext context) {
-    final store =
-        WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared;
-    return WorkbenchTaskBadgeStrings(store.locale);
-  }
-
-  String _pick(String zh, String en, String ja, String es, String ar) =>
-      switch (locale) {
-        StudioUiLocale.zhHans => zh,
-        StudioUiLocale.en => en,
-        StudioUiLocale.ja => ja,
-        StudioUiLocale.es => es,
-        StudioUiLocale.ar => ar,
-      };
-
-  String get title => _pick(
-    '后台任务',
-    'Background Tasks',
-    'バックグラウンドタスク',
-    'Tareas en segundo plano',
-    'المهام في الخلفية',
-  );
-
-  String get emptySemantics => _pick(
-    '后台任务：暂无任务',
-    'Background tasks: none',
-    'バックグラウンドタスク：なし',
-    'Tareas en segundo plano: ninguna',
-    'المهام في الخلفية: لا توجد مهام',
-  );
-
-  String get emptyList => _pick(
-    '暂无后台任务',
-    'No background tasks',
-    'バックグラウンドタスクはありません',
-    'Sin tareas en segundo plano',
-    'لا توجد مهام في الخلفية',
-  );
-
-  String get restoring => _pick(
-    '正在恢复任务记录',
-    'Restoring task records',
-    'タスク記録を復元中',
-    'Restaurando registros de tareas',
-    'جارٍ استعادة سجلات المهام',
-  );
-
-  String pendingResumeCount(int n) => _pick(
-    '$n 项待恢复',
-    '$n to resume',
-    '$n 件再開待ち',
-    '$n por reanudar',
-    '$n بانتظار الاستئناف',
-  );
-
-  String activeCount(int n) => _pick(
-    '$n 项进行中',
-    '$n active',
-    '$n 件実行中',
-    '$n activas',
-    '$n نشطة',
-  );
-
-  String failedCount(int n) => _pick(
-    '$n 项失败',
-    '$n failed',
-    '$n 件失敗',
-    '$n fallidas',
-    '$n فشلت',
-  );
-
-  String staleCount(int n) => _pick(
-    '$n 项待重跑',
-    '$n stale',
-    '$n 件再実行待ち',
-    '$n pendientes',
-    '$n تحتاج إعادة تشغيل',
-  );
-
-  String get completedLabel => _pick(
-    '已完成',
-    'Completed',
-    '完了',
-    'Completado',
-    'مكتمل',
-  );
-
-  String get idleShort => _pick(
-    '任务',
-    'Tasks',
-    'タスク',
-    'Tareas',
-    'المهام',
-  );
-
-  String get collapse => _pick(
-    '收起',
-    'Collapse',
-    '閉じる',
-    'Contraer',
-    'طي',
-  );
-
-  String get openExportQueue => _pick(
-    '打开导出队列',
-    'Open Export Queue',
-    '書き出しキューを開く',
-    'Abrir cola de exportación',
-    'فتح قائمة التصدير',
-  );
-
-  String otherBgTasks(int n) => _pick(
-    '其他后台任务 ($n)',
-    'Other background tasks ($n)',
-    'その他のバックグラウンドタスク ($n)',
-    'Otras tareas en segundo plano ($n)',
-    'مهام خلفية أخرى ($n)',
-  );
-
-  String get noPersistenceOnPlatform => _pick(
-    '当前平台不保存本地 AI 任务记录',
-    'Local AI task records are not saved on this platform',
-    'このプラットフォームではローカルAIタスク記録を保存しません',
-    'Esta plataforma no guarda registros de tareas de IA local',
-    'لا يحفظ هذا النظام سجلات مهام الذكاء الاصطناعي المحلي',
-  );
-
-  String get unboundDraftNotice => _pick(
-    '打开或保存草稿后可保留任务记录',
-    'Open or save a draft to keep task records',
-    '下書きを開くか保存するとタスク記録を保持できます',
-    'Abre o guarda un borrador para conservar los registros',
-    'افتح مسودة أو احفظها للاحتفاظ بسجلات المهام',
-  );
-
-  String recoveryBanner(int completed, int interrupted, int stale) => _pick(
-    '已恢复上次的后台任务：$completed 项已完成，$interrupted 项上次中断，$stale 项需要重新处理',
-    'Restored previous tasks: $completed completed, $interrupted interrupted, $stale need rerun',
-    '前回のタスクを復元しました：完了 $completed 件、中断 $interrupted 件、再処理待ち $stale 件',
-    'Tareas restauradas: $completed completadas, $interrupted interrumpidas, $stale por repetir',
-    'تمت استعادة المهام السابقة: $completed مكتملة، $interrupted متوقفة، $stale تحتاج إعادة تشغيل',
-  );
-
-  String get restoredFromBackup => _pick(
-    '已从备份恢复任务记录',
-    'Task records restored from backup',
-    'バックアップからタスク記録を復元しました',
-    'Registros restaurados desde copia de seguridad',
-    'تمت استعادة سجلات المهام من النسخة الاحتياطية',
-  );
-
-  String get restartFromBeginning => _pick(
-    '将从该任务起点重新处理',
-    'Will restart from the beginning of this task',
-    'このタスクの最初から再処理します',
-    'Se reiniciará desde el principio de esta tarea',
-    'ستتم إعادة المعالجة من بداية هذه المهمة',
-  );
-
-  String get resume => _pick('继续', 'Resume', '再開', 'Reanudar', 'استئناف');
-  String get resumeAll => _pick(
-    '继续全部',
-    'Resume All',
-    'すべて再開',
-    'Reanudar todo',
-    'استئناف الكل',
-  );
-  String get cancelAllInterrupted => _pick(
-    '取消全部待恢复',
-    'Cancel All Pending',
-    '再開待ちをすべてキャンセル',
-    'Cancelar pendientes',
-    'إلغاء جميع المعلقة',
-  );
-  String get clearFinished => _pick(
-    '清除已结束记录',
-    'Clear Finished',
-    '終了済み記録を消去',
-    'Limpiar finalizadas',
-    'مسح السجلات المنتهية',
-  );
-  String get retrySave => _pick(
-    '重试保存',
-    'Retry Save',
-    '保存を再試行',
-    'Reintentar guardado',
-    'إعادة محاولة الحفظ',
-  );
-  String get archiveCorrupt => _pick(
-    '保留损坏文件并新建记录',
-    'Keep Corrupt File & Start Fresh',
-    '破損ファイルを保持して新規作成',
-    'Conservar archivo dañado y empezar de nuevo',
-    'الاحتفاظ بالملف التالف وبدء سجل جديد',
-  );
-
-  String kindLabel(BackgroundTaskKind kind) => switch (kind) {
-    BackgroundTaskKind.sourceProbe => _pick(
-      '源媒体探测',
-      'Source Probe',
-      'ソース解析',
-      'Análisis de origen',
-      'فحص الوسائط',
-    ),
-    BackgroundTaskKind.smartPreRender => _pick(
-      '智能预渲染',
-      'Smart Pre-render',
-      'スマートプリレンダー',
-      'Pre-render inteligente',
-      'التصيير المسبق الذكي',
-    ),
-    BackgroundTaskKind.filmstrip => _pick(
-      '缩略图条',
-      'Filmstrip',
-      'フィルムストリップ',
-      'Tira de miniaturas',
-      'شريط المصغرات',
-    ),
-    BackgroundTaskKind.waveform => _pick(
-      '音频波形',
-      'Audio Waveform',
-      '音声波形',
-      'Forma de onda',
-      'الموجة الصوتية',
-    ),
-    BackgroundTaskKind.highResProxy => _pick(
-      '高分代理转码',
-      'High-Res Proxy',
-      '高解像度プロキシ',
-      'Proxy de alta resolución',
-      'وكيل عالي الدقة',
-    ),
-    BackgroundTaskKind.localAsr => _pick(
-      '本地字幕识别',
-      'Local Speech Recognition',
-      'ローカル文字起こし',
-      'Reconocimiento de voz local',
-      'التعرف المحلي على الكلام',
-    ),
-    BackgroundTaskKind.aiStemSplit => _pick(
-      'AI 人声分轨',
-      'AI Stem Split',
-      'AI ステム分離',
-      'Separación de pistas IA',
-      'فصل المسارات بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiCutout => _pick(
-      'AI 智能抠像',
-      'AI Smart Cutout',
-      'AI スマート切り抜き',
-      'Recorte inteligente IA',
-      'قص ذكي بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiInpaint => _pick(
-      'AI 智能擦除',
-      'AI Smart Inpaint',
-      'AI スマート消去',
-      'Borrado inteligente IA',
-      'محو ذكي بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiSuperResolution => _pick(
-      'AI 超分辨率',
-      'AI Super Resolution',
-      'AI 超解像',
-      'Superresolución IA',
-      'الدقة الفائقة بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiDenoise => _pick(
-      'AI 降噪',
-      'AI Denoise',
-      'AI ノイズ除去',
-      'Reducción de ruido IA',
-      'تقليل الضوضاء بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiMaskTracking => _pick(
-      'AI 遮罩跟踪',
-      'AI Mask Tracking',
-      'AI マスク追従',
-      'Seguimiento de máscara IA',
-      'تتبع القناع بالذكاء الاصطناعي',
-    ),
-    BackgroundTaskKind.aiTts => _pick(
-      'AI 语音合成',
-      'AI Text-to-Speech',
-      'AI 音声合成',
-      'Síntesis de voz IA',
-      'تحويل النص إلى كلام',
-    ),
-    BackgroundTaskKind.localMusicGeneration => _pick(
-      '本地音乐生成',
-      'Local Music Generation',
-      'ローカル音楽生成',
-      'Generación musical local',
-      'توليد الموسيقى المحلي',
-    ),
-    BackgroundTaskKind.captionDelivery => _pick(
-      '字幕交付导出',
-      'Caption Export',
-      '字幕書き出し',
-      'Exportación de subtítulos',
-      'تصدير الترجمة',
-    ),
-    BackgroundTaskKind.exportRender => _pick(
-      '导出渲染',
-      'Export Render',
-      '書き出しレンダリング',
-      'Render de exportación',
-      'تصيير التصدير',
-    ),
-    BackgroundTaskKind.projectArchive => _pick(
-      '工程归档',
-      'Project Archive',
-      'プロジェクトアーカイブ',
-      'Archivo de proyecto',
-      'أرشفة المشروع',
-    ),
-    BackgroundTaskKind.remotePrerender => _pick(
-      '远端预渲染',
-      'Remote Pre-render',
-      'リモートプリレンダー',
-      'Pre-render remoto',
-      'التصيير المسبق عن بُعد',
-    ),
-  };
-
-  String genericBackgroundTask() => _pick(
-    '后台任务',
-    'Background Task',
-    'バックグラウンドタスク',
-    'Tarea en segundo plano',
-    'مهمة في الخلفية',
-  );
-
-  String rowStateLabel(TaskCenterRowState state) => switch (state) {
-    TaskCenterRowState.queued => _pick('排队中', 'Queued', '待機中', 'En cola', 'في الانتظار'),
-    TaskCenterRowState.running => _pick('进行中', 'Running', '実行中', 'En curso', 'قيد التشغيل'),
-    TaskCenterRowState.playbackPaused => _pick('播放暂停', 'Paused for Playback', '再生中一時停止', 'Pausado por reproducción', 'متوقف مؤقتاً للتشغيل'),
-    TaskCenterRowState.manuallyPaused ||
-    TaskCenterRowState.throttledPaused => _pick('已暂停', 'Paused', '一時停止', 'Pausado', 'متوقف مؤقتاً'),
-    TaskCenterRowState.stale => _pick('待重跑', 'Stale', '再実行待ち', 'Pendiente', 'يحتاج إعادة تشغيل'),
-    TaskCenterRowState.completed => _pick('已完成', 'Completed', '完了', 'Completado', 'مكتمل'),
-    TaskCenterRowState.failed => _pick('失败', 'Failed', '失敗', 'Error', 'فشل'),
-    TaskCenterRowState.canceled => _pick('已取消', 'Canceled', 'キャンセル済み', 'Cancelado', 'ملغى'),
-    TaskCenterRowState.blockedByDependency => _pick('依赖不可用', 'Dependency Blocked', '依存ブロック', 'Dependencia bloqueada', 'الاعتماد غير متاح'),
-  };
-}
+export 'workbench_settings_progress_ux_3panels_i18n.dart'
+    show WorkbenchTaskBadgeStrings;
 
 /// Shared inline recovery & persistence-error banners reused by both the
 /// top-bar expandable list and [LocalAiBackgroundTaskPanel].
@@ -851,7 +498,7 @@ class _WorkbenchTaskProgressBadgeState
         constraints: const BoxConstraints(
           minWidth: EditingBayTokens.minTouch,
           minHeight: EditingBayTokens.minTouch,
-          maxWidth: 168,
+          maxWidth: 204,
         ),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
@@ -876,6 +523,19 @@ class _WorkbenchTaskProgressBadgeState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: fgColor, fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Directionality(
+                key: const Key('m64_task_progress_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${(st.overallProgress * 100).round()}%',
+                  style: TextStyle(
+                    color: fgColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -947,7 +607,9 @@ class WorkbenchTaskProgressList extends StatefulWidget {
 class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
   late LocalAiBackgroundTaskController _ai;
   bool _showOtherBg = false;
-  String? _actionMessage;
+  String? _actionErrorCode;
+  LocalAiTextKey? _actionOkKey;
+  bool _hasActionFeedback = false;
   bool _actionIsError = false;
 
   @override
@@ -995,14 +657,16 @@ class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
 
   Future<void> _apply(
     Future<String?> Function() fn,
-    LocalAiBackgroundStrings s,
+    LocalAiBackgroundStrings _,
     LocalAiTextKey okKey,
   ) async {
     final code = await fn();
     if (!mounted) return;
     setState(() {
+      _hasActionFeedback = true;
       _actionIsError = code != null;
-      _actionMessage = code != null ? s.error(code) : s.text(okKey);
+      _actionErrorCode = code;
+      _actionOkKey = code == null ? okKey : null;
     });
   }
 
@@ -1096,11 +760,13 @@ class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
                   session: widget.session,
                   tasks: _ai,
                 ),
-                if (_actionMessage != null)
+                if (_hasActionFeedback)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(bottom: 6),
                     child: Text(
-                      _actionMessage!,
+                      _actionErrorCode != null
+                          ? s.error(_actionErrorCode!)
+                          : s.text(_actionOkKey!),
                       style: TextStyle(
                         color: Color(
                           _actionIsError ? palette.statusError : palette.statusOk,

@@ -15,6 +15,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/phase7_model_runtime_settings.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_editor_ui/workbench_settings_progress_ux_3panels_i18n.dart';
 
 /// Slice 2: inherit an ancestor language scope, otherwise bind the shared
 /// workbench locale store (the creation-home settings overlay sits outside
@@ -39,7 +40,13 @@ String _settingsExternalText(
 }) {
   final key = WorkbenchCatalog.mediaSettingsFixedTextKey(raw);
   if (key != null) return workbenchTr(context, key);
-  if (_settingsLocale(context) == StudioUiLocale.zhHans) return raw;
+  final locale = _settingsLocale(context);
+  final backendNote = M64SettingsCapabilityStrings.localizeBackendCapabilityNote(
+    locale,
+    raw,
+  );
+  if (backendNote != null) return backendNote;
+  if (locale == StudioUiLocale.zhHans) return raw;
   final generic = workbenchTr(
     context,
     failed ? 'media.externalFailed' : 'media.externalInfo',
@@ -47,10 +54,8 @@ String _settingsExternalText(
   return '$generic \u2068$raw\u2069';
 }
 
-const String _hwEncodeOffSuffix = '（硬件编码未启用）';
-final RegExp _unverifiedDesktopReason = RegExp(
-  r'^与 Linux 共用端口代码，待 (.+) 真机实测（不写成已通过）$',
-);
+const String _hwEncodeOffSuffix = M64SettingsCapabilityStrings.hwEncodeOffSuffix;
+final RegExp _unverifiedDesktopReason = M64SettingsCapabilityStrings.unverifiedDesktopReasonPattern;
 
 /// Display-only localization of capability reasons. Data stays unchanged.
 String _capabilityReasonText(BuildContext context, String reason) {
@@ -102,10 +107,10 @@ String _capabilityStatusLabel(
 
 /// Honest per-platform status for a professional workbench capability.
 enum ProfessionalCapabilityStatus {
-  available('可用'),
-  degraded('降级'),
-  unavailable('不可用'),
-  unverified('未验证');
+  available(M64SettingsCapabilityStrings.statusAvailable),
+  degraded(M64SettingsCapabilityStrings.statusDegraded),
+  unavailable(M64SettingsCapabilityStrings.statusUnavailable),
+  unverified(M64SettingsCapabilityStrings.statusUnverified);
 
   const ProfessionalCapabilityStatus(this.label);
   final String label;
@@ -159,35 +164,35 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
       return [
         ProfessionalCapabilityItem(
           id: 'filmstrip',
-          label: '抽帧',
+          label: M64SettingsCapabilityStrings.itemFilmstrip,
           status: hasFilmstrip
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.degraded,
-          reason: hasFilmstrip ? '本机抽帧缓存端口已接入' : '未注入本地抽帧缓存端口，回退参考帧瓦片（非解码帧）',
+          reason: hasFilmstrip ? M64SettingsCapabilityStrings.desktopFilmstripConnected : M64SettingsCapabilityStrings.desktopFilmstripFallback,
         ),
         ProfessionalCapabilityItem(
           id: 'waveform',
-          label: '波形',
+          label: M64SettingsCapabilityStrings.itemWaveform,
           status: hasWaveformCache || hasPcm
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.degraded,
           reason: hasWaveformCache || hasPcm
-              ? '本机波形峰值/PCM 端口已接入'
-              : '未注入本地波形峰值缓存，仅展示注入峰值或空波形',
+              ? M64SettingsCapabilityStrings.desktopWaveformConnected
+              : M64SettingsCapabilityStrings.desktopWaveformFallback,
         ),
         const ProfessionalCapabilityItem(
           id: 'proxy',
-          label: '代理',
+          label: M64SettingsCapabilityStrings.itemProxy,
           status: ProfessionalCapabilityStatus.available,
-          reason: '原生桌面支持代理转码计划与代理预览切换',
+          reason: M64SettingsCapabilityStrings.desktopProxyReason,
         ),
         ProfessionalCapabilityItem(
           id: 'pcm',
-          label: 'PCM 加载',
+          label: M64SettingsCapabilityStrings.itemPcm,
           status: hasPcm
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.unavailable,
-          reason: hasPcm ? '已接入本地 PCM 解码委托' : '未配置本地 PCM 解码委托，峰值缓存不能还原真实 PCM',
+          reason: hasPcm ? M64SettingsCapabilityStrings.desktopPcmConnected : M64SettingsCapabilityStrings.desktopPcmFallback,
         ),
         ProfessionalCapabilityItem(
           id: 'asr',
@@ -199,11 +204,11 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
               ? professional.asrTranscriber.capabilityNote
               : (professional.asrTranscriber.capabilityNote.isNotEmpty
                     ? professional.asrTranscriber.capabilityNote
-                    : '缺少 /workspace/models 本地 ASR 模型权重'),
+                    : M64SettingsCapabilityStrings.desktopAsrMissing),
         ),
         ProfessionalCapabilityItem(
           id: 'translation',
-          label: '翻译',
+          label: M64SettingsCapabilityStrings.itemTranslation,
           status: hasTrans
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.unavailable,
@@ -211,98 +216,98 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
               ? professional.captionTranslator.capabilityNote
               : (professional.captionTranslator.capabilityNote.isNotEmpty
                     ? professional.captionTranslator.capabilityNote
-                    : '缺少 /workspace/models 本地翻译模型权重'),
+                    : M64SettingsCapabilityStrings.desktopTransMissing),
         ),
         ProfessionalCapabilityItem(
           id: 'localEncode',
-          label: '本地编码',
+          label: M64SettingsCapabilityStrings.itemLocalEncode,
           status: hasEncode
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.unavailable,
           reason: hasEncode
-              ? '${professional.renderExecutor.capabilityNote}（硬件编码未启用）'
+              ? '${professional.renderExecutor.capabilityNote}${M64SettingsCapabilityStrings.hwEncodeOffSuffix}'
               : professional.renderExecutor.capabilityNote,
         ),
         ProfessionalCapabilityItem(
           id: 'interchange',
-          label: '文件互通端口',
+          label: M64SettingsCapabilityStrings.itemInterchange,
           status: hasInterchangeFiles
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.degraded,
           reason: hasInterchangeFiles
-              ? '本机文件保存/打开与文本互通端口可用'
-              : '文本互通可用；本机文件选择器端口未注入',
+              ? M64SettingsCapabilityStrings.desktopInterchangeConnected
+              : M64SettingsCapabilityStrings.desktopInterchangeFallback,
         ),
       ];
     }
     return const [
       ProfessionalCapabilityItem(
         id: 'filmstrip',
-        label: '抽帧',
+        label: M64SettingsCapabilityStrings.itemFilmstrip,
         status: ProfessionalCapabilityStatus.available,
-        reason: '云端 Linux 本机 FFmpeg 抽帧缓存可用',
+        reason: M64SettingsCapabilityStrings.linuxFilmstrip,
       ),
       ProfessionalCapabilityItem(
         id: 'waveform',
-        label: '波形',
+        label: M64SettingsCapabilityStrings.itemWaveform,
         status: ProfessionalCapabilityStatus.available,
-        reason: '云端 Linux 本机波形峰值缓存可用',
+        reason: M64SettingsCapabilityStrings.linuxWaveform,
       ),
       ProfessionalCapabilityItem(
         id: 'proxy',
-        label: '代理',
+        label: M64SettingsCapabilityStrings.itemProxy,
         status: ProfessionalCapabilityStatus.available,
-        reason: '云端 Linux 本地代理转码与预览切换可用',
+        reason: M64SettingsCapabilityStrings.linuxProxy,
       ),
       ProfessionalCapabilityItem(
         id: 'pcm',
-        label: 'PCM 加载',
+        label: M64SettingsCapabilityStrings.itemPcm,
         status: ProfessionalCapabilityStatus.available,
-        reason: '云端 Linux 本机 PCM 加载端口可用',
+        reason: M64SettingsCapabilityStrings.linuxPcm,
       ),
       ProfessionalCapabilityItem(
         id: 'asr',
         label: 'ASR',
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: '缺少 /workspace/models 时不可用',
+        reason: M64SettingsCapabilityStrings.linuxModelsMissing,
       ),
       ProfessionalCapabilityItem(
         id: 'translation',
-        label: '翻译',
+        label: M64SettingsCapabilityStrings.itemTranslation,
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: '缺少 /workspace/models 时不可用',
+        reason: M64SettingsCapabilityStrings.linuxModelsMissing,
       ),
       ProfessionalCapabilityItem(
         id: 'localEncode',
-        label: '本地编码',
+        label: M64SettingsCapabilityStrings.itemLocalEncode,
         status: ProfessionalCapabilityStatus.available,
-        reason: '本地软件编码可用；硬件编码未启用',
+        reason: M64SettingsCapabilityStrings.linuxLocalEncode,
       ),
       ProfessionalCapabilityItem(
         id: 'interchange',
-        label: '文件互通端口',
+        label: M64SettingsCapabilityStrings.itemInterchange,
         status: ProfessionalCapabilityStatus.available,
-        reason: '文本互通与本机文件端口可用',
+        reason: M64SettingsCapabilityStrings.linuxInterchange,
       ),
     ];
   }
 
   List<ProfessionalCapabilityItem> unverifiedDesktopItems(String osName) => [
     for (final spec in const [
-      ('filmstrip', '抽帧'),
-      ('waveform', '波形'),
-      ('proxy', '代理'),
-      ('pcm', 'PCM 加载'),
+      ('filmstrip', M64SettingsCapabilityStrings.itemFilmstrip),
+      ('waveform', M64SettingsCapabilityStrings.itemWaveform),
+      ('proxy', M64SettingsCapabilityStrings.itemProxy),
+      ('pcm', M64SettingsCapabilityStrings.itemPcm),
       ('asr', 'ASR'),
-      ('translation', '翻译'),
-      ('localEncode', '本地编码'),
-      ('interchange', '文件互通端口'),
+      ('translation', M64SettingsCapabilityStrings.itemTranslation),
+      ('localEncode', M64SettingsCapabilityStrings.itemLocalEncode),
+      ('interchange', M64SettingsCapabilityStrings.itemInterchange),
     ])
       ProfessionalCapabilityItem(
         id: spec.$1,
         label: spec.$2,
         status: ProfessionalCapabilityStatus.unverified,
-        reason: '与 Linux 共用端口代码，待 $osName 真机实测（不写成已通过）',
+        reason: M64SettingsCapabilityStrings.unverifiedDesktopReason(osName),
       ),
   ];
 
@@ -312,43 +317,43 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
             professional != null &&
             professional.asrTranscriber.capabilityNote.isNotEmpty)
         ? professional.asrTranscriber.capabilityNote
-        : 'Web 浏览器沙箱不支持本地 Whisper/ASR 推理，不可用';
+        : M64SettingsCapabilityStrings.webAsrUnavailable;
     final transNote =
         (isCurrent &&
             professional != null &&
             professional.captionTranslator.capabilityNote.isNotEmpty)
         ? professional.captionTranslator.capabilityNote
-        : 'Web 浏览器沙箱不支持本地字幕翻译模型，不可用';
+        : M64SettingsCapabilityStrings.webTransUnavailable;
     final encodeNote =
         (isCurrent &&
             professional != null &&
             professional.renderExecutor.capabilityNote.isNotEmpty)
         ? professional.renderExecutor.capabilityNote
-        : 'Web 端无本地 FFmpeg 进程与本地导出路径，本地编码不可用';
+        : M64SettingsCapabilityStrings.webEncodeUnavailable;
     return [
       const ProfessionalCapabilityItem(
         id: 'filmstrip',
-        label: '抽帧',
+        label: M64SettingsCapabilityStrings.itemFilmstrip,
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: 'Web 端无本地 FFmpeg 抽帧进程，不可用',
+        reason: M64SettingsCapabilityStrings.webFilmstripUnavailable,
       ),
       const ProfessionalCapabilityItem(
         id: 'waveform',
-        label: '波形',
+        label: M64SettingsCapabilityStrings.itemWaveform,
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: 'Web 端无本地 FFmpeg 波形提取进程，不可用',
+        reason: M64SettingsCapabilityStrings.webWaveformUnavailable,
       ),
       const ProfessionalCapabilityItem(
         id: 'proxy',
-        label: '代理',
+        label: M64SettingsCapabilityStrings.itemProxy,
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: 'Web 端无本地代理转码进程与磁盘目录，不可用',
+        reason: M64SettingsCapabilityStrings.webProxyUnavailable,
       ),
       const ProfessionalCapabilityItem(
         id: 'pcm',
-        label: 'PCM 加载',
+        label: M64SettingsCapabilityStrings.itemPcm,
         status: ProfessionalCapabilityStatus.unavailable,
-        reason: 'Web 端无本地文件 PCM 解码委托，不可用',
+        reason: M64SettingsCapabilityStrings.webPcmUnavailable,
       ),
       ProfessionalCapabilityItem(
         id: 'asr',
@@ -358,21 +363,21 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
       ),
       ProfessionalCapabilityItem(
         id: 'translation',
-        label: '翻译',
+        label: M64SettingsCapabilityStrings.itemTranslation,
         status: ProfessionalCapabilityStatus.unavailable,
         reason: transNote,
       ),
       ProfessionalCapabilityItem(
         id: 'localEncode',
-        label: '本地编码',
+        label: M64SettingsCapabilityStrings.itemLocalEncode,
         status: ProfessionalCapabilityStatus.unavailable,
         reason: encodeNote,
       ),
       const ProfessionalCapabilityItem(
         id: 'interchange',
-        label: '文件互通端口',
+        label: M64SettingsCapabilityStrings.itemInterchange,
         status: ProfessionalCapabilityStatus.available,
-        reason: '文本互通与参数编辑可用；本地文件路径直写不可用',
+        reason: M64SettingsCapabilityStrings.webInterchangeDegraded,
       ),
     ];
   }
@@ -380,70 +385,70 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
   const mobileItems = <ProfessionalCapabilityItem>[
     ProfessionalCapabilityItem(
       id: 'filmstrip',
-      label: '抽帧',
+      label: M64SettingsCapabilityStrings.itemFilmstrip,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地 FFmpeg 抽帧端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileFilmstripUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'waveform',
-      label: '波形',
+      label: M64SettingsCapabilityStrings.itemWaveform,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地 FFmpeg 波形端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileWaveformUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'proxy',
-      label: '代理',
+      label: M64SettingsCapabilityStrings.itemProxy,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地代理转码端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileProxyUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'pcm',
-      label: 'PCM 加载',
+      label: M64SettingsCapabilityStrings.itemPcm,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地 PCM 解码端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobilePcmUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'asr',
       label: 'ASR',
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地 Whisper/ASR 端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileAsrUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'translation',
-      label: '翻译',
+      label: M64SettingsCapabilityStrings.itemTranslation,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地翻译模型端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileTransUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'localEncode',
-      label: '本地编码',
+      label: M64SettingsCapabilityStrings.itemLocalEncode,
       status: ProfessionalCapabilityStatus.unavailable,
-      reason: '桌面本地 FFmpeg 编码端口在移动端不可用',
+      reason: M64SettingsCapabilityStrings.mobileEncodeUnavailable,
     ),
     ProfessionalCapabilityItem(
       id: 'interchange',
-      label: '文件互通端口',
+      label: M64SettingsCapabilityStrings.itemInterchange,
       status: ProfessionalCapabilityStatus.unverified,
-      reason: '触屏手势、读屏与真机文件互通均无真机证据，未验证',
+      reason: M64SettingsCapabilityStrings.mobileInterchangeUnverified,
     ),
   ];
 
   return [
     PlatformCapabilityRow(
       kind: StudioPlatformUxKind.linuxDesktop,
-      platformLabel: '原生桌面·云端 Linux',
+      platformLabel: M64SettingsCapabilityStrings.platformLinux,
       isCurrentPlatform: profile.kind == StudioPlatformUxKind.linuxDesktop,
       items: linuxItems(profile.kind == StudioPlatformUxKind.linuxDesktop),
     ),
     PlatformCapabilityRow(
       kind: StudioPlatformUxKind.macOSDesktop,
-      platformLabel: '原生桌面·macOS',
+      platformLabel: M64SettingsCapabilityStrings.platformMacOs,
       isCurrentPlatform: profile.kind == StudioPlatformUxKind.macOSDesktop,
       items: unverifiedDesktopItems('macOS'),
     ),
     PlatformCapabilityRow(
       kind: StudioPlatformUxKind.windowsDesktop,
-      platformLabel: '原生桌面·Windows',
+      platformLabel: M64SettingsCapabilityStrings.platformWindows,
       isCurrentPlatform: profile.kind == StudioPlatformUxKind.windowsDesktop,
       items: unverifiedDesktopItems('Windows'),
     ),
@@ -455,7 +460,7 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
     ),
     PlatformCapabilityRow(
       kind: StudioPlatformUxKind.mobileCompact,
-      platformLabel: '移动端（iOS / Android）',
+      platformLabel: M64SettingsCapabilityStrings.platformMobile,
       isCurrentPlatform: profile.kind == StudioPlatformUxKind.mobileCompact,
       items: mobileItems,
     ),
@@ -549,9 +554,20 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
                       children: [
                         Text(
                           _capabilityPlatformLabel(context, row),
-                          textDirection: TextDirection.ltr,
                           style: theme.textTheme.titleSmall?.copyWith(
                             color: Color(palette.textPrimary),
+                          ),
+                        ),
+                        Directionality(
+                          key: row.isCurrentPlatform
+                              ? const Key('m64_settings_capability_technical_ltr')
+                              : Key('m64_settings_capability_technical_ltr_${row.kind.name}'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            row.kind.name,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Color(palette.textSecondary),
+                            ),
                           ),
                         ),
                         if (row.isCurrentPlatform)
