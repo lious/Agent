@@ -25,8 +25,10 @@ class AudioI023SoakTrendStrip extends StatefulWidget {
     this.baselineLabel = 'baseline',
     this.candidateLabel = 'candidate',
     this.onRecheckRequested,
+    this.onSummaryCopied,
   });
 
+  static const Key stripKey = Key('audio_i023_soak_trend_strip');
   static const Key honestyBannerKey = Key('audio_i023_soak_trend_honesty_banner');
   static const Key verdictBadgeKey = Key('audio_i023_soak_trend_verdict_badge');
   static const Key recheckButtonKey = Key('audio_i023_soak_trend_recheck_button');
@@ -39,6 +41,9 @@ class AudioI023SoakTrendStrip extends StatefulWidget {
   static const Key filterImprovedKey = Key('a20-i023-trend-filter-improved');
   static const Key filterUnchangedKey = Key('a20-i023-trend-filter-unchanged');
   static const Key filterEmptyKey = Key('a20-i023-trend-filter-empty');
+
+  static Key phaseItemKey(I023PulseLifecyclePhase phase) =>
+      Key('a20-i023-trend-phase-${phase.name}');
 
   static const List<String> permanentHonestyLocks = <String>[
     'clockSource=pulse-service-noninterpolated',
@@ -94,6 +99,7 @@ class AudioI023SoakTrendStrip extends StatefulWidget {
   final String baselineLabel;
   final String candidateLabel;
   final VoidCallback? onRecheckRequested;
+  final VoidCallback? onSummaryCopied;
 
   @override
   State<AudioI023SoakTrendStrip> createState() => _AudioI023SoakTrendStripState();
@@ -151,6 +157,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   @override
@@ -170,15 +177,20 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
       failClosedError = e.toString();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _surfaceBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
+    return Material(
+      color: _surfaceBg,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        key: AudioI023SoakTrendStrip.stripKey,
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _surfaceBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _buildHonestyBanner(report),
@@ -197,15 +209,20 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (widget.onRecheckRequested != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: AudioI023SoakTrendStrip.recheckButtonKey,
-                    onPressed: _handleRecheck,
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: widget.onRecheckRequested != null,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: OutlinedButton.icon(
+                      key: AudioI023SoakTrendStrip.recheckButtonKey,
+                      onPressed: widget.onRecheckRequested != null
+                          ? _handleRecheck
+                          : null,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
                       side: const BorderSide(color: _borderColor),
@@ -219,18 +236,24 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                         vertical: 12,
                       ),
                     ),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('重新对比趋势'),
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('重新对比趋势'),
+                    ),
                   ),
                 ),
+              ),
               if (failClosedError == null && report != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton.icon(
-                    key: AudioI023SoakTrendStrip.copySummaryButtonKey,
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: OutlinedButton.icon(
+                        key: AudioI023SoakTrendStrip.copySummaryButtonKey,
                     onPressed: () => _copySummary(report!),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
@@ -245,13 +268,17 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                         vertical: 12,
                       ),
                     ),
-                    icon: const Icon(Icons.copy_all_outlined, size: 18),
-                    label: const Text('复制趋势证据摘要'),
+                        icon: const Icon(Icons.copy_all_outlined, size: 18),
+                        label: const Text('复制趋势证据摘要'),
+                      ),
+                    ),
                   ),
                 ),
               if (failClosedError == null && report != null && _copiedSummary)
-                Container(
-                  key: AudioI023SoakTrendStrip.copiedBadgeKey,
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: AudioI023SoakTrendStrip.copiedBadgeKey,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: _accentGreen.withValues(alpha: 0.16),
@@ -266,6 +293,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  ),
                 ),
             ],
           ),
@@ -275,6 +303,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
           else if (report != null)
             _buildReportBody(report),
         ],
+      ),
       ),
     );
   }
@@ -287,8 +316,10 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
     final singleSufficient = report?.singleRunPassIsSufficient ?? false;
     final provesHw = report?.provesPhysicalHardwareFix ?? false;
 
-    return Container(
-      key: AudioI023SoakTrendStrip.honestyBannerKey,
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: AudioI023SoakTrendStrip.honestyBannerKey,
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -311,12 +342,15 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
           fontWeight: FontWeight.w500,
         ),
       ),
+      ),
     );
   }
 
   Widget _buildFailClosedCard(String errorText) {
-    return Container(
-      key: AudioI023SoakTrendStrip.failClosedBlockKey,
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: AudioI023SoakTrendStrip.failClosedBlockKey,
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -342,6 +376,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -360,10 +395,12 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
     required _TrendPhaseFilter value,
   }) {
     final selected = _filter == value;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ConstrainedBox(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: EditingBayTokens.minTouch,
           minHeight: EditingBayTokens.minTouch,
@@ -389,6 +426,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -428,8 +466,10 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Container(
-                    key: AudioI023SoakTrendStrip.verdictBadgeKey,
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: AudioI023SoakTrendStrip.verdictBadgeKey,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: badgeColor.withValues(alpha: 0.18),
@@ -443,6 +483,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
+                    ),
                     ),
                   ),
                   Text(
@@ -537,8 +578,10 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
               ),
               const SizedBox(height: 8),
               if (visibleDeltas.isEmpty)
-                Container(
-                  key: AudioI023SoakTrendStrip.filterEmptyKey,
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: AudioI023SoakTrendStrip.filterEmptyKey,
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -549,6 +592,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
                   child: const Text(
                     '当前筛选条件下无匹配阶段',
                     style: TextStyle(color: _textSecondary, fontSize: 12),
+                  ),
                   ),
                 )
               else
@@ -568,7 +612,7 @@ class _AudioI023SoakTrendStripState extends State<AudioI023SoakTrendStrip> {
         ? 'REGRESSED'
         : (delta.improved ? 'IMPROVED' : 'UNCHANGED');
     return Container(
-      key: Key('a20-i023-trend-phase-${delta.phase.name}'),
+      key: AudioI023SoakTrendStrip.phaseItemKey(delta.phase),
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: const EdgeInsets.all(8),
