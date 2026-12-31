@@ -1,9 +1,9 @@
 # 规划接力台账
 
-- 更新时间：2026-12-31 19:20（Asia/Shanghai，UTC+8）
+- 更新时间：2026-12-31 19:48（Asia/Shanghai，UTC+8）
 - 仓库：`lious/Agent`
 - 分支：`feat/studio-foundation-20261125`
-- 远端顶端：`2d2b8759`（组 B #1 PEC：原生转场端点支持视频与节目音频倒放/定格/保调 R1 的 4 笔实现与测试提交 `cff03373`..`2d2b8759`；本台账更新会再前进一个提交）
+- 远端顶端：`f7b89e7c`（组 B #1 PEC 兼组 B #3 音频：混音页离线混音与两遍 LUFS 对 `speedCurve`/`piecewise` 片段 varispeed 对齐 R2 的 2 笔实现与测试提交 `35548519`..`f7b89e7c`；本台账更新会再前进一个提交）
 - 不合入 `main`
 - 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
 
@@ -16,7 +16,7 @@
 
 | 账号 / 负责方 | 主攻轨道（防重复边界） | 当前进行中切片 | 核心涉及文件（请避免并发修改） | 最近确认状态 |
 | --- | --- | --- | --- | --- |
-| **啾啾（当前账号 `42fd44b3`）** | **组 B #1（PEC）预览与导出一致性主线**（调节层、视频/音频倒放定格、恒定/分段/曲线变速保调、原生转场端点调节图层与倒放/定格/保调及剩余 PEC 一致性收口）；**不碰** CapCut 视觉/无障碍 polish 切片、快捷键线、预览画布交互线、i18n 线 | 组 B #1（PEC）：原生转场端点支持视频与节目音频倒放/定格/保调 R1（已合入推送 `cff03373`..`2d2b8759`）；下一步推进混音页曲线/分段 varispeed 与节目音频对齐（§1.3 遗留缺口） | 无进行中独占文件（上一切片已合入） | 2026-12-31 19:20 原生转场端点倒放/定格/保调 R1 已合入推送 |
+| **啾啾（当前账号 `42fd44b3`）** | **组 B #1（PEC）预览与导出一致性主线**（调节层、视频/音频倒放定格、恒定/分段/曲线变速保调、原生转场端点调节图层与倒放/定格/保调及剩余 PEC 一致性收口）；**不碰** CapCut 视觉/无障碍 polish 切片、快捷键线、预览画布交互线、i18n 线 | 组 B #1（PEC）兼组 B #3 音频：混音页与两遍 LUFS 曲线/分段 varispeed 对齐 R2（已合入推送 `35548519`..`f7b89e7c`）；下一步盘点并推进剩余 PEC 高价值一致性缺口 | 无进行中独占文件（上一切片已合入） | 2026-12-31 19:48 混音页与两遍 LUFS 曲线/分段 varispeed 对齐 R2 已合入推送 |
 | **另一个 bot 账号（按远端近期提交观察，欢迎对方直接更新本行）** | **组 B #2 / #3 商业化 UI CapCut 深色与无障碍 polish 切片（M/X/A/C 系列，如 `M43`/`X35`/`A32`/`C34`）、快捷键（keymap）线、预览画布变换引导与快捷操作** | 最近已合入：`M43`（`9a477dee`）、`X35`（`57a2aa72`）、`A32`（`b6ec856d`）、`C34`（`61280699`）、快捷键 `f7cd332f`、预览画布对齐引导 `ca6e42a1` | `preview_transform_handle_overlay.dart`、`caption_bilingual_sidecar_audit_strip.dart`、`offline_media_relink_panel.dart`、`audio_v024_parity_diagnostics_strip.dart`、`desktop_interaction.dart`、`professional_keymaps.dart` 等 | 2026-12-31 15:34 已合入至 `51d3a6db` |
 
 ## 接力时先看什么
@@ -39,6 +39,7 @@
 | 组 B #1 PEC & 组 B #3 音频：`studio.fx/speedCurve` 变速曲线音频 `preservePitch`（纯 Dart 自适应微段 WSOLA） | `docs/plans/2026-12-31-group-b-pec-speed-curve-preserve-pitch-r2.md`（`27dc007f`） | 字幕导出、音频、跨端、美术设计均已同意 R2，已获 4/4 | 代码已按 R2 完成并全量验证通过（T1/T2 `studio_document` 9/9+8/8、T3/T4/T8 `studio_media` 14/14 含子弹时间/缓入加速/`0.25->0.3->0.25` 440 Hz±3% 音高保持验证、T5/T6 `studio_sdk` 18/18、T7/T9 `studio_editor_ui` 7/7+36/36+`u3` 12/12、`studio_audio_dsp` 13/13、`studio_nle_ops` 9/9、Web Chrome 1/1、`dart/flutter analyze` 0 新增问题），14 个文件 7 笔提交已推到远端 `fc04554d`..`1211ec55` 且逐字节校验一致；恒定速率、分段 `timeMap`、`studio.fx/speedCurve` 曲线变速三种变速模式均已全面支持纯 Dart WSOLA 保调 |
 | 组 B #1 PEC：原生转场端点支持非恒等调节图层（单/底轨全 9 类、上轨 6 类原地转场） | `docs/plans/2026-12-31-group-b-pec-native-transition-adjustment-layer-r2.md`（`19426286`） | 字幕导出、音频、跨端、美术设计均已同意 R2，已获 4/4 | 代码已按 R2 完成并全量验证通过（`studio_sdk` T1–T6 与回归 40/40、含 `S1ProgramCompositor` 与 `encodeS1ProgramFrameSequence` 0-LSB 预览==导出一致；`studio_editor_ui` 40/40 + `u3` 12/12；Web Chrome 1/1；`dart/flutter analyze` 0 新增问题），9 个文件 4 笔提交已推到远端 `d9875f9e`..`483bf431` 且逐字节校验一致；上轨调节图层 `Push`/`Slide`/`Zoom` 几何转场保持 `CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED` 诚实 Fail-Closed |
 | 组 B #1 PEC：原生转场端点支持视频与节目音频倒放 / 定格 / 变速保调（含手柄防越界钳位） | `docs/plans/2026-12-31-group-b-pec-native-transition-retime-r1.md`（`99360ede`） | 字幕导出、音频、跨端、美术设计均一次性同意 R1，已获 4/4 | 代码已按 R1 完成并全量验证通过（`studio_sdk` T1–T6 与回归 50/50、含 `s0==0`/EOF 手柄钳位、文档蒙版+倒放叠加、Preview==Export 0-LSB PEC 及 `linkGroups` 音频保调；`studio_media` 14/14；`studio_nle_ops` 9/9；`studio_editor_ui` 40/40 + `u3` 12/12；Web Chrome 2/2；`dart/flutter analyze` 0 新增问题），12 个文件 4 笔提交已推到远端 `cff03373`..`2d2b8759` 且逐字节校验一致；`CLIP_RETIME_TRANSITION_UNSUPPORTED` 已解除（仅留未知转场兜底） |
+| 组 B #1 PEC 兼组 B #3 音频：混音页离线混音与两遍 LUFS 对 `studio.fx/speedCurve` / `piecewise` 片段的 varispeed（`preservePitch == false`）对齐 | `docs/plans/2026-12-31-group-b-pec-mixer-varispeed-curve-piecewise-parity-r2.md`（R1 `f7c60f91`，R2 `1fc876a7`） | 字幕导出、音频、跨端、美术设计均同意 R2，已获 4/4（补齐分段保调分支 `:3596` `preservePitch &&` 门控与私有 `_mapSourceAtStereoPcmAtRate` `sampleRate < 1` 守卫） | 代码已按 R2 完成并全量验证通过（新增 T1–T6 53/53，覆盖 48/44.1 kHz、英雄时刻平均速率 1、非零 `sourceInUs`、倒放/单声道/定格、`audio.gainDb`、同步与调度两遍 LUFS 及畸形配置 Fail-Closed；5 份音频回归 52/52；`u3` 12/12；`flutter analyze` 0 问题；Web Chrome 41 通过、22 项既有基线失败与未改基线完全一致），2 个文件 2 笔提交已推到远端 `35548519`..`f7b89e7c` 且逐字节校验一致 |
 | Slice M44：`LocaleAccessibilityPanel` 剪映深色无障碍打磨（代码 `4d688961`） | `@美术设计` | `packages/studio_editor_ui/lib/locale_accessibility_panel.dart`、`test/locale_accessibility_panel_m44_20261231_test.dart`、`docs/plans/2026-12-31-slice-m44-locale-accessibility-panel-polish.md` | 已合入推送（`42e5632d`） | 2026-12-31 16:30 |
 | Slice X36：`PlayPresentationHostPage` 剪映深色无障碍打磨（代码 `c3aa622f`） | `@跨端` | `packages/studio_editor_ui/lib/play_presentation_host.dart`、`test/play_presentation_host_x36_20261231_test.dart`、`docs/plans/2026-12-31-slice-x36-play-presentation-host-polish.md` | 已合入推送（`23f67865`） | 2026-12-31 15:50 |
 | Slice C35：`CaptionSidecarImportMergeStrip` 剪映深色无障碍打磨（代码 `5d83d226`） | `@字幕导出` | `packages/studio_editor_ui/lib/caption_sidecar_import_merge_strip.dart`、`test/caption_sidecar_import_merge_c35_20261231_test.dart`、`docs/plans/2026-12-31-slice-c35-caption-sidecar-import-merge-polish.md` | 已合入推送（`7b65f6a8`） | 2026-12-31 16:20 |
