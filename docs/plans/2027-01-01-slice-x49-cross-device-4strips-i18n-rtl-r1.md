@@ -108,3 +108,9 @@
   1. 逐字核对 4 份目标源码行号与硬编码中文数（25 + 20 + 22 + 30 = 97 处）及全部既有回归测试路径，零占位符、零 TODO/TBD。
   2. 核对 `origin/feat/studio-foundation-20261125`（`1cede131`）`HANDOFF.md` 认领表及所有在途切片（`M59`/`A46`/`C47`/`PEC ③-b`/`PEC ②-c`），确认严格 7 文件零冲突、不触碰任何共享 barrel。
   3. 确认纯 RED 测试设计无需引用未建符号即可干净编译并稳定命中真实行为断言失败。
+
+- **R2 实施与实测记录（2027-01-01，4/4 审查通过后按严格纯 RED → GREEN 完成）**：
+  - **纯 RED**：未改 `lib/` 前仅新增 `cross_device_4strips_5locale_rtl_i18n_x49_20270101_test.dart`，串行实跑 → `X49_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T5/T6 真实断言失败，零编译错误）；
+  - **GREEN**：新增 `cross_device_execution_4strips_i18n.dart` 并完成 4 块诊断条 97/97 处硬编码中文清零与 4 处技术 LTR 守卫（`x49_partition_technical_ltr`、`x49_assembly_technical_ltr`、`x49_retry_technical_ltr`、`x49_checkpoint_technical_ltr`）；
+  - **静态检查**：`flutter analyze --no-pub` 6 项 → `No issues found!`；
+  - **7 文件严格串行回归**（`--concurrency=1`：`x49` + `x46` + `x22` + `x21` + `x20` + `x26` + `checkpoint_resume_20261219`）→ 全绿通过。

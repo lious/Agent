@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_execution_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -87,6 +88,8 @@ class CrossDeviceWorkloadPartitionStrip extends StatefulWidget {
 class _CrossDeviceWorkloadPartitionStripState
     extends State<CrossDeviceWorkloadPartitionStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceExecution4StripsStrings get _strings =>
+      CrossDeviceExecution4StripsStrings.of(context);
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
   Color get _bgRaised => Color(_palette.surfaceRaised);
@@ -281,7 +284,7 @@ class _CrossDeviceWorkloadPartitionStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 Text(
-                  'XD10 同会话跨设备算力分片与槽位路由规划',
+                  _strings.partitionTitle,
                   style: TextStyle(
                     color: _textPrimary,
                     fontSize: 16,
@@ -293,7 +296,7 @@ class _CrossDeviceWorkloadPartitionStripState
             ),
             const SizedBox(height: 2),
             Text(
-              'studio.computeWorkloadPartition.v1 · 纯 Dart 无间隙微秒分片与 LGPL 安全路由',
+              _strings.partitionSubtitle,
               style: TextStyle(color: _textMuted, fontSize: 12),
             ),
           ],
@@ -334,7 +337,7 @@ class _CrossDeviceWorkloadPartitionStripState
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
                           Text(
-                            '复制分片摘要',
+                            _strings.partitionCopySummary,
                             style: TextStyle(
                               color: _textPrimary,
                               fontSize: 13,
@@ -362,7 +365,7 @@ class _CrossDeviceWorkloadPartitionStripState
                   border: Border.all(color: _accentPeer),
                 ),
                 child: Text(
-                  '已复制分片摘要',
+                  _strings.partitionCopiedSummary,
                   style: TextStyle(
                     color: _accentPeer,
                     fontSize: 12,
@@ -400,7 +403,7 @@ class _CrossDeviceWorkloadPartitionStripState
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Text(
-                          '重新规划分片',
+                          _strings.partitionReplanButton,
                           style: TextStyle(
                             color: _onAccent,
                             fontSize: 13,
@@ -423,20 +426,20 @@ class _CrossDeviceWorkloadPartitionStripState
     final String label;
     final Color tone;
     if (error != null) {
-      label = '参数阻断';
+      label = _strings.partitionBadgeBlocked;
       tone = _accentBlocked;
     } else if (plan != null &&
         plan.peerOffloadChunkCount > 0 &&
         plan.localFallbackChunkCount == 0) {
-      label = '全量远端卸载';
+      label = _strings.partitionBadgeFullPeer;
       tone = _accentPeer;
     } else if (plan != null &&
         plan.peerOffloadChunkCount > 0 &&
         plan.localFallbackChunkCount > 0) {
-      label = '混合回退路由';
+      label = _strings.partitionBadgeHybrid;
       tone = _accentInfo;
     } else {
-      label = '全量本地回退';
+      label = _strings.partitionBadgeFullLocal;
       tone = _accentWarn;
     }
 
@@ -475,7 +478,7 @@ class _CrossDeviceWorkloadPartitionStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '诚实口径硬锁（不可关闭 · 托管网络策略下直接 RTC 不可用，绝不提供重试或绕过开关）',
+            _strings.partitionHonestyHeader,
             style: TextStyle(
               color: _accentWarn,
               fontSize: 12,
@@ -483,13 +486,17 @@ class _CrossDeviceWorkloadPartitionStripState
             ),
           ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: <Widget>[
-              _pill('directRtcAvailable: $directRtc', _accentBlocked),
-              _pill('verifiedOnLinuxOnly: $linuxOnly', _accentWarn),
-            ],
+          Directionality(
+            key: const Key('x49_partition_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: <Widget>[
+                _pill('directRtcAvailable: $directRtc', _accentBlocked),
+                _pill('verifiedOnLinuxOnly: $linuxOnly', _accentWarn),
+              ],
+            ),
           ),
         ],
       ),
@@ -508,7 +515,7 @@ class _CrossDeviceWorkloadPartitionStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '工作负载类型（ComputeWorkloadKind）',
+            _strings.partitionWorkloadKindLabel,
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 6),
@@ -527,7 +534,7 @@ class _CrossDeviceWorkloadPartitionStripState
           ),
           const SizedBox(height: 12),
           Text(
-            '本地会话角色（ComputeSessionRole）',
+            _strings.partitionLocalRoleLabel,
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 6),
@@ -610,7 +617,7 @@ class _CrossDeviceWorkloadPartitionStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Fail-Closed 拦截：XD10 分片规划参数非法',
+            _strings.partitionFailClosedTitle,
             style: TextStyle(
               color: _accentBlocked,
               fontSize: 13,
@@ -640,23 +647,23 @@ class _CrossDeviceWorkloadPartitionStripState
         runSpacing: 8,
         children: <Widget>[
           _metricTile(
-            '时间轴覆盖',
+            _strings.partitionMetricTimeline,
             '${plan.coveredDurationUs} / ${plan.totalDurationUs} us',
             _textPrimary,
           ),
           _metricTile(
-            '总分片数',
-            '${plan.chunks.length} 片',
+            _strings.partitionMetricTotalChunks,
+            _strings.formatChunkCount(plan.chunks.length),
             _textPrimary,
           ),
           _metricTile(
-            '远端卸载（peerOffload）',
-            '${plan.peerOffloadChunkCount} 片',
+            _strings.partitionMetricPeerOffload,
+            _strings.formatChunkCount(plan.peerOffloadChunkCount),
             _accentPeer,
           ),
           _metricTile(
-            '本地回退（localFallback）',
-            '${plan.localFallbackChunkCount} 片',
+            _strings.partitionMetricLocalFallback,
+            _strings.formatChunkCount(plan.localFallbackChunkCount),
             _accentWarn,
           ),
         ],
@@ -702,7 +709,7 @@ class _CrossDeviceWorkloadPartitionStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '有序微秒分片与槽位路由明细',
+            _strings.partitionDetailHeader,
             style: TextStyle(
               color: _textPrimary,
               fontSize: 13,
@@ -716,19 +723,19 @@ class _CrossDeviceWorkloadPartitionStripState
             children: <Widget>[
               _selectorChip(
                 chipKey: CrossDeviceWorkloadPartitionStrip.filterAllKey,
-                label: '全部 (${plan.chunks.length})',
+                label: '${_strings.partitionFilterAll} (${plan.chunks.length})',
                 selected: _routeFilter == PartitionRouteFilter.all,
                 onTap: () => _selectFilter(PartitionRouteFilter.all),
               ),
               _selectorChip(
                 chipKey: CrossDeviceWorkloadPartitionStrip.filterPeerKey,
-                label: '远端卸载 (${plan.peerOffloadChunkCount})',
+                label: '${_strings.partitionFilterPeer} (${plan.peerOffloadChunkCount})',
                 selected: _routeFilter == PartitionRouteFilter.peerOffload,
                 onTap: () => _selectFilter(PartitionRouteFilter.peerOffload),
               ),
               _selectorChip(
                 chipKey: CrossDeviceWorkloadPartitionStrip.filterFallbackKey,
-                label: '本地回退 (${plan.localFallbackChunkCount})',
+                label: '${_strings.partitionFilterFallback} (${plan.localFallbackChunkCount})',
                 selected: _routeFilter == PartitionRouteFilter.localFallback,
                 onTap: () => _selectFilter(PartitionRouteFilter.localFallback),
               ),
@@ -748,7 +755,7 @@ class _CrossDeviceWorkloadPartitionStripState
                 border: Border.all(color: _borderColor),
               ),
               child: Text(
-                '当前筛选条件下暂无匹配分片，可切换回「全部」查看完整槽位路由明细。',
+                _strings.partitionFilterEmpty,
                 style: TextStyle(color: _textMuted, fontSize: 12),
               ),
             )

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_execution_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -85,6 +86,8 @@ class CrossDeviceWorkloadCheckpointResumeStrip extends StatefulWidget {
 class _CrossDeviceWorkloadCheckpointResumeStripState
     extends State<CrossDeviceWorkloadCheckpointResumeStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceExecution4StripsStrings get _strings =>
+      CrossDeviceExecution4StripsStrings.of(context);
   Color get _surfaceColor => Color(_palette.canvas);
   Color get _cardColor => Color(_palette.surface);
   Color get _raisedColor => Color(_palette.surfaceRaised);
@@ -181,18 +184,18 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     required String? errorMessage,
   }) {
     if (errorMessage != null || resumePlan == null) {
-      return (label: '状态：校验阻断', color: _accentBlock);
+      return (label: _strings.checkpointStatusBlocked, color: _accentBlock);
     }
     if (resumePlan.resumedLocalFallbackCount > 0) {
-      return (label: '状态：存在本地回落', color: _accentWarn);
+      return (label: _strings.checkpointStatusFallback, color: _accentWarn);
     }
     if (resumePlan.resumedRemoteCount > 0) {
-      return (label: '状态：远端续跑就绪', color: _statusInfo);
+      return (label: _strings.checkpointStatusRemoteReady, color: _statusInfo);
     }
     if (resumePlan.preservedCompletedCount > 0) {
-      return (label: '状态：全量保留完成', color: _accentReady);
+      return (label: _strings.checkpointStatusPreservedAll, color: _accentReady);
     }
-    return (label: '状态：无待恢复分片', color: _textSecondary);
+    return (label: _strings.checkpointStatusEmpty, color: _textSecondary);
   }
 
   void _copyDeterministicSummary(
@@ -256,8 +259,8 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
     String? errorMessage,
   ) {
     final subtitle = checkpoint != null && resumePlan != null
-        ? '会话 ${checkpoint.sessionId} · 工作负载 ${checkpoint.workloadId} · 类型 ${checkpoint.kind.name} · 当前角色：${resumePlan.localRole.name}'
-        : '同会话工作负载检查点与断点恢复规划 · 当前角色：${_localRole.name}';
+        ? '${_strings.checkpointSessionLabel} ${checkpoint.sessionId} · ${_strings.checkpointWorkloadLabel} ${checkpoint.workloadId} · ${_strings.checkpointKindLabel} ${checkpoint.kind.name} · ${_strings.checkpointCurrentRolePrefix}${resumePlan.localRole.name}'
+        : '${_strings.checkpointSubtitleFallbackPrefix}${_localRole.name}';
     final status = _resolveStatusBadge(
       resumePlan: resumePlan,
       errorMessage: errorMessage,
@@ -276,7 +279,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
               size: 20,
             ),
             Text(
-              'XD10 工作负载检查点与断点恢复条',
+              _strings.checkpointTitle,
               style: TextStyle(
                 color: _textPrimary,
                 fontSize: 15,
@@ -312,9 +315,13 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           ],
         ),
         const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: TextStyle(color: _textSecondary, fontSize: 12),
+        Directionality(
+          key: const Key('x49_checkpoint_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text(
+            subtitle,
+            style: TextStyle(color: _textSecondary, fontSize: 12),
+          ),
         ),
       ],
     );
@@ -347,7 +354,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
                 size: 18,
               ),
               Text(
-                '检查点 / 恢复规划已 Fail-Closed 拦截（$errorType）',
+                '${_strings.checkpointFailClosedPrefix}$errorType${_strings.checkpointFailClosedSuffix}',
                 style: TextStyle(
                   color: _accentBlock,
                   fontSize: 13,
@@ -375,20 +382,24 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       runSpacing: 8,
       children: <Widget>[
         _metricPill(
-          label: '保留已完成 ${resumePlan.preservedCompletedCount}',
+          label: '${_strings.checkpointPreservedChipPrefix}${resumePlan.preservedCompletedCount}',
           accent: _accentReady,
         ),
         _metricPill(
-          label: '远端重派 ${resumePlan.resumedRemoteCount}',
+          label: '${_strings.checkpointResumedRemoteChipPrefix}${resumePlan.resumedRemoteCount}',
           accent: _accentInfo,
         ),
         _metricPill(
-          label: '本地回退重派 ${resumePlan.resumedLocalFallbackCount}',
+          label: '${_strings.checkpointResumedLocalChipPrefix}${resumePlan.resumedLocalFallbackCount}',
           accent: _accentWarn,
         ),
         _metricPill(
           label:
-              '检查点三态：完成 ${checkpoint.completedChunkCount} / 待完成 ${checkpoint.pendingChunkCount} / 失败 ${checkpoint.failedChunkCount}',
+              _strings.formatCheckpointTriState(
+            completed: checkpoint.completedChunkCount,
+            pending: checkpoint.pendingChunkCount,
+            failed: checkpoint.failedChunkCount,
+          ),
           accent: _textSecondary,
         ),
       ],
@@ -479,7 +490,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_all'),
-          label: '全部',
+          label: _strings.checkpointFilterAll,
           selected: _filter == _CheckpointChunkFilter.all,
           accent: _accentInfo,
           onTap: () => setState(() {
@@ -489,7 +500,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_preserved'),
-          label: '保留已完成',
+          label: _strings.checkpointFilterPreserved,
           selected: _filter == _CheckpointChunkFilter.preserved,
           accent: _accentReady,
           onTap: () => setState(() {
@@ -499,7 +510,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         ),
         _actionChip(
           chipKey: const Key('xd10_checkpoint_filter_resumed'),
-          label: '重派未完成',
+          label: _strings.checkpointFilterResumed,
           selected: _filter == _CheckpointChunkFilter.resumed,
           accent: _accentWarn,
           onTap: () => setState(() {
@@ -509,7 +520,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         ),
         _actionChip(
           chipKey: CrossDeviceWorkloadCheckpointResumeStrip.copySummaryKey,
-          label: '复制检查点摘要',
+          label: _strings.checkpointCopySummary,
           selected: _copiedSummary,
           accent: _statusInfo,
           onTap: () => _copyDeterministicSummary(checkpoint, resumePlan),
@@ -517,7 +528,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
         if (_copiedSummary)
           Semantics(
             liveRegion: true,
-            label: '已复制确定性检查点摘要',
+            label: _strings.checkpointCopiedSemantics,
             child: Container(
               key: CrossDeviceWorkloadCheckpointResumeStrip.copiedBadgeKey,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -527,7 +538,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
                 border: Border.all(color: _accentReady),
               ),
               child: Text(
-                '已复制检查点摘要',
+                _strings.checkpointCopiedSummary,
                 style: TextStyle(
                   color: _accentReady,
                   fontSize: 12,
@@ -622,7 +633,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           border: Border.all(color: _borderColor),
         ),
         child: Text(
-          '当前筛选条件下无可展示分片。',
+          _strings.checkpointFilterEmpty,
           style: TextStyle(color: _textSecondary, fontSize: 12),
         ),
       );
@@ -657,7 +668,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               Text(
-                '分片 #${chunk.chunkIndex} · ${chunk.jobId}',
+                '${_strings.checkpointChunkPrefix}${chunk.chunkIndex} · ${chunk.jobId}',
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
@@ -665,7 +676,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
                 ),
               ),
               Text(
-                '已保留（零重复计算）',
+                _strings.checkpointPreservedBadge,
                 style: TextStyle(
                   color: _accentReady,
                   fontSize: 12,
@@ -676,7 +687,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           ),
           const SizedBox(height: 4),
           Text(
-            '时间范围 [${chunk.startUs}, ${chunk.endUs}) us · artifactDigest: ${chunk.artifactDigest ?? '-'}',
+            '${_strings.checkpointTimeRangePrefix}[${chunk.startUs}, ${chunk.endUs}) us · artifactDigest: ${chunk.artifactDigest ?? '-'}',
             style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
@@ -712,7 +723,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               Text(
-                '分片 #${dispatch.chunkIndex} · ${dispatch.jobId}',
+                '${_strings.checkpointChunkPrefix}${dispatch.chunkIndex} · ${dispatch.jobId}',
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
@@ -720,7 +731,7 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
                 ),
               ),
               Text(
-                '原态 ${dispatch.previousState.name}',
+                '${_strings.checkpointPrevStatePrefix}${dispatch.previousState.name}',
                 style: TextStyle(
                   color: prevColor,
                   fontSize: 12,
@@ -740,8 +751,8 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
           const SizedBox(height: 4),
           Text(
             isRemote
-                ? '时间范围 [${dispatch.startUs}, ${dispatch.endUs}) us · 通道：${dispatch.decision.selectedLane}'
-                : '时间范围 [${dispatch.startUs}, ${dispatch.endUs}) us · 回退原因：${dispatch.decision.fallbackReason ?? dispatch.decision.fallbackCode?.name ?? '-'}',
+                ? '${_strings.checkpointTimeRangePrefix}[${dispatch.startUs}, ${dispatch.endUs}) us · ${_strings.checkpointLanePrefix}${dispatch.decision.selectedLane}'
+                : '${_strings.checkpointTimeRangePrefix}[${dispatch.startUs}, ${dispatch.endUs}) us · ${_strings.checkpointFallbackReasonPrefix}${dispatch.decision.fallbackReason ?? dispatch.decision.fallbackCode?.name ?? '-'}',
             style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
@@ -754,9 +765,9 @@ class _CrossDeviceWorkloadCheckpointResumeStripState
       spacing: 8,
       runSpacing: 6,
       children: <Widget>[
-        _honestyBadge('直接 RTC 候选不可用（托管网络策略）', _accentBlock),
-        _honestyBadge('仅云端 Linux 验证', _accentWarn),
-        _honestyBadge('六端真机未验收', _textSecondary),
+        _honestyBadge(_strings.checkpointHonestyDirectRtc, _accentBlock),
+        _honestyBadge(_strings.checkpointHonestyLinuxOnly, _accentWarn),
+        _honestyBadge(_strings.checkpointHonestyUnverifiedDevices, _textSecondary),
       ],
     );
   }

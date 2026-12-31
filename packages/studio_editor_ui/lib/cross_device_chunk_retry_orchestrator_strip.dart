@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_execution_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
@@ -93,6 +94,8 @@ class CrossDeviceChunkRetryOrchestratorStrip extends StatefulWidget {
 class _CrossDeviceChunkRetryOrchestratorStripState
     extends State<CrossDeviceChunkRetryOrchestratorStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceExecution4StripsStrings get _strings =>
+      CrossDeviceExecution4StripsStrings.of(context);
   Color get _surfaceBg => Color(_palette.canvas);
   Color get _cardBg => Color(_palette.surface);
   Color get _surfaceRaised => Color(_palette.surfaceRaised);
@@ -197,16 +200,16 @@ class _CrossDeviceChunkRetryOrchestratorStripState
     final String badgeLabel;
     final Color badgeColor;
     if (failClosedError != null) {
-      badgeLabel = '校验阻断';
+      badgeLabel = _strings.retryBadgeBlocked;
       badgeColor = _accentRed;
     } else if (plan != null && plan.permanentlyBlockedChunkIds.isNotEmpty) {
-      badgeLabel = '存在永久阻断';
+      badgeLabel = _strings.retryBadgePermanentBlock;
       badgeColor = _accentRed;
     } else if (plan != null && plan.retryAssignments.isNotEmpty) {
-      badgeLabel = '已排期重试';
+      badgeLabel = _strings.retryBadgeScheduled;
       badgeColor = _accentGreen;
     } else {
-      badgeLabel = '无待重试分片';
+      badgeLabel = _strings.retryBadgeNone;
       badgeColor = _accentBlue;
     }
 
@@ -216,7 +219,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          'XD10 失败分片重试与故障节点避让编排条',
+          _strings.retryTitle,
           style: TextStyle(
             color: _textPrimary,
             fontSize: 15,
@@ -264,7 +267,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
-              child: Text('复制重试编排摘要', style: TextStyle(fontSize: 12)),
+              child: Text(_strings.retryCopySummary, style: const TextStyle(fontSize: 12)),
             ),
           ),
           if (_copiedSummary)
@@ -278,7 +281,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                 border: Border.all(color: _accentGreen.withValues(alpha: 0.65)),
               ),
               child: Text(
-                '已复制重试编排摘要',
+                _strings.retryCopiedSummary,
                 style: TextStyle(
                   color: _accentGreen,
                   fontSize: 12,
@@ -303,16 +306,20 @@ class _CrossDeviceChunkRetryOrchestratorStripState
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
-      child: Text(
-        '不可关闭诚实口径（禁止重试或绕过直接 RTC；仅云端 Linux 验证）：'
-        'directRtcAvailable=$directRtc · '
-        'verifiedOnLinuxOnly=$linuxOnly · '
-        'schema=${ComputeChunkRetryPlan.schemaId}',
-        style: TextStyle(
-          color: _accentAmber,
-          fontSize: 12,
-          height: 1.4,
-          fontWeight: FontWeight.w500,
+      child: Directionality(
+        key: const Key('x49_retry_technical_ltr'),
+        textDirection: TextDirection.ltr,
+        child: Text(
+          '${_strings.retryHonestyPrefix}'
+          'directRtcAvailable=$directRtc · '
+          'verifiedOnLinuxOnly=$linuxOnly · '
+          'schema=${ComputeChunkRetryPlan.schemaId}',
+          style: TextStyle(
+            color: _accentAmber,
+            fontSize: 12,
+            height: 1.4,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );
@@ -327,7 +334,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
         _policyButton(
           key: CrossDeviceChunkRetryOrchestratorStrip.toggleExcludeFailedKey,
           selected: _excludeFailedPeers,
-          label: '避让故障节点: ${_excludeFailedPeers ? '开' : '关'}',
+          label: '${_strings.retryToggleExcludeFailed}${_excludeFailedPeers ? _strings.retrySwitchOn : _strings.retrySwitchOff}',
           onPressed: () => setState(() {
             _excludeFailedPeers = !_excludeFailedPeers;
             _copiedSummary = false;
@@ -336,7 +343,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
         _policyButton(
           key: CrossDeviceChunkRetryOrchestratorStrip.toggleLocalFallbackKey,
           selected: _fallbackToLocalOnExhausted,
-          label: '耗尽后本地兜底: ${_fallbackToLocalOnExhausted ? '开' : '关'}',
+          label: '${_strings.retryToggleFallbackLocal}${_fallbackToLocalOnExhausted ? _strings.retrySwitchOn : _strings.retrySwitchOff}',
           onPressed: () => setState(() {
             _fallbackToLocalOnExhausted = !_fallbackToLocalOnExhausted;
             _copiedSummary = false;
@@ -372,7 +379,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
           ),
         ),
         Text(
-          '最大尝试次数: $_maxAttemptsPerChunk',
+          '${_strings.retryMaxAttemptsPrefix}$_maxAttemptsPerChunk',
           style: TextStyle(
             color: _textPrimary,
             fontSize: 12,
@@ -460,7 +467,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Fail-Closed 拦截：重试编排输入校验失败',
+            _strings.retryFailClosedTitle,
             style: TextStyle(
               color: _accentRed,
               fontSize: 13,
@@ -511,7 +518,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '会话 ${plan.sessionId} · 作业 ${plan.workloadId} (${plan.kind.name}, ${plan.localRole.name})',
+                '${_strings.retrySessionLabel} ${plan.sessionId} · ${_strings.retryWorkloadLabel} ${plan.workloadId} (${plan.kind.name}, ${plan.localRole.name})',
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 13,
@@ -520,14 +527,14 @@ class _CrossDeviceChunkRetryOrchestratorStripState
               ),
               const SizedBox(height: 6),
               Text(
-                '跳过已完成 ${plan.skippedCompletedChunkCount} · 跳过待执行 ${plan.skippedPendingChunkCount} · '
-                '改派节点 ${plan.reassignedPeerCount} · 本地兜底重排 ${plan.localFallbackRetryCount}',
+                '${_strings.retrySkippedCompletedPrefix}${plan.skippedCompletedChunkCount} · ${_strings.retrySkippedPendingPrefix}${plan.skippedPendingChunkCount} · '
+                '${_strings.retryReassignedPrefix}${plan.reassignedPeerCount} · ${_strings.retryLocalFallbackPrefix}${plan.localFallbackRetryCount}',
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
               if (plan.permanentlyBlockedChunkIds.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
-                  '永久阻断分片（达到最大尝试次数）：${plan.permanentlyBlockedChunkIds.join(', ')}',
+                  '${_strings.retryPermanentBlockedPrefix}${plan.permanentlyBlockedChunkIds.join(', ')}',
                   style: TextStyle(
                     color: _accentRed,
                     fontSize: 12,
@@ -546,7 +553,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             _policyButton(
               key: CrossDeviceChunkRetryOrchestratorStrip.filterAllKey,
               selected: _filter == _RetryAssignmentFilter.all,
-              label: '全部重排 ($totalCount)',
+              label: '${_strings.retryFilterAll} ($totalCount)',
               onPressed: () => setState(() {
                 _filter = _RetryAssignmentFilter.all;
                 _copiedSummary = false;
@@ -555,7 +562,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             _policyButton(
               key: CrossDeviceChunkRetryOrchestratorStrip.filterReassignedKey,
               selected: _filter == _RetryAssignmentFilter.reassigned,
-              label: '远端改派 (${reassignedItems.length})',
+              label: '${_strings.retryFilterReassigned} (${reassignedItems.length})',
               onPressed: () => setState(() {
                 _filter = _RetryAssignmentFilter.reassigned;
                 _copiedSummary = false;
@@ -564,7 +571,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
             _policyButton(
               key: CrossDeviceChunkRetryOrchestratorStrip.filterLocalKey,
               selected: _filter == _RetryAssignmentFilter.local,
-              label: '本地兜底 (${localItems.length})',
+              label: '${_strings.retryFilterLocal} (${localItems.length})',
               onPressed: () => setState(() {
                 _filter = _RetryAssignmentFilter.local;
                 _copiedSummary = false;
@@ -583,7 +590,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
           ),
           child: plan.retryAssignments.isEmpty
               ? Text(
-                  '当前无可重排的失败分片。',
+                  _strings.retryNoRetryableEmpty,
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 )
               : visibleItems.isEmpty
@@ -598,7 +605,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
                         border: Border.all(color: _borderColor),
                       ),
                       child: Text(
-                        '当前筛选条件下无匹配的重排分片，可切换回「全部重排」查看完整编排。',
+                        _strings.retryFilterEmpty,
                         style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
                     )
@@ -637,7 +644,7 @@ class _CrossDeviceChunkRetryOrchestratorStripState
           ),
           Text(
             '${item.jobId} -> $target · '
-            '避让=${item.excludedPeerIds.isEmpty ? 'none' : item.excludedPeerIds.join(',')} · '
+            '${_strings.retryExcludedLabel}${item.excludedPeerIds.isEmpty ? 'none' : item.excludedPeerIds.join(',')} · '
             'finalLocalEscalation=${item.isFinalLocalFallbackEscalation}',
             style: TextStyle(color: _textSecondary, fontSize: 12),
           ),
