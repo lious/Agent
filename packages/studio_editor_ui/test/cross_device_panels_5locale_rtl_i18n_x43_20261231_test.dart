@@ -128,8 +128,18 @@ void main() {
           expect(find.text(s.copySummary), findsOneWidget);
           expect(find.text(s.refreshStatus), findsOneWidget);
           expect(find.byKey(CrossDeviceDispatchDiagnosticsDock.batchProgressCardKey), findsOneWidget);
-          // Archive step remains active across locale switches
+          // Archive step remains active across locale switches & step bar translates live
           expect(find.text(s.archiveIntro), findsOneWidget);
+          expect(find.text(s.stepCompute), findsOneWidget);
+          expect(find.text(s.stepRelink), findsOneWidget);
+          expect(find.text(s.stepArchive), findsNWidgets(2));
+          expect(find.text(s.honestyDirectRtc), findsOneWidget);
+          expect(find.text(s.honestyCloudLinuxOnly), findsOneWidget);
+          expect(find.text(s.honestyNotSixPlatform), findsOneWidget);
+          if (locale != StudioUiLocale.zhHans) {
+            expect(find.text(CrossDeviceHandoffStep.compute.label), findsNothing);
+            expect(find.text(CrossDeviceDispatchDiagnosticsDock.honestyLocks.first), findsNothing);
+          }
         }
       },
     );
@@ -203,9 +213,22 @@ void main() {
         // Forged directRtcAvailable=true still fails closed with localized Arabic alert
         final alertFinder = find.byKey(CrossDeviceDispatchDiagnosticsDock.batchProgressPolicyAlertKey);
         expect(alertFinder, findsOneWidget);
+        final arStrings = CrossDevicePanelsStrings.forLocale(StudioUiLocale.ar);
+        expect(find.text(arStrings.batchTelemetryBlockedRtc), findsOneWidget);
+        // Honesty locks translate in display layer while static constants & evidence JSON stay untouched
+        expect(find.text(arStrings.handoffHonestyDirectRtc), findsOneWidget);
+        expect(find.text(arStrings.handoffHonestySixPlatform), findsOneWidget);
+        expect(find.text(arStrings.handoffHonestyPreviewExport), findsOneWidget);
+        expect(find.text(arStrings.honestyDirectRtc), findsOneWidget);
+        expect(find.text(CrossDeviceProjectHandoffPanel.honestyLocks.first), findsNothing);
+        expect(find.text(CrossDeviceDispatchDiagnosticsDock.honestyLocks.first), findsNothing);
         expect(
-          find.text(CrossDevicePanelsStrings.forLocale(StudioUiLocale.ar).batchTelemetryBlockedRtc),
-          findsOneWidget,
+          CrossDeviceProjectHandoffPanel.honestyLocks.first,
+          contains('直连 RTC 受托管网络策略不可用'),
+        );
+        expect(
+          CrossDeviceDispatchDiagnosticsDock.honestyLocks.first,
+          '直接 RTC 不可用（托管网络策略）',
         );
       },
     );
@@ -290,6 +313,62 @@ void main() {
           expect(src, isNot(contains('AlertDialog')));
           expect(src, isNot(contains('剪映式')));
         }
+      },
+    );
+
+    testWidgets(
+      'T6: path migration record & missing font refs translate in non-zh locales while preserving zh-CN legacy text',
+      (tester) async {
+        final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.en);
+        final themeController = EditingBayThemeController();
+        final session = DesktopWorkbenchSession();
+        addTearDown(() {
+          localeStore.dispose();
+          themeController.dispose();
+          session.dispose();
+        });
+        session.lastMigrationReport = const ProjectAssetMigrationReport(
+          hadLegacyAbsolutePaths: true,
+          migratedCount: 2,
+          offlineEntryIds: <String>[],
+          missingFontRefs: <String>['SourceHanSans.otf'],
+          droppedUnresolvedProxies: 1,
+        );
+
+        await tester.pumpWidget(
+          _hostWithLocaleAndTheme(
+            localeStore: localeStore,
+            themeController: themeController,
+            child: CrossDeviceProjectHandoffPanel(
+              session: session,
+              initialStep: CrossDeviceHandoffStep.relink,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final en = CrossDevicePanelsStrings.forLocale(StudioUiLocale.en);
+        expect(
+          find.text(
+            en.formatMigrationRecord(
+              hadLegacyAbsolutePaths: true,
+              migratedCount: 2,
+              droppedUnresolvedProxies: 1,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('${en.missingFontRefsLabel}SourceHanSans.otf'), findsOneWidget);
+        expect(find.textContaining('路径迁移记录'), findsNothing);
+        expect(find.textContaining('缺失字体引用'), findsNothing);
+
+        localeStore.selectLocale(StudioUiLocale.zhHans);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('路径迁移记录：历史绝对路径=是 · 已迁移 2 项 · 丢弃失效代理 1 项'),
+          findsOneWidget,
+        );
+        expect(find.text('缺失字体引用：SourceHanSans.otf'), findsOneWidget);
       },
     );
   });

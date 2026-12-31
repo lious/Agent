@@ -117,6 +117,9 @@ final class CrossDevicePanelsStrings {
     required this.honestyDirectRtc,
     required this.honestyCloudLinuxOnly,
     required this.honestyNotSixPlatform,
+    required this.handoffHonestyDirectRtc,
+    required this.handoffHonestySixPlatform,
+    required this.handoffHonestyPreviewExport,
   });
 
   final String stepCompute;
@@ -222,6 +225,45 @@ final class CrossDevicePanelsStrings {
   final String honestyDirectRtc;
   final String honestyCloudLinuxOnly;
   final String honestyNotSixPlatform;
+  final String handoffHonestyDirectRtc;
+  final String handoffHonestySixPlatform;
+  final String handoffHonestyPreviewExport;
+
+  String translateHandoffHonestyLock(String raw) {
+    if (raw.startsWith('directRtcAvailable == false')) {
+      return handoffHonestyDirectRtc;
+    }
+    if (raw.startsWith('sixPlatformVerified == false')) {
+      return handoffHonestySixPlatform;
+    }
+    if (raw.startsWith('previewExportConsistent == false')) {
+      return handoffHonestyPreviewExport;
+    }
+    return raw;
+  }
+
+  String translateDiagnosticsHonestyLock(String raw) {
+    if (raw == _zhHans.honestyDirectRtc) return honestyDirectRtc;
+    if (raw == _zhHans.honestyCloudLinuxOnly) return honestyCloudLinuxOnly;
+    if (raw == _zhHans.honestyNotSixPlatform) return honestyNotSixPlatform;
+    return raw;
+  }
+
+  String formatMigrationRecord({
+    required bool hadLegacyAbsolutePaths,
+    required int migratedCount,
+    required int droppedUnresolvedProxies,
+  }) {
+    final yesNo = hadLegacyAbsolutePaths ? yesWord : noWord;
+    if (this == _zhHans) {
+      return '$migrationRecordPrefix$yesNo · '
+          '$migratedItemsLabel $migratedCount$badgeItemsSuffix · '
+          '$droppedProxiesLabel $droppedUnresolvedProxies$badgeItemsSuffix';
+    }
+    return '$migrationRecordPrefix$yesNo · '
+        '$migratedItemsLabel: $migratedCount · '
+        '$droppedProxiesLabel: $droppedUnresolvedProxies';
+  }
 
   static CrossDevicePanelsStrings of(BuildContext context) {
     final store = WorkbenchLocaleScope.maybeOf(context);
@@ -345,6 +387,12 @@ final class CrossDevicePanelsStrings {
     honestyDirectRtc: '直接 RTC 不可用（托管网络策略）',
     honestyCloudLinuxOnly: '仅限云端 Linux 本机验证',
     honestyNotSixPlatform: '未完成六端真机验收',
+    handoffHonestyDirectRtc:
+        'directRtcAvailable == false（直连 RTC 受托管网络策略不可用）',
+    handoffHonestySixPlatform:
+        'sixPlatformVerified == false（仅云端 Linux 口径，非六端/真机验收）',
+    handoffHonestyPreviewExport:
+        'previewExportConsistent == false（预览与导出整体尚未一致）',
   );
 
   static const _en = CrossDevicePanelsStrings(
@@ -460,6 +508,12 @@ final class CrossDevicePanelsStrings {
     honestyDirectRtc: 'Direct RTC unavailable (managed network policy)',
     honestyCloudLinuxOnly: 'Cloud Linux local verification only',
     honestyNotSixPlatform: 'Six-platform device sign-off pending',
+    handoffHonestyDirectRtc:
+        'directRtcAvailable == false (direct RTC disabled by managed network policy)',
+    handoffHonestySixPlatform:
+        'sixPlatformVerified == false (cloud Linux scope only, not 6-platform physical)',
+    handoffHonestyPreviewExport:
+        'previewExportConsistent == false (preview and export not yet fully consistent)',
   );
 
   static const _ja = CrossDevicePanelsStrings(
@@ -569,6 +623,12 @@ final class CrossDevicePanelsStrings {
     honestyDirectRtc: '直接 RTC 利用不可（管理ネットワーク方針）',
     honestyCloudLinuxOnly: 'クラウド Linux ローカル検証のみ',
     honestyNotSixPlatform: '6 プラットフォーム実機検証未完',
+    handoffHonestyDirectRtc:
+        'directRtcAvailable == false（管理ネットワーク方針により直接 RTC 不可）',
+    handoffHonestySixPlatform:
+        'sixPlatformVerified == false（クラウド Linux 検証のみ・6端末実機未完了）',
+    handoffHonestyPreviewExport:
+        'previewExportConsistent == false（プレビューと書き出しは全体未一致）',
   );
 
   static const _es = CrossDevicePanelsStrings(
@@ -682,6 +742,12 @@ final class CrossDevicePanelsStrings {
     honestyDirectRtc: 'RTC directo no disponible (política de red)',
     honestyCloudLinuxOnly: 'Solo verificación local en Linux en la nube',
     honestyNotSixPlatform: 'Sin verificación física en 6 plataformas',
+    handoffHonestyDirectRtc:
+        'directRtcAvailable == false (RTC directo deshabilitado por política de red)',
+    handoffHonestySixPlatform:
+        'sixPlatformVerified == false (solo Linux en la nube, no verificación en 6 plataformas)',
+    handoffHonestyPreviewExport:
+        'previewExportConsistent == false (vista previa y exportación aún no consistentes)',
   );
 
   static const _ar = CrossDevicePanelsStrings(
@@ -791,5 +857,11 @@ final class CrossDevicePanelsStrings {
     honestyDirectRtc: 'RTC المباشر غير متاح (سياسة الشبكة)',
     honestyCloudLinuxOnly: 'تحقق محلي على لينكس السحابي فقط',
     honestyNotSixPlatform: 'لم يكتمل تحقق 6 منصات فعلية',
+    handoffHonestyDirectRtc:
+        'directRtcAvailable == false (RTC المباشر معطل بسياسة الشبكة المُدارة)',
+    handoffHonestySixPlatform:
+        'sixPlatformVerified == false (نطاق لينكس السحابي فقط وليس 6 منصات فعلية)',
+    handoffHonestyPreviewExport:
+        'previewExportConsistent == false (المعاينة والتصدير غير متطابقين كلياً بعد)',
   );
 }

@@ -570,6 +570,12 @@ class _CrossDeviceProjectHandoffPanelState
         jobs: const [],
       );
 
+  String _stepLabel(CrossDeviceHandoffStep step) => switch (step) {
+        CrossDeviceHandoffStep.compute => _s.stepCompute,
+        CrossDeviceHandoffStep.relink => _s.stepRelink,
+        CrossDeviceHandoffStep.archive => _s.stepArchive,
+      };
+
   String _roleLabel(ComputeSessionRole role) => switch (role) {
     ComputeSessionRole.coordinator => _s.roleCoordinator,
     ComputeSessionRole.worker => _s.roleWorker,
@@ -1031,7 +1037,7 @@ class _CrossDeviceProjectHandoffPanelState
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        step.label,
+                        _stepLabel(step),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1073,7 +1079,7 @@ class _CrossDeviceProjectHandoffPanelState
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  step.label,
+                  _stepLabel(step),
                   style: TextStyle(
                     color: Color(_palette.textPrimary),
                     fontSize: 14,
@@ -1157,7 +1163,7 @@ class _CrossDeviceProjectHandoffPanelState
                     vertical: 4,
                   ),
                   child: Text(
-                    lock,
+                    _s.translateHandoffHonestyLock(lock),
                     style: TextStyle(
                       color: Color(_palette.statusWarn),
                       fontSize: 11,
@@ -1218,8 +1224,12 @@ class _CrossDeviceProjectHandoffPanelState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '路径迁移记录：历史绝对路径=${migration.hadLegacyAbsolutePaths ? '是' : '否'} · '
-                    '已迁移 ${migration.migratedCount} 项 · 丢弃失效代理 ${migration.droppedUnresolvedProxies} 项',
+                    _s.formatMigrationRecord(
+                      hadLegacyAbsolutePaths: migration.hadLegacyAbsolutePaths,
+                      migratedCount: migration.migratedCount,
+                      droppedUnresolvedProxies:
+                          migration.droppedUnresolvedProxies,
+                    ),
                     style: TextStyle(
                       color: Color(_palette.textSecondary),
                       fontSize: 11,
@@ -1229,7 +1239,7 @@ class _CrossDeviceProjectHandoffPanelState
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        '缺失字体引用：${migration.missingFontRefs.join(', ')}',
+                        '${_s.missingFontRefsLabel}${migration.missingFontRefs.join(', ')}',
                         style: TextStyle(
                           color: Color(_palette.statusWarn),
                           fontSize: 11,

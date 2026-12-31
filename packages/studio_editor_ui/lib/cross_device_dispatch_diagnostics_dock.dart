@@ -1348,7 +1348,7 @@ class _CrossDeviceDispatchDiagnosticsDockState
                       ),
                     ),
                     child: Text(
-                      lock,
+                      _s.translateDiagnosticsHonestyLock(lock),
                       style: TextStyle(
                         fontSize: 11,
                         color: Color(_palette.statusWarn),
