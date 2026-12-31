@@ -51,13 +51,20 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
-/// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null only for
-/// the opaque inner background path (R1).
+/// Per-leaf plan for the inner offscreen compound compositor (PEC 2-a).
+typedef _CompoundLeafPlan = ({
+  String leafId,
+  String trackId,
+  int opacityQ16,
+});
+
+/// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null when the
+/// offscreen inner compositor is used (multi-leaf or non-transparent inner bg).
 typedef _CompoundGradePlan = ({
   String compoundId,
   String? leafId,
+  List<_CompoundLeafPlan> leaves,
   List<int>? innerBackgroundRgba8,
-  int leafOpacityQ16,
   int outerOpacityQ16,
   String? childSeqId,
 });
@@ -392,7 +399,7 @@ final class S1NativeCpuFrameSource {
         singleCompoundPlan.innerBackgroundRgba8 != null) {
       final cw = graph.previewWidth;
       final ch = graph.previewHeight;
-      rgba = await _renderOpaqueInnerBackgroundCompound(
+      rgba = await _renderInnerCompositedCompound(
         plan: singleCompoundPlan,
         sampleDoc: doc,
         time: time,
@@ -2168,24 +2175,29 @@ final class S1NativeCpuFrameSource {
     return null;
   }
 
-  static Map<String, dynamic>? _compoundClipInSequence(
-    Map<String, dynamic> seq,
-    String clipId,
-  ) {
+  static ({String trackId, Map<String, dynamic> clip})?
+  _compoundClipAndTrackInSequence(Map<String, dynamic> seq, String clipId) {
     final tracks = seq['tracks'];
     if (tracks is! List) return null;
     for (final rawTrack in tracks) {
       if (rawTrack is! Map) continue;
+      final trackId = rawTrack['id'];
+      if (trackId is! String) continue;
       final items = rawTrack['items'];
       if (items is! List) continue;
       for (final rawItem in items) {
         if (rawItem is Map && rawItem['id'] == clipId) {
-          return Map<String, dynamic>.from(rawItem);
+          return (trackId: trackId, clip: Map<String, dynamic>.from(rawItem));
         }
       }
     }
     return null;
   }
+
+  static Map<String, dynamic>? _compoundClipInSequence(
+    Map<String, dynamic> seq,
+    String clipId,
+  ) => _compoundClipAndTrackInSequence(seq, clipId)?.clip;
 
   static Q _compoundRangeField(
     Map<String, dynamic> clip,
@@ -2359,7 +2371,6 @@ final class S1NativeCpuFrameSource {
     }
 
     final content = nested.where((l) => !l.isBackground).toList();
-    if (content.length > 1) throw _nestSnapshotEffectUnsupported;
     for (final layer in nested) {
       if (layer.pathClipIds.length > 2) throw _nestSnapshotEffectUnsupported;
       if (layer.isBackground) {
@@ -2389,7 +2400,8 @@ final class S1NativeCpuFrameSource {
     if (hasSnapshotDoc && pathGrade) throw _nestSnapshotEffectUnsupported;
 
     final hasInnerBackground = nested.any((l) => l.isBackground);
-    final opaqueInnerPath = hasInnerBackground && pathGrade;
+    final useInnerCompositor =
+        pathGrade && (hasInnerBackground || content.length > 1);
 
     final t = fps.quantize(time, Rounding.floor);
     final c0Start = _compoundRangeField(compound, 'timelineRange', 'start');
@@ -2402,19 +2414,23 @@ final class S1NativeCpuFrameSource {
       childSeq = _compoundSequenceById(docJson, source['id'] as String);
     }
 
-    String? leafId;
-    if (content.isNotEmpty) {
-      final leaf = content.single;
-      leafId = leaf.pathClipIds[1];
+    final u1 = _compoundRangeField(compound, 'sourceRange', 'start') + l0;
+    final leafIds = <String>[];
+    final seenLeafIds = <String>{};
+    final leafRecords =
+        <({String leafId, String trackId, Map<String, dynamic> clip, Q l1})>[];
+    for (final leaf in content) {
+      final id = leaf.pathClipIds[1];
+      if (!seenLeafIds.add(id)) throw _nestSnapshotEffectUnsupported;
+      leafIds.add(id);
       if (!hasSnapshotDoc) {
         if (childSeq == null) throw _nestSnapshotEffectUnsupported;
-        final leafClip = _compoundClipInSequence(childSeq, leafId);
-        if (leafClip == null) throw _nestSnapshotEffectUnsupported;
-        final u1 = _compoundRangeField(compound, 'sourceRange', 'start') + l0;
+        final located = _compoundClipAndTrackInSequence(childSeq, id);
+        if (located == null) throw _nestSnapshotEffectUnsupported;
         final l1 =
-            u1 - _compoundRangeField(leafClip, 'timelineRange', 'start');
+            u1 - _compoundRangeField(located.clip, 'timelineRange', 'start');
         final l1Dur = _compoundRangeField(
-          leafClip,
+          located.clip,
           'timelineRange',
           'duration',
         );
@@ -2422,13 +2438,19 @@ final class S1NativeCpuFrameSource {
         if (leaf.leafLocalTime == null || l1 != leaf.leafLocalTime) {
           throw _nestSnapshotEffectUnsupported;
         }
+        leafRecords.add((
+          leafId: id,
+          trackId: located.trackId,
+          clip: located.clip,
+          l1: l1,
+        ));
       }
     }
     if (childSeq != null) {
       _refuseCompoundInnerAdjustmentLayers(childSeq, snapshot);
     }
 
-    final pathIds = <String>{compoundId, ?leafId};
+    final pathIds = <String>{compoundId, ...leafIds};
     _refuseCompoundPathUnsupportedEffects(docJson, pathIds, snapshot);
 
     for (final id in pathIds) {
@@ -2436,50 +2458,54 @@ final class S1NativeCpuFrameSource {
     }
 
     if (!pathGrade) return null;
-    if (!opaqueInnerPath) {
+    if (!useInnerCompositor) {
       return (
         compoundId: compoundId,
-        leafId: leafId,
+        leafId: leafIds.isEmpty ? null : leafIds.single,
+        leaves: const <_CompoundLeafPlan>[],
         innerBackgroundRgba8: null,
-        leafOpacityQ16: 65536,
         outerOpacityQ16: 65536,
         childSeqId: null,
       );
     }
 
-    // R1 opaque inner background path (plan §3.1, §3.2).
-    final backgrounds = nested.where((l) => l.isBackground).toList();
-    if (childSeq == null ||
-        backgrounds.length != 1 ||
-        nested.any((l) => l.sourceDocumentJson != null)) {
+    // Unified offscreen inner compositor path (multi-leaf or non-transparent
+    // inner background).
+    if (childSeq == null || hasSnapshotDoc) {
       throw _nestSnapshotEffectUnsupported;
     }
     final childSeqId = childSeq['id'];
     if (childSeqId is! String) throw _nestSnapshotEffectUnsupported;
-    final innerBackgroundRgba8 = _quantizeOpaqueInnerBackground(
-      childSeq['backgroundRGBA'],
-      backgrounds.single.backgroundRGBA,
-    );
+
+    final List<int> innerBackgroundRgba8;
+    if (hasInnerBackground) {
+      final backgrounds = nested.where((l) => l.isBackground).toList();
+      if (backgrounds.length != 1) throw _nestSnapshotEffectUnsupported;
+      innerBackgroundRgba8 = _quantizeOpaqueInnerBackground(
+        childSeq['backgroundRGBA'],
+        backgrounds.single.backgroundRGBA,
+      );
+    } else {
+      innerBackgroundRgba8 = const [0, 0, 0, 0];
+    }
 
     // Outer clip's OWN transform2d (not the leaf-composed layer transform).
     _refuseOpaqueInnerOuterTransform(docJson, compound, l0);
 
-    var leafOpacityQ16 = 65536;
-    if (content.isNotEmpty && leafId != null) {
-      final leafClip = _compoundClipInSequence(childSeq, leafId);
-      if (leafClip == null) throw _nestSnapshotEffectUnsupported;
-      final l1 =
-          _compoundRangeField(compound, 'sourceRange', 'start') +
-          l0 -
-          _compoundRangeField(leafClip, 'timelineRange', 'start');
-      leafOpacityQ16 = clipOpacityQ16(docJson, leafClip, l1);
-    }
+    final leaves = <_CompoundLeafPlan>[
+      for (final rec in leafRecords)
+        (
+          leafId: rec.leafId,
+          trackId: rec.trackId,
+          opacityQ16: clipOpacityQ16(docJson, rec.clip, rec.l1),
+        ),
+    ];
     final outerOpacityQ16 = _outerCompoundOpacityQ16(docJson, compound, l0);
     return (
       compoundId: compoundId,
-      leafId: leafId,
+      leafId: null,
+      leaves: leaves,
       innerBackgroundRgba8: innerBackgroundRgba8,
-      leafOpacityQ16: leafOpacityQ16,
       outerOpacityQ16: outerOpacityQ16,
       childSeqId: childSeqId,
     );
@@ -2570,9 +2596,12 @@ final class S1NativeCpuFrameSource {
     return v;
   }
 
-  /// Steps 1–4 of the opaque inner background path. Returns the outer-graded
-  /// inner picture; the outer opacity is applied once by the root stack.
-  Future<Uint8List> _renderOpaqueInnerBackgroundCompound({
+  /// Offscreen inner compound compositor (PEC 2-a): initializes the inner
+  /// canvas with [plan.innerBackgroundRgba8], isolates and grades each active
+  /// leaf bottom-to-top with single-application leaf opacity and straight-alpha
+  /// over, then applies the outer compound grade once. Outer offscreen group
+  /// opacity is applied once by the root stack.
+  Future<Uint8List> _renderInnerCompositedCompound({
     required _CompoundGradePlan plan,
     required ProjectDocument sampleDoc,
     required Q time,
@@ -2582,46 +2611,122 @@ final class S1NativeCpuFrameSource {
   }) async {
     final expectedBytes = outputWidth * outputHeight * 4;
     final background = plan.innerBackgroundRgba8!;
-    Uint8List fillBackground() {
-      final d = Uint8List(expectedBytes);
+    final inner = Uint8List(expectedBytes);
+    if (background[0] != 0 ||
+        background[1] != 0 ||
+        background[2] != 0 ||
+        background[3] != 0) {
       for (var i = 0; i < expectedBytes; i += 4) {
-        d[i] = background[0];
-        d[i + 1] = background[1];
-        d[i + 2] = background[2];
-        d[i + 3] = background[3];
+        inner[i] = background[0];
+        inner[i + 1] = background[1];
+        inner[i + 2] = background[2];
+        inner[i + 3] = background[3];
       }
-      return d;
     }
 
-    final leafId = plan.leafId;
-    Uint8List inner;
-    if (leafId == null) {
-      // Inner gap: no sampling at all.
-      inner = fillBackground();
-    } else {
-      // Step 1: sample a copy whose target child background is transparent.
+    for (final leaf in plan.leaves) {
+      // Step 1: isolate a single-track, single-clip copy of the child sequence
+      // with transparent inner background.
       final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
-      var found = false;
+      var isolated = false;
+      final removedTrackIds = <String>{};
+      final removedClipIds = <String>{};
       final seqs = copyJson['sequences'];
       if (seqs is List) {
         for (final rawSeq in seqs) {
           if (rawSeq is Map && rawSeq['id'] == plan.childSeqId) {
             rawSeq['backgroundRGBA'] = <num>[0, 0, 0, 0];
-            found = true;
+            final tracks = rawSeq['tracks'];
+            if (tracks is! List) throw _nestSnapshotEffectUnsupported;
+            Map<String, dynamic>? targetTrack;
+            for (final rawTrack in tracks) {
+              if (rawTrack is! Map) continue;
+              final tid = rawTrack['id'];
+              final items = rawTrack['items'];
+              if (tid == leaf.trackId) {
+                targetTrack = Map<String, dynamic>.from(rawTrack);
+              } else {
+                if (tid is String) removedTrackIds.add(tid);
+                if (items is List) {
+                  for (final item in items) {
+                    if (item is Map && item['id'] is String) {
+                      removedClipIds.add(item['id'] as String);
+                    }
+                  }
+                }
+              }
+            }
+            if (targetTrack == null) throw _nestSnapshotEffectUnsupported;
+            final items = targetTrack['items'];
+            if (items is! List) throw _nestSnapshotEffectUnsupported;
+            final hasLeaf = items.any(
+              (item) => item is Map && item['id'] == leaf.leafId,
+            );
+            if (!hasLeaf) throw _nestSnapshotEffectUnsupported;
+            rawSeq['tracks'] = <Object?>[targetTrack];
+            isolated = true;
+            break;
           }
         }
       }
-      if (!found) throw _nestSnapshotEffectUnsupported;
+      if (!isolated) throw _nestSnapshotEffectUnsupported;
+      if (removedTrackIds.isNotEmpty || removedClipIds.isNotEmpty) {
+        final effects = copyJson['effects'];
+        if (effects is List) {
+          effects.removeWhere((raw) {
+            if (raw is! Map) return false;
+            final owner = raw['owner'];
+            if (owner is! Map) return false;
+            final kind = owner['kind'];
+            final id = owner['id'];
+            if (kind == 'clip' && removedClipIds.contains(id)) return true;
+            if (kind == 'track' && removedTrackIds.contains(id)) return true;
+            return false;
+          });
+        }
+        final transitions = copyJson['transitions'];
+        if (transitions is List) {
+          transitions.removeWhere((raw) {
+            if (raw is! Map) return false;
+            return removedTrackIds.contains(raw['trackId']) ||
+                removedClipIds.contains(raw['incomingClipId']) ||
+                removedClipIds.contains(raw['outgoingClipId']);
+          });
+        }
+        for (final key in const ['linkGroups', 'selectionGroups']) {
+          final groups = copyJson[key];
+          if (groups is List) {
+            groups.removeWhere((raw) {
+              if (raw is! Map) return false;
+              final ids = raw['clipIds'];
+              if (ids is List) {
+                ids.removeWhere(removedClipIds.contains);
+                if (ids.isEmpty) return true;
+              }
+              return false;
+            });
+          }
+        }
+        final markers = copyJson['markers'];
+        if (markers is List) {
+          markers.removeWhere((raw) {
+            if (raw is! Map) return false;
+            return removedTrackIds.contains(raw['trackId']) ||
+                removedClipIds.contains(raw['clipId']);
+          });
+        }
+      }
+
       final layer = await previewLayerDocumentAt!(
         ProjectDocument.fromJson(copyJson),
         time,
       );
       var lw = layer.width;
       var lh = layer.height;
-      // Step 2: leaf grade.
+      // Step 2: per-leaf grade (preserving alpha == 0 pixels).
       var x = _gradeCompoundPathClipRgba(
         Uint8List.fromList(layer.rgba),
-        leafId,
+        leaf.leafId,
         snapshot,
       );
       if (x.length != lw * lh * 4) {
@@ -2650,18 +2755,17 @@ final class S1NativeCpuFrameSource {
       if (lw != outputWidth || lh != outputHeight || x.length != expectedBytes) {
         throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
       }
-      // Step 3: leaf opacity once, then straight-alpha over inner background.
-      final oL = plan.leafOpacityQ16;
-      final s = Uint8List.fromList(x);
+      // Step 3: apply leaf opacity once, then straight-alpha over inner canvas.
+      final oL = leaf.opacityQ16;
       if (oL != 65536) {
-        for (var i = 3; i < s.length; i += 4) {
-          s[i] = ((s[i] * oL) + 32768) >> 16;
+        for (var i = 3; i < x.length; i += 4) {
+          x[i] = ((x[i] * oL) + 32768) >> 16;
         }
       }
-      inner = fillBackground();
-      _composeStraightAlphaOverRgba(inner, s);
+      _composeStraightAlphaOverRgba(inner, x);
     }
-    // Step 4: outer grade on the merged inner picture.
+
+    // Step 4: unified outer grade on the composited inner picture.
     return _gradeCompoundPathClipRgba(inner, plan.compoundId, snapshot);
   }
 
@@ -3301,7 +3405,7 @@ final class S1NativeCpuFrameSource {
       if (compoundPlan != null && compoundPlan.innerBackgroundRgba8 != null) {
         // Opaque inner background path: inner gaps skip sampling entirely;
         // grading and canvas fitting happen inside, exactly once.
-        final innerRgba = await _renderOpaqueInnerBackgroundCompound(
+        final innerRgba = await _renderInnerCompositedCompound(
           plan: compoundPlan,
           sampleDoc: previewDoc,
           time: time,

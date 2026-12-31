@@ -283,7 +283,7 @@ void main() {
       }
       expect(jsonEncode(opaqueDoc.toJson()), opaqueBefore);
 
-      // Rejection: multi-leaf compound (two active inner leaves).
+      // Multi-leaf compound (two active inner leaves) is admitted under PEC 2-a.
       final multiJson = transparentInner();
       final childTrack =
           ((multiJson['sequences'] as List)[1]['tracks'] as List).first as Map;
@@ -302,9 +302,56 @@ void main() {
       childTrack['items'] = [leafA];
       ((multiJson['sequences'] as List)[1]['tracks'] as List).add(secondTrack);
       final multiDoc = ProjectDocument.fromJson(multiJson);
-      var previewCalls = 0;
       final multiSource = S1NativeCpuFrameSource(
         liveDocument: () => multiDoc,
+        previewDocumentAt: (d, t) async =>
+            _solidFrame(320, 180, 100, 150, 200, 255),
+        previewLayerDocumentAt: (d, t) async =>
+            _solidFrame(320, 180, 100, 150, 200, 255),
+      );
+      final multiOut = await multiSource(
+        ProgramCompositorInput(
+          snapshot: gradeSnapshot('nest-1'),
+          deliveryFrameIndex: 10,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+      expect(multiOut.width, 320);
+      expect(multiOut.height, 180);
+
+      // Rejection: recursive 3-level nest (pathClipIds.length > 2) still refuses.
+      final recJson = transparentInner();
+      final recChildSeq = (recJson['sequences'] as List)[1] as Map;
+      final recChildTrack = (recChildSeq['tracks'] as List).first as Map;
+      final recInnerClip = Map<String, dynamic>.from(
+        (recChildTrack['items'] as List).first as Map,
+      )
+        ..['id'] = 'nest-inner'
+        ..['source'] = {
+          'id': 'seq-grand',
+          'kind': 'sequence',
+          'streamId': null,
+          'version': '1',
+        };
+      recChildTrack['items'] = [recInnerClip];
+      final grandSeq = Map<String, dynamic>.from(recChildSeq)
+        ..['id'] = 'seq-grand'
+        ..['name'] = 'seq-grand'
+        ..['tracks'] = [
+          Map<String, dynamic>.from(recChildTrack)
+            ..['id'] = 'vt-grand'
+            ..['sequenceId'] = 'seq-grand'
+            ..['items'] = [
+              Map<String, dynamic>.from(leaf)
+                ..['id'] = 'leaf-grand'
+                ..['trackId'] = 'vt-grand',
+            ],
+        ];
+      (recJson['sequences'] as List).add(grandSeq);
+      final recDoc = ProjectDocument.fromJson(recJson);
+      var previewCalls = 0;
+      final recSource = S1NativeCpuFrameSource(
+        liveDocument: () => recDoc,
         previewDocumentAt: (d, t) async {
           previewCalls++;
           return _solidFrame(320, 180, 100, 150, 200, 255);
@@ -315,7 +362,7 @@ void main() {
         },
       );
       await expectLater(
-        multiSource(
+        recSource(
           ProgramCompositorInput(
             snapshot: gradeSnapshot('nest-1'),
             deliveryFrameIndex: 10,
