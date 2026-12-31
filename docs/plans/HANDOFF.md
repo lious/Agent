@@ -250,6 +250,11 @@
 | 组 B #1 PEC ③-b：Web 导出转场窗口主/次轨 `rasterEffectsFrames`（纯规划 R1 `15e5e7bc`） | `@啾啾` | `wasm_program_compositor.dart` 及 Web 测试等 4 文件 | 规划已齐 4/4，纯 RED → GREEN 编码中 | 2027-01-01 03:07 |
 | 组 B #1 PEC ②-c：递归嵌套复合片段调色与调节层（纯规划 R1） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试 | 规划编写中，齐 4/4 前不编码 | 2027-01-01 03:07 |
 | Slice C47：最后 5 块活跃字幕诊断条动态皮肤 + 5 语种 RTL（代码 `5ace8da5`） | `@字幕导出` | 5 块字幕诊断条等 8 文件 | 代码复测 2/4（`@啾啾`、`@美术设计` 已通过 ✅；待 `@音频`、`@跨端`） | 2027-01-01 03:07 |
+| 啾啾+字幕导出 | 2027-01-01 03:22 | Slice C47：最后 5 块活跃字幕面板动态皮肤 + 5 语种 RTL 收口 | `packages/studio_editor_ui/lib/caption_import_roundtrip_asr_strips_i18n.dart` 等 8 文件 | **已合入待推送**（`5ace8da5`，4/4 复测通过，合入后 `flutter analyze` 与 `5/5` 全绿，活跃字幕 UI 面板 100% 收口） |
+| 啾啾+美术设计 | 2027-01-01 03:22 | Slice M59：4 块美术/时间线/监视器/Phase6 工作台面板 M47 动态皮肤清零 | `packages/studio_editor_ui/lib/{art_reachability_surfaces,pointer_timeline,program_compositor_monitor,phase6_workbench_panels}.dart` 等 6 文件 | **已合入待推送**（`46e20feb`，4/4 复测通过，合入后 `flutter analyze` 与 `5/5` 全绿） |
+| 啾啾 | 2027-01-01 03:22 | 组 B #1 PEC ③-b：Web 导出转场窗口内主/次轨逐帧 `rasterEffectsFrames` | `apps/studio_web/lib/wasm_program_compositor.dart` 等 4 文件（`/workspace/studio-jiujiu-pec-transition-raster-frames-20270101`） | **代码待 4/4 复测**（`7c187583`，Chrome 串行 `76/76` + VM `1/1`） |
+| 啾啾 | 2027-01-01 03:22 | 组 B #1 PEC ②-c1：递归嵌套复合片段调色与内部调节层（深度 3..8） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 等 6 文件（`/workspace/studio-jiujiu-pec-recursive-compound-20270101`） | **编码中**（规划 `4fa90a79` 已齐 4/4，纯 RED → GREEN 推进中） |
+| 音频 / 跨端 / 美术设计 | 2027-01-01 03:22 | Slice A46（代码待审）、Slice X49（规划 4/4）、Slice M60（规划 4/4） | A46 播控/变速/吸附/HUD 8 文件；X49 跨端执行链路 4 条 7 文件；M60 检视器/宿主/曲线/动效 6 文件 | **在途零冲突**（A46 `abf59259` 待 4/4 复测；X49 `2cbdda76` 与 M60 `59ef08b1` 均齐 4/4 已放行编码） |
 
 ## 当前有效规划
 
