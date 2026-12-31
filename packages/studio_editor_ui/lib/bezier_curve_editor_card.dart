@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/shell_hwcodec_bezier_dip_4panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
 
@@ -24,7 +25,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
   int _selected = 0;
   bool _speed = false;
   bool _gestureCancelled = false;
-  String? _error;
+  bool _hasValidationError = false;
   @override
   void didUpdateWidget(covariant BezierCurveEditorCard oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -44,7 +45,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
       _redo.clear();
       _track = next;
       _preview = null;
-      _error = null;
+      _hasValidationError = false;
     });
     widget.onChanged?.call(next);
   }
@@ -56,7 +57,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
       to.add(_track);
       _track = from.removeLast();
       _preview = null;
-      _error = null;
+      _hasValidationError = false;
     });
     widget.onChanged?.call(_track);
   }
@@ -64,15 +65,16 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
   void _numeric(String text, KeyframeTrack Function(double) change) {
     final value = double.tryParse(text);
     try {
-      if (value == null || !value.isFinite) throw ArgumentError('请输入有限数值');
+      if (value == null || !value.isFinite) throw ArgumentError('finite number required');
       _commit(change(value));
     } on ArgumentError catch (_) {
-      setState(() => _error = '数值越界或时间不单调，未提交');
+      setState(() => _hasValidationError = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final i18n = ShellHwcodecBezierDip4PanelsI18n.of(context);
     final track = _preview ?? _track, keys = track.keys;
     final segment = math.min(_selected, math.max(0, keys.length - 2));
     final a = keys[segment], b = keys.length > 1 ? keys[segment + 1] : a;
@@ -120,9 +122,24 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '贝塞尔曲线 · ${track.property}',
-              style: Theme.of(context).textTheme.titleSmall,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  i18n.bezierCardTitle(track.property),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                Directionality(
+                  key: const Key('x53_bezier_curve_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'P1(${(a.outHandle?.x ?? 0.0).toStringAsFixed(2)},${(a.outHandle?.y ?? 0.0).toStringAsFixed(2)}) · P2(${(b.inHandle?.x ?? 0.0).toStringAsFixed(2)},${(b.inHandle?.y ?? 0.0).toStringAsFixed(2)})',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ],
             ),
             Wrap(
               spacing: 8,
@@ -176,11 +193,11 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                 TextButton(
                   key: const Key('motion-speed-toggle'),
                   onPressed: () => setState(() => _speed = !_speed),
-                  child: Text(_speed ? '显示数值曲线' : '显示速度曲线'),
+                  child: Text(i18n.bezierModeToggleButton(_speed)),
                 ),
                 IconButton(
                   key: const Key('motion-undo'),
-                  tooltip: '撤销曲线编辑',
+                  tooltip: i18n.bezierUndoTooltip,
                   constraints: const BoxConstraints(
                     minWidth: EditingBayTokens.minTouch,
                     minHeight: EditingBayTokens.minTouch,
@@ -190,7 +207,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                 ),
                 IconButton(
                   key: const Key('motion-redo'),
-                  tooltip: '重做曲线编辑',
+                  tooltip: i18n.bezierRedoTooltip,
                   constraints: const BoxConstraints(
                     minWidth: EditingBayTokens.minTouch,
                     minHeight: EditingBayTokens.minTouch,
@@ -264,7 +281,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                     children: [
                       Positioned.fill(
                         child: Semantics(
-                          label: _speed ? '速度曲线（单位每秒）' : '数值曲线',
+                          label: i18n.bezierCanvasSemanticsLabel(_speed),
                           child: CustomPaint(
                             key: const Key('motion-curve-canvas'),
                             painter: MotionCurvePainter(
@@ -361,7 +378,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
               runSpacing: 8,
               children: [
                 field(
-                  '节点时间',
+                  i18n.bezierNodeTimeLabel,
                   keys[_selected].time,
                   (v) => _track.replaceKey(
                     _selected,
@@ -369,7 +386,7 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                   ),
                 ),
                 field(
-                  '节点数值',
+                  i18n.bezierNodeValueLabel,
                   keys[_selected].value,
                   (v) => _track.replaceKey(
                     _selected,
@@ -377,17 +394,17 @@ class _BezierCurveEditorCardState extends State<BezierCurveEditorCard> {
                   ),
                 ),
                 if (keys.length > 1) ...[
-                  field('出柄 X', out.x, (v) => handle(false, v, out.y)),
-                  field('出柄 Y', out.y, (v) => handle(false, out.x, v)),
-                  field('入柄 X', inc.x, (v) => handle(true, v, inc.y)),
-                  field('入柄 Y', inc.y, (v) => handle(true, inc.x, v)),
+                  field(i18n.bezierOutHandleX, out.x, (v) => handle(false, v, out.y)),
+                  field(i18n.bezierOutHandleY, out.y, (v) => handle(false, out.x, v)),
+                  field(i18n.bezierInHandleX, inc.x, (v) => handle(true, v, inc.y)),
+                  field(i18n.bezierInHandleY, inc.y, (v) => handle(true, inc.x, v)),
                 ],
               ],
             ),
-            if (_error != null)
-              Text(_error!, style: TextStyle(color: scheme.error)),
-            const Text(
-              '独立曲线编辑器；未替代旧渲染器的 hold/linear 准入。拖拽结束提交一次；支持数值输入及撤销/重做。',
+            if (_hasValidationError)
+              Text(i18n.bezierValidationError, style: TextStyle(color: scheme.error)),
+            Text(
+              i18n.bezierFooterHonesty,
             ),
           ],
         ),

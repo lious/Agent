@@ -75,3 +75,18 @@
 | 版本 | 日期 | 基线 | 修改摘要 |
 |---|---|---|---|
 | R1 | 2027-01-01 | `9df94cc6` | 初版纯规划：锁定 4 块未认领 UI 面板（复合入口诚实壳层 / 硬件编解码诊断 / 贝塞尔缓动曲线 / 浸入纯色转场）69 行中文 5 语 + 阿语 RTL 方案、严格 7 文件零冲突边界、剪映对齐与 T1–T6 纯 RED → GREEN 计划；未改代码、未运行测试，待 4/4 审查 |
+
+## R2 实测与修改记录（2027-01-01）
+
+- **纯 RED 实证**（零 `lib/` 修改前仅落盘测试）：`X53_PURE_RED_EXIT_CODE=1`（编译零错误，真实文案/LTR 断言失败）。
+- **实现变更（严格 7 文件）**：
+  1. 新增 `packages/studio_editor_ui/lib/shell_hwcodec_bezier_dip_4panels_i18n.dart`：集中维护 4 份目标源码全部 5 语（`zhHans`/`en`/`ja`/`es`/`ar`）字典，直读 `WorkbenchLocaleScope.maybeOf(context)`，无 Scope 时 100% 保持简体中文旧文案，零 `runtimeType.toString()`，Web-safe。
+  2. 修改 `packages/studio_editor_ui/lib/closed_items_entry_shell.dart`：接入 `ShellHwcodecBezierDip4PanelsI18n`，新增常驻纯技术 LTR 守卫 `x53_closed_entry_technical_ltr`，并将只读嵌套面包屑头由易溢出的 `Row`+`Spacer` 改为 `Wrap`（消除英文长文案 137px 溢出），原样保留自定义面包屑父/子名称。
+  3. 修改 `packages/studio_editor_ui/lib/hw_codec_diagnostics_panel.dart`：接入 `ShellHwcodecBezierDip4PanelsI18n`，在 `ExpansionTile` 标题行新增常驻纯技术 LTR 守卫 `x53_hw_codec_technical_ltr`（报告卡内使用 `x53_hw_codec_port_report_technical_ltr` 避免键冲突），保留 `planned` / `HW_CODEC_GPL_FORBIDDEN` / LGPL 商业诚实边界。
+  4. 修改 `packages/studio_editor_ui/lib/bezier_curve_editor_card.dart`：接入 `ShellHwcodecBezierDip4PanelsI18n`，新增常驻纯技术 LTR 守卫 `x53_bezier_curve_technical_ltr`，将输入校验错误改为结构化 `_hasValidationError` 在 `build()` 期实时按当前语言求值，保留属性名原样透传。
+  5. 修改 `packages/studio_editor_ui/lib/inspector_dip_to_color_controls.dart`：接入 `ShellHwcodecBezierDip4PanelsI18n`，新增常驻纯技术 LTR 守卫 `x53_dip_to_color_technical_ltr`，将应用/移除结果在 `build()` 期通过 `formatDipOutcome` 实时双向热切翻译并保留 `CLIP_NOT_FOUND` / `TRANSITION_RANGE` / `UNSUPPORTED_EDIT_TECHNIQUE` 等错误码与 `studio.fx/dipToColorTransition@1.0.0` 技术令牌。
+  6. 新增 `packages/studio_editor_ui/test/shell_hwcodec_bezier_dip_4panels_i18n_rtl_x53_20270101_test.dart`（T1–T6）。
+  7. 更新本规划文档 R2 记录。
+- **GREEN 与串行回归实证**（限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言或主题原生监听、跨重启落盘、跨机网络实测、直接 RTC 可用、付费接口、模型权重下载、商店发行或六端全量完成）：
+  - `flutter analyze --no-pub` 6 项 → `No issues found!`
+  - 5 套件严格串行（`--concurrency=1`：`x53` `6/6` + `hw_codec_diagnostics_panel_test` `6/6` + `hw_codec_diagnostics_panel_m19` `5/5` + `inspector_dip_to_color_controls_m23` `5/5` + `workbench_final_4tokens_skin_closure_m62` `5/5`）→ **`27/27 All tests passed!`**

@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/shell_hwcodec_bezier_dip_4panels_i18n.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/desktop_interaction.dart' as ix;
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -162,8 +163,8 @@ final class ClosedItemsEntryController extends ChangeNotifier {
     required doc.ProjectDocument project,
     required String nestClipId,
     Map<String, List<int>> snapshotBytes = const {},
-    String parentLabel = '父时间线',
-    String childLabel = '子时间线',
+    String parentLabel = ShellHwcodecBezierDip4PanelsI18n.zhHansDefaultParentLabel,
+    String childLabel = ShellHwcodecBezierDip4PanelsI18n.zhHansDefaultChildLabel,
   }) {
     final opened = doc.openNested(
       project,
@@ -240,6 +241,7 @@ class CompoundClipEntryPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final i18n = ShellHwcodecBezierDip4PanelsI18n.of(context);
     final min = platform.minTouchTarget;
     return Card(
       key: const Key('closed-compound-entry'),
@@ -248,20 +250,35 @@ class CompoundClipEntryPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('复合片段', key: Key('closed-compound-title')),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(i18n.closedCompoundTitle, key: const Key('closed-compound-title')),
+                Directionality(
+                  key: const Key('x53_closed_entry_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    platform.name,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: BoxConstraints(minHeight: min, minWidth: min),
               child: FilledButton.tonal(
                 key: const Key('closed-enter-nested'),
                 onPressed: enabled ? onEnterNested : null,
-                child: const Text('进入子时间线'),
+                child: Text(i18n.closedEnterNestedButton),
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              '只读打开钉住版本，不是可持久化编辑面',
-              key: Key('closed-nested-readonly-note'),
+            Text(
+              i18n.closedCompoundHonesty,
+              key: const Key('closed-nested-readonly-note'),
             ),
           ],
         ),
@@ -430,7 +447,10 @@ class NestedTimelineBreadcrumbSurface extends StatelessWidget {
             bottom: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-              child: Row(
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   ConstrainedBox(
                     constraints: BoxConstraints(
@@ -440,18 +460,17 @@ class NestedTimelineBreadcrumbSurface extends StatelessWidget {
                     child: TextButton(
                       key: const Key('closed-nested-breadcrumb-parent'),
                       onPressed: onReturn,
-                      child: Text(readonlyState.parentLabel),
+                      child: Text(ShellHwcodecBezierDip4PanelsI18n.of(context).localizeBreadcrumbLabel(readonlyState.parentLabel)),
                     ),
                   ),
                   const Text(' › '),
                   Text(
-                    readonlyState.childLabel,
+                    ShellHwcodecBezierDip4PanelsI18n.of(context).localizeBreadcrumbLabel(readonlyState.childLabel),
                     key: const Key('closed-nested-breadcrumb-child'),
                   ),
-                  const Spacer(),
                   Chip(
                     key: const Key('closed-nested-readonly-chip'),
-                    label: const Text('只读 · 不可持久化编辑'),
+                    label: Text(ShellHwcodecBezierDip4PanelsI18n.of(context).closedReadonlyBadge),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -497,14 +516,14 @@ class NestedReadonlySequenceSummary extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       children: [
         Text(
-          '只读摘要 · $name · duration $durationLabel',
+          ShellHwcodecBezierDip4PanelsI18n.of(context).closedReadonlySummary(name, durationLabel),
           key: const Key('closed-nested-summary-head'),
         ),
         const SizedBox(height: 8),
         for (final track in tracks)
           if (track is Map) ...[
             Text(
-              '轨 ${track['name'] ?? track['id']} · ${track['kind']}',
+              ShellHwcodecBezierDip4PanelsI18n.of(context).closedTrackLine(track['name'] ?? track['id'], track['kind']),
               key: Key('closed-nested-track-${track['id']}'),
             ),
             for (final item in (track['items'] as List?) ?? const [])
@@ -520,8 +539,8 @@ class NestedReadonlySequenceSummary extends StatelessWidget {
                 ),
             const SizedBox(height: 6),
           ],
-        const Text(
-          '不是可持久化编辑面；写回不在本切片',
+        Text(
+          ShellHwcodecBezierDip4PanelsI18n.of(context).closedReadonlyNoWritebackHonesty,
           key: Key('closed-nested-summary-note'),
         ),
       ],
@@ -555,13 +574,13 @@ class SpeedCurveHonestyPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('变速控件')),
+                Expanded(child: Text(ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedControlsTitle)),
                 ConstrainedBox(
                   constraints: BoxConstraints(minHeight: min, minWidth: min),
                   child: TextButton(
                     key: const Key('closed-speed-curve-expand'),
                     onPressed: () => onExpandedChanged(!expanded),
-                    child: Text(expanded ? '收起变速曲线' : '变速曲线'),
+                    child: Text(ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedCurveToggle(expanded)),
                   ),
                 ),
               ],
@@ -569,26 +588,26 @@ class SpeedCurveHonestyPanel extends StatelessWidget {
             if (expanded) ...[
               const SizedBox(height: 8),
               Text(
-                '常速窗口 ${speed.uiRateMin} .. ${speed.uiRateMax}',
+                ShellHwcodecBezierDip4PanelsI18n.of(context).closedConstantSpeedWindow(speed.uiRateMin, speed.uiRateMax),
                 key: const Key('closed-speed-rate-window'),
               ),
               _HonestyLine(
                 keyName: 'closed-speed-reverse',
-                label: '反向',
+                label: ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedReverse,
                 code: doc.retimeDirectionUnsupported,
               ),
               _HonestyLine(
                 keyName: 'closed-speed-freeze',
-                label: '冻结',
+                label: ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedFreeze,
                 code: doc.speedP2NotPositiveRate,
               ),
               _HonestyLine(
                 keyName: 'closed-speed-smooth',
-                label: '平滑',
+                label: ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedSmooth,
                 code: doc.speedP2NotPositiveRate,
               ),
-              const Text(
-                '曲线点编辑见检查器「变速曲线」；不把反向/冻结/平滑显示成普通正速',
+              Text(
+                ShellHwcodecBezierDip4PanelsI18n.of(context).closedSpeedHonesty,
                 key: Key('closed-speed-no-curve-note'),
               ),
             ],
@@ -626,7 +645,7 @@ class CutPointTransitionPanel extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '页内转场区 · 切点 $cutId',
+                    ShellHwcodecBezierDip4PanelsI18n.of(context).closedCutPointTitle(cutId),
                     key: const Key('closed-cut-transition-title'),
                   ),
                 ),
@@ -634,16 +653,15 @@ class CutPointTransitionPanel extends StatelessWidget {
                   constraints: BoxConstraints(minHeight: min, minWidth: min),
                   child: IconButton(
                     key: const Key('closed-cut-transition-close'),
-                    tooltip: '关闭页内转场区',
+                    tooltip: ShellHwcodecBezierDip4PanelsI18n.of(context).closedCutPointCloseTooltip,
                     onPressed: onClose,
                     icon: const Icon(Icons.close),
                   ),
                 ),
               ],
             ),
-            const Text(
-              '本切点区不处理转场冲突，不预选「移除该转场」或「边界冻结」；'
-              '专业工作台变速遇到转场冲突时默认整组拒绝，只有在专业时间线或检查器「变速曲线」中显式选择移除冲突转场才会继续。',
+            Text(
+              ShellHwcodecBezierDip4PanelsI18n.of(context).closedCutPointHonesty,
               key: Key('closed-cut-no-conflict-note'),
             ),
           ],
@@ -702,7 +720,7 @@ class MoveModeHonestyPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('时间线移动模式', key: Key('closed-move-mode-title')),
+            Text(ShellHwcodecBezierDip4PanelsI18n.of(context).closedMoveModeTitle, key: const Key('closed-move-mode-title')),
             Wrap(
               spacing: 8,
               children: [
@@ -731,8 +749,8 @@ class MoveModeHonestyPanel extends StatelessWidget {
                 key: const Key('closed-move-mode-auto-close-code'),
               ),
             ),
-            const Text(
-              '普通移动仍是 reject / overwrite / insert；不把 auto-close 塞进普通移动',
+            Text(
+              ShellHwcodecBezierDip4PanelsI18n.of(context).closedMoveModeHonesty,
               key: Key('closed-move-mode-note'),
             ),
           ],
@@ -748,14 +766,12 @@ class KeyframesHonestyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ListTile(
+    return ListTile(
       key: Key('closed-keyframes-honesty'),
       dense: true,
-      title: Text('关键帧'),
+      title: Text(ShellHwcodecBezierDip4PanelsI18n.of(context).closedKeyframesTitle),
       subtitle: Text(
-        '专业时间线「关键帧行」按已登记字段分行，只显示已有关键帧的字段，不定空行；'
-        '点击关键帧会跳转到对应时间并选中所属片段。'
-        '旧时间线仍保留 workbench-keyframes-expand；按 opacity / transform2d / gain 上色。',
+        ShellHwcodecBezierDip4PanelsI18n.of(context).closedKeyframesHonesty,
       ),
     );
   }
