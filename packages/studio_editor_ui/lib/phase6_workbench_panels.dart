@@ -18,34 +18,42 @@ Widget _p6SelectChip({
   required bool selected,
   required VoidCallback onTap,
 }) {
-  return Padding(
-    padding: const EdgeInsets.only(right: 6, bottom: 6),
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: key,
-        splashFactory: NoSplash.splashFactory,
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: selected
-                ? const Color(EditingBayTokens.accent).withValues(alpha: 0.24)
-                : const Color(EditingBayTokens.surfaceRaised),
+  return Builder(
+    builder: (context) {
+      final palette = EditingBayPalette.of(context);
+      return Padding(
+        padding: const EdgeInsets.only(right: 6, bottom: 6),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: key,
+            splashFactory: NoSplash.splashFactory,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.hairline),
+            onTap: onTap,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: selected
+                    ? Color(palette.accent).withValues(alpha: 0.24)
+                    : Color(palette.surfaceRaised),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected
+                      ? Color(palette.accent)
+                      : Color(palette.hairline),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Text(label),
+              ),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(label),
-          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 

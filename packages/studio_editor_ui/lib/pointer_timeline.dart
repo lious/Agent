@@ -599,6 +599,7 @@ class _PointerTimelineState extends State<_PointerTimeline>
                                 widget.selection,
                                 _valid ? _gesture?.preview : null,
                                 _plan,
+                                EditingBayPalette.of(context),
                               ),
                             ),
                           ),
@@ -638,17 +639,19 @@ class _PointerPainter extends CustomPainter {
     this.selection,
     this.ghost,
     this.plan,
+    this.palette,
   );
   final List tracks;
   final TimelineViewport viewport;
   final Set<String> selection;
   final ProjectDocument? ghost;
   final SnappedMovePlan? plan;
+  final EditingBayPalette palette;
   void _text(Canvas canvas, String text, Offset at, double width) {
     final p = TextPainter(
       text: TextSpan(
         text: text,
-        style: const TextStyle(color: Color(EditingBayTokens.textPrimary), fontSize: 11),
+        style: TextStyle(color: Color(palette.textPrimary), fontSize: 11),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -662,14 +665,14 @@ class _PointerPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(EditingBayTokens.canvas),
+      Paint()..color = Color(palette.canvas),
     );
     for (double x = 0; x < size.width; x += 100) {
       _text(canvas, '${viewport.timeAt(_pointerQ(x))}s', Offset(x + 2, 2), 98);
       canvas.drawLine(
         Offset(x, 22),
         Offset(x, size.height),
-        Paint()..color = const Color(EditingBayTokens.hairline),
+        Paint()..color = Color(palette.hairline),
       );
     }
     void drawTracks(List rows, bool isGhost) {
@@ -709,8 +712,8 @@ class _PointerPainter extends CustomPainter {
               ..color = isGhost
                   ? const Color(EditingBayTokens.focusRing)
                   : selection.contains(c['id'])
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.surfaceRaised)
+                  ? Color(palette.accent)
+                  : Color(palette.surfaceRaised)
               ..style = isGhost ? PaintingStyle.stroke : PaintingStyle.fill
               ..strokeWidth = 2,
           );
@@ -738,7 +741,7 @@ class _PointerPainter extends CustomPainter {
           Offset(x, 0),
           Offset(x, size.height),
           Paint()
-            ..color = const Color(EditingBayTokens.statusWarn)
+            ..color = Color(palette.statusWarn)
             ..strokeWidth = 2,
         );
       }
