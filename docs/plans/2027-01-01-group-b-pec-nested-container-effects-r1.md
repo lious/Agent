@@ -299,16 +299,16 @@ T2 的非方形画布需要同步设置根项目和各序列的 `canvasW`、`can
 
 ### 6.3 执行步骤
 
-- [ ] **步骤 1**：只新增测试文件，编写 T1–T7。同步修改第 5.1 节三份既有测试中的断言，仍不修改 `lib/`。
-- [ ] **步骤 2**：在 `packages/studio_sdk` 运行纯 RED：
+- [x] **步骤 1**：只新增测试文件，编写 T1–T7。同步修改第 5.1 节三份既有测试中的断言，仍不修改 `lib/`。
+- [x] **步骤 2**：在 `packages/studio_sdk` 运行纯 RED：
   ```bash
   timeout 120 dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_compound_container_transform_20270101_test.dart
   ```
   预期退出码 1；T1–T5、T7 因现有 `NEST_SNAPSHOT_EFFECT_UNSUPPORTED` 出现运行期断言/异常失败。T6 中新增的深度 8 与 DAG 正向部分同样失败，负向部分可保持通过。编译错误不算有效 RED，须先修正测试。
-- [ ] **步骤 3**：按第 3 节实现 `S1`，每个数据字段和函数名称保持一致。
-- [ ] **步骤 4**：重跑同一命令，预期 T1–T7 全部通过。
-- [ ] **步骤 5**：运行下面的静态分析和串行回归。
-- [ ] **步骤 6**：把实测结果追加到本文修改记录，仅提交第 5.1 节文件，作者为 `Grok Bot <grok-bot@example.invalid>`，然后提交 4/4 代码复测。
+- [x] **步骤 3**：按第 3 节实现 `S1`，每个数据字段和函数名称保持一致。
+- [x] **步骤 4**：重跑同一命令，预期 T1–T7 全部通过。
+- [x] **步骤 5**：运行下面的静态分析和串行回归。
+- [x] **步骤 6**：把实测结果追加到本文修改记录，仅提交第 5.1 节文件，作者为 `Grok Bot <grok-bot@example.invalid>`，然后提交 4/4 代码复测。
 
 ### 6.4 静态分析与逐文件串行回归
 
@@ -366,3 +366,28 @@ timeout 120 flutter test --no-pub --concurrency=1 test/group_b_pec_product_snaps
 ## 8. 修改记录
 
 - **R1（2027-01-01，基线 `d19288ca2e1f15ddd828b5ebc410ac69847bf351`）**：新建纯规划。依据 ②-c1 已合入代码区分已实现能力与剩余缺口；选择容器 `transform2d` 离屏仿射变换作为首个可编码切片 ②-c3-a；将其余蒙版、嵌套转场、历史快照、组合错切等保留为 ②-c3-b 至 ②-c3-g；列出 6 个文件、既有断言同步、T1–T7、串行回归、剪映与 Adobe 对齐、平台差异和完整总清单。未编写或运行测试，未修改生产代码。
+
+- **R2（2027-01-01，编码实现 ②-c3-a，基于规划提交 `2b3dbade526c975119186a518cecc8532294190c` / 基线 `d19288ca2e1f15ddd828b5ebc410ac69847bf351`）**：在获得字幕导出、音频、跨端、美术设计 4/4 纯规划审查同意后，严格按纯 RED → GREEN 实现首个切片 ②-c3-a（严格 6 文件，未触碰 `packages/studio_document`、`packages/studio_editor_ui`、`packages/studio_store`、`apps/studio_web` 或原生 C++）：
+  - **纯 RED 实测**（未改 `lib/` 前运行 `group_b_pec_compound_container_transform_20270101_test.dart`）：退出码 `1`，零编译错误，`+0 -23` 全部为真实运行期失败（旧拒绝路径 `UNSUPPORTED_EDIT_TECHNIQUE at NEST_SNAPSHOT_EFFECT_UNSUPPORTED`）。
+  - **实现要点（`packages/studio_sdk/lib/s1_native_cpu_frame_source.dart`）**：
+    - `_CompoundInnerNestedStep` 新增可选 `transform2d`；`_CompoundGradePlan` 新增 `rootTransform2d` 与 `offscreenContainerTransforms`（快速路径返回 `null` / `false`）。
+    - 新增 `_compoundContainerTransform`、`_hasOffscreenContainerTransforms`、`_transformCompoundContainerRgba`（第 3.5 节逆向双线性线性光预乘 alpha 重采样，含 `1e-9` 整数吸附、权重 1 精确复制、`alpha==0` 写 `(0,0,0,0)` 与越界裁切）。
+    - `_isolateRecursiveLeafDoc` 新增 `bool stripContainerTransforms = false`，剥离 `rootCompoundId` 及非叶容器上的 `transform2d`，保留叶子自身 `transform2d`。
+    - `_renderCompoundNodeRgba` 与 `_renderInnerCompositedCompound` 在本层调色后、本层组透明度前各应用一次容器变换；内部调节层自身变换仍保留拒绝（留给 ②-c3-b）。
+  - **GREEN 与静态分析实测**：
+    - `dart analyze`（5 份 Dart 文件）：`No issues found!`（退出码 `0`）。
+    - `group_b_pec_compound_container_transform_20270101_test.dart`（T1–T7）：`+23: All tests passed!`（退出码 `0`）。
+  - **11 份 `packages/studio_sdk` 逐文件串行回归实测（全部退出码 `0`，合计 `194` 通过、`0` 失败、`1` 跳过）**：
+    1. `group_b_pec_compound_container_transform_20270101_test.dart`：`+23`（exit 0）
+    2. `group_b_pec_recursive_compound_clip_grade_20270101_test.dart`：`+6`（exit 0）
+    3. `group_b_pec_compound_clip_inner_adjustment_20270101_test.dart`：`+19`（exit 0）
+    4. `group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`：`+22`（exit 0）
+    5. `group_b_pec_compound_clip_color_grade_20261231_test.dart`：`+40`（exit 0）
+    6. `group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`：`+67`（exit 0）
+    7. `group_b_i007_step2_nest_render_sdk_20261230_test.dart`：`+3`（exit 0）
+    8. `clip_adjustment_layer_compositor_pec_20261231_test.dart`：`+3`（exit 0）
+    9. `group_b_pec_adjustment_layer_full_grade_20261231_test.dart`：`+5`（exit 0）
+    10. `group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart`：`+6`（exit 0）
+    11. `transform_keyframe_render_test.dart`：`+0 ~1: All tests skipped.`（exit 0）
+  - **只读产品快照回归（`packages/studio_editor_ui/test/group_b_pec_product_snapshot_compound_inner_leaves_20261231_test.dart`，未改动 UI 文件）**：`+35 -1`（退出码 `1`）。唯一失败项为基线 `d19288ca` 已存在的 `T4: recursive compound nest collects inner clips but refuses rendering`（该 2026-12-31 旧测试仍断言递归复合片段拒绝渲染，而 ②-c1 已开启递归复合片段渲染）；其余 35 项全部通过。因本切片严守 6 文件边界，不越界修改 `packages/studio_editor_ui`，留待独立 UI 测试同步切片处理。
+  - **诚实声明**：仅覆盖云端 Linux 编码前 RGBA 静态分析与串行 Dart 测试；不宣称物理真机验收、桌面 `libstudio_media.so` / 真实 `studio_media.wasm` 最终链接产物像素 0-LSB、付费接口、模型权重下载、商店发行、六端全量可视化交互测试通过、I-023 关闭、默认导出启用 limiter、直接 RTC 可用、任意 ASS 无损往返，或 PEC 整体达成。后续切片 ②-c3-b..g、组 A、组 B 与 2026-12-31 两项商业化总清单完整保留。

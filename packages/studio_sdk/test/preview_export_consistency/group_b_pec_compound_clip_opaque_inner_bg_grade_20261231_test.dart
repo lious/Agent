@@ -1304,23 +1304,76 @@ void main() {
         );
       });
 
-      test('T5: outer non-identity transform rejected ($mode)', () async {
-        await reject(
-          m(_transform(_compoundDoc(), 'nest-1', translateX: 0.2)),
-          gradeOuter,
-          reason: 'outer static non-identity',
-        );
-        await reject(
-          m(
-            _transform(
-              _compoundDoc(),
-              'nest-1',
-              keyframes: [(Q.of(0), 0.0), (Q.of(2), 0.0)],
-            ),
+      test('T5: outer offscreen transform admitted ($mode)', () async {
+        Uint8List refTranslateX(Uint8List rgba, int w, int h, double tx) {
+          final out = Uint8List(w * h * 4);
+          for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+              var u = x - tx;
+              final ru = u.roundToDouble();
+              if ((u - ru).abs() < 1e-9) u = ru;
+              final ix = u.floor();
+              final fx = u - ix;
+              final dstOff = (y * w + x) * 4;
+              if (fx == 0.0) {
+                if (ix >= 0 && ix < w) {
+                  final srcOff = (y * w + ix) * 4;
+                  if (rgba[srcOff + 3] != 0) {
+                    out[dstOff] = rgba[srcOff];
+                    out[dstOff + 1] = rgba[srcOff + 1];
+                    out[dstOff + 2] = rgba[srcOff + 2];
+                    out[dstOff + 3] = rgba[srcOff + 3];
+                  }
+                }
+                continue;
+              }
+              var alphaAcc = 0.0;
+              var rAcc = 0.0;
+              var gAcc = 0.0;
+              var bAcc = 0.0;
+              for (final (sxp, wx) in [(ix, 1.0 - fx), (ix + 1, fx)]) {
+                if (wx == 0.0 || sxp < 0 || sxp >= w) continue;
+                final srcOff = (y * w + sxp) * 4;
+                final srcA = rgba[srcOff + 3];
+                if (srcA == 0) continue;
+                final wt = wx * srcA / 255.0;
+                alphaAcc += wt;
+                rAcc += decodeBt709(rgba[srcOff]) * wt;
+                gAcc += decodeBt709(rgba[srcOff + 1]) * wt;
+                bAcc += decodeBt709(rgba[srcOff + 2]) * wt;
+              }
+              final outA = (alphaAcc * 255.0).round().clamp(0, 255);
+              if (outA == 0) continue;
+              out[dstOff] = encodeBt709(rAcc / alphaAcc);
+              out[dstOff + 1] = encodeBt709(gAcc / alphaAcc);
+              out[dstOff + 2] = encodeBt709(bAcc / alphaAcc);
+              out[dstOff + 3] = outA;
+            }
+          }
+          return out;
+        }
+
+        final shifted = await _render(
+          _Sampler(leafHalf).source(
+            () => m(_transform(_compoundDoc(), 'nest-1', translateX: 0.2)),
           ),
           gradeOuter,
-          reason: 'outer identity with keyframes',
         );
+        final inner = _oracleInner(
+          outW: 8,
+          outH: 8,
+          innerBg: const [0, 0, 0, 1],
+          leaf: leafHalf,
+          leafW: 8,
+          leafH: 8,
+          leafGrade: null,
+          outerGrade: _outerGrade,
+        );
+        final expectedShifted = _rootStack(8, 8, const [0, 0, 0, 1], [
+          (rgba: refTranslateX(inner, 8, 8, 0.2), opacityQ16: 65536),
+        ]);
+        expect(shifted.rgba, orderedEquals(expectedShifted));
+
         // Static identity outer transform is admitted.
         final identity = await _render(
           _Sampler(leafHalf)
@@ -1328,6 +1381,21 @@ void main() {
           gradeOuter,
         );
         expect(identity.width, 8);
+
+        // Identity keyframes produce byte-for-byte identical output to static identity.
+        final idKf = await _render(
+          _Sampler(leafHalf).source(
+            () => m(
+              _transform(
+                _compoundDoc(),
+                'nest-1',
+                keyframes: [(Q.of(0), 0.0), (Q.of(2), 0.0)],
+              ),
+            ),
+          ),
+          gradeOuter,
+        );
+        expect(idKf.rgba, orderedEquals(identity.rgba));
       });
 
       test('T5: missing previewLayerDocumentAt rejected ($mode)', () async {
@@ -1370,7 +1438,16 @@ void main() {
         compoundTrack['order'] = 1;
         tracks.add(compoundTrack);
         final doc = ProjectDocument.fromJson(json);
-        await reject(doc, gradeOuter, reason: 'second track outer transform');
+        await reject(
+          doc,
+          _snapshot(
+            grades: {'nest-1': _outerGrade},
+            masks: {
+              'nest-1': {'mask': 'circle'},
+            },
+          ),
+          reason: 'second track outer transform with unsupported motionMask',
+        );
       },
     );
   });
