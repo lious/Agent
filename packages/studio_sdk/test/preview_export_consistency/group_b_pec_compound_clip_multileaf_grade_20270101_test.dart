@@ -1317,7 +1317,7 @@ void main() {
       expect(sampler.totalCalls, 0);
     });
 
-    test('T5: inner adjustment layer rejected with 0 samples', () async {
+    test('T5: masked inner adjustment layer rejected with 0 samples (PEC 2-b boundary)', () async {
       final doc = _multiLeafDoc(
         leafCount: 2,
         extraChildTracks: [
@@ -1333,7 +1333,12 @@ void main() {
           _snapshot(
             grades: {'nest-1': _outerGrade},
             adjustments: {
-              'inner-adj': {'adjustment': true, 'enabled': true, 'lift': 0.2},
+              'inner-adj': {
+                'adjustment': true,
+                'enabled': true,
+                'lift': 0.2,
+                'mask': 'circle',
+              },
             },
           ),
         ),

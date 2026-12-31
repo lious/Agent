@@ -1260,7 +1260,7 @@ void main() {
         expect(out.height, 8);
       });
 
-      test('T5: inner adjustment layer rejected ($mode)', () async {
+      test('T5: masked inner adjustment layer rejected ($mode)', () async {
         final doc = _compoundDoc(
           extraChildTracks: [
             _videoTrackJson('vt-child-adj', 1, 'seq-child', [
@@ -1273,7 +1273,7 @@ void main() {
           _snapshot(
             grades: {'nest-1': _outerGrade},
             adjustments: {
-              'inner-adj': {'adjustment': true, 'lift': 0.5},
+              'inner-adj': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
             },
           ),
         );

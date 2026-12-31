@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task after prerequisite merge and 4/4 review approval. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-- **状态**：R1 纯规划（待 4/4 独立只读审查；**本规划依赖 ②-a `2825854f44f61e9833ae5979599070846d50e9f5`，须等 ②-a 合入主线 `feat/studio-foundation-20261125` 且本规划齐 4/4 后才能编码**）
+- **状态**：R2 实现与自测完成（R1 `03571c58` 已获 4/4 独立审查通过且依赖 ②-a 已合入 `feat/studio-foundation-20261125`；已完成纯 RED → GREEN 编码、静态分析零问题与 7 文件 159/159 串行回归，待 4/4 独立只读复测）
 - **目标分支**：`feat/studio-foundation-20261125`（**不合入 `main`**）
 - **规划工作区 / 分支 / 基线**：`/workspace/studio-jiujiu-pec-compound-inner-adjustment-20270101` · `jiujiu/pec-compound-inner-adjustment-20270101` · 基线 `2825854f44f61e9833ae5979599070846d50e9f5`（②-a 代码提交）
 - **流程依据**：遵循 `docs/studio/DEVELOPMENT-PROCESS.md` 四步顺序（规划设计 `brainstorming` / `writing-plans` / `using-git-worktrees` → 审核优化 → 编码 → 测试），本提交为纯规划文档，零生产代码改动。
@@ -227,14 +227,14 @@ typedef _CompoundGradePlan = ({
 - Consumes: `S1NativeCpuFrameSource`, `S1ProgramCompositor`, `encodeS1ProgramFrameSequence`, `NormalizedTimelineSnapshot`, `applyClipColorGradeToRgba8`, `blendClipAdjustmentLayerRgba8`, `applyClipAdjustmentLayerToRgba8`, `composeVideoTrackStackLinearLightReference`。
 - Produces: T1–T6 确定性 0-LSB 测试套件（覆盖预览与离线导出编码前 RGBA 一致性）。
 
-- [ ] **Step 1: 编写 T1–T6 完整测试矩阵**
+- [x] **Step 1: 编写 T1–T6 完整测试矩阵**
   - **T1（单叶 + 内部上轨调节层 & 内部背景）**：单叶透明背景 `[0,0,0,0]`、默认不透明黑 `[0,0,0,1]`、彩色不透明与半透明内部背景；覆盖仅 `exposureStops`（无 `clipColorGradesByClipId`）、仅完整调色栈（LUT / 色轮 / HSL / 曲线）、调色栈 + 曝光叠加（验证 `lift` 去重不双算）、已启用恒等调节层（验证不采样占位媒体且 0-LSB 直通）及透明留白 `alpha == 0` 零污染。
   - **T2（多叶 + 穿插调节层只影响下方轨道）**：子序列 4 轨 `T0: leaf-v1` → `T1: inner-adj-1` → `T2: leaf-v2 (PiP transform2d)` → `T3: inner-adj-2`，逐像素比对纯 Dart 参考数学，证明 `inner-adj-1` 仅作用于 `innerBg + leaf-v1` 而不影响 `leaf-v2`，`inner-adj-2` 作用于全部下方画面；同时覆盖下方叶子处于 gap 时调节层作用于不透明背景与透明背景的精确行为。
   - **T3（外层调色 + 离屏组透明度 + 根上轨调节层全栈顺序）**：内叶调色 → 内部调节层（带强度关键帧与片段透明度 `0.5`）→ 外层复合片段调色 → 外层离屏组透明度 `0.5`（防内部重叠穿透）→ 根上轨纯调色调节层；单轨与多轨根序列双形态验证 0-LSB。
   - **T4（时间范围、启用/停用、轨静音与有理时间 24 / 29.97 fps）**：内部调节层仅覆盖局部时间段 `[1, 3)` 时在区间前/内/后（含右开端点 `u1 == 3`）精确切换；`compound.timelineRange.start != 0` 与 `compound.sourceRange.start != 0` 下在 24 fps 与 `30000/1001` fps 验证调节层强度关键帧按 `l1 = u1 - adj.start` 求值；验证 `item.enabled == false`、`track.muted == true` 与 Undo/Redo 状态往返 0-LSB 一致且非破坏性（`doc.toJson()` 前后一致）。
   - **T5（采样前 0-sample Fail-Closed 全矩阵）**：底轨（`visibleTrackIndex == 0`）内部调节层、带遮罩内部调节层、带 `motionMask` / `retime` / 非恒等 `transform2d` / 非 `1x` 速度的内部调节层、外层 `compoundId` 直接挂调节层、历史引脚快照复合片段带内部调节层、畸形调节层配置（`A`）、零透明度/零强度内部调节层畸形 `.cube` LUT（`L`）、缺失 `previewLayerDocumentAt` —— 全部断言抛出精确异常且 `previewDocumentAt` / `previewLayerDocumentAt` 调用次数均为 `0`。
   - **T6（预览与离线导出 0-LSB 逐字节一致）**：对多叶 + 穿插内部调节层 + 外层调色 + 根上轨调节层工程，并行运行 `S1ProgramCompositor.composePixels` 与 `encodeS1ProgramFrameSequence`，断言全帧 `rgba` `orderedEquals` 0-LSB 逐字节一致。
-- [ ] **Step 2: 纯 RED 验证（未改 `lib/` 前运行）**
+- [x] **Step 2: 纯 RED 验证（未改 `lib/` 前运行）**
   Run: `dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart`
   Expected: FAIL（T1–T4、T6 在 `_refuseNestedSnapshotEffects` / `_refuseCompoundInnerAdjustmentLayers` 抛出 `NEST_SNAPSHOT_EFFECT_UNSUPPORTED`）。
 
@@ -245,18 +245,18 @@ typedef _CompoundGradePlan = ({
 - Modify: `packages/studio_sdk/test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart`
 - Modify: `packages/studio_sdk/test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`
 
-- [ ] **Step 1: 升级数据结构与准入逻辑**
+- [x] **Step 1: 升级数据结构与准入逻辑**
   在 `FS` 引入 `sealed class _CompoundInnerStep`（`_CompoundInnerLeafStep` / `_CompoundInnerAdjustmentStep`），新增 `_compoundHasActiveInnerAdjustment`、`_visibleChildVideoTrackOrder`、`_admittedInnerAdjustmentIds` 与 `_applyInnerAdjustmentStepRgba`，按 §4.3 更新 `_admitCompoundGradeTrack` 与 `_refuseNestedSnapshotEffects`（含单轨与多轨两处调用点）。
-- [ ] **Step 2: 升级 `_renderInnerCompositedCompound`**
+- [x] **Step 2: 升级 `_renderInnerCompositedCompound`**
   按 §4.4 遍历 `plan.innerSteps`，对 `_CompoundInnerLeafStep` 复用 ②-a 隔离采样与叠图逻辑，对 `_CompoundInnerAdjustmentStep` 直接就地施加两阶段调节层与 `alpha == 0` 保护。
-- [ ] **Step 3: 同步 3 份既有测试的旧内部调节层拒绝断言**
+- [x] **Step 3: 同步 3 份既有测试的旧内部调节层拒绝断言**
   按 §4.1 精确更新 3 处旧断言为底轨/带遮罩内部调节层 0-sample 拒绝 `N`，保持外层与路径其余拒绝用例不变。
-- [ ] **Step 4: 运行新测试至全绿**
+- [x] **Step 4: 运行新测试至全绿**
   Run: `dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart`
   Expected: PASS（0 failures）。
 
 ### Task 3: 静态检查与复合片段/调节层专项串行回归（Verification Before Completion）
-- [ ] **Step 1: 静态分析**
+- [x] **Step 1: 静态分析**
   Run:
   ```bash
   dart analyze \
@@ -267,7 +267,7 @@ typedef _CompoundGradePlan = ({
     test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart
   ```
   Expected: `No issues found!`
-- [ ] **Step 2: 串行专项回归（7 份测试，`--concurrency=1 --timeout=30s`）**
+- [x] **Step 2: 串行专项回归（7 份测试，`--concurrency=1 --timeout=30s`）**
   Run:
   ```bash
   dart test --concurrency=1 --timeout=30s \
@@ -280,7 +280,7 @@ typedef _CompoundGradePlan = ({
     test/preview_export_consistency/group_b_pec_adjustment_layer_full_grade_20261231_test.dart
   ```
   Expected: All tests passed!
-- [ ] **Step 3: 核验 diff 边界与红线**
+- [x] **Step 3: 核验 diff 边界与红线**
   确认仅改动 §4.1 所列 6 个文件，零 `native/studio_media`、零 `apps/studio_web`、零 `studio_editor_ui`、零 `pubspec.yaml`、零 `dart:io`，作者 `Grok Bot <grok-bot@example.invalid>`，不推送不合入 `main`，提请 4/4 独立只读复测。
 
 ---
@@ -290,3 +290,23 @@ typedef _CompoundGradePlan = ({
 | 版本 | 日期（UTC+8） | 修改内容 | 审核状态 |
 | --- | --- | --- | --- |
 | R1 | 2027-01-01 | 初稿：基于 ②-a（`2825854f`）起草单层复合片段内部上轨纯调色调节层（②-b）纯规划；明确依赖 ②-a 合入且齐 4/4 后编码；定义 `sealed class _CompoundInnerStep` 可扩展内层步骤结构（预留 ②-c 递归扩展槽）、内部调节层与叶子/内部背景/外层调色/根调节层合成顺序、子序列局部时间 `l1 = u1 - adj.start` 求值、透明留白 `alpha == 0` 保护、剪映/Premiere Pro 交互对齐、采样前 0-sample Fail-Closed 边界、精确 6 文件边界及 3 处旧测试同步清单。 | 待 4/4 独立只读审查 |
+| R2 | 2027-01-01 | 完成纯 RED → GREEN TDD 编码与验证：在 `s1_native_cpu_frame_source.dart` 引入 `sealed class _CompoundInnerStep`（`_CompoundInnerLeafStep` / `_CompoundInnerAdjustmentStep`），实现子序列上轨纯调色调节层准入与采样前 0-sample Fail-Closed、`_refuseNestedSnapshotEffects` 已准入 ID 精准协同、按子序列局部时间 `l1 = u1 - adj.start` 求值与 `alpha == 0` 透明留白保护；新增 T1–T6 19 条测试并同步 3 份旧测试中的 3 处旧内部调节层拒绝断言；`dart analyze` 5 文件零问题，7 份串行回归 159/159 全绿。 | 待 4/4 独立只读代码复测 |
+
+---
+
+## 七、纯 RED / GREEN 实测证据（2027-01-01，云端 Linux 编码前 RGBA 口径）
+
+- **纯 RED（未改 `lib/` 前）**：
+  - 命令：`timeout 60s dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart`
+  - 结果：`exitCode=1`，`+3 -16: Some tests failed.`（T1–T4、T6 及 T5 零透明度非法 LUT / 缺失 `previewLayerDocumentAt` 用例均在 `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart:2917:11` `_refuseNestedSnapshotEffects` 抛出 `UNSUPPORTED_EDIT_TECHNIQUE at NEST_SNAPSHOT_EFFECT_UNSUPPORTED`，或因恒等调节层未入内层合成器而未隔离采样 `leaf-v1`）。
+- **静态分析（GREEN）**：
+  - 命令：`timeout 60s dart analyze lib/s1_native_cpu_frame_source.dart test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`
+  - 结果：`exitCode=0`，`No issues found!`
+- **串行单进程逐文件回归（每文件独立进程 + `timeout 90s` + `--concurrency=1 --timeout=30s`，合计 159/159 全绿）**：
+  1. `test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart`：**19/19 All tests passed!**
+  2. `test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`：**22/22 All tests passed!**
+  3. `test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart`：**40/40 All tests passed!**
+  4. `test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`：**67/67 All tests passed!**
+  5. `test/group_b_i007_step2_nest_render_sdk_20261230_test.dart`：**3/3 All tests passed!**
+  6. `test/preview_export_consistency/clip_adjustment_layer_compositor_pec_20261231_test.dart`：**3/3 All tests passed!**
+  7. `test/preview_export_consistency/group_b_pec_adjustment_layer_full_grade_20261231_test.dart`：**5/5 All tests passed!**
