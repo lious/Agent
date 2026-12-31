@@ -368,6 +368,7 @@ class AiWorkbenchActionPanel extends StatefulWidget {
 }
 
 class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   final _input = TextEditingController();
   bool _copiedNoticeVisible = false;
 
@@ -419,23 +420,23 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
     return switch (status) {
       EditorAiActionStatus.idle => (
           '待命 · 本地预检就绪',
-          const Color(EditingBayTokens.textSecondary),
+          Color(_palette.textSecondary),
         ),
       EditorAiActionStatus.running => (
           '执行中 · 本地运行',
-          const Color(EditingBayTokens.statusInfo),
+          Color(_palette.statusInfo),
         ),
       EditorAiActionStatus.succeeded => (
           '已完成 · 可选写回',
-          const Color(EditingBayTokens.statusOk),
+          Color(_palette.statusOk),
         ),
       EditorAiActionStatus.failed => (
           '已拒绝 · ${outcome?.refusalCode ?? 'FAILED'}',
-          const Color(EditingBayTokens.statusError),
+          Color(_palette.statusError),
         ),
       EditorAiActionStatus.canceled => (
           '已取消 · 手动剪辑可用',
-          const Color(EditingBayTokens.statusWarn),
+          Color(_palette.statusWarn),
         ),
     };
   }
@@ -457,11 +458,11 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
             minimumSize: _touch,
             side: BorderSide(
               color: Color(
-                enabled ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                enabled ? _palette.accent : _palette.hairline,
               ),
             ),
             foregroundColor: Color(
-              enabled ? EditingBayTokens.textPrimary : EditingBayTokens.disabled,
+              enabled ? _palette.textPrimary : _palette.disabled,
             ),
           ),
           onPressed: onPressed,
@@ -473,11 +474,11 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
 
   Widget _sectionCard({required Widget child}) {
     return Material(
-      color: const Color(EditingBayTokens.surface),
+      color: Color(_palette.surface),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(_palette.hairline)),
       ),
       child: child,
     );
@@ -511,12 +512,12 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
             Text(
               'Project revision: ${writeback.revision}',
               key: const Key('ai-writeback-revision'),
-              style: const TextStyle(color: Color(EditingBayTokens.textPrimary)),
+              style: TextStyle(color: Color(_palette.textPrimary)),
             ),
             Text(
               'Applied entries: ${writeback.appliedCount}',
               key: const Key('ai-writeback-applied-count'),
-              style: const TextStyle(color: Color(EditingBayTokens.textSecondary)),
+              style: TextStyle(color: Color(_palette.textSecondary)),
             ),
             Semantics(
               liveRegion: true,
@@ -524,13 +525,13 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                 'Writeback: ${writeback.lastStatus}'
                 '${writeback.lastErrorCode == null ? '' : ' · ${writeback.lastErrorCode}'}',
                 key: const Key('ai-writeback-status'),
-                style: const TextStyle(color: Color(EditingBayTokens.textPrimary)),
+                style: TextStyle(color: Color(_palette.textPrimary)),
               ),
             ),
             Text(
               'Manual editing available: ${writeback.manualEditingAvailable}',
               key: const Key('ai-writeback-manual-edit'),
-              style: const TextStyle(color: Color(EditingBayTokens.textSecondary)),
+              style: TextStyle(color: Color(_palette.textSecondary)),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -585,7 +586,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                 key: AiWorkbenchActionPanel.statusBadgeKey,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(_palette.surfaceRaised),
                   borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
                   border: Border.all(color: badgeColor),
                 ),
@@ -636,15 +637,13 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                     Text(
                       'Manual editing available: ${action.manualEditingAvailable}',
                       key: const Key('ai-action-manual-edit'),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      style: TextStyle(color: Color(_palette.textSecondary),
                       ),
                     ),
                     Text(
                       'Status: ${action.status.name}',
                       key: const Key('ai-action-status'),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(color: Color(_palette.textPrimary),
                       ),
                     ),
                     if (outcome != null)
@@ -659,8 +658,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                         child: Text(
                           '已复制确定性执行摘要',
                           key: AiWorkbenchActionPanel.copiedNoticeKey,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.statusOk),
+                          style: TextStyle(color: Color(_palette.statusOk),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -725,8 +723,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                           ' · ${outcome.licenseDisposition}'
                           ' · manual editing available',
                           key: const Key('ai-action-banner'),
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(color: Color(_palette.textPrimary),
                           ),
                         ),
                       ),
@@ -743,8 +740,7 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                           key: Key('ai-action-row-${capability.id}'),
                           title: Text(
                             capability.label,
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                            style: TextStyle(color: Color(_palette.textPrimary),
                             ),
                           ),
                           subtitle: Text(
@@ -755,8 +751,8 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                             style: TextStyle(
                               color: Color(
                                 preflight.ready
-                                    ? EditingBayTokens.statusOk
-                                    : EditingBayTokens.statusWarn,
+                                    ? _palette.statusOk
+                                    : _palette.statusWarn,
                               ),
                             ),
                           ),
