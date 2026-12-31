@@ -9,6 +9,7 @@ import 'package:studio_editor_ui/draft_save_status_pill.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_editor_ui/workbench_task_pipeline_chrome_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
@@ -393,6 +394,120 @@ void main() {
               );
             }
           }
+        },
+      );
+
+      testWidgets(
+        'T7: R3 blockers — task reasons, draft system details/notices, narrow LTR clock & filename classification',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(1280, 900));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+
+          // Blocker 5: filenames containing "error" must NOT trigger false error state.
+          expect(
+            draftSavePillStateForText('已保存：error.mp4'),
+            DraftSavePillState.saved,
+          );
+          expect(
+            draftSavePillStateForText('保存失败；编辑仍在内存'),
+            DraftSavePillState.error,
+          );
+
+          // Blocker 2: all system reasons from task_center_view_model & SchedulerThrottleReason
+          const systemReasons = <String>[
+            '工程已改，需重新入队（不会静默重导）',
+            '导出失败：DISK_FULL',
+            '智能缓存命中',
+            '失败：OOM；请返回原功能重新触发',
+            '播放中已暂停后台任务',
+            '正在播放，后台作业已暂停或降并发',
+            '可用磁盘预算不足，已自动暂停',
+            '等待依赖失败：代理预渲染（job-1）',
+            '等待前置任务：代理预渲染（job-2）',
+            '等待资源互斥：GPU / 神经网络',
+          ];
+          for (final loc in const <StudioUiLocale>[
+            StudioUiLocale.en,
+            StudioUiLocale.es,
+            StudioUiLocale.ar,
+          ]) {
+            final strings = A51TaskPipelineStrings(loc);
+            for (final raw in systemReasons) {
+              final translated = strings.localizeDynamicText(
+                raw,
+                fallbackKind: 'reason',
+              );
+              expect(
+                _cjkRegex.hasMatch(translated),
+                isFalse,
+                reason: 'Reason "$raw" leaked CJK in ${loc.name}: "$translated"',
+              );
+            }
+            // Unknown custom reasons remain verbatim.
+            expect(
+              strings.localizeDynamicText(
+                'CustomRunnerNote#42',
+                fallbackKind: 'reason',
+              ),
+              'CustomRunnerNote#42',
+            );
+          }
+
+          // Blocker 3 & Blocker 4: DraftSaveStatusPill live-translates system details & notices,
+          // keeps custom text verbatim, and wraps ONLY pure numeric clock inside a45-draft-pill-technical-ltr.
+          final store = WorkbenchLocaleStore(initial: StudioUiLocale.zhHans);
+          addTearDown(store.dispose);
+
+          await tester.pumpWidget(
+            _host(
+              localeStore: store,
+              child: DraftSaveStatusPill(
+                state: DraftSavePillState.error,
+                lastSavedAt: DateTime(2027, 1, 1, 7, 45, 12),
+                detail: '保存失败；编辑仍在内存',
+                portabilityNotice: '当前草稿不可跨端迁移',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          for (final loc in const <StudioUiLocale>[
+            StudioUiLocale.en,
+            StudioUiLocale.es,
+            StudioUiLocale.ar,
+            StudioUiLocale.zhHans,
+          ]) {
+            store.selectLocale(loc);
+            await tester.pumpAndSettle();
+
+            final clockGuard = tester.widget<Directionality>(
+              find.byKey(const Key('a45-draft-pill-technical-ltr')),
+            );
+            expect(clockGuard.textDirection, TextDirection.ltr);
+            final clockText = tester.widget<Text>(
+              find.descendant(
+                of: find.byKey(const Key('a45-draft-pill-technical-ltr')),
+                matching: find.byType(Text),
+              ),
+            );
+            expect(clockText.data, '07:45:12');
+
+            if (loc != StudioUiLocale.zhHans) {
+              _assertNoCjkInVisibleText(tester, 'draft-pill-${loc.name}');
+            } else {
+              expect(find.text('保存失败；编辑仍在内存'), findsOneWidget);
+              expect(find.text('当前草稿不可跨端迁移'), findsOneWidget);
+            }
+          }
+
+          // Custom unknown detail stays verbatim in English.
+          expect(
+            A51DraftSavePillStrings.localizeDetailOrNotice(
+              StudioUiLocale.en,
+              'CustomDraftNote#7',
+            ),
+            'CustomDraftNote#7',
+          );
         },
       );
     },

@@ -131,21 +131,36 @@ class DraftSaveStatusPill extends StatelessWidget {
               ),
             ),
             if (saved != null)
-              Directionality(
-                key: const Key('a45-draft-pill-technical-ltr'),
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  '${i18n.draftLastSavedPrefix()} ${formatDraftSavedClock(saved)}',
-                  key: const Key('draft-save-last-saved'),
-                  style: TextStyle(
-                    color: Color(palette.textSecondary),
-                    fontSize: 12,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                key: const Key('draft-save-last-saved'),
+                children: [
+                  Text(
+                    '${i18n.draftLastSavedPrefix()} ',
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 12,
+                    ),
                   ),
-                ),
+                  Directionality(
+                    key: const Key('a45-draft-pill-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      formatDraftSavedClock(saved),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             if (detailText != null && detailText.isNotEmpty)
               Text(
-                detailText,
+                A51DraftSavePillStrings.localizeDetailOrNotice(
+                  resolveA51Locale(context),
+                  detailText,
+                ),
                 key: const Key('draft-save-status'),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -155,7 +170,10 @@ class DraftSaveStatusPill extends StatelessWidget {
               ),
             if (notice != null && notice.isNotEmpty)
               Text(
-                notice,
+                A51DraftSavePillStrings.localizeDetailOrNotice(
+                  resolveA51Locale(context),
+                  notice,
+                ),
                 key: const Key('draft-save-portability-notice'),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

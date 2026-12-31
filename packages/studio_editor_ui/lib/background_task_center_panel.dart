@@ -870,18 +870,25 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                 ),
               ),
               const SizedBox(width: 8),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  item.isProgressIndeterminate
-                      ? _opsCatalog.text(locale, WorkbenchOpsKey.taskProcessing)
-                      : '${item.progressPercent}%',
+              if (item.isProgressIndeterminate)
+                Text(
+                  _opsCatalog.text(locale, WorkbenchOpsKey.taskProcessing),
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
+                )
+              else
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${item.progressPercent}%',
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
           if (locale != StudioUiLocale.zhHans) ...[
@@ -910,7 +917,10 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
           if (item.reasonZh != null && item.reasonZh!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              item.reasonZh!,
+              A51TaskPipelineStrings(locale).localizeDynamicText(
+                item.reasonZh!,
+                fallbackKind: 'reason',
+              ),
               style: TextStyle(
                 color: item.state == TaskCenterRowState.failed
                     ? Color(palette.statusError)

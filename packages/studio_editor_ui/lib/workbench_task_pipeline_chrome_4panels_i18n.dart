@@ -119,6 +119,7 @@ final class A51TaskPipelineStrings {
   String? _localizeSystemKindZh(String kindZh) => switch (kindZh) {
     '源媒体探测' => _pick(zh: kindZh, en: 'Source Media Probe', ja: 'ソースメディア解析', es: 'Análisis de medio fuente', ar: 'فحص الوسائط المصدر'),
     '智能预渲染' => _pick(zh: kindZh, en: 'Smart Prerender', ja: 'スマートプリレンダー', es: 'Prerrenderizado inteligente', ar: 'التصيير المسبق الذكي'),
+    '代理预渲染' => _pick(zh: kindZh, en: 'Proxy Prerender', ja: 'プロキシプリレンダー', es: 'Prerrenderizado de proxy', ar: 'التصيير المسبق للوسائط البديلة'),
     '缩略图条' => _pick(zh: kindZh, en: 'Filmstrip Thumbnails', ja: 'サムネイルストリップ', es: 'Tira de miniaturas', ar: 'شريط المصغرات'),
     '音频波形' => _pick(zh: kindZh, en: 'Audio Waveform', ja: '音声波形', es: 'Forma de onda de audio', ar: 'الموجة الصوتية'),
     '高分代理转码' => _pick(zh: kindZh, en: 'High-Res Proxy', ja: '高解像度プロキシ', es: 'Proxy de alta resolución', ar: 'وسائط بديلة عالية الدقة'),
@@ -182,60 +183,288 @@ final class A51TaskPipelineStrings {
     return localizeDynamicText(raw, fallbackKind: 'reason');
   }
 
+  String _localizeSlotLabel(String rawSlot) => switch (rawSlot) {
+    'CPU 编解码' => _pick(
+      zh: rawSlot,
+      en: 'CPU Decode/Encode',
+      ja: 'CPU デコード/エンコード',
+      es: 'Decodificación/codificación CPU',
+      ar: 'فك/تشفير المعالج CPU',
+    ),
+    'GPU / 神经网络' => _pick(
+      zh: rawSlot,
+      en: 'GPU / Neural',
+      ja: 'GPU / ニューラル',
+      es: 'GPU / Neuronal',
+      ar: 'معالج الرسوميات / الشبكة العصبية',
+    ),
+    '磁盘读写' => _pick(
+      zh: rawSlot,
+      en: 'Disk I/O',
+      ja: 'ディスク I/O',
+      es: 'E/S de disco',
+      ar: 'قراءة/كتابة القرص',
+    ),
+    '播放独占' => _pick(
+      zh: rawSlot,
+      en: 'Playback Exclusive',
+      ja: '再生専有',
+      es: 'Exclusivo de reproducción',
+      ar: 'حصري للتشغيل',
+    ),
+    _ => rawSlot,
+  };
+
+  String _localizeDepRef(String rawRef) {
+    final openIdx = rawRef.indexOf('（');
+    final closeIdx = rawRef.endsWith('）') ? rawRef.length - 1 : -1;
+    if (openIdx > 0 && closeIdx > openIdx) {
+      final kindPart = rawRef.substring(0, openIdx);
+      final idPart = rawRef.substring(openIdx + 1, closeIdx);
+      final locKind = _localizeSystemKindZh(kindPart) ?? kindPart;
+      return '$locKind ($idPart)';
+    }
+    return _localizeSystemKindZh(rawRef) ?? rawRef;
+  }
+
   /// Translates only known system-generated reasons/prefixes; preserves
   /// user-facing or unknown error details verbatim instead of overwriting them.
   String localizeDynamicText(String raw, {required String fallbackKind}) {
     if (locale == StudioUiLocale.zhHans || raw.isEmpty) return raw;
-    if (raw == '音频增益曲线已调整') {
-      return _pick(zh: raw, en: 'Audio gain curve changed', ja: '音声ゲインカーブが変更されました', es: 'Curva de ganancia de audio modificada', ar: 'تغير منحنى كسب الصوت');
+    const closureSuffix = '；请返回原功能重新触发';
+    if (raw.endsWith(closureSuffix)) {
+      final base = raw.substring(0, raw.length - closureSuffix.length);
+      final locBase = localizeDynamicText(base, fallbackKind: fallbackKind);
+      return _pick(
+        zh: raw,
+        en: '$locBase; return to the source panel to re-trigger',
+        ja: '$locBase（元の機能から再実行してください）',
+        es: '$locBase; vuelve al panel original para relanzar',
+        ar: '$locBase؛ عُد إلى اللوحة الأصلية لإعادة التشغيل',
+      );
     }
-    if (raw == '上游已变动，需一键重跑') {
-      return _pick(zh: raw, en: 'Upstream changed; rerun available', ja: '上流が変更されました。再実行できます', es: 'El origen cambió; se puede reejecutar', ar: 'تغير المصدر السابق؛ يمكن إعادة التشغيل');
-    }
-    if (raw == '上游已变动，请返回原功能重新触发') {
-      return _pick(zh: raw, en: 'Upstream changed; trigger again from source panel', ja: '上流が変更されました。元の機能から再実行してください', es: 'El origen cambió; vuelve a lanzarlo desde su función', ar: 'تغير المصدر السابق؛ أعد التشغيل من الأداة الأصلية');
-    }
-    if (raw == '已手动暂停后台任务') {
-      return _pick(zh: raw, en: 'Background tasks manually paused', ja: 'バックグラウンドタスクを手動停止中', es: 'Tareas en segundo plano pausadas manualmente', ar: 'تم إيقاف مهام الخلفية يدوياً');
-    }
-    if (raw == '前置依赖失败，已阻断') {
-      return _pick(zh: raw, en: 'Blocked by failed dependency', ja: '依存タスク失敗によりブロック中', es: 'Bloqueada por fallo de dependencia', ar: 'متوقفة بسبب فشل مهمة معتمدة');
-    }
-    if (raw == '失败退避中，等待自动重试') {
-      return _pick(zh: raw, en: 'Backing off before automatic retry', ja: '自動再試行まで待機中', es: 'Esperando reintento automático', ar: 'في انتظار إعادة المحاولة التلقائية');
-    }
-    if (raw == '导出降级暂停：用户导出进行中') {
-      return _pick(zh: raw, en: 'Paused while user export is active', ja: '書き出し実行中のため一時停止', es: 'En pausa durante la exportación activa', ar: 'متوقف مؤقتاً أثناء تصدير المستخدم');
+    switch (raw) {
+      case '音频增益曲线已调整':
+        return _pick(
+          zh: raw,
+          en: 'Audio gain curve changed',
+          ja: '音声ゲインカーブが変更されました',
+          es: 'Curva de ganancia de audio modificada',
+          ar: 'تغير منحنى كسب الصوت',
+        );
+      case '工程已改，需重新入队（不会静默重导）':
+        return _pick(
+          zh: raw,
+          en: 'Project changed; re-queue required (no silent re-export)',
+          ja: 'プロジェクトが変更されました。再キューが必要です（自動再書き出ししません）',
+          es: 'Proyecto modificado; requiere reencolar (sin reexportación silenciosa)',
+          ar: 'تم تعديل المشروع؛ يلزم إعادة الإدراج في الصف (دون تصدير صامت)',
+        );
+      case '智能缓存命中':
+        return _pick(
+          zh: raw,
+          en: 'Smart cache hit',
+          ja: 'スマートキャッシュヒット',
+          es: 'Acierto de caché inteligente',
+          ar: 'إصابة الذاكرة المؤقتة الذكية',
+        );
+      case '上游已变动，需一键重跑':
+        return _pick(
+          zh: raw,
+          en: 'Upstream changed; rerun available',
+          ja: '上流が変更されました。再実行できます',
+          es: 'El origen cambió; se puede reejecutar',
+          ar: 'تغير المصدر السابق؛ يمكن إعادة التشغيل',
+        );
+      case '上游已变动，请返回原功能重新触发':
+        return _pick(
+          zh: raw,
+          en: 'Upstream changed; trigger again from source panel',
+          ja: '上流が変更されました。元の機能から再実行してください',
+          es: 'El origen cambió; vuelve a lanzarlo desde su función',
+          ar: 'تغير المصدر السابق؛ أعد التشغيل من الأداة الأصلية',
+        );
+      case '前置依赖失败，已阻断':
+        return _pick(
+          zh: raw,
+          en: 'Blocked by failed dependency',
+          ja: '前提タスクの失敗によりブロック中',
+          es: 'Bloqueada por dependencia fallida',
+          ar: 'محظورة بسبب فشل مهمة سابقة',
+        );
+      case '已手动暂停后台任务':
+        return _pick(
+          zh: raw,
+          en: 'Background tasks manually paused',
+          ja: 'バックグラウンドタスクを手動停止中',
+          es: 'Tareas en segundo plano pausadas manualmente',
+          ar: 'تم إيقاف مهام الخلفية يدوياً',
+        );
+      case '失败退避中，等待自动重试':
+        return _pick(
+          zh: raw,
+          en: 'Retry backoff; waiting to retry automatically',
+          ja: '失敗バックオフ中・自動再試行待機',
+          es: 'En espera tras fallo; reintento automático',
+          ar: 'في فترة انتظار بعد الفشل؛ بانتظار إعادة المحاولة تلقائياً',
+        );
+      case '导出降级暂停：用户导出进行中':
+        return _pick(
+          zh: raw,
+          en: 'Throttled: user export in progress',
+          ja: '書き出し優先のため一時停止中',
+          es: 'Pausada por exportación de usuario en curso',
+          ar: 'متوقفة مؤقتاً: تصدير المستخدم قيد التنفيذ',
+        );
+      case '播放中已暂停后台任务':
+      case '正在播放，后台作业已暂停或降并发':
+        return _pick(
+          zh: raw,
+          en: 'Playback active; background work paused or throttled',
+          ja: '再生中のためバックグラウンド処理を一時停止または並列制限中',
+          es: 'Reproducción activa; tareas en segundo plano pausadas o limitadas',
+          ar: 'التشغيل نشط؛ تم إيقاف مهام الخلفية أو تقليل التوازي',
+        );
+      case '调度就绪':
+        return _pick(
+          zh: raw,
+          en: 'Scheduler ready',
+          ja: 'スケジューラ準備完了',
+          es: 'Planificador listo',
+          ar: 'المجدول جاهز',
+        );
+      case '尚未达到空闲恢复窗口':
+        return _pick(
+          zh: raw,
+          en: 'Waiting for idle resume window',
+          ja: 'アイドル再開ウィンドウ待機中',
+          es: 'Esperando ventana de reanudación inactiva',
+          ar: 'بانتظار نافذة الاستئناف عند الخمول',
+        );
+      case '电量低于阈值且未在充电，已自动暂停':
+        return _pick(
+          zh: raw,
+          en: 'Low battery while unplugged; automatically paused',
+          ja: 'バッテリー残量低下（未充電）のため自動一時停止',
+          es: 'Batería baja sin cargador; pausado automáticamente',
+          ar: 'البطارية منخفضة دون شحن؛ تم الإيقاف تلقائياً',
+        );
+      case '设备处于严重或临界热状态，已自动暂停':
+        return _pick(
+          zh: raw,
+          en: 'Device thermal state critical; automatically paused',
+          ja: '端末の高温状態のため自動一時停止',
+          es: 'Estado térmico crítico; pausado automáticamente',
+          ar: 'حرارة الجهاز حرجة؛ تم الإيقاف تلقائياً',
+        );
+      case '设备较热，已降低后台并发':
+        return _pick(
+          zh: raw,
+          en: 'Device warm; background concurrency reduced',
+          ja: '端末温度上昇のためバックグラウンド並列数を低減中',
+          es: 'Dispositivo caliente; concurrencia en segundo plano reducida',
+          ar: 'الجهاز دافئ؛ تم تقليل توازي مهام الخلفية',
+        );
+      case '可用磁盘预算不足，已自动暂停':
+        return _pick(
+          zh: raw,
+          en: 'Insufficient disk budget; automatically paused',
+          ja: 'ディスク容量予算不足のため自動一時停止',
+          es: 'Espacio en disco insuficiente; pausado automáticamente',
+          ar: 'مساحة القرص المتاحة غير كافية؛ تم الإيقاف تلقائياً',
+        );
     }
     if (raw.startsWith('已失效（') && raw.endsWith('），可一键重跑')) {
       final inner = raw.substring('已失效（'.length, raw.length - '），可一键重跑'.length);
-      final locInner = localizeDynamicText(inner, fallbackKind: fallbackKind);
-      return _pick(zh: raw, en: 'Stale ($locInner); rerun available', ja: '失効（$locInner）・再実行可能', es: 'Obsoleta ($locInner); reejecución disponible', ar: 'قديمة ($locInner)؛ إعادة التشغيل متاحة');
+      final locInner = localizeDynamicText(inner, fallbackKind: 'stale');
+      return _pick(
+        zh: raw,
+        en: 'Stale ($locInner); click to recompute',
+        ja: '失効（$locInner）・ワンクリックで再計算',
+        es: 'Obsoleta ($locInner); recalcular con un clic',
+        ar: 'قديمة ($locInner)؛ أعد الحساب بنقرة',
+      );
     }
     if (raw.startsWith('已失效（') && raw.endsWith('），请返回原功能重新触发')) {
       final inner = raw.substring('已失效（'.length, raw.length - '），请返回原功能重新触发'.length);
-      final locInner = localizeDynamicText(inner, fallbackKind: fallbackKind);
-      return _pick(zh: raw, en: 'Stale ($locInner); re-trigger from source panel', ja: '失効（$locInner）・元の機能から再実行してください', es: 'Obsoleta ($locInner); relanzar desde el panel original', ar: 'قديمة ($locInner)؛ أعد التشغيل من اللوحة الأصلية');
+      final locInner = localizeDynamicText(inner, fallbackKind: 'stale');
+      return _pick(
+        zh: raw,
+        en: 'Stale ($locInner); re-trigger from source panel',
+        ja: '失効（$locInner）・元の機能から再実行してください',
+        es: 'Obsoleta ($locInner); relanzar desde el panel original',
+        ar: 'قديمة ($locInner)؛ أعد التشغيل من اللوحة الأصلية',
+      );
+    }
+    if (raw.startsWith('导出失败：')) {
+      final detail = raw.substring('导出失败：'.length);
+      return _pick(
+        zh: raw,
+        en: 'Export failed: $detail',
+        ja: '書き出し失敗: $detail',
+        es: 'Error de exportación: $detail',
+        ar: 'فشل التصدير: $detail',
+      );
     }
     if (raw.startsWith('失败：')) {
       final detail = raw.substring('失败：'.length);
-      return _pick(zh: raw, en: 'Failed: $detail', ja: '失敗: $detail', es: 'Error: $detail', ar: 'فشل: $detail');
+      return _pick(
+        zh: raw,
+        en: 'Failed: $detail',
+        ja: '失敗: $detail',
+        es: 'Error: $detail',
+        ar: 'فشل: $detail',
+      );
+    }
+    if (raw.startsWith('等待依赖失败：')) {
+      final detail = _localizeDepRef(raw.substring('等待依赖失败：'.length));
+      return _pick(
+        zh: raw,
+        en: 'Blocked by failed dependency: $detail',
+        ja: '依存タスク失敗でブロック: $detail',
+        es: 'Bloqueada por dependencia fallida: $detail',
+        ar: 'محظورة بسبب فشل المهمة السابقة: $detail',
+      );
     }
     if (raw.startsWith('等待前置任务：')) {
-      final detail = raw.substring('等待前置任务：'.length);
-      return _pick(zh: raw, en: 'Waiting for dependency: $detail', ja: '依存タスク待機中: $detail', es: 'Esperando dependencia: $detail', ar: 'بانتظار المهمة السابقة: $detail');
+      final detail = _localizeDepRef(raw.substring('等待前置任务：'.length));
+      return _pick(
+        zh: raw,
+        en: 'Waiting for dependency: $detail',
+        ja: '依存タスク待機中: $detail',
+        es: 'Esperando dependencia: $detail',
+        ar: 'بانتظار المهمة السابقة: $detail',
+      );
     }
     if (raw.startsWith('等待资源互斥：')) {
-      final detail = raw.substring('等待资源互斥：'.length);
-      return _pick(zh: raw, en: 'Waiting for exclusive resource: $detail', ja: '排他リソース待機中: $detail', es: 'Esperando recurso exclusivo: $detail', ar: 'بانتظار المورد الحصري: $detail');
+      final detail = _localizeSlotLabel(raw.substring('等待资源互斥：'.length));
+      return _pick(
+        zh: raw,
+        en: 'Waiting for exclusive resource: $detail',
+        ja: '排他リソース待機中: $detail',
+        es: 'Esperando recurso exclusivo: $detail',
+        ar: 'بانتظار المورد الحصري: $detail',
+      );
     }
     if (raw.startsWith('等待片段写锁：')) {
       final detail = raw.substring('等待片段写锁：'.length);
-      return _pick(zh: raw, en: 'Waiting for clip write lock: $detail', ja: 'クリップ書込ロック待機中: $detail', es: 'Esperando bloqueo de escritura: $detail', ar: 'بانتظار قفل كتابة المقطع: $detail');
+      return _pick(
+        zh: raw,
+        en: 'Waiting for clip write lock: $detail',
+        ja: 'クリップ書込ロック待機中: $detail',
+        es: 'Esperando bloqueo de escritura: $detail',
+        ar: 'بانتظار قفل كتابة المقطع: $detail',
+      );
     }
     if (raw.startsWith('执行器不可用：')) {
       final detail = raw.substring('执行器不可用：'.length);
-      return _pick(zh: raw, en: 'Runner unavailable: $detail', ja: '実行エンジン利用不可: $detail', es: 'Ejecutor no disponible: $detail', ar: 'المشغّل غير متاح: $detail');
+      return _pick(
+        zh: raw,
+        en: 'Runner unavailable: $detail',
+        ja: '実行エンジン利用不可: $detail',
+        es: 'Ejecutor no disponible: $detail',
+        ar: 'المشغّل غير متاح: $detail',
+      );
     }
     // Preserve any unknown custom reason or user-supplied text verbatim.
     return raw;
@@ -362,44 +591,114 @@ final class A51TaskCenterStrings {
   }
 }
 
-/// 5-locale text-to-state classifier for [DraftSaveStatusPill].
+/// 5-locale text-to-state classifier and system detail/notice translator
+/// for [DraftSaveStatusPill].
 final class A51DraftSavePillStrings {
   const A51DraftSavePillStrings._();
 
+  /// Preserves the exact original zh-CN classification semantics without broad
+  /// English substring matching (so filenames like `error.mp4` never trigger
+  /// false error states).
   static DraftSavePillState stateForText(String text) {
-    final lower = text.toLowerCase();
-    if (text.contains('仅保存在内存') ||
-        lower.contains('memory only') ||
-        lower.contains('memory-only')) {
+    if (text.contains('仅保存在内存')) {
       return DraftSavePillState.memoryOnly;
     }
     if (text.contains('失败') ||
         text.contains('损坏') ||
-        text.contains('不可用') ||
-        lower.contains('failed') ||
-        lower.contains('corrupt') ||
-        lower.contains('unavailable') ||
-        lower.contains('error')) {
+        text.contains('不可用')) {
       return DraftSavePillState.error;
     }
-    if (text.contains('正在保存') || lower.contains('saving')) {
-      return DraftSavePillState.saving;
-    }
+    if (text.contains('正在保存')) return DraftSavePillState.saving;
     if (text.contains('未保存')) {
       return text == '尚未保存'
           ? DraftSavePillState.idle
           : DraftSavePillState.pending;
     }
-    if (lower.contains('unsaved') || lower.contains('pending')) {
-      return DraftSavePillState.pending;
-    }
-    if (text.contains('已保存') ||
-        text.contains('已恢复') ||
-        lower.contains('saved') ||
-        lower.contains('restored')) {
+    if (text.contains('已保存') || text.contains('已恢复')) {
       return DraftSavePillState.saved;
     }
     return DraftSavePillState.idle;
+  }
+
+  /// Translates known desktop shell system draft details and portability
+  /// notices across all 5 locales while preserving unknown custom text verbatim.
+  static String localizeDetailOrNotice(StudioUiLocale locale, String raw) {
+    if (locale == StudioUiLocale.zhHans) return raw;
+    String pick({
+      required String en,
+      required String ja,
+      required String es,
+      required String ar,
+    }) => switch (locale) {
+      StudioUiLocale.en => en,
+      StudioUiLocale.ja => ja,
+      StudioUiLocale.es => es,
+      StudioUiLocale.ar => ar,
+      StudioUiLocale.zhHans => raw,
+    };
+    return switch (raw) {
+      '尚未保存' => pick(
+        en: 'Not saved yet',
+        ja: '未保存',
+        es: 'Aún sin guardar',
+        ar: 'لم يُحفظ بعد',
+      ),
+      '草稿已恢复' => pick(
+        en: 'Draft restored',
+        ja: '下書きを復元しました',
+        es: 'Borrador restaurado',
+        ar: 'تمت استعادة المسودة',
+      ),
+      '正在保存草稿…' => pick(
+        en: 'Saving draft…',
+        ja: '下書きを保存中…',
+        es: 'Guardando borrador…',
+        ar: 'جارٍ حفظ المسودة…',
+      ),
+      '草稿已保存' => pick(
+        en: 'Draft saved',
+        ja: '下書きを保存しました',
+        es: 'Borrador guardado',
+        ar: 'تم حفظ المسودة',
+      ),
+      '有未保存的更改' => pick(
+        en: 'Unsaved changes',
+        ja: '未保存の変更があります',
+        es: 'Cambios sin guardar',
+        ar: 'تغييرات غير محفوظة',
+      ),
+      '存储不可用；当前仅保存在内存' => pick(
+        en: 'Storage unavailable; kept in memory only',
+        ja: 'ストレージ利用不可・メモリ内のみ保持',
+        es: 'Almacenamiento no disponible; guardado solo en memoria',
+        ar: 'التخزين غير متاح؛ محفوظ في الذاكرة فقط',
+      ),
+      '保存失败；编辑仍在内存' => pick(
+        en: 'Save failed; edits remain in memory',
+        ja: '保存に失敗しました（編集内容はメモリ内に保持）',
+        es: 'Error al guardar; los cambios siguen en memoria',
+        ar: 'فشل الحفظ؛ لا تزال التعديلات في الذاكرة',
+      ),
+      '保存失败，已留在当前草稿；请重试后再切换' => pick(
+        en: 'Save failed; stayed on current draft. Retry before switching.',
+        ja: '保存に失敗したため現在の下書きに留まりました。再試行してから切り替えてください。',
+        es: 'Error al guardar; se mantuvo el borrador actual. Reintenta antes de cambiar.',
+        ar: 'فشل الحفظ؛ تم البقاء في المسودة الحالية. أعد المحاولة قبل التبديل.',
+      ),
+      '任务记录保存失败，已留在当前草稿；请重试后再切换' => pick(
+        en: 'Failed to save task records; stayed on current draft. Retry before switching.',
+        ja: 'タスク履歴の保存に失敗しました。再試行してから切り替えてください。',
+        es: 'Error al guardar los registros de tareas; se mantuvo el borrador actual. Reintenta antes de cambiar.',
+        ar: 'فشل حفظ سجلات المهام؛ تم البقاء في المسودة الحالية. أعد المحاولة قبل التبديل.',
+      ),
+      '当前草稿不可跨端迁移' => pick(
+        en: 'Current draft is not portable across devices',
+        ja: '現在の下書きはクロスデバイス移行できません',
+        es: 'El borrador actual no se puede migrar entre dispositivos',
+        ar: 'المسودة الحالية غير قابلة للنقل عبر الأجهزة',
+      ),
+      _ => raw,
+    };
   }
 }
 
