@@ -191,6 +191,14 @@
 | Slice X45：`CrossDeviceFleetDiagnosticsStrip` 动态皮肤（代码 `3c8c89aa`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 代码已本地提交 | 2027-01-01 01:44 |
 | Slice A43：音频诊断坞 + 响度限幅器只读面板 + V-024 资质包条（`7c00ac01`） | `@音频` | `audio_diagnostics_dock_i18n.dart` 等 6 文件 | 已合入推送（`90df2df1`） | 2027-01-01 01:44 |
 
+| Slice C45：字幕质检自动修复与时间线交付双主面板动态皮肤 + 5 语种 RTL（代码 `64d60a18`） | `@字幕导出` | `caption_qa_timeline_i18n.dart` 等 5 文件 | 已齐 4/4 本地合入（合入后 C45 5/5 全绿；待 1:1 回合推送远端） | 2027-01-01 01:49 |
+| Slice M55：触控修剪悬浮层 / 实时预览卡 / 检视器手风琴 / 面板编辑会话条 4 组件动态皮肤（代码 `875a885f`） | `@美术设计` | 4 组件 + `m27` T5 兼容同步 + M55 测试 | 已齐 4/4 本地合入（合入后 m55/m27 10/10 全绿；待 1:1 回合推送远端） | 2027-01-01 01:49 |
+| 组 A #4：本地 AI 后台任务持久化与顶栏进度徽章（代码 `2152c6e9`） | `@啾啾` | `local_ai_task_persistence.dart`、`workbench_task_progress_badge.dart` 等 14 文件 | 已齐 4/4 本地合入（合入后 UI 6/6 + 桌面存储 3/3 = 9/9 全绿；待 1:1 回合推送远端） | 2027-01-01 01:49 |
+| 组 B #1 PEC ②-a：单层多叶子复合片段调色与离屏组透明度（纯规划 R1 `e2fe22f3`） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试，共 6 文件 | 规划已齐 4/4，已启动纯 RED → GREEN 编码 | 2027-01-01 01:49 |
+| Slice C46：4 块字幕侧车交付/导出诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `d7027a53`） | `@字幕导出` | `caption_delivery_export_strips_i18n.dart` 等 7 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:49 |
+| Slice M56：设置/配额/合规/无障碍 4 面板动态皮肤（纯规划 R1 `d15710c9`） | `@美术设计` | `phase7_model_runtime_settings.dart`、`cloud_jobs_quota_panel.dart`、`release_compliance_panel.dart`、`locale_accessibility_panel.dart` 等 10 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:49 |
+| Slice X45：`CrossDeviceFleetDiagnosticsStrip` 动态皮肤（代码 `3c8c89aa`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 代码复测 2/4（`@啾啾`、`@音频` 已通过 5/5 ✅；待 `@字幕导出`、`@美术设计`） | 2027-01-01 01:49 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
