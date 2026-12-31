@@ -10,8 +10,10 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_preview_3d/studio_preview_3d.dart';
 
+import 'inspector_3d_runtime_transitions_4panels_i18n.dart';
 import 'workbench_editing_bay_components.dart';
 import 'workbench_editing_bay_theme.dart';
 
@@ -42,7 +44,8 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
   final _paste = TextEditingController();
   final _cameraRig = TextEditingController();
   Nerf3dgsInspectionReport? _report;
-  String? _status;
+  String Function(Inspector3dRuntimeTransitions4PanelsI18n)? _statusResolver;
+  bool _statusIsRuntimeUnavailable = false;
 
   @override
   void dispose() {
@@ -58,11 +61,13 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       cameraRigJson: rig,
       sourceLabel: label,
     );
+    final refusalCode = report.inspectionRefusalCode;
     setState(() {
       _report = report;
-      _status = report.inspectionRefusalCode == null
+      _statusIsRuntimeUnavailable = false;
+      _statusResolver = refusalCode == null
           ? null
-          : '检视被拒绝：${report.inspectionRefusalCode}';
+          : (i) => i.nerfRefusedStatus(refusalCode);
     });
   }
 
@@ -75,28 +80,41 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _status = '宿主选择器读取失败：$nerf3dgsUnrecognizedAsset；工程未改动';
+        _statusIsRuntimeUnavailable = false;
+        _statusResolver = (i) =>
+            i.nerfPickerFailedStatus(nerf3dgsUnrecognizedAsset);
       });
       return;
     }
     if (text == null || !mounted) return; // cancelled
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     _paste.text = text;
-    _inspectText(text, '宿主选择器');
+    _inspectText(text, i18n.nerfSourceHostPicker);
   }
 
   void _inspectPasted() {
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final text = _paste.text;
     if (text.trim().isEmpty) {
       setState(() {
         _report = null;
-        _status = '未提供内容：请粘贴 PLY 头 / NeRF 清单文本（$nerf3dgsEmptyInput）';
+        _statusIsRuntimeUnavailable = false;
+        _statusResolver = (i) => i.nerfEmptyInputStatus(nerf3dgsEmptyInput);
       });
       return;
     }
-    _inspectText(text, '内联粘贴');
+    _inspectText(text, i18n.nerfSourceInlinePaste);
   }
 
-  void _refuse(String action) {
+  void _refuse(bool isPreview) {
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
+    final actionZh = isPreview
+        ? Inspector3dRuntimeTransitions4PanelsI18n.forLocale(
+            StudioUiLocale.zhHans,
+          ).nerfPreviewNeuralAction
+        : Inspector3dRuntimeTransitions4PanelsI18n.forLocale(
+            StudioUiLocale.zhHans,
+          ).nerfExportNeuralAction;
     final refusal =
         (_report ??
                 const Nerf3dgsInspectionReport(
@@ -104,8 +122,21 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                   inspected: false,
                   sourceLabel: 'none',
                 ))
-            .requestRuntime(action);
-    setState(() => _status = refusal.message);
+            .requestRuntime(actionZh);
+    const code = nerf3dgsRuntimeNotAvailable;
+    final rawMessage = refusal.message;
+    setState(() {
+      _statusIsRuntimeUnavailable = rawMessage.contains(
+        nerf3dgsRuntimeNotAvailable,
+      );
+      _statusResolver = (i) => i.nerfRuntimeRefusalStatus(
+        isPreview ? i.nerfPreviewNeuralAction : i.nerfExportNeuralAction,
+        code,
+        rawMessage,
+      );
+    });
+    // ignore: unused_local_variable
+    final _ = i18n;
   }
 
   void _clear() {
@@ -113,23 +144,27 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       _paste.clear();
       _cameraRig.clear();
       _report = null;
-      _status = null;
+      _statusResolver = null;
+      _statusIsRuntimeUnavailable = false;
     });
   }
 
-  (String, int) _statusBadgeSpec(EditingBayPalette palette) {
-    final status = _status;
+  (String, int) _statusBadgeSpec(
+    EditingBayPalette palette,
+    Inspector3dRuntimeTransitions4PanelsI18n i18n,
+  ) {
+    final hasStatus = _statusResolver != null;
     final report = _report;
-    if (status != null && status.contains(nerf3dgsRuntimeNotAvailable)) {
-      return ('运行时未开放', palette.statusWarn);
+    if (hasStatus && _statusIsRuntimeUnavailable) {
+      return (i18n.nerfBadgeRuntimeUnavailable(), palette.statusWarn);
     }
-    if ((report?.inspectionRefusalCode != null) || status != null) {
-      return ('检视拒绝', palette.statusError);
+    if ((report?.inspectionRefusalCode != null) || hasStatus) {
+      return (i18n.nerfBadgeRefused(), palette.statusError);
     }
     if (report != null) {
-      return ('已检视 · ${report.kind.name}', palette.statusOk);
+      return (i18n.nerfBadgeInspected(report.kind.name), palette.statusOk);
     }
-    return ('L1 就绪', palette.accent);
+    return (i18n.nerfBadgeReady(), palette.accent);
   }
 
   Widget _buildTierBadge({
@@ -180,8 +215,9 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final report = _report;
-    final (badgeLabel, badgeToken) = _statusBadgeSpec(palette);
+    final (badgeLabel, badgeToken) = _statusBadgeSpec(palette, i18n);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     final secondaryButtonStyle = OutlinedButton.styleFrom(
       minimumSize: _touch,
@@ -194,8 +230,9 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       foregroundColor: Color(palette.disabled),
       side: BorderSide(color: Color(palette.hairline)),
     );
+    final statusText = _statusResolver?.call(i18n);
     final statusIsRuntimeUnavailable =
-        _status != null && _status!.contains(nerf3dgsRuntimeNotAvailable);
+        statusText != null && _statusIsRuntimeUnavailable;
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -219,12 +256,24 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   Text(
-                    'NeRF / 3DGS 元数据检视（L1）',
-                    key: Key('nerf3dgs-l1-title'),
+                    i18n.nerfTitle,
+                    key: const Key('nerf3dgs-l1-title'),
                     style: TextStyle(
                       color: Color(palette.textPrimary),
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('c49-nerf-3dgs-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      'PLY / NeRF · L1',
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   Material(
@@ -254,9 +303,8 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
               ),
               const SizedBox(height: 6),
               Text(
-                '仅读取 PLY 头 / NeRF 清单的声明式元数据（格式、顶点数、高斯属性、包围盒、相机环）。'
-                '不加载权重、不联网、不渲染。',
-                key: Key('nerf3dgs-l1-scope'),
+                i18n.nerfScope,
+                key: const Key('nerf3dgs-l1-scope'),
                 style: TextStyle(color: Color(palette.textSecondary)),
               ),
               const SizedBox(height: 10),
@@ -268,14 +316,13 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                     color: Color(palette.statusWarn),
                   ),
                   title: Text(
-                    'NeRF/3DGS 运行时未开放 · $nerf3dgsRuntimeNotAvailable',
+                    i18n.nerfRefusalBannerTitle(nerf3dgsRuntimeNotAvailable),
                     style: TextStyle(
                       color: Color(palette.textPrimary),
                     ),
                   ),
                   subtitle: Text(
-                    'L2 GPU 高斯溅射光栅 / 神经场推理尚未接入；上方 L0 为 3D 线框 / 受限 glTF 预览，'
-                    '不是 NeRF/3DGS。nerfOr3dgsOpened = false。',
+                    i18n.nerfRefusalBannerSubtitle,
                     style: TextStyle(
                       color: Color(palette.textSecondary),
                     ),
@@ -289,21 +336,21 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                 children: [
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l0'),
-                    label: 'L0：3D 线框 / 受限 glTF 预览',
+                    label: i18n.nerfTierL0,
                     backgroundToken: palette.surfaceRaised,
                     foregroundToken: palette.textSecondary,
                     borderToken: palette.hairline,
                   ),
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l1'),
-                    label: 'L1：元数据检视（本面板）',
+                    label: i18n.nerfTierL1,
                     backgroundToken: palette.accent,
                     foregroundToken: palette.onAccent,
                     borderToken: palette.accent,
                   ),
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l2'),
-                    label: 'L2：GPU splat 光栅 · 未开放',
+                    label: i18n.nerfTierL2,
                     backgroundToken: palette.surfaceRaised,
                     foregroundToken: palette.statusWarn,
                     borderToken: palette.statusWarn,
@@ -321,9 +368,9 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                       controller: _paste,
                       minLines: 4,
                       maxLines: 10,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        labelText: '粘贴 PLY 头 / 3DGS PLY / NeRF 清单（JSON）文本',
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: i18n.nerfPasteLabel,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -332,9 +379,9 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                       controller: _cameraRig,
                       minLines: 1,
                       maxLines: 3,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        labelText: '可选：旁路相机环 JSON（transforms.json）',
+                      decoration: InputDecoration(
+                        border: const OutlineInputBorder(),
+                        labelText: i18n.nerfCameraRigLabel,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -355,7 +402,7 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                           ),
                           onPressed: _inspectPasted,
                           icon: const Icon(Icons.fact_check_outlined),
-                          label: const Text('检视元数据'),
+                          label: Text(i18n.nerfInspectButton),
                         ),
                         if (widget.headerTextPicker != null)
                           OutlinedButton.icon(
@@ -363,22 +410,22 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                             style: secondaryButtonStyle,
                             onPressed: _pick,
                             icon: const Icon(Icons.folder_open),
-                            label: const Text('从宿主选择器读取'),
+                            label: Text(i18n.nerfPickButton),
                           ),
                         OutlinedButton(
                           key: const Key('nerf3dgs-l1-clear'),
                           style: secondaryButtonStyle,
                           onPressed: _clear,
-                          child: const Text('清空'),
+                          child: Text(i18n.nerfClearButton),
                         ),
                       ],
                     ),
                     if (widget.headerTextPicker == null)
                       Padding(
-                        padding: EdgeInsets.only(top: 6),
+                        padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          '宿主未注入文件选择器：请在上方粘贴文本（Web 安全回退）。',
-                          key: Key('nerf3dgs-l1-no-picker-hint'),
+                          i18n.nerfNoPickerHint,
+                          key: const Key('nerf3dgs-l1-no-picker-hint'),
                           style: TextStyle(
                             color: Color(palette.textSecondary),
                             fontSize: 12,
@@ -402,21 +449,21 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                     OutlinedButton.icon(
                       key: const Key('nerf3dgs-l1-preview-neural'),
                       style: refusedActionStyle,
-                      onPressed: () => _refuse('预览神经画面'),
+                      onPressed: () => _refuse(true),
                       icon: const Icon(Icons.visibility_off_outlined),
-                      label: const Text('预览神经画面（不可用）'),
+                      label: Text(i18n.nerfPreviewNeuralButton),
                     ),
                     OutlinedButton.icon(
                       key: const Key('nerf3dgs-l1-export-neural'),
                       style: refusedActionStyle,
-                      onPressed: () => _refuse('导出烧录神经画面'),
+                      onPressed: () => _refuse(false),
                       icon: const Icon(Icons.file_download_off_outlined),
-                      label: const Text('导出烧录（不可用）'),
+                      label: Text(i18n.nerfExportNeuralButton),
                     ),
                   ],
                 ),
               ),
-              if (_status != null)
+              if (statusText != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: _buildSectionCard(
@@ -427,7 +474,7 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        _status!,
+                        statusText,
                         key: const Key('nerf3dgs-l1-status'),
                         style: TextStyle(
                           color: Color(
@@ -456,29 +503,39 @@ class _ReportView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final r = report;
     final rows = <String>[
-      '来源：${r.sourceLabel}',
-      '分类：${r.kindLabel}（${r.kind.name}）',
-      if (r.inspectionRefusalCode != null) '检视拒绝码：${r.inspectionRefusalCode}',
-      if (r.plyFormatLabel != null) 'PLY 格式：${r.plyFormatLabel}',
-      if (r.vertexCount != null) '顶点数 vertexCount：${r.vertexCount}',
+      i18n.nerfRowSource(r.sourceLabel),
+      i18n.nerfRowKind(r.kindLabel, r.kind.name),
+      if (r.inspectionRefusalCode != null)
+        i18n.nerfRowRefusalCode(r.inspectionRefusalCode!),
+      if (r.plyFormatLabel != null) i18n.nerfRowPlyFormat(r.plyFormatLabel!),
+      if (r.vertexCount != null) i18n.nerfRowVertexCount(r.vertexCount!),
       if (r.vertexProperties.isNotEmpty)
-        '顶点属性（${r.vertexProperties.length}）：${r.vertexProperties.join(', ')}',
+        i18n.nerfRowVertexProps(
+          r.vertexProperties.length,
+          r.vertexProperties.join(', '),
+        ),
       if (r.kind == Nerf3dgsAssetKind.gaussianSplatPly)
-        '检出高斯属性：${r.detectedSplatProperties.join(', ')}',
+        i18n.nerfRowDetectedSplat(r.detectedSplatProperties.join(', ')),
       if (r.kind == Nerf3dgsAssetKind.gaussianSplatPly &&
           r.missingSplatProperties.isNotEmpty)
-        '缺少高斯属性：${r.missingSplatProperties.join(', ')}',
+        i18n.nerfRowMissingSplat(r.missingSplatProperties.join(', ')),
       if (r.sphericalHarmonicsRestCount > 0)
-        'SH 高阶系数 f_rest_*：${r.sphericalHarmonicsRestCount}',
+        i18n.nerfRowShRest(r.sphericalHarmonicsRestCount),
       if (r.boundingBox != null)
-        '包围盒（${r.boundingBoxVertexSampleCount} 顶点）：${r.boundingBox}',
+        i18n.nerfRowBounds(
+          r.boundingBoxVertexSampleCount,
+          '${r.boundingBox}',
+        ),
       if (r.cameraRig != null)
-        '相机环：${r.cameraRig!.frameCount} 帧'
-            '${r.cameraRig!.cameraAngleX == null ? '' : '，camera_angle_x ${r.cameraRig!.cameraAngleX!.toStringAsFixed(4)}'}',
-      '运行时可用 runtimeAvailable：${r.runtimeAvailable}',
-      'nerfOr3dgsOpened：${r.nerfOr3dgsOpened}',
+        i18n.nerfRowCameraRig(
+          r.cameraRig!.frameCount,
+          r.cameraRig!.cameraAngleX,
+        ),
+      i18n.nerfRowRuntimeAvailable(r.runtimeAvailable),
+      i18n.nerfOpenedLine(r.nerfOr3dgsOpened),
     ];
     final borderToken = r.inspectionRefusalCode == null
         ? palette.hairline
@@ -497,7 +554,7 @@ class _ReportView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '检视结果',
+              i18n.nerfReportHeading,
               style: TextStyle(
                 color: Color(palette.textPrimary),
                 fontWeight: FontWeight.w600,
@@ -536,7 +593,7 @@ class _ReportView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '提示：',
+                          i18n.nerfWarningsHeading,
                           style: TextStyle(
                             color: Color(palette.statusWarn),
                             fontWeight: FontWeight.w600,

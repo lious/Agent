@@ -91,3 +91,28 @@
 | 版本 | 日期 | 修改文件 / 章节 | 改前 | 改后 | 对应审核轮次 |
 |---|---|---|---|---|---|
 | R1 | 2027-01-01 | `docs/plans/2027-01-01-slice-c49-4panels-3d-runtime-transitions-i18n-rtl-r1.md`（全文） | 无 | 新建纯规划 R1：锁定 NeRF/3DGS L1 检视、本地模型运行时设置、转场与虹膜划像 4 份面板 105 行中文 5 语种 + 阿语 RTL 方案、严格 7 文件零冲突边界与 T1–T6 纯 RED → GREEN 验收计划 | 首次提请 4/4 纯规划审查 |
+
+## 6. R2 实测与文档修改记录
+
+### 6.1 TDD 纯 RED → GREEN 与回归实测（云端 Linux 静态检查与串行 Flutter 测试口径）
+- **纯 RED（零 `lib/` 改动前）**：新增 `packages/studio_editor_ui/test/inspector_3d_runtime_transitions_4panels_i18n_rtl_c49_20270101_test.dart` 后串行运行，`C49_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T5/T6 真实运行期/静态断言失败，零编译错误）。
+- **静态分析**：`flutter analyze --no-pub` 6 项（`inspector_3d_runtime_transitions_4panels_i18n.dart` + 4 份目标源码 + `c49` 测试）→ **`No issues found!`**。
+- **串行测试（`--concurrency=1`，共 12 套件 60/60 全绿）**：
+  - `inspector_3d_runtime_transitions_4panels_i18n_rtl_c49_20270101_test.dart`（T1–T6，含「操作后不重按直接热切 5 语」与 4 处常驻纯技术 LTR 守卫断言）→ **`6/6`**
+  - `i061_nerf_3dgs_l1_20261217_test.dart` → **`6/6`**
+  - `nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart` → **`5/5`**
+  - `phase7_model_runtime_settings_m34_20261226_test.dart` → **`5/5`**
+  - `windows_web_platform_ux_20261219_test.dart` → **`3/3`**
+  - `inspector_remaining_transitions_controls_m22_20261225_test.dart` → **`5/5`**
+  - `inspector_iris_wipe_controls_m25_20261225_test.dart` → **`5/5`**
+  - `inspector_color_transition_dynamic_skin_m50_20261231_test.dart` → **`5/5`**
+  - `workbench_prerender_collab_3d_transition_skin_m52_20261231_test.dart` → **`5/5`**
+  - `workbench_paywall_3d_transition_overlay_skin_m54_20270101_test.dart` → **`5/5`**
+  - `workbench_settings_quota_compliance_a11y_skin_m56_20270101_test.dart` → **`5/5`**
+  - `workbench_final_4tokens_skin_closure_m62_20270101_test.dart` → **`5/5`**
+- **诚实边界**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、直接 RTC 可用、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter 或任意 ASS 无损往返。
+
+### 6.2 修改记录表（R2）
+| 轮次 | 文档与章节 | 改前 | 改后 | 对应审核/验收依据 |
+| --- | --- | --- | --- | --- |
+| R2 | 本规划文档第 6 节 + strict 6 份 Dart 文件 | 4 份面板含 326 行非注释中文硬编码，仅完成 R1 纯规划（`26014fb9`） | 新增 `inspector_3d_runtime_transitions_4panels_i18n.dart` 与 `c49` T1–T6 测试；4 份目标源码清零非注释中文并接入 5 语 + 阿语 RTL + 4 处常驻纯技术 LTR 守卫；支持「操作后不重按直接热切语言」实时翻译既有状态反馈；保留 `nerfOr3dgsOpened：false` 简中全角冒号与 `liveRegion: true` / 首行注释兼容；6 文件 analyze 零问题，12 套件串行 `60/60 All tests passed!` | R1 齐 4/4 通过后按纯 RED → GREEN 实施并完成自检回归 |

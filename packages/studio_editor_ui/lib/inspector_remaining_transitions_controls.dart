@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
+import 'inspector_3d_runtime_transitions_4panels_i18n.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -49,6 +50,7 @@ class _InspectorRemainingTransitionsControlsState
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final c = widget.controller;
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null) {
@@ -70,10 +72,28 @@ class _InspectorRemainingTransitionsControlsState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Directionality(
+              key: const Key('c49-transitions-technical-ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text(
+                'Dissolve · Luma · G10',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(palette.textSecondary),
+                ),
+              ),
+            ),
+          ),
+        ),
         _sectionCard(
           key: const Key('inspector-dissolve-section'),
           statusBadgeKey: const Key('inspector-dissolve-status-badge'),
-          title: '交叉叠化转场（Dissolve）',
+          title: i18n.dissolveTitle,
           active: dissolve != null,
           activeDetail: '${_dissolveBefore}f/${_dissolveAfter}f',
           child: Column(
@@ -81,13 +101,13 @@ class _InspectorRemainingTransitionsControlsState
             children: [
               _frameSlider(
                 key: const Key('inspector-dissolve-before-slider'),
-                label: '前段帧数',
+                label: i18n.beforeFramesLabel,
                 value: _dissolveBefore,
                 onChanged: (v) => setState(() => _dissolveBefore = v),
               ),
               _frameSlider(
                 key: const Key('inspector-dissolve-after-slider'),
-                label: '后段帧数',
+                label: i18n.afterFramesLabel,
                 value: _dissolveAfter,
                 onChanged: (v) => setState(() => _dissolveAfter = v),
               ),
@@ -120,28 +140,28 @@ class _InspectorRemainingTransitionsControlsState
         _sectionCard(
           key: const Key('inspector-luma-section'),
           statusBadgeKey: const Key('inspector-luma-status-badge'),
-          title: '亮度划像转场（Luma Wipe）',
+          title: i18n.lumaWipeTitle,
           active: luma != null,
-          activeDetail: '柔边 ${_lumaSoftness.toStringAsFixed(2)}',
+          activeDetail: i18n.softnessLabel(_lumaSoftness),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _frameSlider(
                 key: const Key('inspector-luma-before-slider'),
-                label: '前段帧数',
+                label: i18n.beforeFramesLabel,
                 value: _lumaBefore,
                 onChanged: (v) => setState(() => _lumaBefore = v),
               ),
               _frameSlider(
                 key: const Key('inspector-luma-after-slider'),
-                label: '后段帧数',
+                label: i18n.afterFramesLabel,
                 value: _lumaAfter,
                 onChanged: (v) => setState(() => _lumaAfter = v),
               ),
               Row(
                 children: [
                   Text(
-                    '柔边 ${_lumaSoftness.toStringAsFixed(2)}',
+                    i18n.softnessLabel(_lumaSoftness),
                     style: TextStyle(
                       fontSize: 11,
                       color: Color(palette.textSecondary),
@@ -166,7 +186,7 @@ class _InspectorRemainingTransitionsControlsState
                 runSpacing: 4,
                 children: [
                   Text(
-                    '反转亮度方向',
+                    i18n.invertLumaLabel,
                     style: TextStyle(
                       fontSize: 11,
                       color: Color(palette.textSecondary),
@@ -213,9 +233,9 @@ class _InspectorRemainingTransitionsControlsState
         _sectionCard(
           key: const Key('inspector-clock-section'),
           statusBadgeKey: const Key('inspector-clock-status-badge'),
-          title: '时钟划像转场（G10 Clock Wipe）',
+          title: i18n.clockWipeTitle,
           active: clock != null,
-          activeDetail: _clockDirection == 'clockwise' ? '顺时针' : '逆时针',
+          activeDetail: i18n.clockDirectionLabel(_clockDirection),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -231,7 +251,7 @@ class _InspectorRemainingTransitionsControlsState
                       ),
                       child: ChoiceChip(
                         key: Key('inspector-clock-dir-$dir'),
-                        label: Text(dir == 'clockwise' ? '顺时针' : '逆时针'),
+                        label: Text(i18n.clockDirectionLabel(dir)),
                         selected: _clockDirection == dir,
                         selectedColor: Color(palette.accent),
                         backgroundColor: Color(
@@ -251,13 +271,13 @@ class _InspectorRemainingTransitionsControlsState
               ),
               _frameSlider(
                 key: const Key('inspector-clock-before-slider'),
-                label: '前段帧数',
+                label: i18n.beforeFramesLabel,
                 value: _clockBefore,
                 onChanged: (v) => setState(() => _clockBefore = v),
               ),
               _frameSlider(
                 key: const Key('inspector-clock-after-slider'),
-                label: '后段帧数',
+                label: i18n.afterFramesLabel,
                 value: _clockAfter,
                 onChanged: (v) => setState(() => _clockAfter = v),
               ),
@@ -291,9 +311,9 @@ class _InspectorRemainingTransitionsControlsState
         _sectionCard(
           key: const Key('inspector-zoom-section'),
           statusBadgeKey: const Key('inspector-zoom-status-badge'),
-          title: '缩放转场（G11 Zoom Transition）',
+          title: i18n.zoomTransitionTitle,
           active: zoom != null,
-          activeDetail: _zoomMode == 'zoomIn' ? '拉近放大' : '拉远缩小',
+          activeDetail: i18n.zoomModeLabel(_zoomMode),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -309,7 +329,7 @@ class _InspectorRemainingTransitionsControlsState
                       ),
                       child: ChoiceChip(
                         key: Key('inspector-zoom-mode-$mode'),
-                        label: Text(mode == 'zoomIn' ? '拉近放大' : '拉远缩小'),
+                        label: Text(i18n.zoomModeLabel(mode)),
                         selected: _zoomMode == mode,
                         selectedColor: Color(palette.accent),
                         backgroundColor: Color(
@@ -328,13 +348,13 @@ class _InspectorRemainingTransitionsControlsState
               ),
               _frameSlider(
                 key: const Key('inspector-zoom-before-slider'),
-                label: '前段帧数',
+                label: i18n.beforeFramesLabel,
                 value: _zoomBefore,
                 onChanged: (v) => setState(() => _zoomBefore = v),
               ),
               _frameSlider(
                 key: const Key('inspector-zoom-after-slider'),
-                label: '后段帧数',
+                label: i18n.afterFramesLabel,
                 value: _zoomAfter,
                 onChanged: (v) => setState(() => _zoomAfter = v),
               ),
@@ -430,7 +450,9 @@ class _InspectorRemainingTransitionsControlsState
                     ),
                   ),
                   child: Text(
-                    active ? '已启用 · $activeDetail' : '未添加',
+                    Inspector3dRuntimeTransitions4PanelsI18n.of(
+                      context,
+                    ).transitionStatusBadge(active, activeDetail),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -500,7 +522,11 @@ class _InspectorRemainingTransitionsControlsState
           child: FilledButton(
             key: applyKey,
             onPressed: onApply,
-            child: Text(hasExisting ? '更新转场' : '应用转场'),
+            child: Text(
+              Inspector3dRuntimeTransitions4PanelsI18n.of(
+                context,
+              ).transitionApplyButton(hasExisting),
+            ),
           ),
         ),
       ),
@@ -514,7 +540,11 @@ class _InspectorRemainingTransitionsControlsState
           child: OutlinedButton(
             key: removeKey,
             onPressed: hasExisting ? onRemove : null,
-            child: const Text('移除'),
+            child: Text(
+              Inspector3dRuntimeTransitions4PanelsI18n.of(
+                context,
+              ).transitionRemoveButton,
+            ),
           ),
         ),
       ),

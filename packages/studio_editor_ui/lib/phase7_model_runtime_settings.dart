@@ -5,6 +5,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_model_runtime/studio_model_runtime.dart' as runtime;
 
+import 'inspector_3d_runtime_transitions_4panels_i18n.dart';
 import 'studio_platform_ux.dart';
 import 'workbench_editing_bay_theme.dart';
 
@@ -102,7 +103,7 @@ class _Phase7ModelRuntimeSettingsCardState
     extends State<Phase7ModelRuntimeSettingsCard> {
   bool _simulatePeer = false;
   bool _handoffSimulatePeer = false;
-  String? _handoffNote;
+  bool _handoffRefreshed = false;
   late final runtime.PlatformModelRouter _router =
       runtime.PlatformModelRouter();
   late final runtime.ModelCatalog _catalog = runtime.ModelCatalog.official();
@@ -150,6 +151,7 @@ class _Phase7ModelRuntimeSettingsCardState
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Inspector3dRuntimeTransitions4PanelsI18n.of(context);
     final platform = studioPlatformForUx(widget.profile.kind);
     final device = buildDefaultDeviceProfile(
       platform,
@@ -196,7 +198,8 @@ class _Phase7ModelRuntimeSettingsCardState
       final offload = d.offloadToPeer
           ? ' · peer=${d.targetPeerId} (${d.peerBackend?.name})'
           : '';
-      return '${d.availability.name} · $backend · $variant$offload\n${d.reasonZh}';
+      final note = i18n.p7RouteNote(d.availability.name, d.reasonZh);
+      return '${d.availability.name} · $backend · $variant$offload\n$note';
     }
 
     final bodyStyle = TextStyle(
@@ -226,14 +229,33 @@ class _Phase7ModelRuntimeSettingsCardState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '本地模型与跨端算力路由',
-                key: Key('p7-model-runtime-title'),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Color(palette.textPrimary),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    i18n.p7Title,
+                    key: const Key('p7-model-runtime-title'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Color(palette.textPrimary),
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('c49-model-runtime-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '7.03 / 8.03 / 9.04',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(palette.textSecondary),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Semantics(
@@ -255,7 +277,7 @@ class _Phase7ModelRuntimeSettingsCardState
                     ),
                   ),
                   child: Text(
-                    '说明：此处展示 7.03/8.03/9.04 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
+                    i18n.p7HonestyBadge,
                     style: bodyStyle,
                   ),
                 ),
@@ -264,11 +286,11 @@ class _Phase7ModelRuntimeSettingsCardState
               _buildSectionCard(
                   palette: palette,
                 key: const Key('p7-model-runtime-platform-card'),
-                heading: '运行平台与同伴模拟',
+                heading: i18n.p7PlatformHeading,
                 children: [
                   Text(
                     key: const Key('p7-model-runtime-platform'),
-                    '当前平台：${platform.name}（由 UX ${widget.profile.kind.name} 映射；真机后端尚未实机验证）',
+                    i18n.p7CurrentPlatform(platform.name, widget.profile.kind.name),
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 6),
@@ -280,11 +302,11 @@ class _Phase7ModelRuntimeSettingsCardState
                       key: const Key('p7-model-runtime-simulate-peer'),
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        '模拟在线桌面同伴（remotePeerOffload）',
+                        i18n.p7SimulatePeerTitle,
                         style: labelStyle,
                       ),
                       subtitle: Text(
-                        'Web 或资源不足时可查看跨端卸载路由；关闭后展示无同伴诚实降级。',
+                        i18n.p7SimulatePeerSubtitle,
                         style: bodyStyle,
                       ),
                       activeThumbColor: Color(palette.accent),
@@ -298,9 +320,9 @@ class _Phase7ModelRuntimeSettingsCardState
               _buildSectionCard(
                   palette: palette,
                 key: const Key('p7-model-runtime-routing-card'),
-                heading: '算力路由推荐（ASR / 视觉追踪）',
+                heading: i18n.p7RoutingHeading,
                 children: [
-                  Text('ASR 推荐路由', style: labelStyle),
+                  Text(i18n.p7AsrRouteLabel, style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-asr'),
@@ -308,7 +330,7 @@ class _Phase7ModelRuntimeSettingsCardState
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 8),
-                  Text('视觉追踪推荐路由', style: labelStyle),
+                  Text(i18n.p7VisionRouteLabel, style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-vision'),
@@ -321,9 +343,9 @@ class _Phase7ModelRuntimeSettingsCardState
               _buildSectionCard(
                   palette: palette,
                 key: const Key('p7-model-runtime-cache-card'),
-                heading: '缓存预算 LRU、下载规划与租约（8.03）',
+                heading: i18n.p7CacheHeading,
                 children: [
-                  Text('磁盘预算 LRU 淘汰预览', style: labelStyle),
+                  Text(i18n.p7LruPreviewLabel, style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-lru'),
@@ -331,11 +353,11 @@ class _Phase7ModelRuntimeSettingsCardState
                     'canProceed=${eviction.canProceed} · code=${eviction.code.wireCode}\n'
                     'evict=${eviction.evictModelIds.join(",")} · '
                     'freed=${eviction.freedBytes} · shortfall=${eviction.shortfallBytes}\n'
-                    '${eviction.reasonZh}',
+                    '${i18n.p7EvictionNote(eviction.canProceed, eviction.code.wireCode, eviction.reasonZh)}',
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 8),
-                  Text('断点校验下载规划（8.03）', style: labelStyle),
+                  Text(i18n.p7DownloadPlanLabel, style: labelStyle),
                   const SizedBox(height: 4),
                   Builder(
                     builder: (context) {
@@ -348,13 +370,14 @@ class _Phase7ModelRuntimeSettingsCardState
                         key: const Key('p8-model-download-plan'),
                         'canProceed=${plan.canProceed} · chunks=${plan.chunks.length} · '
                         'remainingBytes=${plan.remainingBytes} · '
-                        'shortfall=${plan.shortfallBytes}\n${plan.reasonZh}',
+                        'shortfall=${plan.shortfallBytes}\n'
+                        '${i18n.p7DownloadNote(plan.canProceed, plan.chunks.length, plan.reasonZh)}',
                         style: bodyStyle,
                       );
                     },
                   ),
                   const SizedBox(height: 8),
-                  Text('同会话跨端卸载租约（8.03）', style: labelStyle),
+                  Text(i18n.p7OffloadLeaseLabel, style: labelStyle),
                   const SizedBox(height: 4),
                   Builder(
                     builder: (context) {
@@ -379,9 +402,15 @@ class _Phase7ModelRuntimeSettingsCardState
                       }
                       final peers = coordinator.peers(now: now);
                       final summary = peers.isEmpty
-                          ? '无在线桌面同伴；本地不可用时将诚实降级（真机网络传输未验证）。'
-                          : 'peers=${peers.map((p) => "${p.peerId}:${p.alive ? "alive" : "stale"}").join(",")} · '
-                              'lease 心跳协议已就绪（真机传输未验证）。';
+                          ? i18n.p7NoPeersSummary
+                          : i18n.p7PeersReadySummary(
+                              peers
+                                  .map(
+                                    (p) =>
+                                        '${p.peerId}:${p.alive ? "alive" : "stale"}',
+                                  )
+                                  .join(','),
+                            );
                       return Text(
                         key: const Key('p8-model-offload-lease'),
                         summary,
@@ -395,7 +424,7 @@ class _Phase7ModelRuntimeSettingsCardState
               _buildSectionCard(
                   palette: palette,
                 key: const Key('p7-model-runtime-handoff-card'),
-                heading: '跨端断点接力状态（9.04）',
+                heading: i18n.p7HandoffHeading,
                 children: [
                   Wrap(
                     spacing: 8,
@@ -411,7 +440,7 @@ class _Phase7ModelRuntimeSettingsCardState
                           color: Color(palette.hairline),
                         ),
                         label: Text(
-                          _handoffSimulatePeer ? '模拟在线同伴：开' : '模拟在线同伴：关',
+                          i18n.p7HandoffSimChip(_handoffSimulatePeer),
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(
@@ -425,7 +454,7 @@ class _Phase7ModelRuntimeSettingsCardState
                         onSelected: (v) {
                           setState(() {
                             _handoffSimulatePeer = v;
-                            _handoffNote = _demoHandoffNote(simulatePeer: v);
+                            _handoffRefreshed = true;
                           });
                         },
                       ),
@@ -450,20 +479,22 @@ class _Phase7ModelRuntimeSettingsCardState
                         ),
                         onPressed: () {
                           setState(() {
-                            _handoffNote = _demoHandoffNote(
-                              simulatePeer: _handoffSimulatePeer,
-                            );
+                            _handoffRefreshed = true;
                           });
                         },
-                        child: const Text('刷新断点接力状态'),
+                        child: Text(i18n.p7HandoffRefreshButton),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     key: const Key('p9-handoff-status'),
-                    _handoffNote ??
-                        '尚未刷新。无在线同伴时进入 handoffPending / NO_ELIGIBLE_PEER 并保留检查点。',
+                    _handoffRefreshed
+                        ? _demoHandoffNote(
+                            i18n: i18n,
+                            simulatePeer: _handoffSimulatePeer,
+                          )
+                        : i18n.p7HandoffNotRefreshed,
                     style: bodyStyle,
                   ),
                 ],
@@ -475,7 +506,10 @@ class _Phase7ModelRuntimeSettingsCardState
     );
   }
 
-  String _demoHandoffNote({required bool simulatePeer}) {
+  String _demoHandoffNote({
+    required Inspector3dRuntimeTransitions4PanelsI18n i18n,
+    required bool simulatePeer,
+  }) {
     final now = DateTime.utc(2026, 12, 3, 10, 0, 0);
     final coordinator = runtime.CrossDeviceHandoffCoordinator(
       defaultLeaseTtlMs: 60 * 1000,
@@ -507,10 +541,13 @@ class _Phase7ModelRuntimeSettingsCardState
     );
     final job = started.job;
     final pending = job?.status == runtime.HandoffJobStatus.handoffPending;
-    return '跨端断点接力：status=${job?.status.name ?? "none"} · '
-        'owner=${job?.ownerPeerId ?? "-"} · '
-        'progress=${((job?.progress ?? 0) * 100).round()}% · '
-        'code=${started.code.wireCode} · '
-        '${pending ? "诚实挂起并保留检查点" : "已分配/可接管"} · ${started.reasonZh}';
+    return i18n.p7HandoffSummary(
+      statusName: job?.status.name ?? 'none',
+      ownerPeerId: job?.ownerPeerId ?? '-',
+      progressPct: ((job?.progress ?? 0) * 100).round(),
+      wireCode: started.code.wireCode,
+      pending: pending,
+      reasonZh: started.reasonZh,
+    );
   }
 }
