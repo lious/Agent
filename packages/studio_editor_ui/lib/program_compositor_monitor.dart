@@ -169,6 +169,7 @@ String programAudioPrepareFingerprint({
   String mixerConfigFingerprint = '',
   String audioBusGraphFingerprint = '',
   String clipAudioGainCurvesFingerprint = '',
+  String clipRetimeFingerprint = '',
 }) {
   final clipGainKeys = clipGainsByClipId.keys.toList()..sort();
   final muted = mutedClipIds.toList()..sort();
@@ -185,6 +186,7 @@ String programAudioPrepareFingerprint({
     if (audioBusGraphFingerprint.isNotEmpty) 'bg:$audioBusGraphFingerprint',
     if (clipAudioGainCurvesFingerprint.isNotEmpty)
       'ac:$clipAudioGainCurvesFingerprint',
+    if (clipRetimeFingerprint.isNotEmpty) 'rt:$clipRetimeFingerprint',
   ].join('|');
 }
 
@@ -702,9 +704,14 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       professionalData: profPreview,
       trackGainDbByTrackId: audioTrackGains,
     );
+    final clipIds = {for (final c in widget.session.clips) c.id};
     final clipAudioGainCurves = extractMappedClipAudioGainCurvesByClipId(
       profPreview['clips'],
-      clipIds: {for (final c in widget.session.clips) c.id},
+      clipIds: clipIds,
+    );
+    final clipRetime = extractClipRetimeByClipId(
+      profPreview['clips'],
+      clipIds: clipIds,
     );
     final fingerprint = programAudioPrepareFingerprint(
       clipGainsByClipId: clipGains,
@@ -716,6 +723,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       audioBusGraphFingerprint: programAudioBusGraphFingerprint(project),
       clipAudioGainCurvesFingerprint:
           programClipAudioGainCurvesFingerprint(clipAudioGainCurves),
+      clipRetimeFingerprint: programClipRetimeFingerprint(clipRetime),
     );
 
     // Design 3.11 item 7 + Group B audio PEC: while playing, clip gain/mute,
@@ -760,6 +768,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     patchProductShellClipAudioGainCurves(
       project,
       audioGainCurvesByClipId: clipAudioGainCurves,
+    );
+    patchProductShellClipRetime(
+      project,
+      clipRetimeByClipId: clipRetime,
     );
     final startPlayheadUs = widget.session.playheadUs;
     final prepDir = formatMonitorProgramAudioScratchDirectory(

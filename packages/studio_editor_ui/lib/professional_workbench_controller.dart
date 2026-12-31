@@ -127,6 +127,18 @@ String programClipAudioGainCurvesFingerprint(
   ].join('|');
 }
 
+/// Canonical fingerprint of extracted per-clip PEC retime (`pecReverse` /
+/// `pecFreeze`) map.
+String programClipRetimeFingerprint(
+  Map<String, Map<String, dynamic>>? retimeByClipId,
+) {
+  if (retimeByClipId == null || retimeByClipId.isEmpty) return '';
+  final keys = retimeByClipId.keys.toList()..sort();
+  return [
+    for (final k in keys) '$k=${jsonEncode(retimeByClipId[k])}',
+  ].join('|');
+}
+
 enum ProfessionalEditMode { select, ripple, roll, slip, slide }
 
 /// One nested-timeline entry. Empty stack means the root sequence.
@@ -1827,6 +1839,31 @@ class ProfessionalWorkbenchController {
     );
   }
 
+  Map<String, Map<String, dynamic>>? _clipRetimeForExportJob(
+    exchange.RenderJob job,
+  ) {
+    final pinned = _taskFixedTimelinePinnedOnJob(job);
+    if (pinned != null) {
+      final raw = pinned['clipRetimeByClipId'];
+      if (raw is Map && raw.isNotEmpty) {
+        final out = <String, Map<String, dynamic>>{};
+        for (final entry in raw.entries) {
+          if (entry.key is String && entry.value is Map) {
+            out[entry.key as String] = Map<String, dynamic>.from(
+              jsonDecode(jsonEncode(entry.value)) as Map,
+            );
+          }
+        }
+        return out.isEmpty ? null : out;
+      }
+      return null;
+    }
+    return motion.extractClipRetimeByClipId(
+      session.professionalData['clips'],
+      clipIds: {for (final c in session.clips) c.id},
+    );
+  }
+
   Map<String, dynamic>? _projectDocumentFromTimeline(
     Map<String, dynamic>? timeline,
   ) {
@@ -3319,6 +3356,69 @@ class ProfessionalWorkbenchController {
           if (parseMappedClipAudioGainCurve(entry.value) != null)
             entry.key: parseMappedClipAudioGainCurve(entry.value)!,
     };
+    final clipRetimeByClipId = <String, motion.ClipRetimeSpec>{};
+    final rawClipRetimes = motion.extractClipRetimeByClipId(
+      data['clips'],
+      clipIds: {for (final c in session.clips) c.id},
+    );
+    if (rawClipRetimes != null) {
+      try {
+        for (final entry in rawClipRetimes.entries) {
+          clipRetimeByClipId[entry.key] =
+              motion.ClipRetimeSpec.fromProfessionalClipConfig(entry.value);
+        }
+      } on motion.ClipRetimeException catch (e) {
+        writeFailure(
+          '片段倒放/定格配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
+        );
+        return null;
+      }
+    }
+    final linkGroups = <Set<String>>[];
+    final rawLinkGroups = document == null ? null : document['linkGroups'];
+    if (rawLinkGroups is List) {
+      for (final rawGroup in rawLinkGroups) {
+        if (rawGroup is! Map) continue;
+        final members = <String>{};
+        final rawMembers = rawGroup['members'];
+        if (rawMembers is List) {
+          for (final m in rawMembers) {
+            if (m is Map && m['clipId'] is String) {
+              members.add(m['clipId'] as String);
+            }
+          }
+        }
+        final anchorId = rawGroup['anchorClipId'];
+        if (anchorId is String) {
+          members.add(anchorId);
+        }
+        if (members.length >= 2) {
+          linkGroups.add(members);
+        }
+      }
+    }
+    motion.ClipRetimeSpec resolveClipRetime(String clipId) {
+      final own = clipRetimeByClipId[clipId];
+      if (own != null && !own.isIdentity) return own;
+      motion.ClipRetimeSpec? inherited;
+      for (final members in linkGroups) {
+        if (!members.contains(clipId)) continue;
+        for (final otherId in members) {
+          if (otherId == clipId) continue;
+          final partner = clipRetimeByClipId[otherId];
+          if (partner == null || partner.isIdentity) continue;
+          if (inherited == null) {
+            inherited = partner;
+          } else if (inherited != partner) {
+            throw const motion.ClipRetimeException(
+              motion.clipRetimeInvalidCode,
+              'conflicting clip retime configs within link group',
+            );
+          }
+        }
+      }
+      return inherited ?? motion.ClipRetimeSpec.identity;
+    }
     const curveEvaluator = motion.KeyframeEvaluator();
 
     var endUs = 0;
@@ -3344,6 +3444,16 @@ class ProfessionalWorkbenchController {
       ];
       var any = false;
       for (final clip in loaded.where((c) => c.trackId == track.id && !c.muted)) {
+        final motion.ClipRetimeSpec clipRetime;
+        try {
+          clipRetime = resolveClipRetime(clip.id);
+        } on motion.ClipRetimeException catch (e) {
+          writeFailure(
+            '片段倒放/定格配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
+          );
+          return null;
+        }
+        if (clipRetime.freeze) continue;
         final buffer = pcm[clip.id]!;
         final startFrame = (clip.startUs * sampleRate / 1e6).round();
         final clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
@@ -3387,7 +3497,11 @@ class ProfessionalWorkbenchController {
         for (var i = 0; i < clipFrames; i++) {
           final dest = startFrame + i;
           if (dest < 0 || dest >= frames) continue;
-          final sourceIndex = (sourceStart + i * clip.rate).round();
+          final sourceIndex =
+              (sourceStart +
+                      (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
+                          clip.rate)
+                  .round();
           if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
           double clipGain;
           if (!useKeys && audioCurve == null) {
@@ -5647,6 +5761,10 @@ class ProfessionalWorkbenchController {
             project,
             audioGainCurvesByClipId: _clipAudioGainCurvesForExportJob(started),
           );
+          doc.patchProductShellClipRetime(
+            project,
+            clipRetimeByClipId: _clipRetimeForExportJob(started),
+          );
           try {
             final evaluation = await evaluator.prepareProgramAudio(
               projectDocument: project,
@@ -5804,6 +5922,10 @@ class ProfessionalWorkbenchController {
         doc.patchProductShellClipAudioGainCurves(
           project,
           audioGainCurvesByClipId: _clipAudioGainCurvesForExportJob(started),
+        );
+        doc.patchProductShellClipRetime(
+          project,
+          clipRetimeByClipId: _clipRetimeForExportJob(started),
         );
         final doc.ProductShellProgramAudioEvaluation evaluation;
         try {

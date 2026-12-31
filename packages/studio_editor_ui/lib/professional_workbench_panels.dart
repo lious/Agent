@@ -657,14 +657,14 @@ class ProfessionalInspector extends StatelessWidget {
     SwitchListTile(
       key: const Key('d3-pec-reverse'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('倒放（仅画面）'),
+      title: const Text('倒放（画面与该片段节目音频）'),
       value: c.flag('pecReverse'),
       onChanged: (v) => c.set('pecReverse', v),
     ),
     SwitchListTile(
       key: const Key('d3-pec-freeze'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('定格（整段保持首帧，仅画面）'),
+      title: const Text('定格（画面保持首帧，该片段节目音频静音）'),
       value: c.flag('pecFreeze'),
       onChanged: (v) => c.set('pecFreeze', v),
     ),
@@ -680,7 +680,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（仅画面取样；片段音频仍按原方向与原时间播放），audio.gainDb 曲线已接入节目音频（保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频（保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -702,7 +702,7 @@ class ProfessionalInspector extends StatelessWidget {
         key: Key('d3-motion-property-status-$id'),
       ),
     const Text(
-      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（仅画面）」「定格（整段保持首帧，仅画面）」开关（仅作用于 S1 节目画面取样，不影响音频）。',
+      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（画面与该片段节目音频）」「定格（画面保持首帧，该片段节目音频静音）」开关。默认未链接模式下，勾选视频片段不会自动作用于音轨上的独立音频片段：仅当该片段自身有节目音频贡献（如内嵌音频模式或选中音频片段），或工程保留完整链接组且音频端未单独设置时，音频才按采样帧倒序或静音；保调未接入。',
       key: Key('d3-reverse-freeze-reason'),
     ),
     const Text(
