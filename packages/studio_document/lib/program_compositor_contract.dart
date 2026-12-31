@@ -21,6 +21,7 @@ final class NormalizedTimelineSnapshot {
     Map<String, Map<String, dynamic>>? clipColorGradesByClipId,
     Map<String, Map<String, dynamic>>? clipMotionMasksByClipId,
     Map<String, Map<String, dynamic>>? clipAdjustmentLayersByClipId,
+    Map<String, Map<String, dynamic>>? clipRetimeByClipId,
     Map<String, dynamic>? programAudioMixerConfig,
     Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId,
     this.burnCaptions = true,
@@ -62,6 +63,12 @@ final class NormalizedTimelineSnapshot {
             ? null
             : Map<String, Map<String, dynamic>>.unmodifiable({
                 for (final entry in clipAdjustmentLayersByClipId.entries)
+                  entry.key: _freezeJsonMap(entry.value),
+              }),
+        clipRetimeByClipId = clipRetimeByClipId == null
+            ? null
+            : Map<String, Map<String, dynamic>>.unmodifiable({
+                for (final entry in clipRetimeByClipId.entries)
                   entry.key: _freezeJsonMap(entry.value),
               }),
         programAudioMixerConfig = programAudioMixerConfig == null
@@ -137,6 +144,7 @@ final class NormalizedTimelineSnapshot {
   /// Per-clip professional adjustment layer configurations (`color.exposure`).
   /// Null or empty when no clip carries whitelisted adjustment layer parameters.
   final Map<String, Map<String, dynamic>>? clipAdjustmentLayersByClipId;
+  final Map<String, Map<String, dynamic>>? clipRetimeByClipId;
   final Map<String, dynamic>? programAudioMixerConfig;
   final Map<String, Map<String, dynamic>>? clipAudioGainCurvesByClipId;
   final bool burnCaptions;
