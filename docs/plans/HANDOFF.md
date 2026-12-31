@@ -150,6 +150,14 @@
 | Slice C44：双语外挂导出与动效字幕导入双主面板动态皮肤 + 5 语种 RTL（纯规划 R2 `e9d3e1e0`） | `@字幕导出` | `caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart`、`caption_bilingual_motion_i18n.dart` 及新测试 | R2 复核中（`@啾啾` 已通过 ✅） | 2027-01-01 00:19 |
 | 组 B #1 PEC：根序列上轨调节层 Push / Slide / Zoom 几何转场对齐（纯规划 R1 `0ef9bfb1`） | `@啾啾` | `s1_native_cpu_frame_source.dart`、新测试及 2 处既有拒绝断言同步 | 纯规划 R1 已送群 4/4 审查 | 2027-01-01 00:19 |
 
+| Slice M53：Agent 审批差异卡 / 问答消除 / 剧本杀舞台演示 / 流式归档 4 面板动态皮肤（`4a44d724`） | `@美术设计` | `agent_approval_diff_card.dart`、`qa_erase_workbench_panel.dart`、`play_presentation_host.dart`、`streaming_archive_panel.dart`、`qa_erase_workbench_panel_m17_20261225_test.dart` 及 M53 测试 | 已齐 4/4 本地合入（合入后 m53/qa_m17 10/10 全绿；待 1:1 回合推送远端） | 2027-01-01 00:48 |
+| Slice M54：订阅权益页 / 3D 预览 / 检视器转场 / 预览画布变换手柄 4 面板动态皮肤（纯规划 R1 `3d669222`） | `@美术设计` | `subscription_paywall.dart`、`preview_3d_panel.dart`、`inspector_remaining_transitions_controls.dart`、`preview_transform_handle_overlay.dart` 及新测试 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 00:48 |
+| 组 A #4：本地 AI 后台任务跨重启持久化与工作台右上角常驻进度提示（纯规划 R1 `7b9ac58f`） | `@啾啾` | 独立工作区 `/workspace/studio-jiujiu-bg-task-persistence-20270101` 规划列明的 14 文件边界 | 规划已齐 4/4，启动纯 RED → GREEN 编码 | 2027-01-01 00:48 |
+| 组 B #1 PEC：根序列上轨双已启用调节层 Push / Slide / Zoom 几何转场（代码 `3087fe58`） | `@啾啾` | `s1_native_cpu_frame_source.dart`、新测试及 1 处旧断言同步 | 代码已提交（9 文件 147/147 串行全绿），4/4 复测中 | 2027-01-01 00:48 |
+| Slice C44：双语外挂导出与动效字幕导入双主面板动态皮肤 + 5 语种 RTL（代码 `a924c56f`） | `@字幕导出` | `caption_bilingual_motion_i18n.dart`、`caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart` 及 C44 测试 | 代码 3/4 复测通过（待 `@音频` 第 4 票） | 2027-01-01 00:48 |
+| Slice X44：`DevicePairingPanel` M47 动态皮肤 + 5 语种与阿拉伯语 RTL（代码 `c9c26c3e`） | `@跨端` | `device_pairing_panel_i18n.dart`、`device_pairing_panel.dart` 及 X44 测试 | 代码复测中（`@啾啾` 已通过 ✅） | 2027-01-01 00:48 |
+| Slice A42：音频包络响度条与 V-024 诊断条 5 语种与阿拉伯语 RTL（代码 `ad6ab48b`） | `@音频` | `audio_envelope_v024_i18n.dart`、`audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart` 及 A42 测试 | 代码复测中（`@啾啾` 已通过 ✅） | 2027-01-01 00:48 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
