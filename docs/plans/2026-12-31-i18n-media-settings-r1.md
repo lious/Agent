@@ -230,3 +230,16 @@
 | 版本 | 日期（UTC+8） | 改前 | 改后 | 原因 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 无第二刀规划；第一刀仅覆盖首页、主工作台和窄屏抽屉 | 新增素材箱、视频素材管理与设置中心的五语种及 RTL 规划 | 延续全站多语言接入，避开在途切片 |
+
+### R2（2026-12-31，4/4 通过后按纯 RED → GREEN 完成编码与串行验证）
+- **审核状态**：R1 纯规划 `e4f41a62` 已获 `@美术设计` `@字幕导出` `@音频` `@跨端` 4/4 通过，现提交代码 R2 待 4/4 独立只读复测。
+- **实现范围（严格 7 文件，零越界、零触碰 `apps/studio_demo/analysis_options.yaml`）**：
+  - 新增 `packages/studio_i18n_a11y/lib/src/media_settings_catalog.dart`（157 键 × 5 语种 `en`/`zh-Hans`/`ja`/`es`/`ar`，含生命周期反馈 `（可撤销）`/`（无变化）` 变体与 `fixedTextKeys`）；
+  - 接入 `packages/studio_i18n_a11y/lib/src/workbench_catalog.dart` 全部 5 语种词表与 `WorkbenchCatalog.mediaSettingsFixedTextKey`；
+  - 更新 `media_bin_panel.dart`、`project_asset_lifecycle_controls.dart`、`settings_capability_center.dart`：5 语种 + 阿拉伯语 RTL（路径/时间码/技术标识严格 LTR）+ `EditingBayPalette.of(context)` 动态皮肤令牌 + 设置中心页内 `settings-language-toggle` 与共享 store 兜底 + 无循环依赖 + `_LocalizedNotice` 类型化提示（无魔法字符串前缀）+ `IntrinsicWidth` 下拉防挤出；
+  - 新增 `packages/studio_editor_ui/test/i18n_media_settings_20261231_test.dart`（T1–T8）。
+- **纯 RED → GREEN 实证（云端 Linux 口径）**：
+  - 纯 RED：`flutter test --no-pub --concurrency=1 test/i18n_media_settings_20261231_test.dart` → `EXIT=1`（`+0 -8`，8/8 全部失败）；
+  - 静态检查：`packages/studio_i18n_a11y` `dart analyze lib` → `No issues found!`；`packages/studio_editor_ui` `flutter analyze --no-pub` 全部 6 个 Dart 文件 → `No issues found!`；
+  - 串行 8 文件回归（`--concurrency=1`，一文件一进程）→ **`56/56 All tests passed!`**（`i18n_media_settings` `8` + `i18n_main_workbench_wiring` `6` + `media_bin_panel_m40` `5` + `media_bin_asset_lifecycle_m6` `5` + `project_asset_lifecycle_controls_m42` `5` + `capability_d8_workspace_interaction` `16` + `strip_editing_bay_tokens_conformance` `3` + `catalog_locale_a11y_test` `8`）。
+- **如实披露（2 个规划外旧单测）**：`project_asset_lifecycle_controls_m26_20261225_test.dart`（4/5，硬编码断言 `EditingBayTokens.surface` 字面值，现已按规划切为动态令牌）与 `shell_asset_lifecycle_passthrough_m7_20261225_test.dart`（6/12，硬编码查找 `'媒体缓存 ▾'` 字符箭头，现已按规划升级为方向自适应图标），本次严格遵守 7 文件边界未修改这两个旧测试文件，待后续清理或按需更新。

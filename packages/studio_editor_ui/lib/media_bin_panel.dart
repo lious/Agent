@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_editing_bay_theme.dart';
@@ -10,7 +11,73 @@ import 'offline_media_relink_panel.dart';
 import 'professional_nle_adapter.dart';
 import 'project_asset_lifecycle_controls.dart';
 import 'streaming_archive_panel.dart';
+import 'workbench_locale.dart';
 import 'workbench_session.dart';
+
+/// Slice 2: inherit an ancestor language scope, otherwise bind the shared
+/// workbench locale store so standalone mounts follow language switches.
+Widget _mediaSettingsLocaleScope(BuildContext context, WidgetBuilder builder) {
+  if (WorkbenchLocaleScope.maybeOf(context) != null) {
+    return Builder(builder: builder);
+  }
+  return WorkbenchLocaleHost(
+    store: WorkbenchLocaleStore.shared,
+    builder: builder,
+  );
+}
+
+StudioUiLocale _mediaSettingsLocale(BuildContext context) =>
+    WorkbenchLocaleScope.maybeOf(context)?.locale ?? StudioUiLocale.zhHans;
+
+String _proxyModeDisplayLabel(BuildContext context, ProxyMode mode) =>
+    switch (mode) {
+      ProxyMode.original => workbenchTr(context, 'media.original'),
+      ProxyMode.half => workbenchTr(context, 'media.half'),
+      ProxyMode.quarter => workbenchTr(context, 'media.quarter'),
+    };
+
+String _mediaTypeLabel(BuildContext context, MediaBinType type) =>
+    workbenchTr(context, 'media.type.${type.name}');
+
+String _mediaStatusLabel(BuildContext context, MediaBinStatus status) =>
+    workbenchTr(context, 'media.status.${status.name}');
+
+String _proxyStatusLabel(BuildContext context, ProxyStatus status) =>
+    workbenchTr(context, 'media.proxyStatus.${status.name}');
+
+/// Maps a fixed host/service message to the current language. Unknown text
+/// stays unchanged in Simplified Chinese; other languages show a localized
+/// status followed by the original detail inside Unicode isolates.
+String mediaSettingsExternalText(
+  BuildContext context,
+  String raw, {
+  bool failed = false,
+}) {
+  final key = WorkbenchCatalog.mediaSettingsFixedTextKey(raw);
+  if (key != null) return workbenchTr(context, key);
+  if (_mediaSettingsLocale(context) == StudioUiLocale.zhHans) return raw;
+  final generic = workbenchTr(
+    context,
+    failed ? 'media.externalFailed' : 'media.externalInfo',
+  );
+  return '$generic \u2068$raw\u2069';
+}
+
+/// Typed notice: either a local translation key or raw external text.
+/// No string prefix encoding, so host text can never be misread as a key.
+final class _LocalizedNotice {
+  const _LocalizedNotice.key(String this.key) : raw = null;
+  const _LocalizedNotice.external(String this.raw) : key = null;
+
+  final String? key;
+  final String? raw;
+
+  String render(BuildContext context) {
+    final k = key;
+    if (k != null) return workbenchTr(context, k);
+    return mediaSettingsExternalText(context, raw ?? '', failed: true);
+  }
+}
 
 class MediaProxyToolbar extends StatelessWidget {
   const MediaProxyToolbar({
@@ -27,10 +94,14 @@ class MediaProxyToolbar extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _mediaSettingsLocaleScope(context, _buildScoped);
+
+  Widget _buildScoped(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final offlineCount = session.media.where((e) => e.offline).length;
     return Material(
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -47,10 +118,10 @@ class MediaProxyToolbar extends StatelessWidget {
                       EditingBayTokens.minTouch,
                       EditingBayTokens.minTouch,
                     ),
-                    foregroundColor: const Color(EditingBayTokens.textPrimary),
+                    foregroundColor: Color(palette.textPrimary),
                   ),
                   onPressed: onOpen,
-                  child: const Text('素材箱'),
+                  child: Text(workbenchTr(context, 'wb.mediaBin')),
                 ),
               ),
             ),
@@ -67,7 +138,7 @@ class MediaProxyToolbar extends StatelessWidget {
                     for (final mode in ProxyMode.values)
                       DropdownMenuItem(
                         value: mode,
-                        child: Text(proxyLabel(mode)),
+                        child: Text(_proxyModeDisplayLabel(context, mode)),
                       ),
                   ],
                   onChanged: (mode) {
@@ -77,11 +148,11 @@ class MediaProxyToolbar extends StatelessWidget {
               ),
             ),
             if (session.proxyMode != ProxyMode.original)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
-                  '未生成的代理不可用',
-                  style: TextStyle(color: Color(EditingBayTokens.statusWarn)),
+                  workbenchTr(context, 'media.proxyUnavailable'),
+                  style: TextStyle(color: Color(palette.statusWarn)),
                 ),
               ),
             if (offlineCount > 0)
@@ -97,12 +168,14 @@ class MediaProxyToolbar extends StatelessWidget {
                         EditingBayTokens.minTouch,
                         EditingBayTokens.minTouch,
                       ),
-                      foregroundColor: const Color(
-                        EditingBayTokens.statusError,
-                      ),
+                      foregroundColor: Color(palette.statusError),
                     ),
                     onPressed: onOpen,
-                    child: Text('离线媒体 $offlineCount · Relink'),
+                    child: Text(
+                      workbenchTr(context, 'media.offlineBanner', {
+                        'count': offlineCount,
+                      }),
+                    ),
                   ),
                 ),
               ),
@@ -212,12 +285,12 @@ class MediaBinPanel extends StatefulWidget {
 class _MediaBinPanelState extends State<MediaBinPanel> {
   final filter = MediaBinController();
   late final manager = ProxyMediaManager(generator: widget.generator);
-  String? message;
+  _LocalizedNotice? message;
   bool busy = false;
   bool _assetLifecycleExpanded = false;
   bool _mediaCacheExpanded = false;
   MediaCacheUsage? _cacheUsage;
-  String? _cacheMessage;
+  _LocalizedNotice? _cacheMessage;
   bool _cacheBusy = false;
   int _cacheCleanupSeq = 0;
   String? _activeCacheCleanupJobId;
@@ -236,6 +309,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     }
     return count;
   }
+
   @override
   void initState() {
     super.initState();
@@ -267,7 +341,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     try {
       await work();
     } catch (e) {
-      if (mounted) setState(() => message = '$e');
+      if (mounted) setState(() => message = _LocalizedNotice.external('$e'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -275,9 +349,10 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
 
   final _pathInput = TextEditingController();
   Completer<String?>? _pathCompleter;
-  String? _pendingPathTitle;
+  String? _pendingRelinkName;
+  bool _pendingPathIsRelink = false;
+  bool get _pathPromptOpen => _pathCompleter != null;
   final GlobalKey _pathCardRevealKey = GlobalKey();
-
 
   MediaCacheQuotaPort? get _quota =>
       widget.mediaCacheQuota ?? MediaCacheDirectoryRegistry.manager;
@@ -307,7 +382,17 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
-  Widget _mediaCacheSection() {
+  String _pendingPathTitleText(BuildContext context) {
+    if (_pendingPathIsRelink) {
+      return workbenchTr(context, 'media.relinkTitle', {
+        'name': _pendingRelinkName ?? '',
+      });
+    }
+    return workbenchTr(context, 'media.import');
+  }
+
+  Widget _mediaCacheSection(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final quota = _quota;
     quota?.setProjectSourceHashes(
       widget.session.media.map((entry) => entry.source.sourceHash),
@@ -318,7 +403,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -330,7 +415,15 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
               setState(() => _mediaCacheExpanded = !_mediaCacheExpanded);
               if (_mediaCacheExpanded) unawaited(_refreshCacheUsage());
             },
-            child: Text(_mediaCacheExpanded ? '媒体缓存 ▾' : '媒体缓存 ▸'),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text(workbenchTr(context, 'media.cache'))),
+                Icon(
+                  _mediaCacheExpanded ? Icons.expand_less : Icons.expand_more,
+                ),
+              ],
+            ),
           ),
           if (_mediaCacheExpanded)
             Padding(
@@ -341,8 +434,11 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                       children: [
                         Text(
                           kIsWeb
-                              ? mediaCacheWebUnavailableMessage
-                              : '此平台未配置本地媒体缓存目录',
+                              ? workbenchTr(
+                                  context,
+                                  'media.cacheWebUnavailable',
+                                )
+                              : workbenchTr(context, 'media.cacheUnavailable'),
                           key: const Key('media-cache-unavailable'),
                         ),
                         Wrap(
@@ -351,12 +447,16 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                             TextButton(
                               key: const Key('media-cache-lru'),
                               onPressed: null,
-                              child: const Text('按配额清理 LRU'),
+                              child: Text(
+                                workbenchTr(context, 'media.cacheLru'),
+                              ),
                             ),
                             TextButton(
                               key: const Key('media-cache-clear'),
                               onPressed: null,
-                              child: const Text('清空非 pin 缓存'),
+                              child: Text(
+                                workbenchTr(context, 'media.cacheClear'),
+                              ),
                             ),
                           ],
                         ),
@@ -366,18 +466,34 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'frames ${_bytesLabel(_cacheUsage?.framesBytes ?? 0)} · peaks ${_bytesLabel(_cacheUsage?.peaksBytes ?? 0)} · proxies ${_bytesLabel(_cacheUsage?.proxiesBytes ?? 0)}',
+                          workbenchTr(context, 'media.cacheUsage', {
+                            'frames': _bytesLabel(
+                              _cacheUsage?.framesBytes ?? 0,
+                            ),
+                            'peaks': _bytesLabel(_cacheUsage?.peaksBytes ?? 0),
+                            'proxies': _bytesLabel(
+                              _cacheUsage?.proxiesBytes ?? 0,
+                            ),
+                          }),
                           key: const Key('media-cache-usage'),
                         ),
                         Text(
-                          '总配额 ${_bytesLabel(_cacheUsage?.quotaBytes ?? quota.quotaBytes)} · pin ${_cacheUsage?.pinnedCount ?? 0}',
+                          workbenchTr(context, 'media.cacheQuota', {
+                            'quota': _bytesLabel(
+                              _cacheUsage?.quotaBytes ?? quota.quotaBytes,
+                            ),
+                            'pinned': _cacheUsage?.pinnedCount ?? 0,
+                          }),
                           key: const Key('media-cache-quota'),
                         ),
                         TextField(
                           key: const Key('media-cache-quota-input'),
                           controller: _quotaMb,
-                          decoration: const InputDecoration(
-                            labelText: '总配额 MB（256–16384）',
+                          decoration: InputDecoration(
+                            labelText: workbenchTr(
+                              context,
+                              'media.cacheQuotaInput',
+                            ),
                           ),
                           keyboardType: TextInputType.number,
                           onSubmitted: (value) async {
@@ -388,7 +504,10 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                               await _refreshCacheUsage();
                             } on MediaCacheException catch (error) {
                               if (mounted) {
-                                setState(() => _cacheMessage = error.code);
+                                setState(
+                                  () => _cacheMessage =
+                                      _LocalizedNotice.external(error.code),
+                                );
                               }
                             }
                           },
@@ -403,7 +522,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                   : () => _runMediaCacheCleanup(
                                       clearUnpinned: false,
                                     ),
-                              child: const Text('按配额清理 LRU'),
+                              child: Text(
+                                workbenchTr(context, 'media.cacheLru'),
+                              ),
                             ),
                             TextButton(
                               key: const Key('media-cache-clear'),
@@ -412,13 +533,15 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                   : () => _runMediaCacheCleanup(
                                       clearUnpinned: true,
                                     ),
-                              child: const Text('清空非 pin 缓存'),
+                              child: Text(
+                                workbenchTr(context, 'media.cacheClear'),
+                              ),
                             ),
                           ],
                         ),
                         if (_cacheMessage != null)
                           Text(
-                            _cacheMessage!,
+                            _cacheMessage!.render(context),
                             key: const Key('media-cache-message'),
                           ),
                       ],
@@ -459,7 +582,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
 
     setState(() {
       _cacheBusy = true;
-      _cacheMessage = clearUnpinned ? '清空非 pin 缓存中…' : '按配额清理 LRU 中…';
+      _cacheMessage = _LocalizedNotice.key(
+        clearUnpinned ? 'media.cacheClearing' : 'media.cacheLruRunning',
+      );
     });
 
     String? cleanupJobId;
@@ -570,7 +695,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       if (isSameContext()) {
         setState(() {
           _cacheUsage = result.usage;
-          _cacheMessage = result.message;
+          _cacheMessage = result.message == null
+              ? null
+              : _LocalizedNotice.external(result.message!);
         });
       }
     } on ScheduledTaskCanceledException {
@@ -583,7 +710,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       final finished = finishedResult;
       if (isSameContext()) {
         setState(() {
-          _cacheMessage = '媒体缓存清理已取消';
+          _cacheMessage = const _LocalizedNotice.key('media.cacheCanceled');
           if (finished != null) {
             _cacheUsage = finished.usage;
           }
@@ -591,11 +718,11 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       }
     } on MediaCacheException catch (error) {
       if (isSameContext()) {
-        setState(() => _cacheMessage = error.code);
+        setState(() => _cacheMessage = _LocalizedNotice.external(error.code));
       }
     } catch (error) {
       if (isSameContext()) {
-        setState(() => _cacheMessage = '$error');
+        setState(() => _cacheMessage = _LocalizedNotice.external('$error'));
       }
     } finally {
       if (_activeCacheCleanupJobId == cleanupJobId) {
@@ -634,30 +761,31 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     final completer = _pathCompleter;
     _pathCompleter = null;
     if (mounted) {
-      setState(() => _pendingPathTitle = null);
+      setState(() => _pendingPathIsRelink = false);
     } else {
-      _pendingPathTitle = null;
+      _pendingPathIsRelink = false;
     }
     if (completer != null && !completer.isCompleted) {
       completer.complete(value);
     }
   }
 
-  Future<String?> _path(String title) async {
+  Future<String?> _path({required String? relinkName}) async {
     if (_pathCompleter != null && !_pathCompleter!.isCompleted) {
       _pathCompleter!.complete(null);
     }
     final completer = Completer<String?>();
     _pathInput.clear();
     setState(() {
-      _pendingPathTitle = title;
+      _pendingPathIsRelink = relinkName != null;
+      _pendingRelinkName = relinkName;
       _pathCompleter = completer;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !identical(_pathCompleter, completer) ||
           completer.isCompleted ||
-          _pendingPathTitle == null) {
+          !_pathPromptOpen) {
         return;
       }
       final cardContext = _pathCardRevealKey.currentContext;
@@ -678,7 +806,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     final effectiveRoot = (root != null && root.trim().isNotEmpty)
         ? root
         : (widget.session.webLogicalRelativePaths ? draft : null);
-    if (collector == null || effectiveRoot == null || effectiveRoot.trim().isEmpty) {
+    if (collector == null ||
+        effectiveRoot == null ||
+        effectiveRoot.trim().isEmpty) {
       return entry;
     }
     return collector(
@@ -689,7 +819,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   }
 
   Future<void> _import() async {
-    final path = await _path('导入媒体');
+    final path = await _path(relinkName: null);
     if (path == null || widget.probe == null) return;
     final draft = widget.session.boundDraftId;
     final startGeneration = widget.session.projectGeneration;
@@ -737,7 +867,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   }
 
   Future<void> _relink(MediaBinEntry old) async {
-    final path = await _path('Relink ${old.name}');
+    final path = await _path(relinkName: old.name);
     if (path == null || widget.probe == null) return;
     final draft = widget.session.boundDraftId;
     final startGeneration = widget.session.projectGeneration;
@@ -825,56 +955,55 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
 
       PreparedExternalMediaCollection? prepared;
       try {
-        prepared = await coordinator
-            .runScheduled<PreparedExternalMediaCollection>(
-              BackgroundMediaJobRequest(
-                fingerprint:
-                    'source-probe:collect-external:${nowUtc.microsecondsSinceEpoch}',
-                priority: MediaJobPriority.playheadDirtyPrerender,
-                kind: BackgroundTaskKind.sourceProbe,
-                estimatedBytes: 256 * 1024,
-                userInitiated: true,
-                createdAt: nowUtc,
-                metadata: const {
-                  'operation': 'collect_external_media',
-                  'titleZh': '收纳工程素材',
-                },
-              ),
-              (context) async {
-                jobId = context.job.jobId;
-                bool checkCanceled() =>
-                    isTrueBackgroundTaskCancelReason(
-                      context.cancellationToken.reason,
-                    ) ||
-                    isCanceledOrStale();
+        prepared = await coordinator.runScheduled<PreparedExternalMediaCollection>(
+          BackgroundMediaJobRequest(
+            fingerprint:
+                'source-probe:collect-external:${nowUtc.microsecondsSinceEpoch}',
+            priority: MediaJobPriority.playheadDirtyPrerender,
+            kind: BackgroundTaskKind.sourceProbe,
+            estimatedBytes: 256 * 1024,
+            userInitiated: true,
+            createdAt: nowUtc,
+            metadata: const {
+              'operation': 'collect_external_media',
+              'titleZh': '收纳工程素材',
+            },
+          ),
+          (context) async {
+            jobId = context.job.jobId;
+            bool checkCanceled() =>
+                isTrueBackgroundTaskCancelReason(
+                  context.cancellationToken.reason,
+                ) ||
+                isCanceledOrStale();
 
-                if (checkCanceled()) {
-                  cancelIfActive();
-                  throw ScheduledTaskCanceledException(
-                    context.job.jobId,
-                    'COLLECT_EXTERNAL_CANCELED',
-                  );
-                }
-                context.reportIndeterminateProgress(stage: 'collecting_media');
-                inFlightFuture ??= session.prepareExternalMediaCollection(
-                  collector,
-                  isCancelled: checkCanceled,
-                );
-                final result = await inFlightFuture!;
-                if (checkCanceled()) {
-                  cancelIfActive();
-                  throw ScheduledTaskCanceledException(
-                    context.job.jobId,
-                    'COLLECT_EXTERNAL_CANCELED',
-                  );
-                }
-                context.reportProgress(1.0, stage: 'completed');
-                return result;
-              },
-              supportsCooperativePause: true,
-              retryOnFailure: false,
-              onJobEnqueued: (id) => jobId = id,
+            if (checkCanceled()) {
+              cancelIfActive();
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                'COLLECT_EXTERNAL_CANCELED',
+              );
+            }
+            context.reportIndeterminateProgress(stage: 'collecting_media');
+            inFlightFuture ??= session.prepareExternalMediaCollection(
+              collector,
+              isCancelled: checkCanceled,
             );
+            final result = await inFlightFuture!;
+            if (checkCanceled()) {
+              cancelIfActive();
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                'COLLECT_EXTERNAL_CANCELED',
+              );
+            }
+            context.reportProgress(1.0, stage: 'completed');
+            return result;
+          },
+          supportsCooperativePause: true,
+          retryOnFailure: false,
+          onJobEnqueued: (id) => jobId = id,
+        );
       } on ScheduledTaskCanceledException {
         return;
       }
@@ -961,10 +1090,14 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _mediaSettingsLocaleScope(context, _buildScoped);
+
+  Widget _buildScoped(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     return Material(
-      color: const Color(EditingBayTokens.canvas),
+      color: Color(palette.canvas),
       clipBehavior: Clip.antiAlias,
       child: ListenableBuilder(
         listenable: widget.session,
@@ -986,172 +1119,205 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Semantics(
-                        key: MediaBinPanel.statusBadgeKey,
-                        liveRegion: true,
-                        child: Material(
-                          color: const Color(EditingBayTokens.surfaceRaised),
-                          clipBehavior: Clip.antiAlias,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: radius,
-                            side: BorderSide(
-                              color: Color(
-                                offlineMedia > 0
-                                    ? EditingBayTokens.statusError
-                                    : EditingBayTokens.hairline,
-                              ),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            child: Text(
-                              '素材 $totalMedia · 离线 $offlineMedia · ${proxyLabel(widget.session.proxyMode)}',
-                              style: TextStyle(
-                                fontSize: 12,
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Semantics(
+                          key: MediaBinPanel.statusBadgeKey,
+                          liveRegion: true,
+                          child: Material(
+                            color: Color(palette.surfaceRaised),
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: radius,
+                              side: BorderSide(
                                 color: Color(
                                   offlineMedia > 0
-                                      ? EditingBayTokens.statusError
-                                      : EditingBayTokens.textSecondary,
+                                      ? palette.statusError
+                                      : palette.hairline,
+                                ),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Text(
+                                workbenchTr(context, 'media.summary', {
+                                  'total': totalMedia,
+                                  'offline': offlineMedia,
+                                  'proxy': _proxyModeDisplayLabel(
+                                    context,
+                                    widget.session.proxyMode,
+                                  ),
+                                }),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(
+                                    offlineMedia > 0
+                                        ? palette.statusError
+                                        : palette.textSecondary,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      MergeSemantics(
-                        child: Semantics(
-                          button: true,
-                          enabled: canImport,
-                          child: TextButton(
-                            key: MediaBinPanel.importButtonKey,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(
-                                EditingBayTokens.minTouch,
-                                EditingBayTokens.minTouch,
-                              ),
-                            ),
-                            onPressed: canImport ? _import : null,
-                            child: const Text('导入媒体'),
-                          ),
-                        ),
-                      ),
-                      if (widget.session.hasUncollectedExternalMedia) ...[
-                        const Text(
-                          '有素材未收纳',
-                          key: Key('media-bin-uncollected-notice'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                         MergeSemantics(
                           child: Semantics(
                             button: true,
-                            enabled: canCollect,
+                            enabled: canImport,
                             child: TextButton(
-                              key: const Key('media-bin-collect-external'),
+                              key: MediaBinPanel.importButtonKey,
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(
                                   EditingBayTokens.minTouch,
                                   EditingBayTokens.minTouch,
                                 ),
                               ),
-                              onPressed: canCollect ? _collectExternalMedia : null,
-                              child: const Text('收纳工程素材'),
+                              onPressed: canImport ? _import : null,
+                              child: Text(workbenchTr(context, 'media.import')),
                             ),
+                          ),
+                        ),
+                        if (widget.session.hasUncollectedExternalMedia) ...[
+                          Text(
+                            workbenchTr(context, 'media.uncollected'),
+                            key: Key('media-bin-uncollected-notice'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          MergeSemantics(
+                            child: Semantics(
+                              button: true,
+                              enabled: canCollect,
+                              child: TextButton(
+                                key: const Key('media-bin-collect-external'),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(
+                                    EditingBayTokens.minTouch,
+                                    EditingBayTokens.minTouch,
+                                  ),
+                                ),
+                                onPressed: canCollect
+                                    ? _collectExternalMedia
+                                    : null,
+                                child: Text(
+                                  workbenchTr(context, 'media.collect'),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        MergeSemantics(
+                          child: Semantics(
+                            button: true,
+                            enabled: canRefresh,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(
+                                  EditingBayTokens.minTouch,
+                                  EditingBayTokens.minTouch,
+                                ),
+                              ),
+                              onPressed: canRefresh
+                                  ? () => _refresh(userInitiated: true)
+                                  : null,
+                              child: Text(
+                                workbenchTr(context, 'media.detectOffline'),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IntrinsicWidth(
+                          child: DropdownButton<MediaBinType>(
+                            isExpanded: true,
+                            hint: Text(workbenchTr(context, 'media.allTypes')),
+                            value: filter.type,
+                            items: [
+                              DropdownMenuItem<MediaBinType>(
+                                value: null,
+                                child: Text(
+                                  workbenchTr(context, 'media.allTypes'),
+                                ),
+                              ),
+                              for (final t in MediaBinType.values)
+                                DropdownMenuItem(
+                                  value: t,
+                                  child: Text(_mediaTypeLabel(context, t)),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => filter.type = v),
+                          ),
+                        ),
+                        IntrinsicWidth(
+                          child: DropdownButton<MediaBinStatus>(
+                            isExpanded: true,
+                            hint: Text(
+                              workbenchTr(context, 'media.allStatuses'),
+                            ),
+                            value: filter.status,
+                            items: [
+                              DropdownMenuItem<MediaBinStatus>(
+                                value: null,
+                                child: Text(
+                                  workbenchTr(context, 'media.allStatuses'),
+                                ),
+                              ),
+                              for (final t in MediaBinStatus.values)
+                                DropdownMenuItem(
+                                  value: t,
+                                  child: Text(_mediaStatusLabel(context, t)),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => filter.status = v),
                           ),
                         ),
                       ],
-                      MergeSemantics(
-                        child: Semantics(
-                          button: true,
-                          enabled: canRefresh,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(
-                                EditingBayTokens.minTouch,
-                                EditingBayTokens.minTouch,
-                              ),
-                            ),
-                            onPressed: canRefresh
-                                ? () => _refresh(userInitiated: true)
-                                : null,
-                            child: const Text('检测离线'),
-                          ),
+                    ),
+                    if (widget.probe == null)
+                      Text(
+                        workbenchTr(context, 'media.noAdapter'),
+                        style: TextStyle(color: Color(palette.textSecondary)),
+                      ),
+                    TextField(
+                      key: MediaBinPanel.searchFieldKey,
+                      decoration: InputDecoration(
+                        labelText: workbenchTr(context, 'media.search'),
+                      ),
+                      onChanged: (v) => setState(() => filter.query = v),
+                    ),
+                    TextField(
+                      decoration: InputDecoration(
+                        labelText: workbenchTr(context, 'media.tags'),
+                      ),
+                      onChanged: (v) => setState(
+                        () => filter.tags = v
+                            .split(',')
+                            .map((v) => v.trim())
+                            .where((v) => v.isNotEmpty)
+                            .toSet(),
+                      ),
+                    ),
+                    if (message != null)
+                      Semantics(
+                        key: MediaBinPanel.messageKey,
+                        liveRegion: true,
+                        child: Text(
+                          message!.render(context),
+                          style: TextStyle(color: Color(palette.statusWarn)),
                         ),
                       ),
-                      DropdownButton<MediaBinType>(
-                        hint: const Text('全部类型'),
-                        value: filter.type,
-                        items: [
-                          const DropdownMenuItem<MediaBinType>(
-                            value: null,
-                            child: Text('全部类型'),
-                          ),
-                          for (final t in MediaBinType.values)
-                            DropdownMenuItem(value: t, child: Text(t.name)),
-                        ],
-                        onChanged: (v) => setState(() => filter.type = v),
+                    if (busy)
+                      Text(
+                        workbenchTr(context, 'media.busy'),
+                        style: TextStyle(color: Color(palette.statusInfo)),
                       ),
-                      DropdownButton<MediaBinStatus>(
-                        hint: const Text('全部状态'),
-                        value: filter.status,
-                        items: [
-                          const DropdownMenuItem<MediaBinStatus>(
-                            value: null,
-                            child: Text('全部状态'),
-                          ),
-                          for (final t in MediaBinStatus.values)
-                            DropdownMenuItem(value: t, child: Text(t.name)),
-                        ],
-                        onChanged: (v) => setState(() => filter.status = v),
-                      ),
-                    ],
-                  ),
-                  if (widget.probe == null)
-                    const Text(
-                      '此平台未配置媒体文件适配器；不伪造导入/重连',
-                      style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
-                    ),
-                  TextField(
-                    key: MediaBinPanel.searchFieldKey,
-                    decoration: const InputDecoration(labelText: '搜索素材'),
-                    onChanged: (v) => setState(() => filter.query = v),
-                  ),
-                  TextField(
-                    decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
-                    onChanged: (v) => setState(
-                      () => filter.tags = v
-                          .split(',')
-                          .map((v) => v.trim())
-                          .where((v) => v.isNotEmpty)
-                          .toSet(),
-                    ),
-                  ),
-                  if (message != null)
-                    Semantics(
-                      key: MediaBinPanel.messageKey,
-                      liveRegion: true,
-                      child: Text(
-                        message!,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
-                        ),
-                      ),
-                    ),
-                  if (busy)
-                    const Text(
-                      '处理中 / generating',
-                      style: TextStyle(color: Color(EditingBayTokens.statusInfo)),
-                    ),
                   ],
                 ),
               ),
@@ -1160,92 +1326,116 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_pendingPathTitle != null)
+                    if (_pathPromptOpen)
                       KeyedSubtree(
                         key: _pathCardRevealKey,
                         child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 4,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                            horizontal: 4,
+                          ),
+                          child: Material(
+                            key: MediaBinPanel.pathInlineCardKey,
+                            color: Color(palette.surfaceRaised),
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: radius,
+                              side: BorderSide(color: Color(palette.hairline)),
                             ),
-                            child: Material(
-                              key: MediaBinPanel.pathInlineCardKey,
-                              color: const Color(EditingBayTokens.surfaceRaised),
-                              clipBehavior: Clip.antiAlias,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: radius,
-                                side: const BorderSide(
-                                  color: Color(EditingBayTokens.hairline),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(10),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _pendingPathTitle!,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(EditingBayTokens.textPrimary),
-                                      ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _pendingPathTitleText(context),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(palette.textPrimary),
                                     ),
-                                    const SizedBox(height: 6),
-                                    TextField(
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: TextField(
                                       key: MediaBinPanel.pathFieldKey,
                                       controller: _pathInput,
-                                      decoration: const InputDecoration(
-                                        labelText: '本地文件路径 / 适配器 URI',
+                                      textDirection: TextDirection.ltr,
+                                      decoration: InputDecoration(
+                                        label: Directionality(
+                                          textDirection: Directionality.of(
+                                            context,
+                                          ),
+                                          child: Text(
+                                            workbenchTr(
+                                              context,
+                                              'media.pathLabel',
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       onSubmitted: _finishPathPrompt,
                                     ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      alignment: WrapAlignment.end,
-                                      spacing: 8,
-                                      children: [
-                                        MergeSemantics(
-                                          child: Semantics(
-                                            button: true,
-                                            enabled: true,
-                                            child: TextButton(
-                                              style: TextButton.styleFrom(
-                                                minimumSize: const Size(
-                                                  EditingBayTokens.minTouch,
-                                                  EditingBayTokens.minTouch,
-                                                ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    spacing: 8,
+                                    children: [
+                                      MergeSemantics(
+                                        child: Semantics(
+                                          button: true,
+                                          enabled: true,
+                                          child: TextButton(
+                                            style: TextButton.styleFrom(
+                                              minimumSize: const Size(
+                                                EditingBayTokens.minTouch,
+                                                EditingBayTokens.minTouch,
                                               ),
-                                              onPressed: () => _finishPathPrompt(null),
-                                              child: const Text('取消'),
+                                            ),
+                                            onPressed: () =>
+                                                _finishPathPrompt(null),
+                                            child: Text(
+                                              workbenchTr(
+                                                context,
+                                                'common.cancel',
+                                              ),
                                             ),
                                           ),
                                         ),
-                                        MergeSemantics(
-                                          child: Semantics(
-                                            button: true,
-                                            enabled: true,
-                                            child: FilledButton(
-                                              key: MediaBinPanel.pathConfirmKey,
-                                              style: FilledButton.styleFrom(
-                                                minimumSize: const Size(
-                                                  EditingBayTokens.minTouch,
-                                                  EditingBayTokens.minTouch,
-                                                ),
+                                      ),
+                                      MergeSemantics(
+                                        child: Semantics(
+                                          button: true,
+                                          enabled: true,
+                                          child: FilledButton(
+                                            key: MediaBinPanel.pathConfirmKey,
+                                            style: FilledButton.styleFrom(
+                                              minimumSize: const Size(
+                                                EditingBayTokens.minTouch,
+                                                EditingBayTokens.minTouch,
                                               ),
-                                              onPressed: () =>
-                                                  _finishPathPrompt(_pathInput.text),
-                                              child: const Text('确认'),
+                                            ),
+                                            onPressed: () => _finishPathPrompt(
+                                              _pathInput.text,
+                                            ),
+                                            child: Text(
+                                              workbenchTr(
+                                                context,
+                                                'common.confirm',
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           ),
+                        ),
                       ),
                     OfflineMediaRelinkPanel(
                       session: widget.session,
@@ -1269,13 +1459,11 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                           ),
                           child: Material(
                             key: MediaBinPanel.assetLifecycleSectionKey,
-                            color: const Color(EditingBayTokens.surface),
+                            color: Color(palette.surface),
                             clipBehavior: Clip.antiAlias,
                             shape: RoundedRectangleBorder(
                               borderRadius: radius,
-                              side: const BorderSide(
-                                color: Color(EditingBayTokens.hairline),
-                              ),
+                              side: BorderSide(color: Color(palette.hairline)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1287,9 +1475,14 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                     enabled: true,
                                     toggled: _assetLifecycleExpanded,
                                     selected: _assetLifecycleExpanded,
-                                    label: '资产与预览代理，已登记 $videoCount 项',
+                                    label: workbenchTr(
+                                      context,
+                                      'media.assetsSectionSemantics',
+                                      {'count': videoCount},
+                                    ),
                                     child: InkWell(
-                                      key: MediaBinPanel.assetLifecycleToggleKey,
+                                      key:
+                                          MediaBinPanel.assetLifecycleToggleKey,
                                       borderRadius: radius,
                                       onTap: () => setState(() {
                                         _assetLifecycleExpanded =
@@ -1307,17 +1500,19 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                           ),
                                           child: Row(
                                             children: [
-                                              const Icon(
+                                              Icon(
                                                 Icons.video_settings_outlined,
                                                 size: 18,
-                                                color: Color(
-                                                  EditingBayTokens.accent,
-                                                ),
+                                                color: Color(palette.accent),
                                               ),
                                               const SizedBox(width: 8),
                                               Expanded(
                                                 child: Text(
-                                                  '资产与预览代理 · 已登记 $videoCount 项',
+                                                  workbenchTr(
+                                                    context,
+                                                    'media.assetsSection',
+                                                    {'count': videoCount},
+                                                  ),
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: const TextStyle(
@@ -1348,9 +1543,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                   ),
                                 ),
                                 if (_assetLifecycleExpanded) ...[
-                                  const Divider(
+                                  Divider(
                                     height: 1,
-                                    color: Color(EditingBayTokens.hairline),
+                                    color: Color(palette.hairline),
                                   ),
                                   ProjectAssetLifecycleStrip(
                                     session: widget.session,
@@ -1382,15 +1577,15 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                         ),
                         child: Material(
                           key: MediaBinPanel.mediaEntryKey(e.id),
-                          color: const Color(EditingBayTokens.surface),
+                          color: Color(palette.surface),
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
                             borderRadius: radius,
                             side: BorderSide(
                               color: Color(
                                 e.offline
-                                    ? EditingBayTokens.statusError
-                                    : EditingBayTokens.hairline,
+                                    ? palette.statusError
+                                    : palette.hairline,
                               ),
                             ),
                           ),
@@ -1400,22 +1595,31 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${e.offline ? '离线 OFFLINE · ' : ''}${e.name} · ${e.type.name}',
+                                  '${e.offline ? workbenchTr(context, 'media.offlinePrefix') : ''}${e.name} · ${_mediaTypeLabel(context, e.type)}',
                                   style: TextStyle(
                                     color: Color(
                                       e.offline
-                                          ? EditingBayTokens.statusError
-                                          : EditingBayTokens.textPrimary,
+                                          ? palette.statusError
+                                          : palette.textPrimary,
                                     ),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
-                                  'Proxy: ${manager.status(e, widget.session.proxyMode == ProxyMode.original ? ProxyMode.half : widget.session.proxyMode).name}',
-                                  style: const TextStyle(
-                                    color: Color(
-                                      EditingBayTokens.textSecondary,
+                                  workbenchTr(context, 'media.proxyLine', {
+                                    'status': _proxyStatusLabel(
+                                      context,
+                                      manager.status(
+                                        e,
+                                        widget.session.proxyMode ==
+                                                ProxyMode.original
+                                            ? ProxyMode.half
+                                            : widget.session.proxyMode,
+                                      ),
                                     ),
+                                  }),
+                                  style: TextStyle(
+                                    color: Color(palette.textSecondary),
                                   ),
                                 ),
                                 Wrap(
@@ -1423,30 +1627,49 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                   runSpacing: 4,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    DropdownButton<ProxyMode>(
-                                      hint: const Text('跟随全局'),
-                                      value: e.proxyOverride,
-                                      items: [
-                                        const DropdownMenuItem<ProxyMode>(
-                                          value: null,
-                                          child: Text('跟随全局'),
-                                        ),
-                                        for (final p in ProxyMode.values)
-                                          DropdownMenuItem(
-                                            value: p,
-                                            child: Text(proxyLabel(p)),
+                                    IntrinsicWidth(
+                                      child: DropdownButton<ProxyMode>(
+                                        isExpanded: true,
+                                        hint: Text(
+                                          workbenchTr(
+                                            context,
+                                            'media.followGlobal',
                                           ),
-                                      ],
-                                      onChanged: busy
-                                          ? null
-                                          : (p) {
-                                              widget.session.putMedia(
-                                                e.copyWith(
-                                                  proxyOverride: p,
-                                                  clearProxyOverride: p == null,
+                                        ),
+                                        value: e.proxyOverride,
+                                        items: [
+                                          DropdownMenuItem<ProxyMode>(
+                                            value: null,
+                                            child: Text(
+                                              workbenchTr(
+                                                context,
+                                                'media.followGlobal',
+                                              ),
+                                            ),
+                                          ),
+                                          for (final p in ProxyMode.values)
+                                            DropdownMenuItem(
+                                              value: p,
+                                              child: Text(
+                                                _proxyModeDisplayLabel(
+                                                  context,
+                                                  p,
                                                 ),
-                                              );
-                                            },
+                                              ),
+                                            ),
+                                        ],
+                                        onChanged: busy
+                                            ? null
+                                            : (p) {
+                                                widget.session.putMedia(
+                                                  e.copyWith(
+                                                    proxyOverride: p,
+                                                    clearProxyOverride:
+                                                        p == null,
+                                                  ),
+                                                );
+                                              },
+                                      ),
                                     ),
                                     TextButton(
                                       style: TextButton.styleFrom(
@@ -1462,7 +1685,12 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                               e.type != MediaBinType.video
                                           ? null
                                           : () => _proxy(e),
-                                      child: const Text('生成代理'),
+                                      child: Text(
+                                        workbenchTr(
+                                          context,
+                                          'media.generateProxy',
+                                        ),
+                                      ),
                                     ),
                                     TextButton(
                                       style: TextButton.styleFrom(
@@ -1474,7 +1702,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                       onPressed: busy || widget.probe == null
                                           ? null
                                           : () => _relink(e),
-                                      child: const Text('Relink'),
+                                      child: Text(
+                                        workbenchTr(context, 'media.relink'),
+                                      ),
                                     ),
                                     TextButton(
                                       style: TextButton.styleFrom(
@@ -1497,7 +1727,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                                               );
                                               widget.onInsert?.call();
                                             },
-                                      child: const Text('插入时间线'),
+                                      child: Text(
+                                        workbenchTr(context, 'media.insert'),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1512,9 +1744,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
               SliverToBoxAdapter(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _mediaCacheSection(),
-                  ],
+                  children: [_mediaCacheSection(context)],
                 ),
               ),
             ],
