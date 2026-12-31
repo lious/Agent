@@ -108,6 +108,7 @@ export 'iris_wipe_transition.dart';
 export 'clock_wipe_transition.dart';
 export 'zoom_transition.dart';
 export 'transition_conflicts.dart';
+export 'audio_equal_power_transition.dart';
 export 'speed_curve.dart';
 export 's5_clip_mask.dart';
 export 's5_clip_mask_effects.dart';

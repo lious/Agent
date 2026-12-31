@@ -439,13 +439,22 @@ void requireDissolveProfile(Map<String, dynamic> d) {
     if (!pairs.add('${t['leftClipId']}:${t['rightClipId']}')) {
       throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
     }
-    if (t['kind'] != 'dissolve' ||
+    final audioEqualPower = t['kind'] == 'audioEqualPower';
+    if ((t['kind'] != 'dissolve' && !audioEqualPower) ||
         t['curve'] != 'linear' ||
         t['missingHandlePolicy'] != 'reject') {
       throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
     }
     final track = tracks[t['trackId']];
-    if (track == null || track['kind'] != 'video' || track['muted'] == true) {
+    if (audioEqualPower) {
+      // audioEqualPower lives on audio tracks; a muted audio track simply
+      // contributes nothing to the mix, so mute does not refuse admission.
+      if (track == null || track['kind'] != 'audio') {
+        throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+      }
+    } else if (track == null ||
+        track['kind'] != 'video' ||
+        track['muted'] == true) {
       throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
     }
     for (final c in [clips[t['leftClipId']], clips[t['rightClipId']]]) {

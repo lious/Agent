@@ -283,15 +283,20 @@ List<TransitionConflict> findTransitionConflictsInJson(
 
       final reasons = <TransitionConflictReason>{};
 
-      // Profile check (audioEqualPower is always unsupported by local admission)
-      if (kind != 'dissolve' ||
+      // Profile check. audioEqualPower is admitted on audio tracks (muted
+      // allowed, matching local admission); dissolve keeps its video rules.
+      final audioEqualPower = kind == 'audioEqualPower';
+      if ((kind != 'dissolve' && !audioEqualPower) ||
           entry['curve'] != 'linear' ||
           entry['missingHandlePolicy'] != 'reject') {
         reasons.add(TransitionConflictReason.profile);
       }
       if (track != null) {
-        final expectedTrackKind = kind == 'audioEqualPower' ? 'audio' : 'video';
-        if (track['kind'] != expectedTrackKind || track['muted'] == true) {
+        if (audioEqualPower) {
+          if (track['kind'] != 'audio') {
+            reasons.add(TransitionConflictReason.profile);
+          }
+        } else if (track['kind'] != 'video' || track['muted'] == true) {
           reasons.add(TransitionConflictReason.profile);
         }
       }

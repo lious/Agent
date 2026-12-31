@@ -1711,7 +1711,7 @@ ProjectDocument _dissolveEdit(
               .toJson(),
       'before': x.before.toJson(),
       'after': x.after.toJson(),
-      'kind': 'dissolve',
+      'kind': track['kind'] == 'audio' ? 'audioEqualPower' : 'dissolve',
       'curve': 'linear',
       'missingHandlePolicy': 'reject',
       'enabled': true,

@@ -384,6 +384,7 @@ final class TimelineVideoGraph {
       boundaries.add(start + Q.fromJson(c['timelineRange']['duration']));
     }
     for (final t in _document['transitions']) {
+      if (t['kind'] != 'dissolve') continue;
       if (t['enabled'] == true) {
         boundaries.add(Q.fromJson(t['cut']) - Q.fromJson(t['before']));
         boundaries.add(Q.fromJson(t['cut']) + Q.fromJson(t['after']));
@@ -718,6 +719,7 @@ final class TimelineVideoGraph {
   TimelineVideoPoint sample(Q time) {
     _requireTime(time);
     for (final t in _document['transitions']) {
+      if (t['kind'] != 'dissolve') continue;
       if (t['enabled'] != true) continue;
       final begin = Q.fromJson(t['cut']) - Q.fromJson(t['before']),
           length = Q.fromJson(t['before']) + Q.fromJson(t['after']);

@@ -134,7 +134,10 @@ void admitS2ProgramEffectsFromProjectJson(Map<String, dynamic> project) {
   ];
   final kinds = <String>[
     for (final t in project['transitions'] as List? ?? const [])
-      if (t is Map && t['kind'] is String) t['kind'] as String,
+      // audioEqualPower is an audio-only transition rendered by the program
+      // audio pipeline; it never draws into program frames.
+      if (t is Map && t['kind'] is String && t['kind'] != 'audioEqualPower')
+        t['kind'] as String,
   ];
   final hasLuma = visual.any(lumaIds.contains);
   final hasPush = visual.any(pushIds.contains);
