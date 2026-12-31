@@ -308,149 +308,192 @@ abstract final class EffectDependencyChainKeys {
     'a4-effect-dependency-rerun-downstream',
   );
   static const Key autoRerunToggleKey = Key('a4-effect-dependency-auto-rerun');
+  static const Key cancelButtonKey = Key('a4-effect-dependency-cancel');
+  static const Key retryButtonKey = Key('a4-effect-dependency-retry');
 
   static Key nodeRowKey(String nodeId) => Key('a4-effect-node-$nodeId');
 }
 
-int _cascadeStatusColorHex(EffectCascadeNodeStatus status) {
+int _cascadeStatusColorHex(
+  EffectCascadeNodeStatus status,
+  EditingBayPalette palette,
+) {
   return switch (status) {
-    EffectCascadeNodeStatus.upToDate => EditingBayTokens.statusOk,
-    EffectCascadeNodeStatus.stale => EditingBayTokens.statusWarn,
-    EffectCascadeNodeStatus.queued => EditingBayTokens.textSecondary,
-    EffectCascadeNodeStatus.running => EditingBayTokens.statusInfo,
+    EffectCascadeNodeStatus.upToDate => palette.statusOk,
+    EffectCascadeNodeStatus.stale => palette.statusWarn,
+    EffectCascadeNodeStatus.queued => palette.textSecondary,
+    EffectCascadeNodeStatus.running => palette.statusInfo,
     EffectCascadeNodeStatus.failed ||
     EffectCascadeNodeStatus.upstreamUnavailable ||
     EffectCascadeNodeStatus.processorUnavailable =>
-      EditingBayTokens.statusError,
+      palette.statusError,
   };
+}
+
+Widget _cascadeActionButton({
+  required Key key,
+  required String label,
+  required VoidCallback? onPressed,
+}) {
+  return ConstrainedBox(
+    constraints: const BoxConstraints(
+      minWidth: EditingBayTokens.minTouch,
+      minHeight: EditingBayTokens.minTouch,
+    ),
+    child: OutlinedButton(key: key, onPressed: onPressed, child: Text(label)),
+  );
 }
 
 List<Widget> phase8EffectDependencyChainWidgets(
   ProfessionalWorkbenchController c,
 ) {
   final cascade = c.effectDependencyCascade;
-  final currentClipId = c.clipId;
-  final nodes = cascade.nodesForClip(currentClipId);
-  final hasProcessor = cascade.processor?.isAvailable ?? false;
-
   return [
     const Divider(),
-    Container(
-      key: EffectDependencyChainKeys.sectionKey,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '效果依赖链（按叠加顺序执行）',
-            style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+    Builder(
+      builder: (context) => ListenableBuilder(
+        listenable: cascade,
+        builder: (context, _) {
+          final palette = EditingBayPalette.of(context);
+          final currentClipId = c.clipId;
+          final nodes = cascade.nodesForClip(currentClipId);
+          final hasProcessor = cascade.processor?.isAvailable ?? false;
+          final busy = cascade.isCascadeBusyForClip(currentClipId);
+          final hasProblem = nodes.any(
+            (n) =>
+                n.status == EffectCascadeNodeStatus.failed ||
+                n.status == EffectCascadeNodeStatus.upstreamUnavailable ||
+                n.status == EffectCascadeNodeStatus.processorUnavailable ||
+                (n.staleReason?.contains('已取消') ?? false) ||
+                (n.staleReason?.contains('FIELD_LOCKED') ?? false),
+          );
+          final banner =
+              cascade.isWaitingForEditCommit
+              ? '正在调整，应用后按最新效果更新'
+              : cascade.lastStatusMessage ??
+                    (hasProcessor
+                        ? '本地效果链处理器已就绪，修改前置效果后下游将按依赖顺序自动更新'
+                        : '当前平台不可用真实效果链处理（不回退原始媒体冒充成功）');
+          return Container(
+            key: EffectDependencyChainKeys.sectionKey,
+            padding: const EdgeInsetsDirectional.all(10),
+            decoration: BoxDecoration(
+              color: Color(palette.surface),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Color(palette.hairline)),
             ),
-          ),
-          const SizedBox(height: 6),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              key: EffectDependencyChainKeys.statusBannerKey,
-              cascade.lastStatusMessage ??
-                  (hasProcessor
-                      ? '本地效果链处理器已就绪，修改前置效果后下游将按拓扑顺序更新'
-                      : '当前平台不可用真实效果链处理（不回退原始媒体冒充成功）'),
-              style: TextStyle(
-                color: Color(
-                  hasProcessor
-                      ? EditingBayTokens.textSecondary
-                      : EditingBayTokens.statusWarn,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '效果依赖链（按叠加顺序执行）',
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                fontSize: 12,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: EditingBayTokens.minTouch,
-                  minHeight: EditingBayTokens.minTouch,
-                ),
-                child: OutlinedButton(
-                  key: EffectDependencyChainKeys.rerunDownstreamButtonKey,
-                  onPressed: cascade.hasStaleNodesForClip(currentClipId)
-                      ? () {
-                          cascade.rerunDownstreamForClip(currentClipId);
-                        }
-                      : null,
-                  child: const Text('按依赖顺序重跑下游'),
-                ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: EditingBayTokens.minTouch,
-                  minHeight: EditingBayTokens.minTouch,
-                ),
-                child: OutlinedButton(
-                  key: EffectDependencyChainKeys.autoRerunToggleKey,
-                  onPressed: () {
-                    cascade.autoRerunEnabled = !cascade.autoRerunEnabled;
-                  },
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
                   child: Text(
-                    cascade.autoRerunEnabled ? '自动重跑：开' : '自动重跑：关',
+                    key: EffectDependencyChainKeys.statusBannerKey,
+                    banner,
+                    style: TextStyle(
+                      color: Color(
+                        hasProcessor || cascade.lastStatusMessage != null
+                            ? palette.textSecondary
+                            : palette.statusWarn,
+                      ),
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final node in nodes)
-            Padding(
-              key: EffectDependencyChainKeys.nodeRowKey(node.nodeId),
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                children: [
-                  Text(
-                    '#${node.topologicalIndex + 1} ${node.labelZh}',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _cascadeActionButton(
+                      key: EffectDependencyChainKeys.rerunDownstreamButtonKey,
+                      label: '按依赖顺序重跑下游',
+                      onPressed: cascade.hasStaleNodesForClip(currentClipId)
+                          ? () {
+                              cascade.rerunDownstreamForClip(currentClipId);
+                            }
+                          : null,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    node.status.labelZh,
-                    style: TextStyle(
-                      color: Color(_cascadeStatusColorHex(node.status)),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (node.staleReason != null && node.staleReason!.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        node.staleReason!,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
-                          fontSize: 11,
-                        ),
+                    Semantics(
+                      button: true,
+                      toggled: cascade.autoRerunEnabled,
+                      label:
+                          '自动重跑，${cascade.autoRerunEnabled ? '已开启' : '已关闭'}',
+                      child: _cascadeActionButton(
+                        key: EffectDependencyChainKeys.autoRerunToggleKey,
+                        label: cascade.autoRerunEnabled ? '自动重跑：开' : '自动重跑：关',
+                        onPressed: () {
+                          cascade.autoRerunEnabled = !cascade.autoRerunEnabled;
+                        },
                       ),
                     ),
+                    _cascadeActionButton(
+                      key: EffectDependencyChainKeys.cancelButtonKey,
+                      label: '取消本次更新',
+                      onPressed: busy
+                          ? () => cascade.cancelCascadeForClip(currentClipId)
+                          : null,
+                    ),
+                    _cascadeActionButton(
+                      key: EffectDependencyChainKeys.retryButtonKey,
+                      label: '重试更新此片段',
+                      onPressed: hasProblem || cascade.hasStaleNodesForClip(currentClipId)
+                          ? () => cascade.retryCascadeForClip(currentClipId)
+                          : null,
+                    ),
                   ],
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                for (final node in nodes)
+                  Padding(
+                    key: EffectDependencyChainKeys.nodeRowKey(node.nodeId),
+                    padding: const EdgeInsetsDirectional.only(bottom: 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '#${node.topologicalIndex + 1} ${node.labelZh}',
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Text(
+                          node.status.labelZh,
+                          style: TextStyle(
+                            color: Color(_cascadeStatusColorHex(node.status, palette)),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (node.staleReason != null &&
+                            node.staleReason!.isNotEmpty)
+                          Text(
+                            node.staleReason!,
+                            style: TextStyle(
+                              color: Color(palette.statusWarn),
+                              fontSize: 11,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-        ],
+          );
+        },
       ),
     ),
   ];

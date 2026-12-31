@@ -6429,6 +6429,29 @@ class ProfessionalWorkbenchController {
     return false;
   }
 
+
+  /// Targeted cascade input for [targetClipId] when no upstream processed
+  /// artifact exists: the target clip's own configured path, then its own
+  /// media URI. Never falls back to another clip or the first media-bin entry.
+  String? _cascadeTargetOwnMediaPath(String targetClipId, {required bool video}) {
+    final cfg = _previewClipConfig(targetClipId);
+    if (video) {
+      final v = cfg['visionMediaPath'];
+      if (v is String && v.trim().isNotEmpty) return v;
+    }
+    final a = cfg['asrMediaPath'];
+    if (a is String && a.trim().isNotEmpty) return a;
+    for (final c in session.clips) {
+      if (c.id != targetClipId || c.assetId == null) continue;
+      for (final m in session.media) {
+        if (m.source.assetId == c.assetId && m.source.uri.isNotEmpty) {
+          return m.source.uri;
+        }
+      }
+    }
+    return null;
+  }
+
   Map<String, dynamic> _previewClipConfig(String targetClipId) {
     final clips = session.professionalPanelPreview['clips'];
     if (clips is Map) {
@@ -6611,6 +6634,8 @@ class ProfessionalWorkbenchController {
     Map<String, String> extraMetadata = const {},
     bool Function()? isCascadeStale,
     void Function(T result, String? jobId)? onCascadeCommitted,
+    bool Function()? canCommit,
+    void Function(bool accepted)? onWritebackOutcome,
   }) async {
     session.ensureBackgroundSchedulerReady();
     final coordinator = session.professional.backgroundCoordinator;
@@ -6658,6 +6683,13 @@ class ProfessionalWorkbenchController {
             }
             return;
           }
+          if (canCommit != null && !canCommit()) {
+            if (!writebackHandled) {
+              writebackHandled = true;
+              onWritebackOutcome?.call(false);
+            }
+            return;
+          }
           if (token != null &&
               token.isCanceled &&
               !isTrueBackgroundTaskCancelReason(token.reason)) {
@@ -6686,6 +6718,8 @@ class ProfessionalWorkbenchController {
                     captureSourceBaseline() != entrySourceBaseline) ||
                 (isCascadeStale?.call() ?? false)) {
               onSourceStale?.call();
+            } else if (canCommit != null && !canCommit()) {
+              onWritebackOutcome?.call(false);
             } else {
               handleWriteback(result, baseline, () {
                 final latest = latestToken;
@@ -6791,7 +6825,7 @@ class ProfessionalWorkbenchController {
     }
   }
 
-  Future<void> runLocalWhisperAsr({String? mediaPath}) async {
+  Future<void> runLocalWhisperAsr({String? mediaPath, String? targetClipId}) async {
     if (!asrTranscriber.supportsLocalInference) {
       asrNote = asrTranscriber.capabilityNote;
       status(asrNote!);
@@ -6800,17 +6834,22 @@ class ProfessionalWorkbenchController {
     final path =
         mediaPath ??
         effectDependencyCascade.resolveUpstreamInputPath(
-          clipId,
+          targetClipId ?? clipId,
           BackgroundTaskKind.localAsr,
         ) ??
-        resolveAsrMediaPath();
+      (targetClipId != null
+            ? _cascadeTargetOwnMediaPath(targetClipId, video: false)
+            : resolveAsrMediaPath());
     if (path == null || path.isEmpty) {
       asrNote = '请先导入本地音视频，或设置 asrMediaPath';
       status(asrNote!);
       return;
     }
     final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
-    final startClipId = clipId;
+    final targeted = targetClipId != null;
+    final startClipId = targetClipId ?? clipId;
+    var writebackAccepted = false;
+    bool showsInInspector() => !targeted || clipId == startClipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
     if (_hasActiveLocalAiJob('local_whisper_asr', startClipId)) {
@@ -6825,6 +6864,7 @@ class ProfessionalWorkbenchController {
     final cascadeDep = effectDependencyCascade.jobDependencyInfoFor(
       startClipId,
       BackgroundTaskKind.localAsr,
+      completedOnly: targeted,
     );
     asrNote = '本地 Whisper 识别中…';
     status(asrNote!);
@@ -6832,12 +6872,22 @@ class ProfessionalWorkbenchController {
       kind: BackgroundTaskKind.localAsr,
       dependsOn: cascadeDep.dependsOn,
       extraMetadata: cascadeDep.metadata,
-      isCascadeStale: () => !effectDependencyCascade.isRunTokenCurrent(
-        startClipId,
-        EffectDependencyStage.localAsr,
-        cascadeToken,
-      ),
+      isCascadeStale: () => targeted
+          ? !effectDependencyCascade.isTargetedRunCurrent(
+              startClipId,
+              EffectDependencyStage.localAsr,
+              cascadeToken,
+            )
+          : !effectDependencyCascade.isRunTokenCurrent(
+              startClipId,
+              EffectDependencyStage.localAsr,
+              cascadeToken,
+            ),
+      canCommit: targeted
+          ? () => effectDependencyCascade.isCascadeCommitAllowed(startClipId)
+          : null,
       onCascadeCommitted: (result, committedJobId) {
+        if (targeted && !writebackAccepted) return;
         effectDependencyCascade.registerAiCompletion(
           clipId: startClipId,
           kind: BackgroundTaskKind.localAsr,
@@ -6869,7 +6919,7 @@ class ProfessionalWorkbenchController {
       ),
       isSuccess: (result) => result.isOk,
       onFailedResult: (result) {
-        asrResult = result;
+        if (showsInInspector()) asrResult = result;
         asrNote =
             '本地 Whisper 失败：${result.errorCode ?? "ASR_FAILED"} — ${result.errorMessage ?? result.capabilityNote ?? ""}（保留均分时间戳）';
         status(asrNote!);
@@ -6882,7 +6932,7 @@ class ProfessionalWorkbenchController {
         status(asrNote!);
       },
       handleWriteback: (result, baseline, isCanceledOrStale) {
-        asrResult = result;
+        if (showsInInspector()) asrResult = result;
         if (isCanceledOrStale()) return;
         if (session.boundDraftId != startDraftId ||
             session.projectGeneration != startGeneration) {
@@ -6895,7 +6945,7 @@ class ProfessionalWorkbenchController {
           status(asrNote!);
           return;
         }
-        if (clipId != startClipId) {
+        if (!targeted && clipId != startClipId) {
           asrNote = '已切换目标片段，本地 Whisper 结果已丢弃';
           status(asrNote!);
           return;
@@ -7015,7 +7065,8 @@ class ProfessionalWorkbenchController {
             },
           },
         }, message: '本地 Whisper 词级字幕已写入（可撤销）');
-        selectedWordIndexes.clear();
+        writebackAccepted = true;
+        if (showsInInspector()) selectedWordIndexes.clear();
         final notes = <String>[
           'Whisper ${result.model} · ${result.words.length} 词 · ${result.elapsedMs}ms · 非云端 API',
           if (preservedManualWords > 0) '已保留 $preservedManualWords 个人工修订词条',
@@ -7062,7 +7113,7 @@ class ProfessionalWorkbenchController {
     return resolveAsrMediaPath();
   }
 
-  Future<void> runLocalVisionTrack({String? mediaPath}) async {
+  Future<void> runLocalVisionTrack({String? mediaPath, String? targetClipId}) async {
     if (!visionTracker.isAvailable) {
       visionNote = visionTracker.availabilityNote;
       status(visionNote!);
@@ -7071,17 +7122,22 @@ class ProfessionalWorkbenchController {
     final path =
         mediaPath ??
         effectDependencyCascade.resolveUpstreamInputPath(
-          clipId,
+          targetClipId ?? clipId,
           BackgroundTaskKind.aiMaskTracking,
         ) ??
-        resolveVisionMediaPath();
+      (targetClipId != null
+            ? _cascadeTargetOwnMediaPath(targetClipId, video: true)
+            : resolveVisionMediaPath());
     if (path == null || path.isEmpty) {
       visionNote = '请先导入本地视频，或设置 visionMediaPath / asrMediaPath';
       status(visionNote!);
       return;
     }
     final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
-    final startClipId = clipId;
+    final targeted = targetClipId != null;
+    final startClipId = targetClipId ?? clipId;
+    var writebackAccepted = false;
+    bool showsInInspector() => !targeted || clipId == startClipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
     final startAspectTarget = aspectTarget;
@@ -7099,17 +7155,28 @@ class ProfessionalWorkbenchController {
     final cascadeDep = effectDependencyCascade.jobDependencyInfoFor(
       startClipId,
       BackgroundTaskKind.aiMaskTracking,
+      completedOnly: targeted,
     );
     await _runScheduledLocalAi<motion.VisionTrackResult>(
       kind: BackgroundTaskKind.aiMaskTracking,
       dependsOn: cascadeDep.dependsOn,
       extraMetadata: cascadeDep.metadata,
-      isCascadeStale: () => !effectDependencyCascade.isRunTokenCurrent(
-        startClipId,
-        EffectDependencyStage.aiMaskTracking,
-        cascadeToken,
-      ),
+      isCascadeStale: () => targeted
+          ? !effectDependencyCascade.isTargetedRunCurrent(
+              startClipId,
+              EffectDependencyStage.aiMaskTracking,
+              cascadeToken,
+            )
+          : !effectDependencyCascade.isRunTokenCurrent(
+              startClipId,
+              EffectDependencyStage.aiMaskTracking,
+              cascadeToken,
+            ),
+      canCommit: targeted
+          ? () => effectDependencyCascade.isCascadeCommitAllowed(startClipId)
+          : null,
       onCascadeCommitted: (result, committedJobId) {
+        if (targeted && !writebackAccepted) return;
         effectDependencyCascade.registerAiCompletion(
           clipId: startClipId,
           kind: BackgroundTaskKind.aiMaskTracking,
@@ -7141,7 +7208,7 @@ class ProfessionalWorkbenchController {
       ),
       isSuccess: (result) => result.available,
       onFailedResult: (result) {
-        visionResult = result;
+        if (showsInInspector()) visionResult = result;
         visionNote =
             '本地视觉追踪不可用：${result.unavailableReasonCode ?? "unavailable"} — ${result.honesty}';
         status(visionNote!);
@@ -7154,7 +7221,7 @@ class ProfessionalWorkbenchController {
         status(visionNote!);
       },
       handleWriteback: (result, baseline, isCanceledOrStale) {
-        visionResult = result;
+        if (showsInInspector()) visionResult = result;
         if (isCanceledOrStale()) return;
         if (session.boundDraftId != startDraftId ||
             session.projectGeneration != startGeneration) {
@@ -7167,7 +7234,7 @@ class ProfessionalWorkbenchController {
           status(visionNote!);
           return;
         }
-        if (clipId != startClipId) {
+        if (!targeted && clipId != startClipId) {
           visionNote = '已切换目标片段，视觉主体追踪结果已丢弃';
           status(visionNote!);
           return;
@@ -7182,7 +7249,7 @@ class ProfessionalWorkbenchController {
             targetAspect: startAspectTarget,
             vision: result,
           );
-          reframePlan = plan;
+          if (showsInInspector()) reframePlan = plan;
           visionNote =
               '视觉追踪 ${result.runnerId} · model=${result.modelId} · '
               'frames=${result.usableFrameCount} · '
@@ -7207,6 +7274,7 @@ class ProfessionalWorkbenchController {
               },
             },
           }, message: '本地视觉主体追踪已驱动 AutoReframe（可撤销）');
+        writebackAccepted = true;
           status(visionNote!);
         } catch (e) {
           visionNote = '视觉追踪结果无法驱动重构图：$e';
@@ -7216,7 +7284,7 @@ class ProfessionalWorkbenchController {
     );
   }
 
-  Future<void> runLocalPortraitMatte({String? mediaPath}) async {
+  Future<void> runLocalPortraitMatte({String? mediaPath, String? targetClipId}) async {
     if (!portraitMatter.isAvailable) {
       mattingNote = portraitMatter.availabilityNote;
       status(mattingNote!);
@@ -7225,18 +7293,23 @@ class ProfessionalWorkbenchController {
     final path =
         mediaPath ??
         effectDependencyCascade.resolveUpstreamInputPath(
-          clipId,
+          targetClipId ?? clipId,
           BackgroundTaskKind.aiCutout,
         ) ??
-        resolveVisionMediaPath() ??
-        resolveAsrMediaPath();
+      (targetClipId != null
+            ? _cascadeTargetOwnMediaPath(targetClipId, video: true)
+            : resolveVisionMediaPath() ??
+        resolveAsrMediaPath());
     if (path == null || path.isEmpty) {
       mattingNote = '请先导入本地视频，或设置 visionMediaPath / asrMediaPath';
       status(mattingNote!);
       return;
     }
     final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
-    final startClipId = clipId;
+    final targeted = targetClipId != null;
+    final startClipId = targetClipId ?? clipId;
+    var writebackAccepted = false;
+    bool showsInInspector() => !targeted || clipId == startClipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
     final startMattingBackgroundMode = mattingBackgroundMode;
@@ -7268,17 +7341,28 @@ class ProfessionalWorkbenchController {
     final cascadeDep = effectDependencyCascade.jobDependencyInfoFor(
       startClipId,
       BackgroundTaskKind.aiCutout,
+      completedOnly: targeted,
     );
     await _runScheduledLocalAi<motion.PortraitMatteResult>(
       kind: BackgroundTaskKind.aiCutout,
       dependsOn: cascadeDep.dependsOn,
       extraMetadata: cascadeDep.metadata,
-      isCascadeStale: () => !effectDependencyCascade.isRunTokenCurrent(
-        startClipId,
-        EffectDependencyStage.aiCutout,
-        cascadeToken,
-      ),
+      isCascadeStale: () => targeted
+          ? !effectDependencyCascade.isTargetedRunCurrent(
+              startClipId,
+              EffectDependencyStage.aiCutout,
+              cascadeToken,
+            )
+          : !effectDependencyCascade.isRunTokenCurrent(
+              startClipId,
+              EffectDependencyStage.aiCutout,
+              cascadeToken,
+            ),
+      canCommit: targeted
+          ? () => effectDependencyCascade.isCascadeCommitAllowed(startClipId)
+          : null,
       onCascadeCommitted: (result, committedJobId) {
+        if (targeted && !writebackAccepted) return;
         effectDependencyCascade.registerAiCompletion(
           clipId: startClipId,
           kind: BackgroundTaskKind.aiCutout,
@@ -7311,7 +7395,7 @@ class ProfessionalWorkbenchController {
       ),
       isSuccess: (result) => result.available,
       onFailedResult: (result) {
-        mattingResult = result;
+        if (showsInInspector()) mattingResult = result;
         mattingNote =
             '本地人像抠像不可用：${result.reasonCode ?? "unavailable"} — ${result.message}';
         status(mattingNote!);
@@ -7324,7 +7408,7 @@ class ProfessionalWorkbenchController {
         status(mattingNote!);
       },
       handleWriteback: (result, baseline, isCanceledOrStale) {
-        mattingResult = result;
+        if (showsInInspector()) mattingResult = result;
         if (isCanceledOrStale()) return;
         if (session.boundDraftId != startDraftId ||
             session.projectGeneration != startGeneration) {
@@ -7337,7 +7421,7 @@ class ProfessionalWorkbenchController {
           status(mattingNote!);
           return;
         }
-        if (clipId != startClipId) {
+        if (!targeted && clipId != startClipId) {
           mattingNote = '已切换目标片段，人像抠像结果已丢弃';
           status(mattingNote!);
           return;
@@ -7368,6 +7452,7 @@ class ProfessionalWorkbenchController {
             },
           },
         }, message: '本地人像抠像与背景替换已写入（可撤销）');
+        writebackAccepted = true;
         status(mattingNote!);
       },
     );
@@ -7385,7 +7470,7 @@ class ProfessionalWorkbenchController {
     status('语音降噪预设：$id');
   }
 
-  Future<void> runLocalVoiceEnhance({String? mediaPath}) async {
+  Future<void> runLocalVoiceEnhance({String? mediaPath, String? targetClipId}) async {
     if (!voiceEnhancer.isAvailable) {
       voiceEnhanceNote = voiceEnhancer.capabilityNote;
       status(voiceEnhanceNote!);
@@ -7394,17 +7479,22 @@ class ProfessionalWorkbenchController {
     final path =
         mediaPath ??
         effectDependencyCascade.resolveUpstreamInputPath(
-          clipId,
+          targetClipId ?? clipId,
           BackgroundTaskKind.aiDenoise,
         ) ??
-        resolveAsrMediaPath();
+      (targetClipId != null
+            ? _cascadeTargetOwnMediaPath(targetClipId, video: false)
+            : resolveAsrMediaPath());
     if (path == null || path.isEmpty) {
       voiceEnhanceNote = '请先导入本地音视频，或设置 asrMediaPath';
       status(voiceEnhanceNote!);
       return;
     }
     final resolvedInputMediaId = _resolveMediaEntryIdForPath(path);
-    final startClipId = clipId;
+    final targeted = targetClipId != null;
+    final startClipId = targetClipId ?? clipId;
+    var writebackAccepted = false;
+    bool showsInInspector() => !targeted || clipId == startClipId;
     final startDraftId = session.boundDraftId;
     final startGeneration = session.projectGeneration;
     final startVoiceEnhancePresetId = voiceEnhancePresetId;
@@ -7425,17 +7515,28 @@ class ProfessionalWorkbenchController {
     final cascadeDep = effectDependencyCascade.jobDependencyInfoFor(
       startClipId,
       BackgroundTaskKind.aiDenoise,
+      completedOnly: targeted,
     );
     await _runScheduledLocalAi<audio.VoiceEnhanceResult>(
       kind: BackgroundTaskKind.aiDenoise,
       dependsOn: cascadeDep.dependsOn,
       extraMetadata: cascadeDep.metadata,
-      isCascadeStale: () => !effectDependencyCascade.isRunTokenCurrent(
-        startClipId,
-        EffectDependencyStage.aiDenoise,
-        cascadeToken,
-      ),
+      isCascadeStale: () => targeted
+          ? !effectDependencyCascade.isTargetedRunCurrent(
+              startClipId,
+              EffectDependencyStage.aiDenoise,
+              cascadeToken,
+            )
+          : !effectDependencyCascade.isRunTokenCurrent(
+              startClipId,
+              EffectDependencyStage.aiDenoise,
+              cascadeToken,
+            ),
+      canCommit: targeted
+          ? () => effectDependencyCascade.isCascadeCommitAllowed(startClipId)
+          : null,
       onCascadeCommitted: (result, committedJobId) {
+        if (targeted && !writebackAccepted) return;
         effectDependencyCascade.registerAiCompletion(
           clipId: startClipId,
           kind: BackgroundTaskKind.aiDenoise,
@@ -7472,7 +7573,7 @@ class ProfessionalWorkbenchController {
       ),
       isSuccess: (result) => result.ok,
       onFailedResult: (result) {
-        voiceEnhanceResult = result;
+        if (showsInInspector()) voiceEnhanceResult = result;
         voiceEnhanceNote =
             '本地语音降噪失败：${result.errorCode.isEmpty ? "FAILED" : result.errorCode} — ${result.message.isEmpty ? voiceEnhancer.capabilityNote : result.message}';
         status(voiceEnhanceNote!);
@@ -7485,7 +7586,7 @@ class ProfessionalWorkbenchController {
         status(voiceEnhanceNote!);
       },
       handleWriteback: (result, baseline, isCanceledOrStale) {
-        voiceEnhanceResult = result;
+        if (showsInInspector()) voiceEnhanceResult = result;
         if (isCanceledOrStale()) return;
         if (session.boundDraftId != startDraftId ||
             session.projectGeneration != startGeneration) {
@@ -7498,7 +7599,7 @@ class ProfessionalWorkbenchController {
           status(voiceEnhanceNote!);
           return;
         }
-        if (clipId != startClipId) {
+        if (!targeted && clipId != startClipId) {
           voiceEnhanceNote = '已切换目标片段，语音降噪结果已丢弃';
           status(voiceEnhanceNote!);
           return;
@@ -7528,6 +7629,7 @@ class ProfessionalWorkbenchController {
             },
           },
         }, message: '本地语音降噪结果已写入（可撤销）');
+        writebackAccepted = true;
         status(voiceEnhanceNote!);
       },
     );
