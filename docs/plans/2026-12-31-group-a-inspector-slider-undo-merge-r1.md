@@ -3,7 +3,7 @@
 > **For agentic workers:** 本稿仅为四步流程中的规划设计，已使用 `brainstorming` 与 `writing-plans`。须经 Studio开发 群字幕导出、音频、跨端、美术设计 **4/4** 审查通过后，才可使用 `test-driven-development` 与 `executing-plans`（或 `subagent-driven-development`）按纯 RED → GREEN 编码。
 
 - **日期**：2026-12-31（Asia/Shanghai，UTC+8）
-- **状态**：纯规划 R1，待 4/4 审查。本提交只新增本规划文档，零 Dart 代码改动；本阶段未编码、未运行测试。
+- **状态**：R2 编码与定向测试完成，待 4/4 代码复测。规划 R1 `23a3361f` 已获字幕导出、音频、跨端、美术设计 4/4 审查通过。
 - **独立工作区**：`/workspace/studio-jiujiu-slider-undo-merge-20261231`
 - **独立分支**：`jiujiu/slider-undo-merge-20261231`（`origin push=DISABLED`）
 - **代码基线**：`f6e2104cfbf270aee971462cfa0e8dc91f720472`（已 `git fetch origin feat/studio-foundation-20261125`）
@@ -310,8 +310,8 @@ T4/T6 中的部分兼容性断言在基线上也会通过；每个测试组至�
 
 **Files:** Create `packages/studio_editor_ui/test/group_a_inspector_slider_undo_merge_20261231_test.dart`
 
-- [ ] **Step 1**：再次确认远端 `HANDOFF.md` 与 PEC 文件无新增冲突；仍在本独立分支工作。
-- [ ] **Step 2**：按第六节编写 T1–T6。测试夹具如下，后续各测试复用：
+- [x] **Step 1**：再次确认远端 `HANDOFF.md` 与 PEC 文件无新增冲突；仍在本独立分支工作。
+- [x] **Step 2**：按第六节编写 T1–T6。测试夹具如下，后续各测试复用：
 
 ```dart
 import 'dart:io';
@@ -379,7 +379,7 @@ testWidgets('T1 Scale drag creates one undo entry', (tester) async {
 });
 ```
 
-- [ ] **Step 3**：在 `packages/studio_editor_ui` 运行：
+- [x] **Step 3**：在 `packages/studio_editor_ui` 运行：
 
 ```bash
 /workspace/toolchains/flutter/bin/flutter test --no-pub --concurrency=1 test/group_a_inspector_slider_undo_merge_20261231_test.dart
@@ -391,10 +391,12 @@ testWidgets('T1 Scale drag creates one undo entry', (tester) async {
 
 **Files:** Modify `packages/studio_editor_ui/lib/studio_workbench_inspector.dart`
 
-- [ ] **Step 1**：增加 `import 'dart:async';` 与 `import 'package:flutter/services.dart';`。将 `WorkbenchSteppedSlider` 转为 StatefulWidget，保留原构造参数并加入 4.1 的可选参数；为 6 个调用点传入 `transactionController: controller`。
-- [ ] **Step 2**：实现 4.2–4.4 的私有状态、控制器协调槽、监听与收口。核心收口逻辑：
+- [x] **Step 1**：增加 `import 'dart:async';` 与 `import 'package:flutter/services.dart';`。将 `WorkbenchSteppedSlider` 转为 StatefulWidget，保留原构造参数并加入 4.1 的可选参数；为 6 个调用点传入 `transactionController: controller`。
+- [x] **Step 2**：实现 4.2–4.4 的私有状态、控制器协调槽、监听与收口。核心收口逻辑：
 
-``dart` 不适用的伪代码不写入；实现时使用以下确定逻辑 ```
+实现时使用以下确定逻辑：
+
+```text
 收口 owned 事务：
 1. 移除控制器监听，清除该控制器槽中的当前占用，将本控件模式先置为 idle。
 2. 若捕获的控制器无活动会话，或活动标签不同于捕获标签，直接返回。
@@ -406,10 +408,10 @@ testWidgets('T1 Scale drag creates one undo entry', (tester) async {
 5. 若组件仍挂载，更新内联反馈文本。
 ```
 
-- [ ] **Step 3**：实现 4.5–4.6 的键盘、无障碍和视觉。保持独立组件无绑定路径不变。
-- [ ] **Step 4**：在仓库根目录运行：
+- [x] **Step 3**：实现 4.5–4.6 的键盘、无障碍和视觉。保持独立组件无绑定路径不变。
+- [x] **Step 4**：在仓库根目录运行：
 
-``bash
+```bash
 /workspace/toolchains/flutter/bin/dart format packages/studio_editor_ui/lib/studio_workbench_inspector.dart packages/studio_editor_ui/test/group_a_inspector_slider_undo_merge_20261231_test.dart
 cd packages/studio_editor_ui
 /workspace/toolchains/flutter/bin/flutter analyze --no-pub lib/studio_workbench_inspector.dart test/group_a_inspector_slider_undo_merge_20261231_test.dart
@@ -420,9 +422,9 @@ cd packages/studio_editor_ui
 
 ### Task 3：定向回归与提交
 
-- [ ] **Step 1**：在 `packages/studio_editor_ui` 逐个串行运行以下既有测试，不运行全量测试：
+- [x] **Step 1**：在 `packages/studio_editor_ui` 逐个串行运行以下既有测试，不运行全量测试：
 
-``bash
+```bash
 for t in \
   test/workbench/editing_bay/studio_workbench_shell_test.dart \
   test/workbench/live_preview/workbench_live_preview_ui_test.dart \
@@ -432,11 +434,35 @@ for t in \
 done
 ```
 
-- [ ] **Step 2**：把真实 RED/GREEN 与回归结果写入本规划的文档修改记录。若既有测试失败，先查原因；需要改动 3 文件以外的内容时停止并重新送审。
-- [ ] **Step 3**：检查 `git diff --name-only f6e2104c..HEAD` 与工作区状态，确认总计仅 3 个文件；以 `Grok Bot <grok-bot@example.invalid>` 提交，不推送，送交 4/4 复测。
+- [x] **Step 2**：把真实 RED/GREEN 与回归结果写入本规划的文档修改记录。若既有测试失败，先查原因；需要改动 3 文件以外的内容时停止并重新送审。
+- [x] **Step 3**：检查 `git diff --name-only f6e2104c..HEAD` 与工作区状态，确认总计仅 3 个文件；以 `Grok Bot <grok-bot@example.invalid>` 提交，不推送，送交 4/4 复测。
+
+## 七（附）、R2 编码与测试记录
+
+- **规划审批**：规划 R1 `23a3361f` 已获字幕导出、音频、跨端、美术设计 **4/4** 审查通过，随后按纯 RED → GREEN 编码。
+- **实现**：`WorkbenchSteppedSlider` 改为 `StatefulWidget`，新增可选 `transactionController`；Scale、Rotation、Position X、Position Y、Opacity、Clip gain 共 6 个滑块接入。未传入控制器的独立组件保留原行为。
+- **纯 RED**：修改 `lib/` 前运行新增测试，退出码 **1**；27 条中 **22 条失败、5 条通过**，测试编译成功，失败均为行为断言（各测试组均有失败）。
+- **静态检查**：`flutter analyze --no-pub lib/studio_workbench_inspector.dart test/group_a_inspector_slider_undo_merge_20261231_test.dart` → **No issues found!**
+- **串行测试**（`flutter test --no-pub --concurrency=1`，逐个文件运行）：
+
+| 测试文件（相对 `packages/studio_editor_ui/`） | 结果 |
+| --- | --- |
+| `test/group_a_inspector_slider_undo_merge_20261231_test.dart` | 27/27 通过 |
+| `test/workbench/editing_bay/studio_workbench_shell_test.dart` | 14/14 通过 |
+| `test/workbench/live_preview/workbench_live_preview_ui_test.dart` | 16/16 通过 |
+| `test/strip_editing_bay_tokens_conformance_20261219_test.dart` | 3/3 通过 |
+| `test/preview_export_consistency/task13_fade_and_bus_effect_status_test.dart` | 在包目录运行：0/5 通过，5 条失败；在仓库根目录运行：3/5 通过，2 条失败 |
+
+前 4 个文件合计 **60/60 通过**。计入根目录运行的 task13，共 **63 条通过、2 条失败**。
+
+task13 需要从仓库根目录读取源码路径，包目录下 5 条失败。根目录下仍失败的 2 条为 `planBookendAfade writes professionalData only`（`bookendAfade` 数据为空）和 `NLE adapter seeds empty effectIds`（源码已包含 `audioBuses[]`）。失败所检查的 `professional_workbench_controller.dart`、`workbench_session.dart` 及其他相关文件与基线 `f6e2104c` 相同，与本切片无关；该文件中检查检视器文案的测试在根目录通过。这些文件属于 PEC 轨道，本切片未修改，留给审查者判断。
+
+- **首轮 GREEN 修正**：首轮新增测试 24/27 通过。更换控制器测试原先通过重建 `StudioWorkbenchShell` 传入新控制器，而外壳在 `initState` 固定首次传入的控制器，因此没有真正切换；改为直接挂载 `WorkbenchInspector` 并更换其控制器后，旧事务在下一帧后正常收口，随后因该失败遗留的已销毁控制器错误一并消失。源码红线检查改为只匹配实际 `import`/`export` 语句，不再误判文件头注释。320dp 测试改为先切换到检视器区域，确保实际检查滑块。13 条字符串拼接提示已改为插值。
+- **已知限制**：仍以 4.2、4.4 所列限制为准：标签不持久写入撤销栈；拖动中外部编辑会与本次滑块修改合并为一条记录；控制器已在延迟微任务执行前被销毁时，无法读取公开销毁状态。`StudioWorkbenchShell` 自身不会在重建时更换控制器。验证仅限云端 Linux，不宣称其他平台验收。
 
 ## 八、文档修改记录
 
 | 版本 | 时间（Asia/Shanghai，UTC+8） | 内容 |
 | --- | --- | --- |
 | R1 | 2026-12-31 17:33 | 基于 `f6e2104c` 完成静态审计与纯规划初稿；确定 6 个检视器滑块的单步撤销合并方案、严格 3 文件边界及 T1–T6；保留组 A / 组 B 双总清单，全量测试继续暂停。未编码、未运行测试。 |
+| R2 | 2026-12-31 18:00 | 记录规划 R1 已 4/4 通过；修正 Markdown 代码围栏；按纯 RED（退出码 1）→ GREEN 完成 6 个滑块的单步撤销合并，写入静态检查与串行测试结果及 task13 既有失败说明。保留组 A / 组 B 双总清单。待 4/4 代码复测。 |
