@@ -191,6 +191,19 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   double _pinchStartDistance = 0.0;
   double _pinchBaseZoom = 1.0;
   double _pinchAnchorTimeSec = 0.0;
+  String? _lastCompoundTapClipId;
+  Duration? _lastCompoundTapTime;
+  Offset? _lastCompoundTapPos;
+  PointerDeviceKind? _lastCompoundTapKind;
+  final Map<int, Offset> _compoundDownPos = <int, Offset>{};
+
+  void _clearCompoundTap() {
+    _lastCompoundTapClipId = null;
+    _lastCompoundTapTime = null;
+    _lastCompoundTapPos = null;
+    _lastCompoundTapKind = null;
+    _compoundDownPos.clear();
+  }
 
   bool get isPinchZooming => _pinchActive;
 
@@ -1154,9 +1167,58 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
               ),
             ),
             Positioned.fill(
-              child: GestureDetector(
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (e) {
+                  if (!s.professional.isRootCompoundClip(c.id)) return;
+                  if (_pinchActive ||
+                      _pinchLockedUntilAllUp ||
+                      _canvasPointers.length >= 2) {
+                    _clearCompoundTap();
+                    return;
+                  }
+                  _compoundDownPos[e.pointer] = e.position;
+                },
+                onPointerCancel: (e) {
+                  _compoundDownPos.remove(e.pointer);
+                  _clearCompoundTap();
+                },
+                onPointerUp: (e) {
+                  final down = _compoundDownPos.remove(e.pointer);
+                  if (down == null || !s.professional.isRootCompoundClip(c.id)) {
+                    return;
+                  }
+                  if (_pinchActive ||
+                      _pinchLockedUntilAllUp ||
+                      active != null ||
+                      (e.position - down).distance > kTouchSlop) {
+                    _clearCompoundTap();
+                    return;
+                  }
+                  final prevId = _lastCompoundTapClipId;
+                  final prevTime = _lastCompoundTapTime;
+                  final prevPos = _lastCompoundTapPos;
+                  final prevKind = _lastCompoundTapKind;
+                  if (prevId == c.id &&
+                      prevTime != null &&
+                      prevPos != null &&
+                      prevKind == e.kind &&
+                      (e.timeStamp - prevTime) <= kDoubleTapTimeout &&
+                      (e.position - prevPos).distance <= kDoubleTapSlop) {
+                    _clearCompoundTap();
+                    s.selectClip(c.id);
+                    s.professional.enterNestedEditor(c.id);
+                    return;
+                  }
+                  _lastCompoundTapClipId = c.id;
+                  _lastCompoundTapTime = e.timeStamp;
+                  _lastCompoundTapPos = e.position;
+                  _lastCompoundTapKind = e.kind;
+                },
+                child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onHorizontalDragStart: (_) {
+                  _clearCompoundTap();
                   if (_pinchActive ||
                       _pinchLockedUntilAllUp ||
                       _canvasPointers.length >= 2) {
@@ -1203,6 +1265,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+              ),
               ),
             ),
             if (s.isClipMediaOffline(c))

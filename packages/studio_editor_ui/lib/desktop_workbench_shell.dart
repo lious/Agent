@@ -18,6 +18,7 @@ import 'workbench_locale.dart';
 import 'workbench_theme_switcher_panel.dart';
 import 'professional_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
+import 'nested_compound_editor_view.dart';
 import 'phase6_workbench_panels.dart';
 import 'default_workbench_live_preview.dart';
 import 'preview_transform_handle_overlay.dart';
@@ -1790,12 +1791,19 @@ class _RightRailHost extends StatelessWidget {
               ),
               const Divider(height: 1),
               Expanded(
-                child: ProfessionalInspector(
-                  controller: session.professional,
-                  tab: '动态字幕',
-                  captionDeliveryDiagnostics:
-                      controllers.resolveCaptionDeliveryDiagnostics(session),
-                ),
+                child: session.professional.isNestedEditorActive
+                    ? NestedInspectorRedirectNotice(
+                        session: session,
+                        profile: profile,
+                      )
+                    : ProfessionalInspector(
+                        controller: session.professional,
+                        tab: '动态字幕',
+                        captionDeliveryDiagnostics:
+                            controllers.resolveCaptionDeliveryDiagnostics(
+                              session,
+                            ),
+                      ),
               ),
             ],
           ),
@@ -1892,7 +1900,13 @@ class _DrawerPane extends StatelessWidget {
             onRemove: session.removePrefab,
           ),
           Expanded(
-            child: session.professional.inspectorTab.isNotEmpty
+            child: session.professional.isNestedEditorActive &&
+                    session.professional.inspectorTab.isNotEmpty
+                ? NestedInspectorRedirectNotice(
+                    session: session,
+                    profile: profile,
+                  )
+                : session.professional.inspectorTab.isNotEmpty
                 ? ProfessionalInspector(
                     controller: session.professional,
                     tab: session.professional.inspectorTab,
@@ -2003,9 +2017,10 @@ class _TimelineDock extends StatelessWidget {
                     PlaybackPerfHudStrip(session: session),
                     SmartPreRenderStatusBar(session: session),
                     BackgroundIdleSchedulerStatusBar(session: session),
-                    ProfessionalEditingToolbar(
-                      controller: session.professional,
-                    ),
+                    if (!session.professional.isNestedEditorActive)
+                      ProfessionalEditingToolbar(
+                        controller: session.professional,
+                      ),
                   ],
                 ),
               ),
@@ -2032,8 +2047,18 @@ class _TimelineDock extends StatelessWidget {
                       },
                     );
                   }
+                  if (session.professional.isNestedEditorActive) {
+                    return NestedCompoundEditorView(
+                      session: session,
+                      profile: profile,
+                    );
+                  }
                   return Column(
                     children: [
+                      NestedRootEntryBar(
+                        session: session,
+                        profile: profile,
+                      ),
                       if (session.closedItems.cutTransitionOpen &&
                           session.closedItems.selectedCutId != null)
                         CutPointTransitionPanel(

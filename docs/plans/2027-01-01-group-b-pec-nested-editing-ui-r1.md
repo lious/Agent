@@ -426,3 +426,74 @@ M62 测试文件名以 M62 实际合入内容为准。上述是本切片的定�
   - 确定首个可编码切片 ②-c2-a（严格 10 文件），保留 ②-c2-b 至 ②-c2-g 后续切片。
   - 记录 C48、X50/X51、M61、PEC ②-c3 的避让范围，以及等待 @美术设计 M62 合入后再编码 `pro_timeline_editor.dart` 的依赖。
   - 记录既有测试断言核对结果、T1–T12 纯 RED → GREEN 矩阵、逐文件串行回归、完整总清单和诚实口径。
+
+
+## 10. R2 修改记录与实测结果
+
+- **R2（2027-01-01，编码基线 `5a90a8f4aba28a13ba68627ecd494f0293643e94`，分支 `jiujiu/pec-nested-editing-ui-20270101`）**：完成 ②-c2-a 纯 RED → GREEN 编码与本地提交。仅本地提交，不推送、不合入 `feat/studio-foundation-20261125` 或 `main`。
+
+### 10.1 文件
+
+严格限定 §5.1 的 10 个文件：
+
+1. `docs/plans/2027-01-01-group-b-pec-nested-editing-ui-r1.md`（本 R2 追加）
+2. `packages/studio_editor_ui/lib/nested_compound_editor_controller.dart`（新增，`part of 'professional_nle_adapter.dart'`）
+3. `packages/studio_editor_ui/lib/nested_compound_editor_view.dart`（新增）
+4. `packages/studio_editor_ui/lib/nested_compound_editor_i18n.dart`（新增）
+5. `packages/studio_editor_ui/lib/closed_items_entry_shell.dart`
+6. `packages/studio_editor_ui/lib/professional_nle_adapter.dart`
+7. `packages/studio_editor_ui/lib/pro_timeline_editor.dart`
+8. `packages/studio_editor_ui/lib/desktop_workbench_shell.dart`
+9. `packages/studio_editor_ui/lib/workbench_session.dart`
+10. `packages/studio_editor_ui/test/group_b_pec_nested_editing_ui_20270101_test.dart`（新增）
+
+未提交 `apps/studio_demo/analysis_options.yaml`。
+
+### 10.2 实现行为
+
+- 主时间线根复合片段：桌面双击、触控双击，以及选中单个根复合片段时出现的页内进入条，进入多层复合片段编辑；普通素材双击不进入；水平拖拽不进入。
+- 面包屑逐级返回上一层，并可返回主时间线。
+- 父子时间游标双向换算；纯技术时间与标识由常驻 `nested-editor-technical-ltr` 保持 LTR。
+- 内层重命名、根复合片段及各层片段启用/停用即时写回同一文档；空白名称拒绝。
+- 跨层 Undo/Redo 按时间逆序恢复，并自动回到被编辑层。非嵌套会话的 Undo/Redo 在 `onNestedEditorHistoryRestored` 中短路，避免无谓序列化。
+- 文案直接读取 `WorkbenchLocaleScope.maybeOf(context)`，不使用 `runtimeType.toString()`。目录覆盖 `studio_i18n_a11y` 的 `StudioUiLocale`：`zhHans` / `en` / `ja` / `es` / `ar`，每表 47 个键，无 `ko`。阿语 RTL 镜像界面，时间轴与技术标识保持 LTR。
+- 动态皮肤走 `EditingBayPalette.of(context)`。新增文件与本次 diff 新增行未引入静态 `EditingBayTokens` 颜色常量、`Color(0x...)`、`package:flutter/material.dart`、`dart:io` / `dart:ffi` / `dart:isolate` / `dart:html`、模态弹窗或用户可见「剪映式」。
+- 旧只读嵌套入口保持可用。
+
+### 10.3 纯 RED
+
+在改动任何 `lib/` 之前，仅新增测试文件并运行：
+
+`flutter test --no-pub --concurrency=1 --timeout=30s test/group_b_pec_nested_editing_ui_20270101_test.dart`
+
+结果：`exit=1`，`+0 -13`。0 编译错误、0 夹具错误。13/13 为断言失败（缺少 `nested-root-entry-bar` / `nested-root-enter`）。
+
+### 10.4 GREEN 与收口实测
+
+- `flutter analyze --no-pub` 覆盖上述 9 个 Dart 文件：`No issues found!`
+- `test/group_b_pec_nested_editing_ui_20270101_test.dart`：`+13: All tests passed!`
+- `test/workbench_final_4tokens_skin_closure_m62_20270101_test.dart`：`+5: All tests passed!`（M62 全包跨行扫描 0 回归）
+- 此前串行回归中通过：`pro_timeline_test.dart`（+17）、`professional_nle_adapter_test.dart`（+6）、`capability_d2_editorial_20261228_test.dart`（+16）、`timeline_editing_bay_tokens_20261219_test.dart`（+2）、`workbench_timeline_banner_model_keyframe_skin_m58_20270101_test.dart`（+5）、`touch_trim_preview_overlay_20261218_test.dart`（+5）、`compact_bottom_category_bar_x1_20261225_test.dart`（+4）、`ui_batch48_short_landscape_timeline_overflow_20261219_test.dart`（+3）、`group_a_undo_capcut_panel_shortcut_routing_20261231_test.dart`（+7）、`group_a_step4_agent_routing_t11_20261228_test.dart`（+6）、`agent_nest_routing_ag13_20261225_test.dart`（+8）、`strip_editing_bay_tokens_conformance_20261219_test.dart`（+3）、`u3_workbench_coverage_and_bypass_guard_20261224_test.dart`（+12）。
+
+### 10.5 回归疑点对照基线 `5a90a8f4`
+
+- `u9_playhead_preservation_lp10_lp11_20261225_test.dart` T5：当前失败原因为 `panel fingerprints must go through _panelEditFingerprint()`。`jsonEncode(toProjectJson())` 在基线 `workbench_session.dart` 第 4990 行已存在，本次 diff 未新增该写法。同一测试在基线 worktree 上同样失败（T5）。判定为基线既有失败，不是本次引入，未改测试、未改该既有调用。
+- `i18n_main_workbench_wiring_20261231_test.dart` T6（第 583 行）：当前与基线均为 `A RenderFlex overflowed by 27 pixels on the right.`，+5 -1。`NestedRootEntryBar` 仅在选中单个根复合片段时渲染，否则 `SizedBox.shrink()`。判定为基线既有溢出，不是本次引入。
+- `group_a_step1_undo_panel_20261228_test.dart` T8（1000 clips，阈值 undo/redo p95 ≤ 50.0ms，apply p95 ≤ 80.0ms）：
+  - 上一轮当前代码：undo p95 = 98.76ms，失败。
+  - 本轮安静串行复跑当前代码：undo p95 = 55.07ms，失败（11/12 功能用例通过）。
+  - 同机基线 `5a90a8f4`：undo p95 = 72.22ms，同样失败。
+  - 当前代码再跑一次：undo p95 = 49.31ms、redo p95 = 49.65ms，但 apply50 p95 = 177.60ms > 80.0ms，仍失败。
+  - 结论：T8 是负载敏感的性能门槛，基线同样不能稳定通过；本轮有一次 undo/redo p95 回到 ≤ 50.0ms，但不能据此宣称 T8 通过。
+- 依赖相对路径 `fixtures/project/local-video.json` 的旧测试，从仓库根目录串行运行（夹具位于仓库根 `fixtures/project/local-video.json`）：
+  - `packages/studio_editor_ui/test/art_reachability/closed_items_entry_shell_test.dart`：`+7: All tests passed!`
+  - `packages/studio_editor_ui/test/art_reachability/closed_items_wiring_test.dart`：`+3: All tests passed!`
+  - `packages/studio_document/test/nle/compound/nested_writeback_test.dart`：`+5: All tests passed!`
+  - `packages/studio_store/test/nested_writeback_persist_undo_test.dart`：`+1: All tests passed!`
+  - 从 `packages/<pkg>` 运行时的 `PathNotFoundException` 是工作目录问题，不是功能回归。
+
+### 10.6 总清单保留与验收边界
+
+组 A 五项、组 B 四项主线、2026-12-31 两项商业化总清单，以及 ②-c2-b、②-c2-c、②-c2-d、②-c2-e、②-c2-f、②-c2-g 全部保留，不因本切片完成而关闭。
+
+本记录只覆盖云端 Linux 上的静态分析与串行 Flutter/Dart 测试。不宣称物理真机验收、付费接口、商店发行、六端全量可视化交互测试、PEC 整体达成，也不把 ②-c2-b..g 标为完成。已知存量：`group_b_pec_product_snapshot_compound_inner_leaves_20261231_test.dart` T4 为既有遗留，不在本切片修改范围内。
