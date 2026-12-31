@@ -14,3 +14,4 @@ export 'src/locale.dart';
 export 'src/shortcuts.dart';
 export 'src/workbench_catalog.dart';
 export 'workbench_ops_catalog.dart';
+export 'creative_library_catalog.dart';

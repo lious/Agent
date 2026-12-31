@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 import 'workbench_session.dart';
 
@@ -11,6 +13,66 @@ bool isCastPrefab(AppliedPrefab a) => [
   'playScene',
   'playProp',
 ].contains(a.type);
+
+const CreativeLibraryCatalog _creativeCatalog = CreativeLibraryCatalog();
+
+/// Locale-aware host: reuses an ancestor [WorkbenchLocaleScope] when present,
+/// otherwise falls back to the shared process store.
+Widget _creativeLocaleHost(BuildContext context, WidgetBuilder body) {
+  final scoped = WorkbenchLocaleScope.maybeOf(context);
+  if (scoped == null) {
+    return WorkbenchLocaleHost(
+      store: WorkbenchLocaleStore.shared,
+      builder: (inner) => _creativeLocaleBody(inner, body),
+    );
+  }
+  return ListenableBuilder(
+    listenable: scoped,
+    builder: (inner, _) => Directionality(
+      textDirection: scoped.chromeDirection,
+      child: Builder(builder: (below) => _creativeLocaleBody(below, body)),
+    ),
+  );
+}
+
+Widget _creativeLocaleBody(BuildContext context, WidgetBuilder body) {
+  final palette = EditingBayPalette.of(context);
+  return DefaultTextStyle.merge(
+    style: TextStyle(color: Color(palette.textPrimary)),
+    child: IconTheme.merge(
+      data: IconThemeData(color: Color(palette.textPrimary)),
+      child: Builder(builder: body),
+    ),
+  );
+}
+
+StudioUiLocale _creativeLocale(BuildContext context) =>
+    (WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared)
+        .locale;
+
+String _creativeText(
+  StudioUiLocale locale,
+  CreativeLibraryKey key, [
+  Map<String, Object> args = const {},
+]) => _creativeCatalog.text(locale, key, args);
+
+/// Display label for a stored pose value. zh-CN keeps the raw value.
+String _poseLabel(StudioUiLocale locale, String value) {
+  if (locale == StudioUiLocale.zhHans) return value;
+  final key = switch (value) {
+    'front' => CreativeLibraryKey.castViewFront,
+    'back' => CreativeLibraryKey.castViewBack,
+    'left' => CreativeLibraryKey.castViewLeft,
+    'right' => CreativeLibraryKey.castViewRight,
+    'neutral' => CreativeLibraryKey.castExpressionNeutral,
+    'smile' => CreativeLibraryKey.castExpressionSmile,
+    'surprised' => CreativeLibraryKey.castExpressionSurprised,
+    'focused' => CreativeLibraryKey.castExpressionFocused,
+    _ => null,
+  };
+  if (key == null) return value;
+  return _creativeCatalog.text(locale, key);
+}
 
 /// Original 2D asset composition, not a render/export backend or 3D preview.
 class MountedCastPanel extends StatelessWidget {
@@ -26,14 +88,20 @@ class MountedCastPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = session.appliedPrefabs.where(isCastPrefab).toList();
     if (items.isEmpty) return const SizedBox.shrink();
+    return _creativeLocaleHost(context, (inner) => _buildBody(inner, items));
+  }
+
+  Widget _buildBody(BuildContext context, List<AppliedPrefab> items) {
+    final palette = EditingBayPalette.of(context);
+    final locale = _creativeLocale(context);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     return Material(
       key: const Key('mounted-cast-panel'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(10),
@@ -49,16 +117,14 @@ class MountedCastPanel extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   borderRadius: radius,
-                  border: Border.all(
-                    color: const Color(EditingBayTokens.statusInfo),
-                  ),
+                  border: Border.all(color: Color(palette.statusInfo)),
                 ),
-                child: const Text(
-                  '原创 2D 占位；非 glTF/NeRF，不宣称 I-061/V-026',
+                child: Text(
+                  _creativeText(locale, CreativeLibraryKey.castHonesty),
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -66,7 +132,7 @@ class MountedCastPanel extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final a in items) ...[
-              _buildItemCard(a, radius),
+              _buildItemCard(context, a, radius, palette, locale),
               const SizedBox(height: 8),
             ],
           ],
@@ -75,18 +141,31 @@ class MountedCastPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildItemCard(AppliedPrefab a, BorderRadius radius) {
+  Widget _buildItemCard(
+    BuildContext context,
+    AppliedPrefab a,
+    BorderRadius radius,
+    EditingBayPalette palette,
+    StudioUiLocale locale,
+  ) {
     final isLook = a.assetId.startsWith('look.');
     final assetSlug = a.assetId.contains('.')
         ? a.assetId.split('.')[1]
         : a.assetId;
+    final summary = isLook
+        ? '${a.type} · ${_poseLabel(locale, a.view)} / ${_poseLabel(locale, a.expression)}'
+        : '${a.type} · $assetSlug';
+    final summaryText = Text(
+      summary,
+      style: TextStyle(color: Color(palette.textSecondary), fontSize: 11),
+    );
     return Material(
       key: Key('mounted-cast-item-${a.id}'),
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -95,22 +174,23 @@ class MountedCastPanel extends StatelessWidget {
           children: [
             Text(
               a.label,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              isLook
-                  ? '${a.type} · ${a.view} / ${a.expression}'
-                  : '${a.type} · $assetSlug',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
-                fontSize: 11,
+            if (locale == StudioUiLocale.zhHans)
+              summaryText
+            else
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: summaryText,
+                ),
               ),
-            ),
             if (isLook && !controls) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -120,13 +200,20 @@ class MountedCastPanel extends StatelessWidget {
                 children: [
                   SizedBox(
                     height: 110,
-                    child: _image('looks/$assetSlug/${a.view}.png', radius),
+                    child: _image(
+                      'looks/$assetSlug/${a.view}.png',
+                      radius,
+                      palette,
+                      locale,
+                    ),
                   ),
                   SizedBox(
                     height: 110,
                     child: _image(
                       'looks/$assetSlug/expressions/${a.expression}.png',
                       radius,
+                      palette,
+                      locale,
                     ),
                   ),
                 ],
@@ -140,15 +227,37 @@ class MountedCastPanel extends StatelessWidget {
                 children: [
                   _buildPoseDropdown(
                     dropdownKey: Key('cast-view-${a.id}'),
-                    semanticLabel: '${a.label} 视角',
+                    semanticLabel: locale == StudioUiLocale.zhHans
+                        ? '${a.label} 视角'
+                        : _creativeText(
+                            locale,
+                            CreativeLibraryKey.castViewSemantics,
+                            {
+                              'label': CreativeLibraryCatalog.isolateUser(
+                                a.label,
+                              ),
+                            },
+                          ),
                     value: a.view,
                     options: const ['front', 'back', 'left', 'right'],
                     radius: radius,
+                    palette: palette,
+                    locale: locale,
                     onChanged: (v) => session.setCharacterPose(a.id, view: v),
                   ),
                   _buildPoseDropdown(
                     dropdownKey: Key('cast-expression-${a.id}'),
-                    semanticLabel: '${a.label} 表情',
+                    semanticLabel: locale == StudioUiLocale.zhHans
+                        ? '${a.label} 表情'
+                        : _creativeText(
+                            locale,
+                            CreativeLibraryKey.castExpressionSemantics,
+                            {
+                              'label': CreativeLibraryCatalog.isolateUser(
+                                a.label,
+                              ),
+                            },
+                          ),
                     value: a.expression,
                     options: const [
                       'neutral',
@@ -157,6 +266,8 @@ class MountedCastPanel extends StatelessWidget {
                       'focused',
                     ],
                     radius: radius,
+                    palette: palette,
+                    locale: locale,
                     onChanged: (v) =>
                         session.setCharacterPose(a.id, expression: v),
                   ),
@@ -170,6 +281,8 @@ class MountedCastPanel extends StatelessWidget {
                 child: _image(
                   '${a.type == 'playScene' ? 'scenes' : 'props'}/$assetSlug.png',
                   radius,
+                  palette,
+                  locale,
                 ),
               ),
             ],
@@ -185,6 +298,8 @@ class MountedCastPanel extends StatelessWidget {
     required String value,
     required List<String> options,
     required BorderRadius radius,
+    required EditingBayPalette palette,
+    required StudioUiLocale locale,
     required ValueChanged<String?> onChanged,
   }) {
     return Semantics(
@@ -197,25 +312,25 @@ class MountedCastPanel extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             borderRadius: radius,
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            border: Border.all(color: Color(palette.hairline)),
           ),
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               key: dropdownKey,
               value: value,
               isDense: false,
               itemHeight: EditingBayTokens.minTouch,
-              dropdownColor: const Color(EditingBayTokens.surfaceRaised),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
-                fontSize: 13,
-              ),
+              dropdownColor: Color(palette.surfaceRaised),
+              style: TextStyle(color: Color(palette.textPrimary), fontSize: 13),
               items: [
                 for (final v in options)
-                  DropdownMenuItem(value: v, child: Text(v)),
+                  DropdownMenuItem(
+                    value: v,
+                    child: Text(_poseLabel(locale, v)),
+                  ),
               ],
               onChanged: onChanged,
             ),
@@ -225,23 +340,25 @@ class MountedCastPanel extends StatelessWidget {
     );
   }
 
-  Widget _image(String path, BorderRadius radius) => Image.asset(
+  Widget _image(
+    String path,
+    BorderRadius radius,
+    EditingBayPalette palette,
+    StudioUiLocale locale,
+  ) => Image.asset(
     'packages/studio_prefab_assets/assets/prefab/$path',
     fit: BoxFit.contain,
     errorBuilder: (_, _, _) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         borderRadius: radius,
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       alignment: Alignment.center,
-      child: const Text(
-        '预览资源不可用',
-        style: TextStyle(
-          color: Color(EditingBayTokens.textSecondary),
-          fontSize: 12,
-        ),
+      child: Text(
+        _creativeText(locale, CreativeLibraryKey.castUnavailable),
+        style: TextStyle(color: Color(palette.textSecondary), fontSize: 12),
       ),
     ),
   );
