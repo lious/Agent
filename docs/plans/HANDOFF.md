@@ -255,6 +255,8 @@
 | 啾啾 | 2027-01-01 03:22 | 组 B #1 PEC ③-b：Web 导出转场窗口内主/次轨逐帧 `rasterEffectsFrames` | `apps/studio_web/lib/wasm_program_compositor.dart` 等 4 文件（`/workspace/studio-jiujiu-pec-transition-raster-frames-20270101`） | **代码待 4/4 复测**（`7c187583`，Chrome 串行 `76/76` + VM `1/1`） |
 | 啾啾 | 2027-01-01 03:22 | 组 B #1 PEC ②-c1：递归嵌套复合片段调色与内部调节层（深度 3..8） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 等 6 文件（`/workspace/studio-jiujiu-pec-recursive-compound-20270101`） | **编码中**（规划 `4fa90a79` 已齐 4/4，纯 RED → GREEN 推进中） |
 | 音频 / 跨端 / 美术设计 | 2027-01-01 03:22 | Slice A46（代码待审）、Slice X49（规划 4/4）、Slice M60（规划 4/4） | A46 播控/变速/吸附/HUD 8 文件；X49 跨端执行链路 4 条 7 文件；M60 检视器/宿主/曲线/动效 6 文件 | **在途零冲突**（A46 `abf59259` 待 4/4 复测；X49 `2cbdda76` 与 M60 `59ef08b1` 均齐 4/4 已放行编码） |
+| 啾啾+音频 | 2027-01-01 03:28 | Slice A46：4 块播控/变速/吸附/性能 HUD 面板 M47 动态皮肤 + 5 语种 RTL | `packages/studio_editor_ui/lib/playback_controls_i18n.dart` 等 8 文件 | **已合入待推送**（`abf59259`，4/4 复测通过，合入后 `flutter analyze` 7 项与 `11/11` 全绿） |
+| 字幕导出 / 音频 / 跨端 / 美术设计 | 2027-01-01 03:28 | 在途审阅：C48 R1（`9a63129f`）、A47 R1（`adbf9279`）、X49 代码（`226594fd`）、M60 代码（`f86aa034`） | 分别对应离线重链/归档/LUT 6 文件、核心 4 组件 6 文件、跨端执行 4 条 7 文件、检视器/宿主/曲线/动效 6 文件 | **4/4 审阅中**（零冲突） |
 
 ## 当前有效规划
 
