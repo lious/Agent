@@ -18,42 +18,99 @@ class MediaProxyToolbar extends StatelessWidget {
     required this.session,
     required this.onOpen,
   });
+
+  static const Key openButtonKey = Key('media-bin-open');
+  static const Key globalProxyModeKey = Key('global-proxy-mode');
+  static const Key offlineBannerKey = Key('offline-media-banner');
+
   final DesktopWorkbenchSession session;
   final VoidCallback onOpen;
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      children: [
-        TextButton(
-          key: const Key('media-bin-open'),
-          onPressed: onOpen,
-          child: const Text('素材箱'),
-        ),
-        DropdownButton<ProxyMode>(
-          key: const Key('global-proxy-mode'),
-          value: session.proxyMode,
-          items: [
-            for (final mode in ProxyMode.values)
-              DropdownMenuItem(value: mode, child: Text(proxyLabel(mode))),
-          ],
-          onChanged: (mode) {
-            if (mode != null) session.setProxyMode(mode);
-          },
-        ),
-        if (session.proxyMode != ProxyMode.original) const Text('未生成的代理不可用'),
-        if (session.media.any((e) => e.offline))
-          TextButton(
-            key: const Key('offline-media-banner'),
-            onPressed: onOpen,
-            child: Text(
-              '离线媒体 ${session.media.where((e) => e.offline).length} · Relink',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+  Widget build(BuildContext context) {
+    final offlineCount = session.media.where((e) => e.offline).length;
+    return Material(
+      color: const Color(EditingBayTokens.surface),
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                enabled: true,
+                child: TextButton(
+                  key: openButtonKey,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(
+                      EditingBayTokens.minTouch,
+                      EditingBayTokens.minTouch,
+                    ),
+                    foregroundColor: const Color(EditingBayTokens.textPrimary),
+                  ),
+                  onPressed: onOpen,
+                  child: const Text('素材箱'),
+                ),
+              ),
             ),
-          ),
-      ],
-    ),
-  );
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: Center(
+                child: DropdownButton<ProxyMode>(
+                  key: globalProxyModeKey,
+                  value: session.proxyMode,
+                  items: [
+                    for (final mode in ProxyMode.values)
+                      DropdownMenuItem(
+                        value: mode,
+                        child: Text(proxyLabel(mode)),
+                      ),
+                  ],
+                  onChanged: (mode) {
+                    if (mode != null) session.setProxyMode(mode);
+                  },
+                ),
+              ),
+            ),
+            if (session.proxyMode != ProxyMode.original)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '未生成的代理不可用',
+                  style: TextStyle(color: Color(EditingBayTokens.statusWarn)),
+                ),
+              ),
+            if (offlineCount > 0)
+              MergeSemantics(
+                child: Semantics(
+                  liveRegion: true,
+                  button: true,
+                  enabled: true,
+                  child: TextButton(
+                    key: offlineBannerKey,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(
+                        EditingBayTokens.minTouch,
+                        EditingBayTokens.minTouch,
+                      ),
+                      foregroundColor: const Color(
+                        EditingBayTokens.statusError,
+                      ),
+                    ),
+                    onPressed: onOpen,
+                    child: Text('离线媒体 $offlineCount · Relink'),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String proxyLabel(ProxyMode mode) => switch (mode) {
@@ -80,6 +137,47 @@ class MediaBinPanel extends StatefulWidget {
     this.onRequestAttachPreviewProxies,
     this.mediaCacheQuota,
   });
+
+  static const Key panelKey = Key('media-bin-panel');
+  static const Key statusBadgeKey = Key('media-bin-status-badge');
+  static const Key importButtonKey = Key('media-bin-import');
+  static const Key searchFieldKey = Key('media-bin-search');
+  static const Key messageKey = Key('media-bin-message');
+  static const Key pathInlineCardKey = Key('media-path-inline-card');
+  static const Key pathFieldKey = Key('media-path-field');
+  static const Key pathConfirmKey = Key('media-path-confirm');
+  static const Key assetLifecycleSectionKey = Key(
+    'media-bin-asset-lifecycle-section',
+  );
+  static const Key assetLifecycleToggleKey = Key(
+    'media-bin-asset-lifecycle-toggle',
+  );
+
+  static Key mediaEntryKey(String id) => Key('media-entry-$id');
+
+  static const Map<String, bool> permanentHonestyLocks = <String, bool>{
+    'autoCloudMediaSyncClaimed': false,
+    'offlineMediaSilentlyRepaired': false,
+    'directRtcAvailable': false,
+    'verifiedOnCloudLinuxOnly': true,
+    'sixPlatformVerified': false,
+    'previewExportConsistent': false,
+  };
+
+  static String buildDeterministicSummaryText(DesktopWorkbenchSession session) {
+    final total = session.media.length;
+    final offline = session.media.where((e) => e.offline).length;
+    final buffer = StringBuffer()
+      ..writeln('MediaBinSummary')
+      ..writeln('mediaCount=$total')
+      ..writeln('offlineCount=$offline')
+      ..writeln('proxyMode=${session.proxyMode.name}');
+    for (final entry in permanentHonestyLocks.entries) {
+      buffer.writeln('${entry.key}=${entry.value}');
+    }
+    return buffer.toString().trimRight();
+  }
+
   final DesktopWorkbenchSession session;
   final MediaProbe? probe;
   final MediaCollector? collectMedia;
@@ -850,354 +948,546 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Material(
-    child: ListenableBuilder(
-      listenable: widget.session,
-      builder: (context, _) => Column(
-        key: const Key('media-bin-panel'),
-        children: [
-          Wrap(
-            spacing: 4,
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
+    return Material(
+      color: const Color(EditingBayTokens.canvas),
+      clipBehavior: Clip.antiAlias,
+      child: ListenableBuilder(
+        listenable: widget.session,
+        builder: (context, _) {
+          final totalMedia = widget.session.media.length;
+          final offlineMedia = widget.session.media
+              .where((e) => e.offline)
+              .length;
+          final canImport = !busy && widget.probe != null;
+          final canRefresh = !busy && widget.exists != null;
+          final canCollect =
+              !busy &&
+              (widget.collectMedia ?? widget.session.mediaCollector) != null;
+          return Column(
+            key: MediaBinPanel.panelKey,
             children: [
-              TextButton(
-                key: const Key('media-bin-import'),
-                onPressed: busy || widget.probe == null ? null : _import,
-                child: const Text('导入媒体'),
-              ),
-              if (widget.session.hasUncollectedExternalMedia) ...[
-                const Text(
-                  '有素材未收纳',
-                  key: Key('media-bin-uncollected-notice'),
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                TextButton(
-                  key: const Key('media-bin-collect-external'),
-                  onPressed: busy ||
-                          (widget.collectMedia ?? widget.session.mediaCollector) ==
-                              null
-                      ? null
-                      : _collectExternalMedia,
-                  child: const Text('收纳工程素材'),
-                ),
-              ],
-              TextButton(
-                onPressed: busy || widget.exists == null
-                    ? null
-                    : () => _refresh(userInitiated: true),
-                child: const Text('检测离线'),
-              ),
-              DropdownButton<MediaBinType>(
-                hint: const Text('全部类型'),
-                value: filter.type,
-                items: [
-                  const DropdownMenuItem<MediaBinType>(
-                    value: null,
-                    child: Text('全部类型'),
-                  ),
-                  for (final t in MediaBinType.values)
-                    DropdownMenuItem(value: t, child: Text(t.name)),
-                ],
-                onChanged: (v) => setState(() => filter.type = v),
-              ),
-              DropdownButton<MediaBinStatus>(
-                hint: const Text('全部状态'),
-                value: filter.status,
-                items: [
-                  const DropdownMenuItem<MediaBinStatus>(
-                    value: null,
-                    child: Text('全部状态'),
-                  ),
-                  for (final t in MediaBinStatus.values)
-                    DropdownMenuItem(value: t, child: Text(t.name)),
-                ],
-                onChanged: (v) => setState(() => filter.status = v),
-              ),
-            ],
-          ),
-          if (widget.probe == null) const Text('此平台未配置媒体文件适配器；不伪造导入/重连'),
-          TextField(
-            key: const Key('media-bin-search'),
-            decoration: const InputDecoration(labelText: '搜索素材'),
-            onChanged: (v) => setState(() => filter.query = v),
-          ),
-          TextField(
-            decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
-            onChanged: (v) => setState(
-              () => filter.tags = v
-                  .split(',')
-                  .map((v) => v.trim())
-                  .where((v) => v.isNotEmpty)
-                  .toSet(),
-            ),
-          ),
-          if (message != null)
-            Text(message!, key: const Key('media-bin-message')),
-          if (busy) const Text('处理中 / generating'),
-          if (_pendingPathTitle != null)
-            Container(
-              key: const Key('media-path-inline-card'),
-              margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
-                border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
-                ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    _pendingPathTitle!,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    key: const Key('media-path-field'),
-                    controller: _pathInput,
-                    decoration: const InputDecoration(
-                      labelText: '本地文件路径 / 适配器 URI',
+                  Semantics(
+                    key: MediaBinPanel.statusBadgeKey,
+                    liveRegion: true,
+                    child: Material(
+                      color: const Color(EditingBayTokens.surfaceRaised),
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: radius,
+                        side: BorderSide(
+                          color: Color(
+                            offlineMedia > 0
+                                ? EditingBayTokens.statusError
+                                : EditingBayTokens.hairline,
+                          ),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          '素材 $totalMedia · 离线 $offlineMedia · ${proxyLabel(widget.session.proxyMode)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(
+                              offlineMedia > 0
+                                  ? EditingBayTokens.statusError
+                                  : EditingBayTokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    onSubmitted: _finishPathPrompt,
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    children: [
-                      TextButton(
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: canImport,
+                      child: TextButton(
+                        key: MediaBinPanel.importButtonKey,
                         style: TextButton.styleFrom(
                           minimumSize: const Size(
                             EditingBayTokens.minTouch,
                             EditingBayTokens.minTouch,
                           ),
                         ),
-                        onPressed: () => _finishPathPrompt(null),
-                        child: const Text('取消'),
+                        onPressed: canImport ? _import : null,
+                        child: const Text('导入媒体'),
                       ),
-                      FilledButton(
-                        key: const Key('media-path-confirm'),
-                        style: FilledButton.styleFrom(
+                    ),
+                  ),
+                  if (widget.session.hasUncollectedExternalMedia) ...[
+                    const Text(
+                      '有素材未收纳',
+                      key: Key('media-bin-uncollected-notice'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    MergeSemantics(
+                      child: Semantics(
+                        button: true,
+                        enabled: canCollect,
+                        child: TextButton(
+                          key: const Key('media-bin-collect-external'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(
+                              EditingBayTokens.minTouch,
+                              EditingBayTokens.minTouch,
+                            ),
+                          ),
+                          onPressed: canCollect ? _collectExternalMedia : null,
+                          child: const Text('收纳工程素材'),
+                        ),
+                      ),
+                    ),
+                  ],
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: canRefresh,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
                           minimumSize: const Size(
                             EditingBayTokens.minTouch,
                             EditingBayTokens.minTouch,
                           ),
                         ),
-                        onPressed: () => _finishPathPrompt(_pathInput.text),
-                        child: const Text('确认'),
+                        onPressed: canRefresh
+                            ? () => _refresh(userInitiated: true)
+                            : null,
+                        child: const Text('检测离线'),
                       ),
+                    ),
+                  ),
+                  DropdownButton<MediaBinType>(
+                    hint: const Text('全部类型'),
+                    value: filter.type,
+                    items: [
+                      const DropdownMenuItem<MediaBinType>(
+                        value: null,
+                        child: Text('全部类型'),
+                      ),
+                      for (final t in MediaBinType.values)
+                        DropdownMenuItem(value: t, child: Text(t.name)),
                     ],
+                    onChanged: (v) => setState(() => filter.type = v),
+                  ),
+                  DropdownButton<MediaBinStatus>(
+                    hint: const Text('全部状态'),
+                    value: filter.status,
+                    items: [
+                      const DropdownMenuItem<MediaBinStatus>(
+                        value: null,
+                        child: Text('全部状态'),
+                      ),
+                      for (final t in MediaBinStatus.values)
+                        DropdownMenuItem(value: t, child: Text(t.name)),
+                    ],
+                    onChanged: (v) => setState(() => filter.status = v),
                   ),
                 ],
               ),
-            ),
-          Expanded(
-            child: ListView(
-              children: [
-                OfflineMediaRelinkPanel(
-                  session: widget.session,
-                  probe: widget.probe,
-                  listDirectoryFiles: widget.listDirectoryFiles,
+              if (widget.probe == null)
+                const Text(
+                  '此平台未配置媒体文件适配器；不伪造导入/重连',
+                  style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
                 ),
-                StreamingArchivePanel(
-                  session: widget.session,
-                  port: widget.archivePort,
-                  defaultArchivePath: widget.defaultArchivePath,
-                  defaultUnpackDirectory: widget.defaultUnpackDirectory,
-                  onUnpacked: widget.onArchiveUnpacked,
+              TextField(
+                key: MediaBinPanel.searchFieldKey,
+                decoration: const InputDecoration(labelText: '搜索素材'),
+                onChanged: (v) => setState(() => filter.query = v),
+              ),
+              TextField(
+                decoration: const InputDecoration(labelText: '标签（逗号分隔）'),
+                onChanged: (v) => setState(
+                  () => filter.tags = v
+                      .split(',')
+                      .map((v) => v.trim())
+                      .where((v) => v.isNotEmpty)
+                      .toSet(),
                 ),
-                Builder(
-                  builder: (context) {
-                    final videoCount = _registeredVideoAssetCount();
-                    return Container(
-                      key: const Key('media-bin-asset-lifecycle-section'),
-                      margin: const EdgeInsets.symmetric(
-                        vertical: 4,
-                        horizontal: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
-                        border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+              ),
+              if (message != null)
+                Semantics(
+                  key: MediaBinPanel.messageKey,
+                  liveRegion: true,
+                  child: Text(
+                    message!,
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.statusWarn),
+                    ),
+                  ),
+                ),
+              if (busy)
+                const Text(
+                  '处理中 / generating',
+                  style: TextStyle(color: Color(EditingBayTokens.statusInfo)),
+                ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    if (_pendingPathTitle != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 4,
                         ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Semantics(
-                            button: true,
-                            toggled: _assetLifecycleExpanded,
-                            label: '资产与预览代理，已登记 $videoCount 项',
-                            child: InkWell(
-                              key: const Key(
-                                'media-bin-asset-lifecycle-toggle',
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () => setState(() {
-                                _assetLifecycleExpanded =
-                                    !_assetLifecycleExpanded;
-                              }),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: EditingBayTokens.minTouch,
-                                  minWidth: EditingBayTokens.minTouch,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                        child: Material(
+                          key: MediaBinPanel.pathInlineCardKey,
+                          color: const Color(EditingBayTokens.surfaceRaised),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: radius,
+                            side: const BorderSide(
+                              color: Color(EditingBayTokens.hairline),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _pendingPathTitle!,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(EditingBayTokens.textPrimary),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.video_settings_outlined,
-                                        size: 18,
-                                        color: Color(EditingBayTokens.accent),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          '资产与预览代理 · 已登记 $videoCount 项',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(
-                                              EditingBayTokens.textPrimary,
+                                ),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  key: MediaBinPanel.pathFieldKey,
+                                  controller: _pathInput,
+                                  decoration: const InputDecoration(
+                                    labelText: '本地文件路径 / 适配器 URI',
+                                  ),
+                                  onSubmitted: _finishPathPrompt,
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  alignment: WrapAlignment.end,
+                                  spacing: 8,
+                                  children: [
+                                    MergeSemantics(
+                                      child: Semantics(
+                                        button: true,
+                                        enabled: true,
+                                        child: TextButton(
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(
+                                              EditingBayTokens.minTouch,
+                                              EditingBayTokens.minTouch,
                                             ),
-                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          onPressed: () => _finishPathPrompt(null),
+                                          child: const Text('取消'),
+                                        ),
+                                      ),
+                                    ),
+                                    MergeSemantics(
+                                      child: Semantics(
+                                        button: true,
+                                        enabled: true,
+                                        child: FilledButton(
+                                          key: MediaBinPanel.pathConfirmKey,
+                                          style: FilledButton.styleFrom(
+                                            minimumSize: const Size(
+                                              EditingBayTokens.minTouch,
+                                              EditingBayTokens.minTouch,
+                                            ),
+                                          ),
+                                          onPressed: () =>
+                                              _finishPathPrompt(_pathInput.text),
+                                          child: const Text('确认'),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    OfflineMediaRelinkPanel(
+                      session: widget.session,
+                      probe: widget.probe,
+                      listDirectoryFiles: widget.listDirectoryFiles,
+                    ),
+                    StreamingArchivePanel(
+                      session: widget.session,
+                      port: widget.archivePort,
+                      defaultArchivePath: widget.defaultArchivePath,
+                      defaultUnpackDirectory: widget.defaultUnpackDirectory,
+                      onUnpacked: widget.onArchiveUnpacked,
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final videoCount = _registeredVideoAssetCount();
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 4,
+                          ),
+                          child: Material(
+                            key: MediaBinPanel.assetLifecycleSectionKey,
+                            color: const Color(EditingBayTokens.surface),
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: radius,
+                              side: const BorderSide(
+                                color: Color(EditingBayTokens.hairline),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                MergeSemantics(
+                                  child: Semantics(
+                                    button: true,
+                                    enabled: true,
+                                    toggled: _assetLifecycleExpanded,
+                                    selected: _assetLifecycleExpanded,
+                                    label: '资产与预览代理，已登记 $videoCount 项',
+                                    child: InkWell(
+                                      key: MediaBinPanel.assetLifecycleToggleKey,
+                                      borderRadius: radius,
+                                      onTap: () => setState(() {
+                                        _assetLifecycleExpanded =
+                                            !_assetLifecycleExpanded;
+                                      }),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight: EditingBayTokens.minTouch,
+                                          minWidth: EditingBayTokens.minTouch,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.video_settings_outlined,
+                                                size: 18,
+                                                color: Color(
+                                                  EditingBayTokens.accent,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  '资产与预览代理 · 已登记 $videoCount 项',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Color(
+                                                      EditingBayTokens
+                                                          .textPrimary,
+                                                    ),
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Icon(
+                                                _assetLifecycleExpanded
+                                                    ? Icons.expand_less
+                                                    : Icons.expand_more,
+                                                size: 20,
+                                                color: const Color(
+                                                  EditingBayTokens
+                                                      .textSecondary,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        _assetLifecycleExpanded
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        size: 20,
-                                        color: const Color(
-                                          EditingBayTokens.textSecondary,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
+                                if (_assetLifecycleExpanded) ...[
+                                  const Divider(
+                                    height: 1,
+                                    color: Color(EditingBayTokens.hairline),
+                                  ),
+                                  ProjectAssetLifecycleStrip(
+                                    session: widget.session,
+                                    onRequestAppendVideoAsset:
+                                        widget.onRequestAppendVideoAsset,
+                                    onRequestAttachPreviewProxies:
+                                        widget.onRequestAttachPreviewProxies,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    for (final e in filter.filter(widget.session.media).where((
+                      e,
+                    ) {
+                      final q = widget.session.railQuery.trim().toLowerCase();
+                      if (q.isEmpty) return true;
+                      return e.name.toLowerCase().contains(q) ||
+                          e.source.assetId.toLowerCase().contains(q) ||
+                          e.tags.any((tag) => tag.toLowerCase().contains(q));
+                    }))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 4,
+                        ),
+                        child: Material(
+                          key: MediaBinPanel.mediaEntryKey(e.id),
+                          color: const Color(EditingBayTokens.surface),
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: radius,
+                            side: BorderSide(
+                              color: Color(
+                                e.offline
+                                    ? EditingBayTokens.statusError
+                                    : EditingBayTokens.hairline,
                               ),
                             ),
                           ),
-                          if (_assetLifecycleExpanded) ...[
-                            const Divider(
-                              height: 1,
-                              color: Color(EditingBayTokens.hairline),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${e.offline ? '离线 OFFLINE · ' : ''}${e.name} · ${e.type.name}',
+                                  style: TextStyle(
+                                    color: Color(
+                                      e.offline
+                                          ? EditingBayTokens.statusError
+                                          : EditingBayTokens.textPrimary,
+                                    ),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  'Proxy: ${manager.status(e, widget.session.proxyMode == ProxyMode.original ? ProxyMode.half : widget.session.proxyMode).name}',
+                                  style: const TextStyle(
+                                    color: Color(
+                                      EditingBayTokens.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 4,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    DropdownButton<ProxyMode>(
+                                      hint: const Text('跟随全局'),
+                                      value: e.proxyOverride,
+                                      items: [
+                                        const DropdownMenuItem<ProxyMode>(
+                                          value: null,
+                                          child: Text('跟随全局'),
+                                        ),
+                                        for (final p in ProxyMode.values)
+                                          DropdownMenuItem(
+                                            value: p,
+                                            child: Text(proxyLabel(p)),
+                                          ),
+                                      ],
+                                      onChanged: busy
+                                          ? null
+                                          : (p) {
+                                              widget.session.putMedia(
+                                                e.copyWith(
+                                                  proxyOverride: p,
+                                                  clearProxyOverride: p == null,
+                                                ),
+                                              );
+                                            },
+                                    ),
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(
+                                          EditingBayTokens.minTouch,
+                                          EditingBayTokens.minTouch,
+                                        ),
+                                      ),
+                                      onPressed:
+                                          busy ||
+                                              widget.generator == null ||
+                                              e.offline ||
+                                              e.type != MediaBinType.video
+                                          ? null
+                                          : () => _proxy(e),
+                                      child: const Text('生成代理'),
+                                    ),
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(
+                                          EditingBayTokens.minTouch,
+                                          EditingBayTokens.minTouch,
+                                        ),
+                                      ),
+                                      onPressed: busy || widget.probe == null
+                                          ? null
+                                          : () => _relink(e),
+                                      child: const Text('Relink'),
+                                    ),
+                                    TextButton(
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(
+                                          EditingBayTokens.minTouch,
+                                          EditingBayTokens.minTouch,
+                                        ),
+                                      ),
+                                      onPressed: !_canInsert(e)
+                                          ? null
+                                          : () {
+                                              widget.session.insertClip(
+                                                assetId: e.id,
+                                                label: e.name,
+                                                durationUs: e.source.durationUs,
+                                                trackId:
+                                                    e.type == MediaBinType.audio
+                                                    ? 'A1'
+                                                    : 'V1',
+                                              );
+                                              widget.onInsert?.call();
+                                            },
+                                      child: const Text('插入时间线'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            ProjectAssetLifecycleStrip(
-                              session: widget.session,
-                              onRequestAppendVideoAsset:
-                                  widget.onRequestAppendVideoAsset,
-                              onRequestAttachPreviewProxies:
-                                  widget.onRequestAttachPreviewProxies,
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                for (final e in filter.filter(widget.session.media).where((e) {
-                  final q = widget.session.railQuery.trim().toLowerCase();
-                  if (q.isEmpty) return true;
-                  return e.name.toLowerCase().contains(q) ||
-                      e.source.assetId.toLowerCase().contains(q) ||
-                      e.tags.any((tag) => tag.toLowerCase().contains(q));
-                }))
-                  Column(
-                    key: Key('media-entry-${e.id}'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${e.offline ? '离线 OFFLINE · ' : ''}${e.name} · ${e.type.name}',
-                        style: TextStyle(
-                          color: e.offline
-                              ? Theme.of(context).colorScheme.error
-                              : null,
+                          ),
                         ),
                       ),
-                      Text(
-                        'Proxy: ${manager.status(e, widget.session.proxyMode == ProxyMode.original ? ProxyMode.half : widget.session.proxyMode).name}',
-                      ),
-                      Wrap(
-                        children: [
-                          DropdownButton<ProxyMode>(
-                            hint: const Text('跟随全局'),
-                            value: e.proxyOverride,
-                            items: [
-                              const DropdownMenuItem<ProxyMode>(
-                                value: null,
-                                child: Text('跟随全局'),
-                              ),
-                              for (final p in ProxyMode.values)
-                                DropdownMenuItem(
-                                  value: p,
-                                  child: Text(proxyLabel(p)),
-                                ),
-                            ],
-                            onChanged: busy
-                                ? null
-                                : (p) {
-                                    widget.session.putMedia(
-                                      e.copyWith(
-                                        proxyOverride: p,
-                                        clearProxyOverride: p == null,
-                                      ),
-                                    );
-                                  },
-                          ),
-                          TextButton(
-                            onPressed:
-                                busy ||
-                                    widget.generator == null ||
-                                    e.offline ||
-                                    e.type != MediaBinType.video
-                                ? null
-                                : () => _proxy(e),
-                            child: const Text('生成代理'),
-                          ),
-                          TextButton(
-                            onPressed: busy || widget.probe == null
-                                ? null
-                                : () => _relink(e),
-                            child: const Text('Relink'),
-                          ),
-                          TextButton(
-                            onPressed: !_canInsert(e)
-                                ? null
-                                : () {
-                                    widget.session.insertClip(
-                                      assetId: e.id,
-                                      label: e.name,
-                                      durationUs: e.source.durationUs,
-                                      trackId: e.type == MediaBinType.audio
-                                          ? 'A1'
-                                          : 'V1',
-                                    );
-                                    widget.onInsert?.call();
-                                  },
-                            child: const Text('插入时间线'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          _mediaCacheSection(),
-        ],
+                  ],
+                ),
+              ),
+              _mediaCacheSection(),
+            ],
+          );
+        },
       ),
-    ),
-  );
+    );
+  }
 }
-
-
