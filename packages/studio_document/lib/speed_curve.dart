@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:studio_contracts/studio_contracts.dart';
 
 import 'time.dart';
@@ -233,6 +235,213 @@ final class SpeedCurveMap {
     if (u < lo) return lo;
     if (u > hi) return hi;
     return u;
+  }
+
+  /// Quantize the quadratic speed curve into piecewise-constant frame segments
+  /// `(srcStartFrame, srcEndFrame, destStartFrame, destEndFrame)` suitable for
+  /// `wsolaTimeScalePiecewiseStereoPcm`.
+  ///
+  /// Matches [RetimeMap.toFrameSegments] return record shape.
+  List<
+    ({
+      int srcStartFrame,
+      int srcEndFrame,
+      int destStartFrame,
+      int destEndFrame,
+    })
+  >
+  toFrameSegments({
+    required int srcFrames,
+    required int destFrames,
+    required int sampleRate,
+    double maxTimingErrorSeconds = 0.002,
+  }) {
+    if (destFrames <= 0 || srcFrames <= 0 || sampleRate <= 0) {
+      return const [];
+    }
+    // Step 2: Any >=2-point constant-rate curve collapses to a single segment.
+    if (points.every((p) => p.rate == points.first.rate)) {
+      return [
+        (
+          srcStartFrame: 0,
+          srcEndFrame: srcFrames,
+          destStartFrame: 0,
+          destEndFrame: destFrames,
+        ),
+      ];
+    }
+    // Collapse redundant intermediate constant-rate control points.
+    final effPoints = <SpeedCurvePoint>[points.first];
+    for (var i = 1; i < points.length - 1; i++) {
+      if (points[i - 1].rate == points[i].rate &&
+          points[i].rate == points[i + 1].rate) {
+        continue;
+      }
+      effPoints.add(points[i]);
+    }
+    effPoints.add(points.last);
+
+    // Step 3: Window constants synchronized with wsola_time_scale.dart:55-57.
+    final nominalFrames = (sampleRate * 0.040).round();
+    var minFrames = (sampleRate * 0.020).round();
+    if (minFrames < 2) minFrames = 2;
+    if (minFrames.isOdd) minFrames += 1;
+
+    // Step 4: Control-point destination frame boundaries (monotonic).
+    final ctrlDest = List<int>.filled(effPoints.length, 0);
+    ctrlDest[0] = 0;
+    ctrlDest[effPoints.length - 1] = destFrames;
+    for (var i = 1; i < effPoints.length - 1; i++) {
+      ctrlDest[i] = sampleIndex(
+        effPoints[i].u,
+        sampleRate,
+        Rounding.tiesToEven,
+      ).toInt().clamp(ctrlDest[i - 1], destFrames);
+    }
+
+    // Step 5: Per-interval adaptive subdivision with slow-rate source window
+    // floor and exact quadratic timing-error upper bound.
+    final rawDest = <int>[0];
+    for (var i = 0; i < effPoints.length - 1; i++) {
+      final d0 = ctrlDest[i];
+      final d1 = ctrlDest[i + 1];
+      final intervalLen = d1 - d0;
+      if (intervalLen <= 0) continue;
+
+      final r0 =
+          effPoints[i].rate.n.toDouble() / effPoints[i].rate.d.toDouble();
+      final r1 =
+          effPoints[i + 1].rate.n.toDouble() /
+          effPoints[i + 1].rate.d.toDouble();
+      final minRate = math.min(r0, r1);
+      final effectiveMinFrames =
+          minRate < 1.0 ? (minFrames / minRate).ceil() : minFrames;
+      final ds = (r1 - r0).abs();
+
+      if (ds > 0.0 && intervalLen > effectiveMinFrames) {
+        final errFrames = maxTimingErrorSeconds > 0.0
+            ? math
+                  .sqrt(
+                    8.0 *
+                        maxTimingErrorSeconds *
+                        sampleRate *
+                        intervalLen /
+                        ds,
+                  )
+                  .floor()
+            : effectiveMinFrames;
+        final step = math.max(
+          effectiveMinFrames,
+          math.min(nominalFrames, errFrames),
+        );
+        final rawN = (intervalLen + step - 1) ~/ step;
+        final maxN = math.max(1, intervalLen ~/ effectiveMinFrames);
+        final n = math.min(rawN, maxN);
+        for (var j = 1; j < n; j++) {
+          rawDest.add(d0 + ((2 * j * intervalLen + n) ~/ (2 * n)));
+        }
+      }
+      rawDest.add(d1);
+    }
+
+    // Step 6: Deduplicate adjacent destination boundaries.
+    final destB = <int>[0];
+    for (final d in rawDest) {
+      if (d > destB.last) {
+        destB.add(d);
+      }
+    }
+    if (destB.last < destFrames) {
+      destB.add(destFrames);
+    }
+
+    // Step 7: Monotonic source frame boundaries on the exact curve.
+    final kCount = destB.length - 1;
+    final srcB = List<int>.filled(kCount + 1, 0);
+    srcB[0] = 0;
+    srcB[kCount] = srcFrames;
+    for (var k = 1; k < kCount; k++) {
+      var u = Q.of(destB[k], sampleRate);
+      if (u > duration) u = duration;
+      srcB[k] = sampleIndex(
+        sourceAt(u),
+        sampleRate,
+        Rounding.tiesToEven,
+      ).toInt().clamp(srcB[k - 1], srcFrames);
+    }
+
+    final segs =
+        <
+          ({
+            int srcStartFrame,
+            int srcEndFrame,
+            int destStartFrame,
+            int destEndFrame,
+          })
+        >[
+          for (var k = 0; k < kCount; k++)
+            (
+              srcStartFrame: srcB[k],
+              srcEndFrame: srcB[k + 1],
+              destStartFrame: destB[k],
+              destEndFrame: destB[k + 1],
+            ),
+        ];
+
+    // Step 8: Post-pass dual-window merge so that whenever the clip itself has
+    // both srcFrames >= minFrames and destFrames >= minFrames, no micro-segment
+    // silently degrades to linear resampling in WSOLA.
+    if (srcFrames >= minFrames && destFrames >= minFrames) {
+      while (segs.length > 1) {
+        var badIdx = -1;
+        for (var i = 0; i < segs.length; i++) {
+          final s = segs[i];
+          if ((s.srcEndFrame - s.srcStartFrame) < minFrames ||
+              (s.destEndFrame - s.destStartFrame) < minFrames) {
+            badIdx = i;
+            break;
+          }
+        }
+        if (badIdx < 0) break;
+
+        final bool mergeWithLeft;
+        if (badIdx == 0) {
+          mergeWithLeft = false;
+        } else if (badIdx == segs.length - 1) {
+          mergeWithLeft = true;
+        } else {
+          final leftLen =
+              segs[badIdx - 1].destEndFrame - segs[badIdx - 1].destStartFrame;
+          final rightLen =
+              segs[badIdx + 1].destEndFrame - segs[badIdx + 1].destStartFrame;
+          mergeWithLeft = leftLen <= rightLen;
+        }
+
+        if (mergeWithLeft) {
+          final left = segs[badIdx - 1];
+          final cur = segs[badIdx];
+          segs[badIdx - 1] = (
+            srcStartFrame: left.srcStartFrame,
+            srcEndFrame: cur.srcEndFrame,
+            destStartFrame: left.destStartFrame,
+            destEndFrame: cur.destEndFrame,
+          );
+          segs.removeAt(badIdx);
+        } else {
+          final cur = segs[badIdx];
+          final right = segs[badIdx + 1];
+          segs[badIdx] = (
+            srcStartFrame: cur.srcStartFrame,
+            srcEndFrame: right.srcEndFrame,
+            destStartFrame: cur.destStartFrame,
+            destEndFrame: right.destEndFrame,
+          );
+          segs.removeAt(badIdx + 1);
+        }
+      }
+    }
+
+    return segs;
   }
 
   static void _validatePoints(List<SpeedCurvePoint> points) {
