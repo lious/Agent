@@ -3,7 +3,9 @@
 /// capability negotiation table. This library does not import dart:io.
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 import 'professional_workbench_controller.dart';
 import 'professional_keymaps.dart';
@@ -12,6 +14,91 @@ import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/phase7_model_runtime_settings.dart';
+import 'package:studio_editor_ui/workbench_locale.dart';
+
+/// Slice 2: inherit an ancestor language scope, otherwise bind the shared
+/// workbench locale store (the creation-home settings overlay sits outside
+/// the hub language scope).
+Widget _settingsLocaleScope(BuildContext context, WidgetBuilder builder) {
+  if (WorkbenchLocaleScope.maybeOf(context) != null) {
+    return Builder(builder: builder);
+  }
+  return WorkbenchLocaleHost(
+    store: WorkbenchLocaleStore.shared,
+    builder: builder,
+  );
+}
+
+StudioUiLocale _settingsLocale(BuildContext context) =>
+    WorkbenchLocaleScope.maybeOf(context)?.locale ?? StudioUiLocale.zhHans;
+
+String _settingsExternalText(
+  BuildContext context,
+  String raw, {
+  bool failed = false,
+}) {
+  final key = WorkbenchCatalog.mediaSettingsFixedTextKey(raw);
+  if (key != null) return workbenchTr(context, key);
+  if (_settingsLocale(context) == StudioUiLocale.zhHans) return raw;
+  final generic = workbenchTr(
+    context,
+    failed ? 'media.externalFailed' : 'media.externalInfo',
+  );
+  return '$generic \u2068$raw\u2069';
+}
+
+const String _hwEncodeOffSuffix = '（硬件编码未启用）';
+final RegExp _unverifiedDesktopReason = RegExp(
+  r'^与 Linux 共用端口代码，待 (.+) 真机实测（不写成已通过）$',
+);
+
+/// Display-only localization of capability reasons. Data stays unchanged.
+String _capabilityReasonText(BuildContext context, String reason) {
+  if (reason.endsWith(_hwEncodeOffSuffix) &&
+      reason.length > _hwEncodeOffSuffix.length) {
+    final note = reason.substring(0, reason.length - _hwEncodeOffSuffix.length);
+    return workbenchTr(context, 'capability.hwEncodeOffSuffix', {
+      'note': _settingsExternalText(context, note),
+    });
+  }
+  final desktop = _unverifiedDesktopReason.firstMatch(reason);
+  if (desktop != null) {
+    return workbenchTr(context, 'capability.unverifiedDesktop', {
+      'os': desktop.group(1)!,
+    });
+  }
+  return _settingsExternalText(context, reason);
+}
+
+String _capabilityItemLabel(
+  BuildContext context,
+  ProfessionalCapabilityItem item,
+) {
+  final key = 'capability.item.${item.id}';
+  if (WorkbenchCatalog.tables[StudioUiLocale.en]!.containsKey(key)) {
+    return workbenchTr(context, key);
+  }
+  return item.label;
+}
+
+String _capabilityPlatformLabel(
+  BuildContext context,
+  PlatformCapabilityRow row,
+) {
+  final key = switch (row.kind) {
+    StudioPlatformUxKind.linuxDesktop => 'capability.platform.linux',
+    StudioPlatformUxKind.macOSDesktop => 'capability.platform.macos',
+    StudioPlatformUxKind.windowsDesktop => 'capability.platform.windows',
+    StudioPlatformUxKind.webDesktop => 'capability.platform.web',
+    StudioPlatformUxKind.mobileCompact => 'capability.platform.mobile',
+  };
+  return workbenchTr(context, key);
+}
+
+String _capabilityStatusLabel(
+  BuildContext context,
+  ProfessionalCapabilityStatus status,
+) => workbenchTr(context, 'capability.${status.name}');
 
 /// Honest per-platform status for a professional workbench capability.
 enum ProfessionalCapabilityStatus {
@@ -76,9 +163,7 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
           status: hasFilmstrip
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.degraded,
-          reason: hasFilmstrip
-              ? '本机抽帧缓存端口已接入'
-              : '未注入本地抽帧缓存端口，回退参考帧瓦片（非解码帧）',
+          reason: hasFilmstrip ? '本机抽帧缓存端口已接入' : '未注入本地抽帧缓存端口，回退参考帧瓦片（非解码帧）',
         ),
         ProfessionalCapabilityItem(
           id: 'waveform',
@@ -102,9 +187,7 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
           status: hasPcm
               ? ProfessionalCapabilityStatus.available
               : ProfessionalCapabilityStatus.unavailable,
-          reason: hasPcm
-              ? '已接入本地 PCM 解码委托'
-              : '未配置本地 PCM 解码委托，峰值缓存不能还原真实 PCM',
+          reason: hasPcm ? '已接入本地 PCM 解码委托' : '未配置本地 PCM 解码委托，峰值缓存不能还原真实 PCM',
         ),
         ProfessionalCapabilityItem(
           id: 'asr',
@@ -224,15 +307,21 @@ List<PlatformCapabilityRow> buildProfessionalCapabilityNegotiationRows({
   ];
 
   List<ProfessionalCapabilityItem> webItems(bool isCurrent) {
-    final asrNote = (isCurrent && professional != null &&
+    final asrNote =
+        (isCurrent &&
+            professional != null &&
             professional.asrTranscriber.capabilityNote.isNotEmpty)
         ? professional.asrTranscriber.capabilityNote
         : 'Web 浏览器沙箱不支持本地 Whisper/ASR 推理，不可用';
-    final transNote = (isCurrent && professional != null &&
+    final transNote =
+        (isCurrent &&
+            professional != null &&
             professional.captionTranslator.capabilityNote.isNotEmpty)
         ? professional.captionTranslator.capabilityNote
         : 'Web 浏览器沙箱不支持本地字幕翻译模型，不可用';
-    final encodeNote = (isCurrent && professional != null &&
+    final encodeNote =
+        (isCurrent &&
+            professional != null &&
             professional.renderExecutor.capabilityNote.isNotEmpty)
         ? professional.renderExecutor.capabilityNote
         : 'Web 端无本地 FFmpeg 进程与本地导出路径，本地编码不可用';
@@ -388,20 +477,23 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
   final bool hasWaveformCache;
   final bool hasInterchangeFiles;
 
-  Color _statusColor(ProfessionalCapabilityStatus status) => switch (status) {
-    ProfessionalCapabilityStatus.available =>
-      const Color(EditingBayTokens.statusOk),
-    ProfessionalCapabilityStatus.degraded =>
-      const Color(EditingBayTokens.statusWarn),
-    ProfessionalCapabilityStatus.unavailable =>
-      const Color(EditingBayTokens.statusError),
-    ProfessionalCapabilityStatus.unverified =>
-      const Color(EditingBayTokens.disabled),
-  };
+  Color _statusColor(
+    EditingBayPalette palette,
+    ProfessionalCapabilityStatus status,
+  ) => Color(switch (status) {
+    ProfessionalCapabilityStatus.available => palette.statusOk,
+    ProfessionalCapabilityStatus.degraded => palette.statusWarn,
+    ProfessionalCapabilityStatus.unavailable => palette.statusError,
+    ProfessionalCapabilityStatus.unverified => palette.disabled,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _settingsLocaleScope(context, _buildScoped);
+
+  Widget _buildScoped(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = EditingBayPalette.of(context);
     final rows = buildProfessionalCapabilityNegotiationRows(
       profile: profile,
       professional: professional,
@@ -417,13 +509,17 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '跨端专业能力协商表',
-              style: theme.textTheme.titleMedium,
+              workbenchTr(context, 'settings.capabilityTable'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Color(palette.textPrimary),
+              ),
             ),
             const SizedBox(height: 4),
             Text(
-              '按平台分列展示各端口状态与降级原因；触控板、iOS、Android 真机与读屏均无真机证据，未验证。',
-              style: theme.textTheme.bodySmall,
+              workbenchTr(context, 'settings.capabilityIntro'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Color(palette.textSecondary),
+              ),
             ),
             const SizedBox(height: 10),
             for (final row in rows)
@@ -435,15 +531,13 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: row.isCurrentPlatform
-                        ? theme.colorScheme.primary
-                        : theme.dividerColor,
+                        ? Color(palette.accent)
+                        : Color(palette.hairline),
                     width: row.isCurrentPlatform ? 2 : 1,
                   ),
                   color: row.isCurrentPlatform
-                      ? theme.colorScheme.primaryContainer.withValues(
-                          alpha: 0.25,
-                        )
-                      : null,
+                      ? Color(palette.accent).withValues(alpha: 0.12)
+                      : Color(palette.surface),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -454,8 +548,11 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          row.platformLabel,
-                          style: theme.textTheme.titleSmall,
+                          _capabilityPlatformLabel(context, row),
+                          textDirection: TextDirection.ltr,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Color(palette.textPrimary),
+                          ),
                         ),
                         if (row.isCurrentPlatform)
                           Container(
@@ -467,13 +564,13 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
+                              color: Color(palette.accent),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '当前运行端',
+                              workbenchTr(context, 'settings.currentPlatform'),
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onPrimary,
+                                color: Color(palette.onAccent),
                               ),
                             ),
                           ),
@@ -482,52 +579,70 @@ class ProfessionalCapabilityNegotiationTable extends StatelessWidget {
                     const SizedBox(height: 6),
                     for (final item in row.items)
                       Padding(
-                        key: Key(
-                          'capability-item-${row.kind.name}-${item.id}',
-                        ),
+                        key: Key('capability-item-${row.kind.name}-${item.id}'),
                         padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 84,
-                              child: Text(
-                                item.label,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: constraints.maxWidth < 400
+                                    ? constraints.maxWidth * 0.26
+                                    : 84,
+                                child: Text(
+                                  _capabilityItemLabel(context, item),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(palette.textPrimary),
+                                  ),
                                 ),
                               ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: _statusColor(item.status).withValues(
-                                  alpha: 0.16,
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth < 400
+                                      ? constraints.maxWidth * 0.36
+                                      : double.infinity,
                                 ),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: _statusColor(item.status),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  margin: const EdgeInsetsDirectional.only(
+                                    end: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _statusColor(
+                                      palette,
+                                      item.status,
+                                    ).withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(
+                                      color: _statusColor(palette, item.status),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _capabilityStatusLabel(
+                                      context,
+                                      item.status,
+                                    ),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: _statusColor(palette, item.status),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              child: Text(
-                                item.status.label,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: _statusColor(item.status),
-                                  fontWeight: FontWeight.w600,
+                              Expanded(
+                                child: Text(
+                                  _capabilityReasonText(context, item.reason),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: Color(palette.textSecondary),
+                                  ),
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                item.reason,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -570,16 +685,27 @@ class SettingsCapabilityCenter extends StatefulWidget {
 class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
   bool _showKeymaps = false;
   bool _showCapabilities = false;
+  bool _languagePickerOpen = false;
+  final FocusNode _languageToggleFocus = FocusNode(
+    debugLabel: 'settings-language-toggle',
+  );
 
-  Widget _buildNavList() {
+  @override
+  void dispose() {
+    _languageToggleFocus.dispose();
+    super.dispose();
+  }
+
+  Widget _buildNavList(BuildContext context) {
     return ListView(
       shrinkWrap: true,
       children: [
         ListTile(
           key: const Key('pro-capability-negotiation'),
           minTileHeight: EditingBayTokens.minTouch,
-          selected: _showCapabilities || (!_showKeymaps && widget.selected == null),
-          title: const Text('跨端专业能力协商表'),
+          selected:
+              _showCapabilities || (!_showKeymaps && widget.selected == null),
+          title: Text(workbenchTr(context, 'settings.capabilityTable')),
           onTap: () => setState(() {
             _showKeymaps = false;
             _showCapabilities = true;
@@ -590,7 +716,7 @@ class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
             key: const Key('pro-keymap-settings'),
             minTileHeight: EditingBayTokens.minTouch,
             selected: _showKeymaps,
-            title: const Text('快捷键方案'),
+            title: Text(workbenchTr(context, 'settings.keymaps')),
             onTap: () => setState(() {
               _showKeymaps = true;
               _showCapabilities = false;
@@ -600,8 +726,9 @@ class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
           ListTile(
             key: Key('settings-entry-${entry.name}'),
             minTileHeight: EditingBayTokens.minTouch,
-            selected: !_showKeymaps && !_showCapabilities && widget.selected == entry,
-            title: Text(featureEntryTitle(entry)),
+            selected:
+                !_showKeymaps && !_showCapabilities && widget.selected == entry,
+            title: Text(workbenchFeatureTitle(context, entry)),
             onTap: () {
               if (_showKeymaps || _showCapabilities) {
                 setState(() {
@@ -616,7 +743,7 @@ class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
     );
   }
 
-  Widget _buildBody() {
+  Widget _buildBody(BuildContext context) {
     return SingleChildScrollView(
       key: const Key('settings-panel-body'),
       child: Column(
@@ -643,49 +770,111 @@ class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context) =>
+      _settingsLocaleScope(context, _buildScoped);
+
+  Widget _buildScoped(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final store =
+        WorkbenchLocaleScope.maybeOf(context) ?? WorkbenchLocaleStore.shared;
+    final shortViewport = MediaQuery.sizeOf(context).height < 600;
     return Material(
-      color: theme.colorScheme.surface,
+      color: Color(palette.surface),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
               key: const Key('settings-capability-center'),
-              title: const Text('设置与能力'),
-              subtitle: Text(widget.profile.draftStorageLabel),
-              trailing: IconButton(
-                key: const Key('settings-close'),
-                constraints: const BoxConstraints(
-                  minWidth: EditingBayTokens.minTouch,
-                  minHeight: EditingBayTokens.minTouch,
+              title: Text(
+                workbenchTr(context, 'common.settingsCapabilities'),
+                style: TextStyle(color: Color(palette.textPrimary)),
+              ),
+              subtitle: Text(
+                _settingsExternalText(
+                  context,
+                  widget.profile.draftStorageLabel,
                 ),
-                tooltip: 'Close',
-                onPressed: widget.onClose,
-                icon: const Icon(Icons.close),
+                style: TextStyle(color: Color(palette.textSecondary)),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CallbackShortcuts(
+                    bindings: <ShortcutActivator, VoidCallback>{
+                      if (_languagePickerOpen)
+                        const SingleActivator(LogicalKeyboardKey.escape): () {
+                          setState(() => _languagePickerOpen = false);
+                          _languageToggleFocus.requestFocus();
+                        },
+                    },
+                    child: IconButton(
+                      key: const Key('settings-language-toggle'),
+                      focusNode: _languageToggleFocus,
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      tooltip: workbenchTr(context, 'language.label'),
+                      isSelected: _languagePickerOpen,
+                      onPressed: () => setState(
+                        () => _languagePickerOpen = !_languagePickerOpen,
+                      ),
+                      icon: const Icon(Icons.language),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('settings-close'),
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    tooltip: workbenchTr(context, 'common.close'),
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
               ),
             ),
+            if (_languagePickerOpen)
+              WorkbenchLanguagePickerBar(
+                store: store,
+                maxHeight: shortViewport ? 96 : 144,
+                returnFocusNode: _languageToggleFocus,
+                onClose: () {
+                  if (mounted) setState(() => _languagePickerOpen = false);
+                },
+              ),
             if (widget.profile.showWebBrowserDraftBanner)
-              const ListTile(
-                key: Key('settings-web-boundary'),
-                leading: Icon(Icons.info_outline),
-                title: Text('Web 边界'),
-                subtitle: Text('本地模型权重下载与本机硬件直通仅在桌面端可用，已收入本设置中心，不在创作首页展示无效按钮。'),
+              ListTile(
+                key: const Key('settings-web-boundary'),
+                leading: const Icon(Icons.info_outline),
+                title: Text(workbenchTr(context, 'settings.webBoundary')),
+                subtitle: Text(
+                  workbenchTr(context, 'settings.webBoundaryNote'),
+                ),
               ),
             if (widget.profile.showLocalDraftDirectory)
               ListTile(
                 key: const Key('settings-local-drafts'),
                 leading: const Icon(Icons.folder_outlined),
-                title: const Text('本地草稿目录'),
-                subtitle: Text(widget.profile.draftStorageLabel),
+                title: Text(workbenchTr(context, 'settings.localDrafts')),
+                subtitle: Text(
+                  _settingsExternalText(
+                    context,
+                    widget.profile.draftStorageLabel,
+                  ),
+                  textDirection: TextDirection.ltr,
+                ),
               ),
             if (widget.profile.showLocalModelAndHardwareCapabilities)
-              const ListTile(
-                key: Key('settings-local-capabilities'),
-                leading: Icon(Icons.memory_outlined),
-                title: Text('本机模型与硬件能力'),
-                subtitle: Text('模型包管理与硬件编解码实探可在下方完整打开。'),
+              ListTile(
+                key: const Key('settings-local-capabilities'),
+                leading: const Icon(Icons.memory_outlined),
+                title: Text(workbenchTr(context, 'settings.localModels')),
+                subtitle: Text(
+                  workbenchTr(context, 'settings.localModelsNote'),
+                ),
               ),
             Expanded(
               child: LayoutBuilder(
@@ -696,18 +885,18 @@ class _SettingsCapabilityCenterState extends State<SettingsCapabilityCenter> {
                       children: [
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxHeight: 168),
-                          child: _buildNavList(),
+                          child: _buildNavList(context),
                         ),
                         const Divider(height: 1),
-                        Expanded(child: _buildBody()),
+                        Expanded(child: _buildBody(context)),
                       ],
                     );
                   }
                   return Row(
                     children: [
-                      SizedBox(width: 240, child: _buildNavList()),
+                      SizedBox(width: 240, child: _buildNavList(context)),
                       const VerticalDivider(width: 1),
-                      Expanded(child: _buildBody()),
+                      Expanded(child: _buildBody(context)),
                     ],
                   );
                 },

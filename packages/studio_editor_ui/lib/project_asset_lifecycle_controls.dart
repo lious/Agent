@@ -5,9 +5,43 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'package:studio_editor_ui/workbench_locale.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
+
+/// Slice 2: inherit an ancestor language scope, otherwise bind the shared
+/// workbench locale store so standalone mounts follow language switches.
+Widget _lifecycleLocaleScope(BuildContext context, WidgetBuilder builder) {
+  if (WorkbenchLocaleScope.maybeOf(context) != null) {
+    return Builder(builder: builder);
+  }
+  return WorkbenchLocaleHost(
+    store: WorkbenchLocaleStore.shared,
+    builder: builder,
+  );
+}
+
+/// Maps a fixed host/service message to the current language. Unknown text
+/// stays unchanged in Simplified Chinese; other languages show a localized
+/// status followed by the original detail inside Unicode isolates.
+String _lifecycleExternalText(
+  BuildContext context,
+  String raw, {
+  required bool failed,
+}) {
+  final key = WorkbenchCatalog.mediaSettingsFixedTextKey(raw);
+  if (key != null) return workbenchTr(context, key);
+  final locale =
+      WorkbenchLocaleScope.maybeOf(context)?.locale ?? StudioUiLocale.zhHans;
+  if (locale == StudioUiLocale.zhHans) return raw;
+  final generic = workbenchTr(
+    context,
+    failed ? 'media.externalFailed' : 'media.externalDone',
+  );
+  return '$generic \u2068$raw\u2069';
+}
 
 /// Host-supplied metadata bundle for appending a validated video asset into
 /// `nleDocument` via `AppendVideoAsset`.
@@ -91,6 +125,7 @@ class _ProjectAssetLifecycleStripState
     extends State<ProjectAssetLifecycleStrip> {
   String? _selectedAssetId;
   String? _feedback;
+  String? _feedbackKey;
   bool _feedbackIsError = false;
   bool _busy = false;
 
@@ -117,7 +152,17 @@ class _ProjectAssetLifecycleStripState
     if (!mounted) return;
     setState(() {
       _feedback = message;
+      _feedbackKey = null;
       _feedbackIsError = isError;
+    });
+  }
+
+  void _setFeedbackKey(String key) {
+    if (!mounted) return;
+    setState(() {
+      _feedback = null;
+      _feedbackKey = key;
+      _feedbackIsError = false;
     });
   }
 
@@ -125,10 +170,7 @@ class _ProjectAssetLifecycleStripState
     if (_busy) return;
     final picker = widget.onRequestAppendVideoAsset;
     if (picker == null) {
-      _setFeedback(
-        '请由宿主注入视频素材元数据回调以执行登记（UI 层不直接访问本地文件系统）',
-        isError: false,
-      );
+      _setFeedbackKey('mediaAssets.needHostAppend');
       return;
     }
     setState(() => _busy = true);
@@ -157,10 +199,7 @@ class _ProjectAssetLifecycleStripState
     final sourceHash = asset['originalBlobHash'] as String? ?? '';
     final builder = widget.onRequestAttachPreviewProxies;
     if (builder == null) {
-      _setFeedback(
-        '请由宿主注入已校验的 CAS 代理元数据回调以挂接预览代理（UI 层不直接访问本地文件系统）',
-        isError: false,
-      );
+      _setFeedbackKey('mediaAssets.needHostAttach');
       return;
     }
     setState(() => _busy = true);
@@ -184,17 +223,21 @@ class _ProjectAssetLifecycleStripState
   }
 
   @override
-  Widget build(BuildContext context) {
-    const surface = Color(EditingBayTokens.surface);
-    const surfaceRaised = Color(EditingBayTokens.surfaceRaised);
-    const hairline = Color(EditingBayTokens.hairline);
-    const accent = Color(EditingBayTokens.accent);
-    const onAccent = Color(EditingBayTokens.onAccent);
-    const textPrimary = Color(EditingBayTokens.textPrimary);
-    const textSecondary = Color(EditingBayTokens.textSecondary);
-    const statusOk = Color(EditingBayTokens.statusOk);
-    const statusError = Color(EditingBayTokens.statusError);
-    const disabled = Color(EditingBayTokens.disabled);
+  Widget build(BuildContext context) =>
+      _lifecycleLocaleScope(context, _buildScoped);
+
+  Widget _buildScoped(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final surface = Color(palette.surface);
+    final surfaceRaised = Color(palette.surfaceRaised);
+    final hairline = Color(palette.hairline);
+    final accent = Color(palette.accent);
+    final onAccent = Color(palette.onAccent);
+    final textPrimary = Color(palette.textPrimary);
+    final textSecondary = Color(palette.textSecondary);
+    final statusOk = Color(palette.statusOk);
+    final statusError = Color(palette.statusError);
+    final disabled = Color(palette.disabled);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     const minTouchSize = Size(
       EditingBayTokens.minTouch,
@@ -216,8 +259,11 @@ class _ProjectAssetLifecycleStripState
         }
         final hasProxies = totalProxyCount > 0;
         final badgeLabel = assets.isEmpty
-            ? '视频素材 0'
-            : '视频素材 ${assets.length} · 代理 $totalProxyCount';
+            ? workbenchTr(context, 'mediaAssets.none')
+            : workbenchTr(context, 'mediaAssets.badge', {
+                'count': assets.length,
+                'proxies': totalProxyCount,
+              });
 
         return Material(
           key: ProjectAssetLifecycleStrip.stripKey,
@@ -225,7 +271,7 @@ class _ProjectAssetLifecycleStripState
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: const BorderSide(color: hairline),
+            side: BorderSide(color: hairline),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -239,8 +285,8 @@ class _ProjectAssetLifecycleStripState
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    const Text(
-                      '视频素材与预览代理',
+                    Text(
+                      workbenchTr(context, 'mediaAssets.title'),
                       style: TextStyle(
                         color: textPrimary,
                         fontSize: 13,
@@ -299,7 +345,9 @@ class _ProjectAssetLifecycleStripState
                             Icons.video_call_outlined,
                             size: EditingBayTokens.iconSize,
                           ),
-                          label: const Text('登记视频素材'),
+                          label: Text(
+                            workbenchTr(context, 'mediaAssets.register'),
+                          ),
                         ),
                       ),
                     ),
@@ -327,7 +375,9 @@ class _ProjectAssetLifecycleStripState
                             Icons.link,
                             size: EditingBayTokens.iconSize,
                           ),
-                          label: const Text('挂接预览代理'),
+                          label: Text(
+                            workbenchTr(context, 'mediaAssets.attach'),
+                          ),
                         ),
                       ),
                     ),
@@ -359,8 +409,12 @@ class _ProjectAssetLifecycleStripState
                           ),
                           label: Text(
                             proxyCount > 0
-                                ? '解绑预览代理 ($proxyCount)'
-                                : '解绑预览代理',
+                                ? workbenchTr(
+                                    context,
+                                    'mediaAssets.discardCount',
+                                    {'count': proxyCount},
+                                  )
+                                : workbenchTr(context, 'mediaAssets.discard'),
                           ),
                         ),
                       ),
@@ -383,8 +437,8 @@ class _ProjectAssetLifecycleStripState
                         borderRadius: radius,
                         border: Border.all(color: hairline),
                       ),
-                      child: const Text(
-                        '尚未登记视频素材，点击上方「登记视频素材」接入宿主素材元数据后再挂接预览代理。',
+                      child: Text(
+                        workbenchTr(context, 'mediaAssets.empty'),
                         style: TextStyle(color: textSecondary, fontSize: 12),
                       ),
                     ),
@@ -411,26 +465,36 @@ class _ProjectAssetLifecycleStripState
                                   key: ProjectAssetLifecycleStrip.assetChipKey(
                                     id,
                                   ),
-                                onPressed: () => setState(() {
-                                  _selectedAssetId = id;
-                                }),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: minTouchSize,
-                                  backgroundColor: isSelected
-                                      ? accent
-                                      : surfaceRaised,
-                                  foregroundColor: isSelected
-                                      ? onAccent
-                                      : textPrimary,
-                                  side: BorderSide(
-                                    color: isSelected ? accent : hairline,
+                                  onPressed: () => setState(() {
+                                    _selectedAssetId = id;
+                                  }),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: minTouchSize,
+                                    backgroundColor: isSelected
+                                        ? accent
+                                        : surfaceRaised,
+                                    foregroundColor: isSelected
+                                        ? onAccent
+                                        : textPrimary,
+                                    side: BorderSide(
+                                      color: isSelected ? accent : hairline,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: radius,
+                                    ),
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: radius,
-                                  ),
-                                ),
                                   child: Text(
-                                    count > 0 ? '$id · 代理×$count' : '$id · 仅母版',
+                                    count > 0
+                                        ? workbenchTr(
+                                            context,
+                                            'mediaAssets.chipProxy',
+                                            {'id': id, 'count': count},
+                                          )
+                                        : workbenchTr(
+                                            context,
+                                            'mediaAssets.chipMaster',
+                                            {'id': id},
+                                          ),
                                   ),
                                 ),
                               ),
@@ -439,7 +503,7 @@ class _ProjectAssetLifecycleStripState
                         ),
                     ],
                   ),
-                if (_feedback != null) ...[
+                if (_feedback != null || _feedbackKey != null) ...[
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
@@ -460,7 +524,13 @@ class _ProjectAssetLifecycleStripState
                             vertical: 8,
                           ),
                           child: Text(
-                            _feedback!,
+                            _feedbackKey != null
+                                ? workbenchTr(context, _feedbackKey!)
+                                : _lifecycleExternalText(
+                                    context,
+                                    _feedback!,
+                                    failed: _feedbackIsError,
+                                  ),
                             key: ProjectAssetLifecycleStrip.inlineFeedbackKey,
                             style: TextStyle(
                               color: _feedbackIsError

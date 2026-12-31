@@ -8,6 +8,7 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'catalog.dart';
 import 'codes.dart';
 import 'locale.dart';
+import 'media_settings_catalog.dart';
 
 final class WorkbenchCatalog {
   const WorkbenchCatalog();
@@ -124,6 +125,7 @@ final class WorkbenchCatalog {
       'layout.close': 'Close layout bar',
       'layout.overwriteAsk': 'A layout named “{name}” already exists. Overwrite it?',
       'layout.overwrite': 'Overwrite',
+      ...MediaSettingsCatalog.en,
     },
     StudioUiLocale.zhHans: {
       'hub.create': '创作',
@@ -236,6 +238,7 @@ final class WorkbenchCatalog {
       'layout.close': '收起布局条',
       'layout.overwriteAsk': '已存在同名布局「{name}」，确认覆盖？',
       'layout.overwrite': '确认覆盖',
+      ...MediaSettingsCatalog.zhHans,
     },
     StudioUiLocale.ja: {
       'hub.create': '作成',
@@ -348,6 +351,7 @@ final class WorkbenchCatalog {
       'layout.close': 'レイアウトバーを閉じる',
       'layout.overwriteAsk': '同名のレイアウト「{name}」があります。上書きしますか？',
       'layout.overwrite': '上書きする',
+      ...MediaSettingsCatalog.ja,
     },
     StudioUiLocale.es: {
       'hub.create': 'Crear',
@@ -460,6 +464,7 @@ final class WorkbenchCatalog {
       'layout.close': 'Cerrar barra de diseño',
       'layout.overwriteAsk': 'Ya existe un diseño llamado «{name}». ¿Sobrescribirlo?',
       'layout.overwrite': 'Sobrescribir',
+      ...MediaSettingsCatalog.es,
     },
     StudioUiLocale.ar: {
       'hub.create': 'إنشاء',
@@ -572,10 +577,15 @@ final class WorkbenchCatalog {
       'layout.close': 'إغلاق شريط التخطيط',
       'layout.overwriteAsk': 'يوجد تخطيط باسم «{name}». هل تريد استبداله؟',
       'layout.overwrite': 'تأكيد الاستبدال',
+      ...MediaSettingsCatalog.ar,
     },
   };
 
   static final RegExp _placeholder = RegExp(r'\{([A-Za-z0-9_]+)\}');
+
+  /// Translation key for a fixed host/service display text, if known.
+  static String? mediaSettingsFixedTextKey(String text) =>
+      MediaSettingsCatalog.fixedTextKeys[text];
 
   Set<String> keysFor(StudioUiLocale locale) =>
       tables[locale]?.keys.toSet() ?? const <String>{};
