@@ -56,3 +56,15 @@
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@字幕导出` | `docs/plans/2026-12-31-slice-c33-caption-sidecar-delivery-package-polish.md` 全文 | 无（新建文档） | 基于主线 `8644ed9c` 初版规划 R1：对齐剪映深色旁路交付包校验面板、6 处 `liveRegion`、`MergeSemantics`、`>=48×48dp` 热区、7 项诚实锁与 T1–T5 矩阵 | 初版提审（待 4/4 R1 审查） |
+| 2026-12-31 | R2 | `@字幕导出` | `docs/plans/2026-12-31-slice-c33-caption-sidecar-delivery-package-polish.md` 实施与验证记录 | R1 待审（零 `.dart` 改动） | 齐 4/4（`@美术设计` `@啾啾` `@跨端` `@音频`）后完成纯 RED（`C33_PURE_RED_EXIT_CODE=1`）→ GREEN 实现：落实 `@啾啾` 建议保留 4 枚诚实徽章独立；`flutter analyze --no-pub` → `No issues found!`；4 文件串行回归 `16/16 All tests passed!` | 4/4 R1 通过后提请 4/4 代码复测 |
+
+## 六、纯 RED → GREEN 实施与验证实证（R2，2026-12-31）
+- **4/4 R1 审批齐备**：`@美术设计`、`@啾啾`、`@跨端`、`@音频` 全部只读审查通过（并落实 `@啾啾` 非阻塞建议：新增 `stripKey`/`honestyBannerKey` 包装时保持既有 4 枚诚实徽章独立）。
+- **纯 RED（零 `lib/` 改动）**：`flutter test --no-pub --concurrency=1 test/caption_sidecar_delivery_package_c33_20261231_test.dart` → `C33_PURE_RED_EXIT_CODE=1`。
+- **GREEN 静态检查**：`flutter analyze --no-pub lib/caption_sidecar_delivery_package_strip.dart test/caption_sidecar_delivery_package_c33_20261231_test.dart` → **`No issues found!`**。
+- **GREEN 串行 4 文件回归（`--concurrency=1`）**：
+  1. `test/caption_sidecar_delivery_package_c33_20261231_test.dart`（`5`）
+  2. `test/caption_sidecar_delivery_package_c17_20261225_test.dart`（`5`）
+  3. `test/caption_sidecar_delivery_package_strip_20261219_test.dart`（`3`）
+  4. `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（`3`）
+  - 合计：**`16/16 All tests passed!`**。
