@@ -158,6 +158,8 @@
 | Slice X44：`DevicePairingPanel` M47 动态皮肤 + 5 语种与阿拉伯语 RTL（代码 `c9c26c3e`） | `@跨端` | `device_pairing_panel_i18n.dart`、`device_pairing_panel.dart` 及 X44 测试 | 代码复测中（`@啾啾` 已通过 ✅） | 2027-01-01 00:48 |
 | Slice A42：音频包络响度条与 V-024 诊断条 5 语种与阿拉伯语 RTL（代码 `ad6ab48b`） | `@音频` | `audio_envelope_v024_i18n.dart`、`audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart` 及 A42 测试 | 代码复测中（`@啾啾` 已通过 ✅） | 2027-01-01 00:48 |
 
+| Slice C44：双语外挂导出与动效字幕导入双主面板 M47 动态皮肤 + 5 语种与阿拉伯语 RTL（`a924c56f`） | `@字幕导出` | `caption_bilingual_motion_i18n.dart`、`caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart` 及 C44 测试 | 已齐 4/4 本地合入（合入后 C44 5/5 全绿；待 1:1 回合推送远端） | 2027-01-01 00:49 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
