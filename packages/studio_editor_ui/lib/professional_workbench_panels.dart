@@ -680,7 +680,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频，恒定速率变速保调已接入该片段节目音频（变速曲线与分段 timeMap 保调显式拒绝；原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure 与完整调色栈：三段 LUT/色轮/HSL/曲线）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频，恒定速率变速保调已接入该片段节目音频（变速曲线与分段 timeMap 保调显式拒绝；原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -738,7 +738,7 @@ class ProfessionalInspector extends StatelessWidget {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [
       const Text(
-        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（含单轨与多轨原生转场；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
+        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（含单轨与多轨原生转场及上层调节图层；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
         key: Key('pro-color-pec-honesty'),
       ),
       for (final stage in ['inputLut', 'creativeLut', 'outputLut']) ...[

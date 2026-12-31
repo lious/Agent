@@ -110,7 +110,7 @@ class MotionFxInspectorPanel extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  '纯 Dart CPU 求值：12 项视觉动效曲线、形状蒙版与调节图层（color.exposure）已接入节目监视器与桌面导出；视频片段倒放/定格已接入节目监视器与桌面导出（画面与该片段节目音频：倒放按采样帧倒序，定格静音；恒定速率变速保调已接入该片段节目音频）；未接 GPU、未接 Web 导出，AI 分割未接线。',
+                  '纯 Dart CPU 求值：12 项视觉动效曲线、形状蒙版与调节图层（color.exposure 与完整调色栈）已接入节目监视器与桌面导出；视频片段倒放/定格已接入节目监视器与桌面导出（画面与该片段节目音频：倒放按采样帧倒序，定格静音；恒定速率变速保调已接入该片段节目音频）；未接 GPU、未接 Web 导出，AI 分割未接线。',
                   style: TextStyle(
                     color: Color(EditingBayTokens.textSecondary),
                     fontSize: 12,
