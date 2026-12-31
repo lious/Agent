@@ -13,6 +13,11 @@ import 'workbench_motion_language.dart';
 
 import 'dart:async' show scheduleMicrotask;
 import 'dart:convert';
+import 'package:studio_interchange/studio_interchange.dart' as exchange;
+
+export 'dart:typed_data' show Uint8List;
+export 'package:studio_media_cache/studio_media_cache.dart'
+    show MediaBinEntry, MediaBinType;
 
 import 'professional_workbench_controller.dart';
 import 'closed_items_entry_shell.dart';
@@ -646,6 +651,21 @@ abstract interface class WebMediaByteStoragePort {
 
   String createRuntimeBlobUrl(Uint8List bytes, {String? mimeType});
 }
+
+/// Host-injected read-only byte reader for Agent `timeline.audio.appendAsset`.
+/// Returns `null` when original bytes are unavailable; never mutates media bin.
+/// Pure-Dart SHA-256 hex digest helper for real original audio bytes.
+String agentAudioBytesSha256Hex(Uint8List bytes) => exchange.sha256Hex(bytes);
+dynamic agentJsonDecode(String source) => jsonDecode(source);
+String agentJsonEncode(Object? value) => jsonEncode(value);
+String agentLatin1Decode(List<int> bytes) => latin1.decode(bytes, allowInvalid: true);
+
+typedef AgentOriginalMediaByteReader = Future<Uint8List?> Function({
+  required String draftId,
+  required String mediaBinId,
+  required String sourceHash,
+  required String uri,
+});
 
 /// Result of loading persisted autosave recovery records for a draft.
 final class AutosaveRecoveryLoadResult {
@@ -1658,6 +1678,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   /// Runtime-only sandbox root injected by the host. Never written to draft JSON.
   String? projectRoot;
+
+  /// Host-injected read-only original media byte reader for Agent audio append.
+  AgentOriginalMediaByteReader? agentOriginalMediaByteReader;
 
   /// Set true while an uncommitted edit session / panel preview is active
   /// (e.g. U1/U2 WorkspaceEditSession preview). Debounced autosave never

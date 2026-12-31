@@ -8,8 +8,6 @@
 /// - Pure Flutter/Dart Web-safe (`package:material_ui/material_ui.dart` only).
 library;
 
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_agent/studio_agent.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -56,9 +54,88 @@ const Set<String> _agentClosedCapabilityIds = {
   'timeline.caption.explicitSourceCrop',
 };
 
-const Set<String> _agentCatalogOnlyCapabilityIds = {
-  'timeline.audio.appendAsset',
-};
+const Set<String> _agentCatalogOnlyCapabilityIds = <String>{};
+
+/// Fixed inline user rights attestation statement for `timeline.audio.appendAsset`.
+const String agentAudioAppendRightsAttestationStatement =
+    '我确认有权在本工程中编辑并导出该音频';
+
+/// Web media probe placeholder duration (1 second) that must never be written
+/// into project documents as a verified audio duration.
+const int agentWebPlaceholderDurationUs = 1000000;
+
+
+/// Detects supported audio MIME and codec strictly from file magic bytes.
+/// Never relies on filename extensions; returns null when unrecognized.
+({String mime, String codec})? detectAgentAudioSignature(Uint8List bytes) {
+  if (bytes.length >= 12 &&
+      bytes[0] == 0x52 &&
+      bytes[1] == 0x49 &&
+      bytes[2] == 0x46 &&
+      bytes[3] == 0x46 &&
+      bytes[8] == 0x57 &&
+      bytes[9] == 0x41 &&
+      bytes[10] == 0x56 &&
+      bytes[11] == 0x45) {
+    return (mime: 'audio/wav', codec: 'pcm_s16le');
+  }
+  if (bytes.length >= 3 &&
+      bytes[0] == 0x49 &&
+      bytes[1] == 0x44 &&
+      bytes[2] == 0x33) {
+    return (mime: 'audio/mpeg', codec: 'mp3');
+  }
+  if (bytes.length >= 2 &&
+      bytes[0] == 0xFF &&
+      (bytes[1] & 0xE0) == 0xE0 &&
+      (bytes[1] & 0x06) != 0x00) {
+    return (mime: 'audio/mpeg', codec: 'mp3');
+  }
+  if (bytes.length >= 12 &&
+      bytes[4] == 0x66 &&
+      bytes[5] == 0x74 &&
+      bytes[6] == 0x79 &&
+      bytes[7] == 0x70) {
+    final boxSize = (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+    final limit = boxSize >= 12 && boxSize <= bytes.length ? boxSize : bytes.length;
+    bool isM4aAt(int off) =>
+        off + 4 <= limit &&
+        bytes[off] == 0x4D &&
+        bytes[off + 1] == 0x34 &&
+        bytes[off + 2] == 0x41 &&
+        bytes[off + 3] == 0x20;
+    if (isM4aAt(8)) {
+      return (mime: 'audio/mp4', codec: 'aac');
+    }
+    for (var off = 16; off + 4 <= limit; off += 4) {
+      if (isM4aAt(off)) {
+        return (mime: 'audio/mp4', codec: 'aac');
+      }
+    }
+  }
+  if (bytes.length >= 4 &&
+      bytes[0] == 0x4F &&
+      bytes[1] == 0x67 &&
+      bytes[2] == 0x67 &&
+      bytes[3] == 0x53) {
+    final header = agentLatin1Decode(bytes.sublist(0, bytes.length < 64 ? bytes.length : 64));
+    if (header.contains('OpusHead')) {
+      return (mime: 'audio/ogg', codec: 'opus');
+    }
+    if (header.contains('vorbis')) {
+      return (mime: 'audio/ogg', codec: 'vorbis');
+    }
+    return (mime: 'audio/ogg', codec: 'vorbis');
+  }
+  if (bytes.length >= 4 &&
+      bytes[0] == 0x66 &&
+      bytes[1] == 0x4C &&
+      bytes[2] == 0x61 &&
+      bytes[3] == 0x43) {
+    return (mime: 'audio/flac', codec: 'flac');
+  }
+  return null;
+}
 
 /// Read-only snapshot of a single layer in `nestedEntryStack` (Step 4C).
 final class AgentNestedLayerSnapshot {
@@ -85,7 +162,7 @@ final class AgentNestedHostState {
     required this.contentHash,
   }) : layers = List.unmodifiable(layers),
        editedChildSequence = Map.unmodifiable(
-         jsonDecode(jsonEncode(editedChildSequence)) as Map<String, dynamic>,
+         agentJsonDecode(agentJsonEncode(editedChildSequence)) as Map<String, dynamic>,
        );
 
   final String? draftId;
@@ -107,7 +184,7 @@ AgentNestedHostState? buildAgentNestedHostState(
   final changed =
       '${child['duration']}' != session.professional.nestedChildOriginalDuration;
   final deepCopy =
-      jsonDecode(jsonEncode(child)) as Map<String, dynamic>;
+      agentJsonDecode(agentJsonEncode(child)) as Map<String, dynamic>;
   return AgentNestedHostState(
     draftId: session.boundDraftId,
     layers: [
@@ -133,12 +210,71 @@ final class AgentWorkbenchHostContext {
     required this.usesWorkbenchPort,
     this.clipboard,
     this.nestedState,
+    this.projectGeneration = 0,
+    this.mediaBinEntries = const [],
+    this.mediaBytesByBinId = const {},
+    this.originalMediaByteReader,
+    this.audioRightsAttested = false,
+    this.isWebOrigin = false,
+    this.hasActivePanelSession = false,
   });
 
   final String? draftId;
   final bool usesWorkbenchPort;
   final WorkbenchSessionClipboard? clipboard;
   final AgentNestedHostState? nestedState;
+  final int projectGeneration;
+  final List<MediaBinEntry> mediaBinEntries;
+  final Map<String, Uint8List> mediaBytesByBinId;
+  final AgentOriginalMediaByteReader? originalMediaByteReader;
+  final bool audioRightsAttested;
+  final bool isWebOrigin;
+  final bool hasActivePanelSession;
+
+  AgentWorkbenchHostContext copyWith({
+    Map<String, Uint8List>? mediaBytesByBinId,
+    bool? audioRightsAttested,
+  }) => AgentWorkbenchHostContext(
+    draftId: draftId,
+    usesWorkbenchPort: usesWorkbenchPort,
+    clipboard: clipboard,
+    nestedState: nestedState,
+    projectGeneration: projectGeneration,
+    mediaBinEntries: mediaBinEntries,
+    mediaBytesByBinId: mediaBytesByBinId ?? this.mediaBytesByBinId,
+    originalMediaByteReader: originalMediaByteReader,
+    audioRightsAttested: audioRightsAttested ?? this.audioRightsAttested,
+    isWebOrigin: isWebOrigin,
+    hasActivePanelSession: hasActivePanelSession,
+  );
+}
+
+/// Approval-binding snapshot captured at preview time for
+/// `timeline.audio.appendAsset`.
+final class AgentAudioAppendApprovalBinding {
+  const AgentAudioAppendApprovalBinding({
+    required this.draftId,
+    required this.projectGeneration,
+    required this.mediaBinId,
+    required this.sourceHash,
+    required this.byteLength,
+    required this.mime,
+    required this.targetTrackId,
+    required this.appendStart,
+    required this.rightsAttested,
+    required this.expectedRevision,
+  });
+
+  final String? draftId;
+  final int projectGeneration;
+  final String mediaBinId;
+  final String sourceHash;
+  final int byteLength;
+  final String mime;
+  final String targetTrackId;
+  final Q appendStart;
+  final bool rightsAttested;
+  final BigInt expectedRevision;
 }
 
 /// Approval-binding snapshot captured at preview time for `timeline.clip.paste`.
@@ -219,6 +355,7 @@ String? verifyAgentPlanHostApproval({
   required AgentWorkbenchHostContext? hostContext,
   AgentPasteApprovalBinding? pasteBinding,
   AgentNestedApprovalBinding? nestedBinding,
+  AgentAudioAppendApprovalBinding? audioAppendBinding,
 }) {
   final pasteSteps = plan.steps
       .where((s) => s.capabilityId == 'timeline.clip.paste')
@@ -296,7 +433,280 @@ String? verifyAgentPlanHostApproval({
       }
     }
   }
+
+  final audioSteps = plan.steps
+      .where((s) => s.capabilityId == 'timeline.audio.appendAsset')
+      .toList();
+  if (audioSteps.isNotEmpty) {
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持追加素材箱音频资产';
+    }
+    if (hostContext.hasActivePanelSession) {
+      return 'PANEL_SESSION_ACTIVE: 工作台面板会话正在编辑中，请先应用或取消面板';
+    }
+    if (hostContext.nestedState != null &&
+        hostContext.nestedState!.layers.isNotEmpty) {
+      return 'NESTED_SEQUENCE_ACTIVE: 当前处于嵌套子序列编辑中，不能追加音频资产';
+    }
+    if (audioAppendBinding == null) {
+      return 'AUDIO_APPROVAL_DRIFT: 缺少追加音频预览绑定快照，请重新预览';
+    }
+    if (!hostContext.audioRightsAttested || !audioAppendBinding.rightsAttested) {
+      return 'AUDIO_RIGHTS_UNATTESTED: 请先在页内勾选确认有权在本工程中编辑并导出该音频';
+    }
+    if (hostContext.draftId != audioAppendBinding.draftId ||
+        hostContext.projectGeneration != audioAppendBinding.projectGeneration ||
+        plan.expectedRevision != audioAppendBinding.expectedRevision) {
+      return 'AUDIO_APPROVAL_DRIFT: 审批前草稿、工程代次或修订号已变化，请重新预览';
+    }
+    final matching = hostContext.mediaBinEntries
+        .where((e) => e.id == audioAppendBinding.mediaBinId)
+        .toList();
+    if (matching.length != 1) {
+      return 'AUDIO_APPROVAL_DRIFT: 审批前素材箱条目已不存在，请重新预览';
+    }
+    final entry = matching.single;
+    if (entry.type != MediaBinType.audio ||
+        entry.offline ||
+        entry.source.sourceHash != audioAppendBinding.sourceHash) {
+      return 'AUDIO_APPROVAL_DRIFT: 审批前素材状态或哈希已变化，请重新预览';
+    }
+    final rawBytes = hostContext.mediaBytesByBinId[entry.id];
+    if (rawBytes != null) {
+      if (rawBytes.isEmpty) {
+        return 'AUDIO_BYTES_UNAVAILABLE: 应用前音频字节为空，请重新预览';
+      }
+      if (rawBytes.length != audioAppendBinding.byteLength ||
+          agentAudioBytesSha256Hex(rawBytes) != audioAppendBinding.sourceHash) {
+        return 'AUDIO_BYTES_HASH_MISMATCH: 应用前重算字节哈希或长度与预览不一致，请重新预览';
+      }
+      final sig = detectAgentAudioSignature(rawBytes);
+      if (sig == null || sig.mime != audioAppendBinding.mime) {
+        return 'AUDIO_MIME_UNRECOGNIZED: 应用前音频文件签名与预览不一致，请重新预览';
+      }
+    }
+    for (final step in audioSteps) {
+      if (step.args['targetTrackId'] != audioAppendBinding.targetTrackId) {
+        return 'AUDIO_APPROVAL_DRIFT: 审批前目标音轨已变化，请重新预览';
+      }
+      final rawBlob = step.args['blob'];
+      if (rawBlob is! Map ||
+          rawBlob['hash'] != 'sha256:${audioAppendBinding.sourceHash}' ||
+          rawBlob['bytes'] != '${audioAppendBinding.byteLength}' ||
+          rawBlob['mime'] != audioAppendBinding.mime) {
+        return 'AUDIO_APPROVAL_DRIFT: 音频 blob 载荷与预览绑定不一致，请重新预览';
+      }
+      final rawRights = step.args['rights'];
+      if (rawRights is! Map ||
+          rawRights['kind'] != 'userAttestation' ||
+          rawRights['verified'] != false) {
+        return 'AUDIO_RIGHTS_UNATTESTED: 版权记录必须为用户确认且 verified=false';
+      }
+      final uses = rawRights['allowedUses'];
+      if (uses is! List || !uses.contains('edit') || !uses.contains('export')) {
+        return 'AUDIO_RIGHTS_UNATTESTED: 请先确认编辑与导出授权后再应用';
+      }
+    }
+  }
   return null;
+}
+
+/// Re-reads real audio bytes via [AgentWorkbenchHostContext.originalMediaByteReader]
+/// right before apply, recomputes SHA-256, and verifies all host approval bindings.
+Future<String?> verifyAgentAudioAppendHostApproval({
+  required TimelineEditPlan plan,
+  required AgentWorkbenchHostContext? hostContext,
+  required AgentAudioAppendApprovalBinding? audioAppendBinding,
+}) async {
+  final preErr = verifyAgentPlanHostApproval(
+    plan: plan,
+    hostContext: hostContext,
+    audioAppendBinding: audioAppendBinding,
+  );
+  if (preErr != null) return preErr;
+  if (hostContext == null || audioAppendBinding == null) return null;
+  final entry = hostContext.mediaBinEntries
+      .firstWhere((e) => e.id == audioAppendBinding.mediaBinId);
+  final reader = hostContext.originalMediaByteReader;
+  Uint8List? freshBytes;
+  if (reader != null) {
+    freshBytes = await reader(
+      draftId: hostContext.draftId ?? '',
+      mediaBinId: entry.id,
+      sourceHash: entry.source.sourceHash,
+      uri: entry.source.uri,
+    );
+  } else {
+    freshBytes = hostContext.mediaBytesByBinId[entry.id];
+  }
+  if (freshBytes == null || freshBytes.isEmpty) {
+    return 'AUDIO_BYTES_UNAVAILABLE: 应用前无法重新读取音频真实字节，请重新预览';
+  }
+  final refreshedCtx = hostContext.copyWith(
+    mediaBytesByBinId: {...hostContext.mediaBytesByBinId, entry.id: freshBytes},
+  );
+  return verifyAgentPlanHostApproval(
+    plan: plan,
+    hostContext: refreshedCtx,
+    audioAppendBinding: audioAppendBinding,
+  );
+}
+
+/// Returns a copy of [plan] with `rights.allowedUses` updated according to
+/// inline user rights attestation.
+TimelineEditPlan applyRightsAttestationToAudioAppendPlan(
+  TimelineEditPlan plan, {
+  required bool attested,
+}) {
+  return TimelineEditPlan(
+    planId: plan.planId,
+    expectedRevision: plan.expectedRevision,
+    mode: plan.mode,
+    label: plan.label,
+    steps: [
+      for (final step in plan.steps)
+        if (step.capabilityId == 'timeline.audio.appendAsset')
+          TimelinePlanStep(
+            stepId: step.stepId,
+            capabilityId: step.capabilityId,
+            args: {
+              ...step.args,
+              'rights': {
+                ...Map<String, dynamic>.from(step.args['rights'] as Map),
+                'allowedUses': attested ? const ['edit', 'export'] : const <String>[],
+              },
+            },
+          )
+        else
+          step,
+    ],
+  );
+}
+
+List<MediaBinEntry> _matchAudioAppendCandidates(
+  String prompt,
+  List<MediaBinEntry> entries,
+) {
+  final lower = prompt.toLowerCase();
+  final nameMatches = <MediaBinEntry>[];
+  for (final e in entries) {
+    final nameLower = e.name.toLowerCase();
+    if (nameLower.isNotEmpty && lower.contains(nameLower)) {
+      nameMatches.add(e);
+    }
+  }
+  if (nameMatches.isNotEmpty) return nameMatches;
+  final promptWithoutTrackTarget = lower
+      .replaceAll(RegExp(r'(?:到|to)\s+\S+'), ' ');
+  final idMatches = <MediaBinEntry>[];
+  for (final e in entries) {
+    final idLower = e.id.toLowerCase();
+    if (idLower.isNotEmpty &&
+        RegExp('(^|[^a-z0-9_\\-])${RegExp.escape(idLower)}(\$|[^a-z0-9_\\-])')
+            .hasMatch(promptWithoutTrackTarget)) {
+      idMatches.add(e);
+    }
+  }
+  if (idMatches.isNotEmpty) return idMatches;
+  // Also check if prompt contains a shared stem that matches multiple entries
+  // (e.g. '追加音频素材 配乐 到 ...').
+  final cleaned = prompt
+      .replaceAll(RegExp(r'追加音频素材|append audio asset|timeline\.audio\.appendasset', caseSensitive: false), ' ')
+      .replaceAll(RegExp(r'到\s*\S+'), ' ')
+      .trim()
+      .toLowerCase();
+  if (cleaned.isNotEmpty) {
+    final tokens = cleaned.split(RegExp(r'[\s,，、]+')).where((t) => t.length >= 2).toList();
+    if (tokens.isNotEmpty) {
+      final partial = <MediaBinEntry>[];
+      for (final e in entries) {
+        final nameLower = e.name.toLowerCase();
+        final idLower = e.id.toLowerCase();
+        if (tokens.any((t) => nameLower.contains(t) || idLower.contains(t))) {
+          partial.add(e);
+        }
+      }
+      if (partial.isNotEmpty) return partial;
+    }
+  }
+  return const [];
+}
+
+Q _computeAudioTrackTail(ProjectDocument document, String trackId) {
+  final tracks = (document.toJson()['sequences'][0]['tracks'] as List).cast<Map>();
+  final track = tracks.where((t) => t['id'] == trackId).firstOrNull;
+  if (track == null) return Q.of(0);
+  var tail = Q.of(0);
+  for (final item in (track['items'] as List).cast<Map>()) {
+    final range = item['timelineRange'] as Map?;
+    if (range == null) continue;
+    final end = Q.fromJson(range['start']) + Q.fromJson(range['duration']);
+    if (end > tail) tail = end;
+  }
+  return tail;
+}
+
+/// Reads real bytes from [AgentWorkbenchHostContext.originalMediaByteReader]
+/// when available, builds the `timeline.audio.appendAsset` plan, and captures
+/// the preview-time [AgentAudioAppendApprovalBinding].
+Future<({TimelineEditPlan plan, AgentAudioAppendApprovalBinding? binding})>
+prepareAgentAudioAppendPlan({
+  required String prompt,
+  required ProjectDocument document,
+  int sequence = 1,
+  Q? playhead,
+  List<String>? selectedClipIds,
+  required AgentWorkbenchHostContext hostContext,
+}) async {
+  var effectiveCtx = hostContext;
+  final candidates = _matchAudioAppendCandidates(prompt, hostContext.mediaBinEntries);
+  if (candidates.length == 1) {
+    final entry = candidates.single;
+    if (!hostContext.mediaBytesByBinId.containsKey(entry.id) &&
+        hostContext.originalMediaByteReader != null) {
+      final bytes = await hostContext.originalMediaByteReader!(
+        draftId: hostContext.draftId ?? '',
+        mediaBinId: entry.id,
+        sourceHash: entry.source.sourceHash,
+        uri: entry.source.uri,
+      );
+      if (bytes != null) {
+        effectiveCtx = hostContext.copyWith(
+          mediaBytesByBinId: {...hostContext.mediaBytesByBinId, entry.id: bytes},
+        );
+      }
+    }
+  }
+  final plan = buildAgentTimelinePlanFromIntent(
+    prompt: prompt,
+    document: document,
+    sequence: sequence,
+    playhead: playhead,
+    selectedClipIds: selectedClipIds,
+    hostContext: effectiveCtx,
+  );
+  final audioStep = plan.steps
+      .where((s) => s.capabilityId == 'timeline.audio.appendAsset')
+      .firstOrNull;
+  if (audioStep == null || candidates.length != 1) {
+    return (plan: plan, binding: null);
+  }
+  final entry = candidates.single;
+  final targetTrackId = audioStep.args['targetTrackId'] as String;
+  final blob = audioStep.args['blob'] as Map<String, dynamic>;
+  final binding = AgentAudioAppendApprovalBinding(
+    draftId: effectiveCtx.draftId,
+    projectGeneration: effectiveCtx.projectGeneration,
+    mediaBinId: entry.id,
+    sourceHash: entry.source.sourceHash,
+    byteLength: int.parse(blob['bytes'] as String),
+    mime: blob['mime'] as String,
+    targetTrackId: targetTrackId,
+    appendStart: _computeAudioTrackTail(document, targetTrackId),
+    rightsAttested: effectiveCtx.audioRightsAttested,
+    expectedRevision: plan.expectedRevision,
+  );
+  return (plan: plan, binding: binding);
 }
 
 /// Classifies a capability descriptor map from `timeline.query.capabilities`
@@ -397,7 +807,7 @@ bool isReadOnlyTimelinePlan(
 /// Inline card displaying an Agent [TimelineEditPlan] dry-run diff, approval
 /// status, structured errors (including `REVISION_CONFLICT`), and inline
 /// confirm / reject / re-preview / 1-step undo actions.
-class AgentTimelinePlanApprovalCard extends StatelessWidget {
+class AgentTimelinePlanApprovalCard extends StatefulWidget {
   const AgentTimelinePlanApprovalCard({
     super.key,
     required this.plan,
@@ -410,6 +820,9 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
     this.onReject,
     this.onReplan,
     this.onUndo,
+    this.audioAppendBinding,
+    this.rightsAttested,
+    this.onRightsAttestationChanged,
   });
 
   final TimelineEditPlan plan;
@@ -422,8 +835,49 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
   final VoidCallback? onReject;
   final VoidCallback? onReplan;
   final VoidCallback? onUndo;
+  final AgentAudioAppendApprovalBinding? audioAppendBinding;
+  final bool? rightsAttested;
+  final ValueChanged<bool>? onRightsAttestationChanged;
 
   static const int _maxInlineEntities = 6;
+
+  @override
+  State<AgentTimelinePlanApprovalCard> createState() =>
+      _AgentTimelinePlanApprovalCardState();
+}
+
+class _AgentTimelinePlanApprovalCardState
+    extends State<AgentTimelinePlanApprovalCard> {
+  bool _localRightsAttested = false;
+
+  TimelineEditPlan get plan => widget.plan;
+  TimelinePlanResult get result => widget.result;
+  bool get isBusy => widget.isBusy;
+  bool get isApplied => widget.isApplied;
+  bool get isRejected => widget.isRejected;
+  bool get isUndone => widget.isUndone;
+  VoidCallback? get onConfirm => widget.onConfirm;
+  VoidCallback? get onReject => widget.onReject;
+  VoidCallback? get onReplan => widget.onReplan;
+  VoidCallback? get onUndo => widget.onUndo;
+  static const int _maxInlineEntities = AgentTimelinePlanApprovalCard._maxInlineEntities;
+
+  @override
+  void didUpdateWidget(covariant AgentTimelinePlanApprovalCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plan.planId != widget.plan.planId) {
+      _localRightsAttested = false;
+    }
+  }
+
+  bool get _effectiveRightsAttested =>
+      widget.rightsAttested ?? _localRightsAttested;
+
+  void _toggleRightsAttestation() {
+    final next = !_effectiveRightsAttested;
+    setState(() => _localRightsAttested = next);
+    widget.onRightsAttestationChanged?.call(next);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -431,6 +885,10 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
     final isConflict = err?.code == revisionConflict;
     final isReadOnly = isReadOnlyTimelinePlan(plan);
     final diff = result.diff;
+    final audioAppendStep = plan.steps
+        .where((s) => s.capabilityId == 'timeline.audio.appendAsset')
+        .firstOrNull;
+    final hasAudioAppend = audioAppendStep != null;
 
     final Color borderColor;
     if (isReadOnly && err == null) {
@@ -459,6 +917,7 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
         !isApplied &&
         !isRejected &&
         result.ok &&
+        (!hasAudioAppend || _effectiveRightsAttested) &&
         onConfirm != null;
     final canReject =
         !isReadOnly && !isBusy && !isApplied && !isRejected && onReject != null;
@@ -521,6 +980,10 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
           ] else if (diff != null) ...[
             const SizedBox(height: 10),
             _buildDiffSection(diff),
+          ],
+          if (hasAudioAppend && err == null) ...[
+            const SizedBox(height: 10),
+            _buildAudioAppendInlineSection(audioAppendStep),
           ],
           if (err != null) ...[
             const SizedBox(height: 10),
@@ -623,6 +1086,121 @@ class AgentTimelinePlanApprovalCard extends StatelessWidget {
       return ('需确认审批', const Color(EditingBayTokens.statusWarn));
     }
     return ('预演通过', const Color(EditingBayTokens.statusOk));
+  }
+
+  Widget _buildAudioAppendInlineSection(TimelinePlanStep step) {
+    final asset = step.args['asset'] as Map?;
+    final blob = step.args['blob'] as Map?;
+    final targetTrackId = step.args['targetTrackId'] as String? ?? '';
+    final binding = widget.audioAppendBinding;
+    final streams = asset?['streams'] as List?;
+    final firstStream = streams != null && streams.isNotEmpty ? streams.first as Map? : null;
+    final rawDuration = firstStream?['duration'];
+    final durationText = rawDuration is Map
+        ? formatRationalTimecode(Q.fromJson(Map<String, dynamic>.from(rawDuration)))
+        : '--:--.--';
+    final appendStartText = binding != null
+        ? formatRationalTimecode(binding.appendStart)
+        : '轨尾';
+    final attested = _effectiveRightsAttested;
+    final canToggle = !isBusy && !isApplied && !isRejected;
+    return Container(
+      key: const Key('agent-audio-append-summary'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surfaceRaised),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '独立音频追加摘要：${asset?['name'] ?? ''} · 目标轨 $targetTrackId · 轨尾入点 $appendStartText · 时长 $durationText',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(EditingBayTokens.textPrimary),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Blob: ${blob?['mime'] ?? ''} · ${blob?['bytes'] ?? '0'} B · 版权: userAttestation (verified: false)',
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(EditingBayTokens.textSecondary),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: const Color(EditingBayTokens.surface),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(
+                color: Color(
+                  attested
+                      ? EditingBayTokens.accent
+                      : EditingBayTokens.hairline,
+                ),
+              ),
+            ),
+            child: MergeSemantics(
+              child: Semantics(
+                button: true,
+                enabled: canToggle,
+                checked: attested,
+                label: agentAudioAppendRightsAttestationStatement,
+                child: InkWell(
+                  key: const Key('agent-audio-rights-attestation'),
+                  onTap: canToggle ? _toggleRightsAttestation : null,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            attested
+                                ? Icons.check_box_rounded
+                                : Icons.check_box_outline_blank_rounded,
+                            size: 20,
+                            color: Color(
+                              attested
+                                  ? EditingBayTokens.accent
+                                  : EditingBayTokens.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              agentAudioAppendRightsAttestationStatement,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(EditingBayTokens.textPrimary),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildReadOnlyQuerySection(List<TimelineStepResult> steps) {
@@ -1066,6 +1644,23 @@ final class WorkbenchTimelineEditPort implements TimelineEditPort {
       {};
   final Map<String, AgentPasteApprovalBinding> _pendingPasteApprovalBindings =
       {};
+  final Map<String, AgentAudioAppendApprovalBinding>
+      _pendingAudioAppendApprovalBindings = {};
+
+  void recordAudioAppendApprovalBinding(
+    String planId,
+    AgentAudioAppendApprovalBinding binding,
+  ) {
+    _pendingAudioAppendApprovalBindings[planId] = binding;
+  }
+
+  AgentAudioAppendApprovalBinding? audioAppendApprovalBindingFor(
+    String planId,
+  ) => _pendingAudioAppendApprovalBindings[planId];
+
+  void clearAudioAppendApprovalBinding(String planId) {
+    _pendingAudioAppendApprovalBindings.remove(planId);
+  }
 
   void recordNestedApprovalBinding(
     String planId,
@@ -1908,26 +2503,296 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     }
   }
 
-  // Step 4A: Keep timeline.audio.appendAsset unwired and explicitSourceCrop closed.
-  if ((trimmed.contains('追加音频素材') ||
-          lower.contains('append audio asset') ||
-          lower.contains('timeline.audio.appendasset')) ||
-      (trimmed.contains('显式源裁剪') ||
-          lower.contains('explicitsourcecrop'))) {
+  // Keep timeline.caption.explicitSourceCrop closed in conversation.
+  if (trimmed.contains('显式源裁剪') || lower.contains('explicitsourcecrop')) {
     return TimelineEditPlan(
       planId: planId,
       expectedRevision: rev,
       mode: TimelinePlanMode.dryRun,
-      label: trimmed.contains('追加音频素材') ||
-              lower.contains('append audio asset') ||
-              lower.contains('timeline.audio.appendasset')
-          ? 'timeline.audio.appendAsset 尚未接入 Agent，请通过媒体库受控导入后添加到时间线'
-          : 'timeline.caption.explicitSourceCrop 在对话入口已关闭',
+      label: 'timeline.caption.explicitSourceCrop 在对话入口已关闭',
       steps: const [
         TimelinePlanStep(
           stepId: 's1-unrecognized',
           capabilityId: 'timeline.intent.unrecognized',
           args: {},
+        ),
+      ],
+    );
+  }
+
+  // Group A #2: timeline.audio.appendAsset routing (host-supplied real bytes + inline user rights attestation).
+  final wantsAudioAppend =
+      trimmed.contains('追加音频素材') ||
+      lower.contains('append audio asset') ||
+      lower.contains('timeline.audio.appendasset');
+  if (wantsAudioAppend) {
+    TimelineEditPlan refuseAudioAppend(String code, String reason) => TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: '$code: $reason',
+      steps: const [
+        TimelinePlanStep(
+          stepId: 's1-unrecognized',
+          capabilityId: 'timeline.intent.unrecognized',
+          args: {},
+        ),
+      ],
+    );
+
+    if (trimmed.contains('{') ||
+        lower.contains('"asset"') ||
+        lower.contains('"blob"') ||
+        lower.contains('"rights"') ||
+        lower.contains('"originalblobhash"') ||
+        lower.contains('"packagepath"') ||
+        lower.contains('asset:') ||
+        lower.contains('blob:') ||
+        lower.contains('rights:')) {
+      return refuseAudioAppend(
+        'AUDIO_FORGED_PAYLOAD',
+        '拒绝接受提示词或模型伪造的资产/blob/版权载荷，载荷只能来自素材箱真实字节与用户页内确认',
+      );
+    }
+    if (hostContext == null || !hostContext.usesWorkbenchPort) {
+      return refuseAudioAppend(
+        'WORKBENCH_PORT_REQUIRED',
+        '外部端口不支持追加素材箱音频资产',
+      );
+    }
+    if (hostContext.hasActivePanelSession) {
+      return refuseAudioAppend(
+        'PANEL_SESSION_ACTIVE',
+        '工作台面板会话正在编辑中，请先应用或取消面板后再追加音频',
+      );
+    }
+    if (hostContext.nestedState != null &&
+        hostContext.nestedState!.layers.isNotEmpty) {
+      return refuseAudioAppend(
+        'NESTED_SEQUENCE_ACTIVE',
+        '当前处于嵌套子序列编辑中，不能在嵌套子序列内追加音频资产',
+      );
+    }
+    if (trimmed.contains('播放头') ||
+        lower.contains('playhead') ||
+        trimmed.contains('指定入点') ||
+        RegExp(r'(?:在|at)\s*\d+(?:\.\d+)?\s*(?:秒|s\b|sec)', caseSensitive: false).hasMatch(trimmed)) {
+      return refuseAudioAppend(
+        'AUDIO_APPEND_TAIL_ONLY',
+        '本能力仅追加到目标音轨末尾，不支持放到播放头或指定入点',
+      );
+    }
+
+    final candidates = _matchAudioAppendCandidates(
+      trimmed,
+      hostContext.mediaBinEntries,
+    );
+    if (candidates.length != 1) {
+      final candidateNames = candidates.isEmpty
+          ? [for (final e in hostContext.mediaBinEntries) e.name]
+          : [for (final e in candidates) e.name];
+      final listed = candidateNames.isEmpty
+          ? '（当前素材箱为空）'
+          : '候选：${candidateNames.join('、')}';
+      return refuseAudioAppend(
+        'AUDIO_ASSET_AMBIGUOUS',
+        '请明确点名唯一一条素材箱音频素材（$listed）',
+      );
+    }
+    final entry = candidates.single;
+    if (entry.type != MediaBinType.audio) {
+      return refuseAudioAppend(
+        'AUDIO_ASSET_KIND_INVALID',
+        '所选素材「${entry.name}」不是独立音频，带画面的视频不走本能力',
+      );
+    }
+    if (entry.offline) {
+      return refuseAudioAppend(
+        'AUDIO_ASSET_OFFLINE',
+        '所选音频素材「${entry.name}」当前处于离线状态',
+      );
+    }
+    final uriLower = entry.source.uri.toLowerCase();
+    final isWebEntry = hostContext.isWebOrigin ||
+        uriLower.startsWith('blob:') ||
+        uriLower.startsWith('http://') ||
+        uriLower.startsWith('https://');
+    if (isWebEntry && entry.source.durationUs == agentWebPlaceholderDurationUs) {
+      return refuseAudioAppend(
+        'AUDIO_DURATION_UNVERIFIED',
+        'Web 探测的 1 秒占位时长未经核实，不能写入工程文档',
+      );
+    }
+    final bytes = hostContext.mediaBytesByBinId[entry.id];
+    if (bytes == null || bytes.isEmpty) {
+      return refuseAudioAppend(
+        'AUDIO_BYTES_UNAVAILABLE',
+        '无法读取所选音频素材「${entry.name}」的真实字节',
+      );
+    }
+    final computedHash = agentAudioBytesSha256Hex(bytes);
+    if (computedHash != entry.source.sourceHash) {
+      return refuseAudioAppend(
+        'AUDIO_BYTES_HASH_MISMATCH',
+        '读取的真实字节 SHA-256 与素材记录不一致，已拒绝写入',
+      );
+    }
+    final sig = detectAgentAudioSignature(bytes);
+    if (sig == null) {
+      return refuseAudioAppend(
+        'AUDIO_MIME_UNRECOGNIZED',
+        '无法从文件字节签名识别受支持的音频格式（支持 WAV/MP3/M4A/OGG/FLAC）',
+      );
+    }
+
+    // Resolve target audio track
+    final mentionedTracks = <Map>[];
+    for (final t in tracks) {
+      final tid = t['id'] as String? ?? '';
+      final tname = t['name'] as String? ?? '';
+      if ((tid.isNotEmpty && lower.contains(tid.toLowerCase())) ||
+          (tname.isNotEmpty && lower.contains(tname.toLowerCase()))) {
+        mentionedTracks.add(t);
+      }
+    }
+    Map? targetTrack;
+    if (mentionedTracks.length == 1) {
+      targetTrack = mentionedTracks.single;
+    } else if (mentionedTracks.length > 1) {
+      return refuseAudioAppend(
+        'TARGET_TRACK_REQUIRED',
+        '匹配到多条轨道，请明确指定一条目标音轨',
+      );
+    } else {
+      // Check if prompt explicitly named an unknown track id after 到 / to
+      final explicitTrackMatch = RegExp(
+        r'(?:到|to)\s+([A-Za-z0-9_\-]+)',
+        caseSensitive: false,
+      ).firstMatch(trimmed);
+      if (explicitTrackMatch != null) {
+        final rawTrackRef = explicitTrackMatch.group(1)!;
+        if (rawTrackRef.toLowerCase() != entry.id.toLowerCase() &&
+            rawTrackRef != '时间线' &&
+            rawTrackRef.toLowerCase() != 'timeline') {
+          return refuseAudioAppend(
+            'TRACK_NOT_FOUND',
+            '未找到指定的目标轨道：$rawTrackRef',
+          );
+        }
+      }
+      final audioTracks = [
+        for (final t in tracks)
+          if (t['kind'] == 'audio') t,
+      ];
+      if (audioTracks.length != 1) {
+        return refuseAudioAppend(
+          'TARGET_TRACK_REQUIRED',
+          '未点名目标音轨且当前工程音轨不是恰好一条，请指定目标音轨',
+        );
+      }
+      targetTrack = audioTracks.single;
+    }
+    if (targetTrack['kind'] != 'audio') {
+      return refuseAudioAppend(
+        'TRACK_KIND_MISMATCH',
+        '目标轨道「${targetTrack['id']}」不是音频轨',
+      );
+    }
+    if (targetTrack['locked'] == true) {
+      return refuseAudioAppend(
+        'FIELD_LOCKED',
+        '目标音轨「${targetTrack['id']}」已锁定，请解锁后重试',
+      );
+    }
+    final targetTrackId = targetTrack['id'] as String;
+
+    final assetId = 'asset-${entry.id}';
+    final existingAssets = (json['assets'] as List? ?? const []).cast<Map>();
+    if (existingAssets.any((a) => a['id'] == assetId)) {
+      return refuseAudioAppend(
+        'DUPLICATE_ID',
+        '该素材（$assetId）已在工程文档中，本能力不重复导入',
+      );
+    }
+
+    final blobHash = 'sha256:${entry.source.sourceHash}';
+    final rightsId = 'right-agent-append-${entry.id}';
+    final channelLayout = switch (entry.source.channels) {
+      1 => 'mono',
+      2 => 'stereo',
+      _ => 'unknown',
+    };
+    final blob = <String, dynamic>{
+      'hash': blobHash,
+      'bytes': '${bytes.length}',
+      'mime': sig.mime,
+      'packagePath': 'originals/${entry.source.sourceHash}',
+      'role': 'original',
+    };
+    final asset = <String, dynamic>{
+      'id': assetId,
+      'version': '1',
+      'name': entry.name,
+      'kind': 'audio',
+      'originalBlobHash': blobHash,
+      'externalLocator': null,
+      'streams': [
+        {
+          'id': '$assetId-audio',
+          'type': 'audio',
+          'codec': sig.codec,
+          'profile': null,
+          'timeBase': Q.of(1, entry.source.sampleRate).toJson(),
+          'startPTS': '0',
+          'duration': Q.of(entry.source.durationUs, 1000000).toJson(),
+          'variableFrameRate': false,
+          'rotationDeg': 0,
+          'nominalFrameRate': null,
+          'width': null,
+          'height': null,
+          'pixelFormat': null,
+          'color': null,
+          'sampleRate': entry.source.sampleRate,
+          'channels': entry.source.channels,
+          'channelLayout': channelLayout,
+        },
+      ],
+      'proxyRefs': <Map<String, dynamic>>[],
+      'rightsId': rightsId,
+      'contentFingerprint': blobHash,
+      'status': 'ready',
+    };
+    final rights = <String, dynamic>{
+      'id': rightsId,
+      'kind': 'userAttestation',
+      'assetIds': [assetId],
+      'holder': '',
+      'statement': agentAudioAppendRightsAttestationStatement,
+      'evidenceBlobHash': null,
+      'providerTermsRef': null,
+      'allowedUses': hostContext.audioRightsAttested
+          ? const ['edit', 'export']
+          : const <String>[],
+      'territories': const <String>[],
+      'expiresAt': null,
+      'consentId': null,
+      'verified': false,
+    };
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-append-audio-asset',
+          capabilityId: 'timeline.audio.appendAsset',
+          args: {
+            'asset': asset,
+            'blob': blob,
+            'rights': rights,
+            'targetTrackId': targetTrackId,
+          },
         ),
       ],
     );
@@ -2102,7 +2967,7 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     ];
     final args = <String, Object?>{
       'entryPath': entryPath,
-      'editedChildSequence': jsonDecode(jsonEncode(nested.editedChildSequence)),
+      'editedChildSequence': agentJsonDecode(agentJsonEncode(nested.editedChildSequence)),
       'layerPolicies': layerPolicies,
     };
     return TimelineEditPlan(

@@ -405,6 +405,47 @@ Future<void> main(List<String> args) async {
             },
             onWorkbenchSessionBound: (session) {
               boundSession = session;
+              session.agentOriginalMediaByteReader = ({
+                required String draftId,
+                required String mediaBinId,
+                required String sourceHash,
+                required String uri,
+              }) async {
+                if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sourceHash)) {
+                  return null;
+                }
+                final pr = session.projectRoot;
+                if (pr != null && pr.isNotEmpty) {
+                  final origDir = Directory('$pr/originals');
+                  if (await origDir.exists()) {
+                    await for (final entity in origDir.list(followLinks: false)) {
+                      if (entity is! File) continue;
+                      final base = entity.uri.pathSegments.isEmpty
+                          ? ''
+                          : entity.uri.pathSegments.last;
+                      if (base == sourceHash || base.startsWith('$sourceHash.')) {
+                        final bytes = Uint8List.fromList(await entity.readAsBytes());
+                        if (bytes.isNotEmpty && agentAudioBytesSha256Hex(bytes) == sourceHash) {
+                          return bytes;
+                        }
+                      }
+                    }
+                  }
+                }
+                final localPath = uri.startsWith('file://')
+                    ? Uri.tryParse(uri)?.toFilePath()
+                    : uri;
+                if (localPath != null && localPath.isNotEmpty) {
+                  final f = File(localPath);
+                  if (await f.exists()) {
+                    final bytes = Uint8List.fromList(await f.readAsBytes());
+                    if (bytes.isNotEmpty && agentAudioBytesSha256Hex(bytes) == sourceHash) {
+                      return bytes;
+                    }
+                  }
+                }
+                return null;
+              };
               session.captionBurnExecutionWired =
                   programCompositor?.coverageForCaption != null;
               // R4 §3.1, §3.3 & §4: route timeline filmstrip/waveform cache

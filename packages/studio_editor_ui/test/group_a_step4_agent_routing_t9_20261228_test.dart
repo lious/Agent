@@ -123,7 +123,7 @@ void main() {
 
       expect(stateOf('timeline.query.inspect'), AgentCapabilityDisplayState.conversationWired);
       expect(stateOf('timeline.track.setVisualMuteSolo'), AgentCapabilityDisplayState.conversationWired);
-      expect(stateOf('timeline.audio.appendAsset'), AgentCapabilityDisplayState.catalogOnly);
+      expect(stateOf('timeline.audio.appendAsset'), AgentCapabilityDisplayState.conversationWired);
       expect(stateOf('timeline.asset.appendVideo'), AgentCapabilityDisplayState.exempt);
       expect(stateOf('timeline.asset.attachPreviewProxies'), AgentCapabilityDisplayState.exempt);
       expect(stateOf('timeline.asset.discardPreviewProxies'), AgentCapabilityDisplayState.exempt);
@@ -474,12 +474,13 @@ void main() {
         expect(res.error?.code, 'CONTROLLED_IMPORT_REQUIRED');
       }
 
-      // Conversation prompt for audio appendAsset stays unwired
+      // Conversation prompt for audio appendAsset without host context still refuses safely
       final audioAppendPlan = buildAgentTimelinePlanFromIntent(
         prompt: '追加音频素材到时间线',
         document: port.current,
       );
       expect(_firstCap(audioAppendPlan), isNot('timeline.audio.appendAsset'));
+      expect(audioAppendPlan.label, contains('WORKBENCH_PORT_REQUIRED'));
 
       // explicitSourceCrop stays closed in conversation
       final cropPlan = buildAgentTimelinePlanFromIntent(

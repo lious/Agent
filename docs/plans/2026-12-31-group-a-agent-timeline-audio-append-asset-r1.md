@@ -1,6 +1,6 @@
-# 组 A #2：Agent 时间线路由接入 `timeline.audio.appendAsset`（R1）
+# 组 A #2：Agent 时间线路由接入 `timeline.audio.appendAsset`（R2 — 已编码验证，待四方代码复测）
 
-- 状态：待四方复审（字幕导出、音频、跨端、美术设计 0/4；未齐 4/4 前不编码）
+- 状态：规划 R1（`592360b5`）已齐 4/4（字幕导出、美术设计、音频、跨端全通过）；已按纯 RED → GREEN 完成编码与验证，待四方代码只读复测
 - 日期：2026-12-31（Asia/Shanghai，UTC+8）
 - 负责：啾啾
 - 对应双总清单：**组 A 第 2 项（Agent 时间线路由）**，并衔接 **组 A 第 1 项（Undo/Redo）** 与 **组 B 第 3 项（音频专项线收口）**
@@ -205,8 +205,8 @@ typedef AgentOriginalMediaByteReader = Future<Uint8List?> Function({
 
 ## 7. 诚实边界
 
-- 本稿是规划 R1，不含产品代码。未获字幕导出、音频、跨端、美术设计 4/4 同意前不编码。
-- 不宣称 `timeline.audio.appendAsset` 已经接线。
+- R1（`592360b5`）已获字幕导出、美术设计、音频、跨端 4/4 通过，R2 已按纯 RED（退出码 `1`，零 `lib/` 改动）→ GREEN 完成编码与 8 份串行回归（`79/79` 全绿），限云端 Linux 静态检查与串行 Flutter/Dart 单测口径。
+- 已按严格 7 文件边界完成接线与内联版权确认（`>=48×48dp`、`EditingBayTokens` 深色配色、零模态弹窗、100% Web-safe），未合入主线前仍待 4/4 代码独立只读复测。
 - 不宣称 Web 占位时长可用于追加。
 - 不宣称版权已核实或可用于商业发行。`verified` 保持 `false`。
 - 不宣称物理真机、付费接口、商店发行、六端全量或 PEC 达成。
@@ -225,3 +225,4 @@ typedef AgentOriginalMediaByteReader = Future<Uint8List?> Function({
 | 日期 | 文档 | 章节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | `docs/plans/2026-12-31-group-a-agent-timeline-audio-append-asset-r1.md` | 全文 | R7 将 `timeline.audio.appendAsset` 定为保持不接线，并要求后续另立规划补齐真实 blob 与用户确认版权 | 新增 R1：由宿主读取真实字节并核对 SHA-256，按文件签名确定 MIME，版权仅在用户页内确认后写入 `userAttestation`；追加到目标音轨末尾；预览审批后一步撤销。写明文件边界、拒绝条件、纯 RED → GREEN 测试矩阵和双总清单。待 4/4 后编码 | 台账记录该能力仍未接线；用户要求持续推进规划功能缺口，并对齐剪映与 Adobe 交互 |
+| 2026-12-31 | `docs/plans/2026-12-31-group-a-agent-timeline-audio-append-asset-r1.md` | 标题、状态、第 7 节、修改记录 | R1 待四方复审（0/4） | 升级为 R2：记录 R1（`592360b5`）齐 4/4 后按纯 RED（退出码 `1`）→ GREEN 完成编码、`flutter analyze --no-pub` 零新增问题与 8 份串行回归 `79/79` 全绿，待四方独立只读复测 | R1 齐 4/4 后进入编码验证并如实更新规划文档 |

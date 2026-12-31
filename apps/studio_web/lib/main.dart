@@ -224,6 +224,41 @@ Future<void> main() async {
       // Design 3.11 item 6: Web enqueue must snapshot media + font bytes into
       // job-owned blob URLs. Missing bytes honest-fail (no live-URI fallback).
       onWorkbenchSessionBound: (session) {
+        session.agentOriginalMediaByteReader = webMediaByteStore == null
+            ? null
+            : ({
+                required String draftId,
+                required String mediaBinId,
+                required String sourceHash,
+                required String uri,
+              }) async {
+                final norm = uri.replaceAll(r'\', '/');
+                final slash = norm.lastIndexOf('/');
+                final name = slash >= 0 ? norm.substring(slash + 1) : norm;
+                final dot = name.lastIndexOf('.');
+                var ext = '';
+                if (dot > 0 && dot < name.length - 1) {
+                  final candidate = name.substring(dot).toLowerCase();
+                  if (RegExp(r'^\.[a-z0-9]{1,12}$').hasMatch(candidate)) {
+                    ext = candidate;
+                  }
+                }
+                final scope = session.projectRoot ?? draftId;
+                final primary = await webMediaByteStore!.getAssetBytes(
+                  draftId: scope,
+                  relativePath: 'originals/$sourceHash$ext',
+                  contentHash: sourceHash,
+                );
+                if (primary != null && primary.isNotEmpty) return primary;
+                if (ext.isNotEmpty) {
+                  return webMediaByteStore!.getAssetBytes(
+                    draftId: scope,
+                    relativePath: 'originals/$sourceHash',
+                    contentHash: sourceHash,
+                  );
+                }
+                return null;
+              };
         session.professional.requireExportMediaSnapshot = true;
         session.professional.requireExportFontSnapshot = true;
         session.professional.exportMediaSnapshotCopier =
