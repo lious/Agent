@@ -38,3 +38,15 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初版纯规划：锁定剩余 4 份工作台文件 12 处静态色动态皮肤清零范围、剪映交互对齐与 T1–T5 纯 RED → GREEN 方案 |
+
+## 七、R2 实施与实测记录（2027-01-01）
+- **纯 RED**：未改 `lib/` 前实跑 `workbench_bg_keymaps_filter_mix_skin_m61_20270101_test.dart` → `M61_PURE_RED_EXIT_CODE=1`（`+1 -4`：T2 静态色断言失败、T3 捕获 `sequence_background_rgba_strip.dart` 390px 移动端顶部 `Row` 139px 溢出、T4 静态色守卫失败、T5 暴露既有 `showProfessionalKeymapsDialog` 兼容弹窗函数）。
+- **GREEN 实施**：
+  1. `sequence_background_rgba_strip.dart`：7/7 静态色清零为 `EditingBayPalette.of(context)` 动态读取，同时将顶部 `Row` 改为响应式 `Wrap` 修复 390px 溢出，严格保留透明背景 `a != 1` 诚实拒绝红线。
+  2. `professional_keymaps.dart`：3/3 静态色清零为 `EditingBayPalette.of(context)`，顺手消除 2 处既有 Dart 3.8 `use_null_aware_elements` 静态提示；保留既有 `showProfessionalKeymapsDialog` 公开兼容函数不破坏旧调用方。
+  3. `live_filter_preview.dart`：1/1 静态 `textPrimary` 清零，为 `LiveFilterPreviewPainter` 增加可选 `splitLineColor`（默认保持 `darkPro` 兼容）并在 `LiveFilterPreviewCanvas` 接入 `EditingBayPalette.of(context).textPrimary`。
+  4. `inspector_basic_color_mix_controls.dart`：1/1 静态 `statusInfo` 清零为 `EditingBayPalette.of(context).statusInfo`。
+- **实测结果**：
+  - `flutter analyze --no-pub` 5 项 → **`No issues found!`**；
+  - 4 份套件严格串行回归（`--concurrency=1`：`m61` `5/5` + `sequence_background_rgba_strip` `3/3` + `inspector_basic_color_mix_controls_m20` `5/5` + 仓库根目录 `professional_keymaps_custom_test` `21/21`）→ **`34/34 All tests passed!`**。
+| R2 | 2027-01-01 | 完成纯 RED → GREEN 实施，12/12 静态色清零并修复 390px 溢出，`flutter analyze` 5 项零问题，4 文件串行 `34/34` 全绿 |
