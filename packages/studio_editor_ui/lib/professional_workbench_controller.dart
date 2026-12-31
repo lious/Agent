@@ -22,6 +22,7 @@ import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
 import 'effect_dependency_cascade.dart';
 import 'professional_nle_adapter.dart';
+import 'reachable_document_clip_ids.dart';
 import 'workbench_session.dart';
 
 typedef ProfessionalPcmLoader = Future<audio.AudioBuffer?> Function(
@@ -1594,8 +1595,19 @@ class ProfessionalWorkbenchController {
   }
 
   /// Build export-clone timeline payload from the product session.
-  Map<String, dynamic> exportCloneTimelineFromSession() {
+  Map<String, dynamic> exportCloneTimelineFromSession() =>
+      _exportCloneTimelineFromSession(
+        (workbenchProgramDocument?.call() ?? _nleDocumentIfPresent())?.toJson(),
+      );
+
+  Map<String, dynamic> _exportCloneTimelineFromSession(
+    Map<String, dynamic>? nleDocumentJson,
+  ) {
     final clips = session.clips;
+    final effectClipIds = collectReachableDocumentClipIds(
+      nleDocumentJson,
+      clips.map((c) => c.id),
+    );
     return {
       'clips': [
         for (final c in clips)
@@ -1631,25 +1643,25 @@ class ProfessionalWorkbenchController {
       'clipColorGradesByClipId':
           color.extractClipColorGradesByClipId(
             session.professionalData['clips'],
-            clipIds: {for (final c in clips) c.id},
+            clipIds: effectClipIds,
           ) ??
           <String, Map<String, dynamic>>{},
       'clipMotionMasksByClipId':
           motion.extractClipMotionMasksByClipId(
             session.professionalData['clips'],
-            clipIds: {for (final c in clips) c.id},
+            clipIds: effectClipIds,
           ) ??
           <String, Map<String, dynamic>>{},
       'clipAdjustmentLayersByClipId':
           motion.extractClipAdjustmentLayersByClipId(
             session.professionalData['clips'],
-            clipIds: {for (final c in clips) c.id},
+            clipIds: effectClipIds,
           ) ??
           <String, Map<String, dynamic>>{},
       'clipRetimeByClipId':
           motion.extractClipRetimeByClipId(
             session.professionalData['clips'],
-            clipIds: {for (final c in clips) c.id},
+            clipIds: effectClipIds,
           ) ??
           <String, Map<String, dynamic>>{},
       'programAudioMixerConfig': buildProgramAudioMixerSpec().toJson(),
@@ -1675,15 +1687,17 @@ class ProfessionalWorkbenchController {
     // Put the workbench ProjectDocument into the clone before the task fix,
     // so the fixed clone content is what export composition reads.
     // Do not keep a parallel copy taken from the workbench after the fix.
-    final payload = exportCloneTimelineFromSession();
     // Prefer explicit workbench getter; if unbound, fall back to stored
     // nleDocument so captions are not left empty while the project still has
     // cues (would trip S4_CAPTION_SNAPSHOT_MISMATCH on native sampling).
     final bench = workbenchProgramDocument?.call() ?? _nleDocumentIfPresent();
-    if (bench != null) {
-      final project = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(bench.toJson())) as Map,
-      );
+    final Map<String, dynamic>? project = bench == null
+        ? null
+        : Map<String, dynamic>.from(
+            jsonDecode(jsonEncode(bench.toJson())) as Map,
+          );
+    final payload = _exportCloneTimelineFromSession(project);
+    if (project != null) {
       payload['projectDocument'] = project;
       payload['captionBurnEnabled'] = session.captionBurnEnabled;
       if (session.captionBurnEnabled) {
@@ -1901,7 +1915,12 @@ class ProfessionalWorkbenchController {
     }
     return motion.extractClipRetimeByClipId(
       session.professionalData['clips'],
-      clipIds: {for (final c in session.clips) c.id},
+      clipIds: collectReachableDocumentClipIds(
+        _exportProjectDocumentForJob(job) ??
+            (workbenchProgramDocument?.call() ?? _nleDocumentIfPresent())
+                ?.toJson(),
+        {for (final c in session.clips) c.id},
+      ),
     );
   }
 

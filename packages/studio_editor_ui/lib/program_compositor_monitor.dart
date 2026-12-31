@@ -3,7 +3,6 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +28,7 @@ import 'package:studio_document/time.dart';
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'reachable_document_clip_ids.dart';
 import 'workbench_session.dart';
 import 'workbench_playback_clock.dart';
 
@@ -586,6 +586,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     final captionMotion = captionMotionByCaptionIdFromProjectJson(projectJson);
     final captionStyles = captionStylesByCaptionIdFromProjectJson(projectJson);
     final captionWords = captionWordsByCaptionIdFromProjectJson(projectJson);
+    final effectClipIds = collectReachableDocumentClipIds(
+      projectJson,
+      clips.map((c) => c.id),
+    );
     widget.session.professional.syncExportCaptionsHaveMotion();
     return NormalizedTimelineSnapshot(
       mediaVersionsByClipId: {
@@ -611,19 +615,19 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
       programEffects: programEffects,
       clipColorGradesByClipId: extractClipColorGradesByClipId(
         widget.session.professionalPanelPreview['clips'],
-        clipIds: {for (final c in clips) c.id},
+        clipIds: effectClipIds,
       ),
       clipMotionMasksByClipId: extractClipMotionMasksByClipId(
         widget.session.professionalPanelPreview['clips'],
-        clipIds: {for (final c in clips) c.id},
+        clipIds: effectClipIds,
       ),
       clipAdjustmentLayersByClipId: extractClipAdjustmentLayersByClipId(
         widget.session.professionalPanelPreview['clips'],
-        clipIds: {for (final c in clips) c.id},
+        clipIds: effectClipIds,
       ),
       clipRetimeByClipId: extractClipRetimeByClipId(
         widget.session.professionalPanelPreview['clips'],
-        clipIds: {for (final c in clips) c.id},
+        clipIds: effectClipIds,
       ),
     );
   }
@@ -711,7 +715,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
     );
     final clipRetime = extractClipRetimeByClipId(
       profPreview['clips'],
-      clipIds: clipIds,
+      clipIds: collectReachableDocumentClipIds(project, clipIds),
     );
     final fingerprint = programAudioPrepareFingerprint(
       clipGainsByClipId: clipGains,
