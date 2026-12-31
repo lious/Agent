@@ -696,20 +696,22 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         _ArchiveUiPhase.cancelled => '已取消',
       };
 
-  int _phaseBadgeColor(int offlineCount, {required bool hasPort}) =>
-      switch (_phase) {
-        _ArchiveUiPhase.idle =>
-          !hasPort
-              ? EditingBayTokens.textSecondary
-              : offlineCount > 0
-              ? EditingBayTokens.statusWarn
-              : EditingBayTokens.statusInfo,
-        _ArchiveUiPhase.running || _ArchiveUiPhase.cancelling =>
-          EditingBayTokens.statusInfo,
-        _ArchiveUiPhase.done => EditingBayTokens.statusOk,
-        _ArchiveUiPhase.failed => EditingBayTokens.statusError,
-        _ArchiveUiPhase.cancelled => EditingBayTokens.textSecondary,
-      };
+  int _phaseBadgeColor(int offlineCount, {required bool hasPort}) {
+    final palette = EditingBayPalette.of(context);
+    return switch (_phase) {
+      _ArchiveUiPhase.idle =>
+        !hasPort
+            ? palette.textSecondary
+            : offlineCount > 0
+            ? palette.statusWarn
+            : palette.statusInfo,
+      _ArchiveUiPhase.running || _ArchiveUiPhase.cancelling =>
+        palette.statusInfo,
+      _ArchiveUiPhase.done => palette.statusOk,
+      _ArchiveUiPhase.failed => palette.statusError,
+      _ArchiveUiPhase.cancelled => palette.textSecondary,
+    };
+  }
 
   String _failureText(WorkbenchArchiveUiOutcome o) {
     final code = o.errorCode ?? 'ARCHIVE_FAILED';
@@ -739,10 +741,11 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     required int borderColor,
     required Widget child,
   }) {
+    final palette = EditingBayPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Material(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           side: BorderSide(color: Color(borderColor)),
@@ -755,6 +758,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final port = widget.port;
     final running =
         _phase == _ArchiveUiPhase.running ||
@@ -774,10 +778,10 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Material(
         key: StreamingArchivePanel.panelKey,
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: Color(palette.hairline)),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
         child: Padding(
@@ -809,7 +813,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                               : Icons.inventory_2_outlined,
                           size: EditingBayTokens.iconSize,
                         ),
-                        label: const Text('工程归档 / 解包'),
+                        label: Text('工程归档 / 解包', style: TextStyle(color: Color(palette.textPrimary))),
                       ),
                     ),
                   ),
@@ -818,7 +822,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                     container: true,
                     liveRegion: true,
                     child: Material(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         side: BorderSide(color: Color(badgeColor)),
@@ -850,7 +854,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
               if (_expanded) ...[
                 if (port == null)
                   _semanticCard(
-                    borderColor: EditingBayTokens.hairline,
+                    borderColor: palette.hairline,
                     child: const Text(
                       '此平台未配置归档服务；不生成演示归档',
                       key: StreamingArchivePanel.unavailableKey,
@@ -876,15 +880,15 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                                 EditingBayTokens.minTouch,
                               ),
                               backgroundColor: _mode == m
-                                  ? const Color(EditingBayTokens.accent)
-                                  : const Color(EditingBayTokens.surface),
+                                  ? Color(palette.accent)
+                                  : Color(palette.surface),
                               foregroundColor: _mode == m
-                                  ? const Color(EditingBayTokens.onAccent)
-                                  : const Color(EditingBayTokens.textPrimary),
+                                  ? Color(palette.onAccent)
+                                  : Color(palette.textPrimary),
                               side: BorderSide(
                                 color: _mode == m
-                                    ? const Color(EditingBayTokens.accent)
-                                    : const Color(EditingBayTokens.hairline),
+                                    ? Color(palette.accent)
+                                    : Color(palette.hairline),
                               ),
                             ),
                             onPressed: running
@@ -904,8 +908,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                   child: Text(
                     _modeHint(_mode),
                     key: StreamingArchivePanel.modeHintKey,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 12,
                     ),
                   ),
@@ -947,12 +951,12 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                                             _copied = false;
                                           }),
                                   ),
-                                  const Flexible(
+                                  Flexible(
                                     child: Text(
                                       '仅打包时间线在用素材（排除素材箱未使用素材）',
                                       style: TextStyle(
                                         color: Color(
-                                          EditingBayTokens.textPrimary,
+                                          palette.textPrimary,
                                         ),
                                         fontSize: 12,
                                       ),
@@ -970,8 +974,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                           child: Text(
                             '当前归档服务不支持排除未使用素材',
                             key: StreamingArchivePanel.onlyUsedUnsupportedKey,
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 11,
                             ),
                           ),
@@ -993,12 +997,12 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                 ),
                 if (offline.isNotEmpty)
                   _semanticCard(
-                    borderColor: EditingBayTokens.statusWarn,
+                    borderColor: palette.statusWarn,
                     child: Text(
                       '当前离线素材 ${offline.length} 个：${offline.join('、')}。完整原件模式将拒绝打包；仅链接模式会列入外部引用清单。',
                       key: StreamingArchivePanel.offlineWarningKey,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusWarn),
+                      style: TextStyle(
+                        color: Color(palette.statusWarn),
                       ),
                     ),
                   ),
@@ -1091,17 +1095,17 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         container: true,
                         liveRegion: true,
                         child: Material(
-                          color: const Color(EditingBayTokens.surface),
+                          color: Color(palette.surface),
                           clipBehavior: Clip.antiAlias,
                           shape: RoundedRectangleBorder(
-                            side: const BorderSide(
-                              color: Color(EditingBayTokens.statusOk),
+                            side: BorderSide(
+                              color: Color(palette.statusOk),
                             ),
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                           ),
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 6,
@@ -1109,7 +1113,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                             child: Text(
                               '已复制归档摘要',
                               style: TextStyle(
-                                color: Color(EditingBayTokens.statusOk),
+                                color: Color(palette.statusOk),
                                 fontSize: 12,
                               ),
                             ),
@@ -1135,7 +1139,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                 ],
                 if (_phase == _ArchiveUiPhase.cancelled)
                   _semanticCard(
-                    borderColor: EditingBayTokens.hairline,
+                    borderColor: palette.hairline,
                     child: Semantics(
                       container: true,
                       liveRegion: true,
@@ -1150,22 +1154,22 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                   ),
                 if (_phase == _ArchiveUiPhase.failed && outcome != null)
                   _semanticCard(
-                    borderColor: EditingBayTokens.statusError,
+                    borderColor: palette.statusError,
                     child: Semantics(
                       container: true,
                       liveRegion: true,
                       child: Text(
                         _failureText(outcome),
                         key: StreamingArchivePanel.errorKey,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusError),
+                        style: TextStyle(
+                          color: Color(palette.statusError),
                         ),
                       ),
                     ),
                   ),
                 if (_phase == _ArchiveUiPhase.done && outcome != null)
                   _semanticCard(
-                    borderColor: EditingBayTokens.statusOk,
+                    borderColor: palette.statusOk,
                     child: Semantics(
                       container: true,
                       liveRegion: true,
@@ -1173,8 +1177,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         '${_unpacking ? '解包完成' : '归档完成'}：${outcome.outputPath ?? ''}'
                         '${outcome.deduplicatedCount > 0 ? ' · 去重 ${outcome.deduplicatedCount} 项' : ''}',
                         key: StreamingArchivePanel.resultKey,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusOk),
+                        style: TextStyle(
+                          color: Color(palette.statusOk),
                         ),
                       ),
                     ),
@@ -1190,8 +1194,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                       child: Text(
                         '已排除未使用素材 ${outcome.excludedUnusedAssetCount} 个 · 节省 ${_formatBytes(outcome.excludedUnusedAssetBytes)}',
                         key: StreamingArchivePanel.excludedUnusedKey,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.accent),
+                        style: TextStyle(
+                          color: Color(palette.accent),
                           fontSize: 12,
                         ),
                       ),
@@ -1201,7 +1205,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                     outcome.missingExternalRefs.isNotEmpty &&
                     _phase != _ArchiveUiPhase.cancelled)
                   _semanticCard(
-                    borderColor: EditingBayTokens.statusWarn,
+                    borderColor: palette.statusWarn,
                     child: Column(
                       key: StreamingArchivePanel.missingListKey,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1209,8 +1213,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                       children: [
                         Text(
                           '缺件 / 外部引用清单（${outcome.missingExternalRefs.length}）',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.statusWarn),
+                          style: TextStyle(
+                            color: Color(palette.statusWarn),
                             fontWeight: FontWeight.w600,
                           ),
                         ),

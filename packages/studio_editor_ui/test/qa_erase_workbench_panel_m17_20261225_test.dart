@@ -341,11 +341,12 @@ void main() {
     }
 
     expect(codeLines.contains('EditingBayTokens.minTouch'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.surface'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.surfaceRaised'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.accent'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.statusError'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.statusWarn'), isTrue);
-    expect(codeLines.contains('EditingBayTokens.statusOk'), isTrue);
+    expect(codeLines.contains('EditingBayPalette.of(context)'), isTrue);
+    expect(codeLines.contains('palette.surface'), isTrue);
+    expect(codeLines.contains('palette.surfaceRaised'), isTrue);
+    expect(codeLines.contains('palette.accent'), isTrue);
+    expect(codeLines.contains('palette.statusError'), isTrue);
+    expect(codeLines.contains('palette.statusWarn'), isTrue);
+    expect(codeLines.contains('palette.statusOk'), isTrue);
   });
 }

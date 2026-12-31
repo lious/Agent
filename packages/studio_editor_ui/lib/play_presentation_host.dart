@@ -379,30 +379,32 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
   }
 
   (String, Color) _statusBadgeSpec(PlayPresentationController controller) {
+    final palette = EditingBayPalette.of(context);
     if (controller.canPeerDeliver && controller.persisted) {
-      return ('已接 peer · 已落盘', Color(EditingBayTokens.statusOk));
+      return ('已接 peer · 已落盘', Color(palette.statusOk));
     }
     if (controller.canPeerDeliver) {
-      return ('已接 peer · 未落盘', Color(EditingBayTokens.statusInfo));
+      return ('已接 peer · 未落盘', Color(palette.statusInfo));
     }
     if (controller.persisted) {
-      return ('本机已落盘', Color(EditingBayTokens.statusWarn));
+      return ('本机已落盘', Color(palette.statusWarn));
     }
-    return ('仅本机内存', Color(EditingBayTokens.statusWarn));
+    return ('仅本机内存', Color(palette.statusWarn));
   }
 
   Widget _buildSurfaceCard({
     Key? key,
     required Widget child,
-    Color color = const Color(EditingBayTokens.surface),
-    Color borderColor = const Color(EditingBayTokens.hairline),
+    Color? color,
+    Color? borderColor,
   }) {
+    final palette = EditingBayPalette.of(context);
     return Material(
       key: key,
-      color: color,
+      color: color ?? Color(palette.surface),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: BorderSide(color: borderColor),
+        side: BorderSide(color: borderColor ?? Color(palette.hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -417,13 +419,14 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
     required String label,
     required _PlayHostSectionFilter value,
   }) {
+    final palette = EditingBayPalette.of(context);
     final selected = _filter == value;
     final bgColor =
-        selected ? Color(EditingBayTokens.accent) : Color(EditingBayTokens.surfaceRaised);
+        selected ? Color(palette.accent) : Color(palette.surfaceRaised);
     final fgColor =
-        selected ? Color(EditingBayTokens.onAccent) : Color(EditingBayTokens.textPrimary);
+        selected ? Color(palette.onAccent) : Color(palette.textPrimary);
     final borderColor =
-        selected ? Color(EditingBayTokens.accent) : Color(EditingBayTokens.hairline);
+        selected ? Color(palette.accent) : Color(palette.hairline);
     return MergeSemantics(
       child: Semantics(
         selected: selected,
@@ -467,6 +470,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final controller = widget.controller;
     final (badgeLabel, badgeColor) = _statusBadgeSpec(controller);
     final showPersistence = _filter == _PlayHostSectionFilter.all ||
@@ -489,15 +493,15 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
         EditingBayTokens.minTouch,
         EditingBayTokens.minTouch,
       ),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
-      foregroundColor: Color(EditingBayTokens.textPrimary),
+      side: BorderSide(color: Color(palette.hairline)),
+      foregroundColor: Color(palette.textPrimary),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
     );
 
     return Material(
-      color: Color(EditingBayTokens.canvas),
+      color: Color(palette.canvas),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
         child: SingleChildScrollView(
@@ -527,17 +531,17 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                               minHeight: EditingBayTokens.minTouch,
                             ),
                             onPressed: widget.onBack,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.arrow_back,
-                              color: Color(EditingBayTokens.textPrimary),
+                              color: Color(palette.textPrimary),
                             ),
                           ),
                         ),
                       ),
                       Text(
                         controller.title,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(palette.textPrimary),
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
@@ -546,7 +550,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         liveRegion: true,
                         child: Material(
                           key: PlayPresentationHostPage.statusBadgeKey,
-                          color: Color(EditingBayTokens.surfaceRaised),
+                          color: Color(palette.surfaceRaised),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
@@ -588,17 +592,17 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                           liveRegion: true,
                           child: Material(
                             key: PlayPresentationHostPage.copiedBadgeKey,
-                            color: Color(EditingBayTokens.surfaceRaised),
+                            color: Color(palette.surfaceRaised),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
                               ),
-                              side: const BorderSide(
-                                color: Color(EditingBayTokens.statusOk),
+                              side: BorderSide(
+                                color: Color(palette.statusOk),
                               ),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: const Padding(
+                            child: Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 4,
@@ -606,7 +610,7 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                               child: Text(
                                 '已复制宿主摘要',
                                 style: TextStyle(
-                                  color: Color(EditingBayTokens.statusOk),
+                                  color: Color(palette.statusOk),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -619,8 +623,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                   const SizedBox(height: 6),
                   Text(
                     controller.status,
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 13,
                     ),
                   ),
@@ -656,8 +660,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                 child: _buildSurfaceCard(
                   key: PlayPresentationHostPage.persistenceKey,
                   borderColor: controller.persisted
-                      ? Color(EditingBayTokens.statusOk)
-                      : Color(EditingBayTokens.hairline),
+                      ? Color(palette.statusOk)
+                      : Color(palette.hairline),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -665,8 +669,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         controller.persisted
                             ? '会话已落盘（sidecar）'
                             : '尚未持久（内存会话）',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(palette.textPrimary),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -675,8 +679,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         controller.canPersist
                             ? '不抬升工程库 user_version；账本已接到 PlaySessionLedger'
                             : '未注入 sidecar 读写；不能显示成已经保存',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                        style: TextStyle(
+                          color: Color(palette.textSecondary),
                           fontSize: 13,
                         ),
                       ),
@@ -695,8 +699,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                   children: [
                     Text(
                       'session ${controller.session.id}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -725,8 +729,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                 child: _buildSurfaceCard(
                   key: PlayPresentationHostPage.peerDeliveryKey,
                   borderColor: controller.canPeerDeliver
-                      ? Color(EditingBayTokens.statusInfo)
-                      : Color(EditingBayTokens.hairline),
+                      ? Color(palette.statusInfo)
+                      : Color(palette.hairline),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -736,10 +740,10 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text(
+                          Text(
                             'peer 递送',
                             style: TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                              color: Color(palette.textPrimary),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -765,8 +769,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       const SizedBox(height: 4),
                       Text(
                         controller.peerStatus,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                        style: TextStyle(
+                          color: Color(palette.textSecondary),
                           fontSize: 13,
                         ),
                       ),
@@ -786,10 +790,10 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
+                        Text(
                           '将已配对设备登记为玩法设备',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(palette.textPrimary),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -821,8 +825,8 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
                       canRegister
                           ? '登记后才按玩法设备推送机密范围；配对本身不会自动登记'
                           : '未登记时机密玩法不推送；需要已配对 deviceId 与可选人物',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
                         fontSize: 13,
                       ),
                     ),
@@ -832,13 +836,13 @@ class _PlayPresentationHostPageState extends State<PlayPresentationHostPage> {
             ],
             const SizedBox(height: 10),
             _buildSurfaceCard(
-              color: Color(EditingBayTokens.surfaceRaised),
-              child: const Center(
+              color: Color(palette.surfaceRaised),
+              child: Center(
                 child: Text(
                   key: PlayPresentationHostPage.visualDeferredKey,
                   '角色牌 / 场景标记等视觉由美术设计落地；此处仅会话宿主逻辑挂钩',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                     fontSize: 13,
                   ),
                   textAlign: TextAlign.center,
