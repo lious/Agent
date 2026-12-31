@@ -588,13 +588,13 @@ void main() {
     }
   });
 
-  test('T6: single-track and bottom-track native transitions pass when identity and refuse CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED when graded', () async {
+  test('T6: single-track and bottom-track native transitions refuse S5_TRACK_STACK_ADAPTER_UNAVAILABLE without coverageSampler and compose per-leg grades with coverageSampler', () async {
     final singleTrans = _singleTrackDoc(
       canvasWidth: 2,
       canvasHeight: 2,
       withDissolve: true,
     );
-    final comp = S1ProgramCompositor(
+    final compNoSampler = S1ProgramCompositor(
       canvasWidth: 2,
       canvasHeight: 2,
       nativeFrameSource: S1NativeCpuFrameSource(
@@ -604,7 +604,7 @@ void main() {
       ).call,
     );
 
-    final ok = await comp.composePixels(
+    final ok = await compNoSampler.composePixels(
       ProgramCompositorInput(
         snapshot: _snapshot({'clip-a': {'lift': 0.0}}),
         deliveryFrameIndex: 10,
@@ -613,39 +613,47 @@ void main() {
     );
     expect(ok.rgba.length, 2 * 2 * 4);
 
-    await expectLater(
-      comp.composePixels(
-        ProgramCompositorInput(
-          snapshot: _snapshot({'clip-a': {'lift': 0.1}}),
-          deliveryFrameIndex: 10,
-          limiterChoice: const ProgramLimiterChoice(enabled: false),
+    for (final cfg in [
+      {'clip-a': {'lift': 0.1}},
+      {'clip-b': {'creativeLut': 'warm'}},
+    ]) {
+      await expectLater(
+        compNoSampler.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(cfg),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
         ),
-      ),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED',
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'S5_TRACK_STACK_ADAPTER_UNAVAILABLE',
+          ),
         ),
-      ),
-    );
+      );
+    }
 
-    await expectLater(
-      comp.composePixels(
-        ProgramCompositorInput(
-          snapshot: _snapshot({'clip-b': {'creativeLut': 'warm'}}),
-          deliveryFrameIndex: 10,
-          limiterChoice: const ProgramLimiterChoice(enabled: false),
-        ),
-      ),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED',
-        ),
+    final compWithSampler = S1ProgramCompositor(
+      canvasWidth: 2,
+      canvasHeight: 2,
+      nativeFrameSource: S1NativeCpuFrameSource(
+        liveDocument: () => singleTrans,
+        previewDocumentAt: (_, _) async =>
+            _frame(2, 2, _solidRgba(2, 2, 80, 80, 80, 255)),
+        previewIsolatedTransitionLegAt: (_, _) async =>
+            _frame(2, 2, _solidRgba(2, 2, 80, 80, 80, 255)),
+      ).call,
+    );
+    final gradedSingle = await compWithSampler.composePixels(
+      ProgramCompositorInput(
+        snapshot: _snapshot({'clip-a': {'lift': 0.15}}),
+        deliveryFrameIndex: 10,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
       ),
     );
+    expect(gradedSingle.rgba, isNot(orderedEquals(ok.rgba)));
 
     final dualBottom = _dualTrackDoc(
       canvasWidth: 2,
@@ -659,26 +667,27 @@ void main() {
         liveDocument: () => dualBottom,
         previewDocumentAt: (_, _) async =>
             _frame(2, 2, _solidRgba(2, 2, 80, 80, 80, 255)),
-        previewLayerDocumentAt: (_, _) async =>
-            _frame(2, 2, _solidRgba(2, 2, 80, 80, 80, 255)),
+        previewLayerDocumentAt: (doc, _) async {
+          final isTop = doc.toJson().toString().contains('clip-top');
+          return _frame(2, 2, _solidRgba(2, 2, 80, 80, 80, isTop ? 128 : 255));
+        },
       ).call,
     );
-    await expectLater(
-      dualComp.composePixels(
-        ProgramCompositorInput(
-          snapshot: _snapshot({'clip-bot-b': {'rgbCurve': 'contrast'}}),
-          deliveryFrameIndex: 10,
-          limiterChoice: const ProgramLimiterChoice(enabled: false),
-        ),
-      ),
-      throwsA(
-        isA<StudioException>().having(
-          (e) => e.code,
-          'code',
-          'CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED',
-        ),
+    final dualUngraded = await dualComp.composePixels(
+      ProgramCompositorInput(
+        snapshot: _snapshot(const {}),
+        deliveryFrameIndex: 10,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
       ),
     );
+    final dualGraded = await dualComp.composePixels(
+      ProgramCompositorInput(
+        snapshot: _snapshot({'clip-bot-b': {'rgbCurve': 'contrast'}}),
+        deliveryFrameIndex: 10,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
+      ),
+    );
+    expect(dualGraded.rgba, isNot(orderedEquals(dualUngraded.rgba)));
   });
 
   test('T7: compositor throws CLIP_COLOR_GRADE_LUT_INVALID on bad cubeText and evaluates prefab-accepted cube variants', () async {

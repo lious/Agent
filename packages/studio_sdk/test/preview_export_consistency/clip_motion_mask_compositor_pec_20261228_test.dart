@@ -853,7 +853,7 @@ void main() {
     expect(dissLeftZero.rgba[2], greaterThan(100));
   });
 
-  test('T7 & T9: native transitions refuse CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED; invalid configs map to StudioException; Web export gate parity', () async {
+  test('T7 & T9: native transitions refuse S5_TRACK_STACK_ADAPTER_UNAVAILABLE without coverageSampler and compose per-leg motion/mask with coverageSampler; invalid configs map to StudioException; Web export gate parity', () async {
     final singleTrans = _singleTrackDoc(
       canvasWidth: 4,
       canvasHeight: 4,
@@ -879,7 +879,7 @@ void main() {
     );
     expect(ok.rgba.length, 4 * 4 * 4);
 
-    // Non-identity on either leg refuses
+    // Non-identity on either leg without coverageSampler refuses fail-closed
     for (final clipId in ['clip-a', 'clip-b']) {
       await expectLater(
         comp.composePixels(
@@ -893,11 +893,32 @@ void main() {
           isA<StudioException>().having(
             (e) => e.code,
             'code',
-            'CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED',
+            'S5_TRACK_STACK_ADAPTER_UNAVAILABLE',
           ),
         ),
       );
     }
+
+    // With coverageSampler, single-track per-leg motion/mask composes cleanly
+    final compWithSampler = S1ProgramCompositor(
+      canvasWidth: 4,
+      canvasHeight: 4,
+      nativeFrameSource: S1NativeCpuFrameSource(
+        liveDocument: () => singleTrans,
+        previewDocumentAt: (_, _) async =>
+            _frame(4, 4, _solidRgba(4, 4, 80, 80, 80)),
+        previewIsolatedTransitionLegAt: (_, _) async =>
+            _frame(4, 4, _solidRgba(4, 4, 80, 80, 80)),
+      ).call,
+    );
+    final maskedSingle = await compWithSampler.composePixels(
+      ProgramCompositorInput(
+        snapshot: _snapshot(motionMasks: {'clip-a': {'mask': 'circle'}}),
+        deliveryFrameIndex: 10,
+        limiterChoice: const ProgramLimiterChoice(enabled: false),
+      ),
+    );
+    expect(maskedSingle.rgba, isNot(orderedEquals(ok.rgba)));
 
     // Invalid mask -> StudioException('CLIP_MOTION_MASK_INVALID')
     final singleDoc = _singleTrackDoc(canvasWidth: 4, canvasHeight: 4);
