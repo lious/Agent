@@ -56,14 +56,15 @@ class PanelEditSessionBar extends StatelessWidget {
 
   /// Pure deterministic summary of the current panel session (zero clock, zero I/O).
   String buildDeterministicSummaryText() {
+    const zh = _A50PanelSessionI18n._(1);
     final pending = pendingTabLabel != null && pendingTabLabel!.isNotEmpty;
     final lines = <String>[
       'panelEditSession.label=$label',
-      'displayLabel=$_displayLabel',
+      'displayLabel=${_displayLabel(zh)}',
       'opCount=$opCount',
       'hasChanges=$hasChanges',
       'pendingTab=${pending ? pendingTabLabel : ''}',
-      'status=$_statusText',
+      'status=${_statusText(zh)}',
       'compact=$compact',
       'honestyLocks: ${permanentHonestyLocks.join('; ')}',
     ];
@@ -77,16 +78,18 @@ class PanelEditSessionBar extends StatelessWidget {
       ? Color(palette.statusWarn)
       : Color(palette.statusInfo);
 
-  String get _displayLabel => label.isEmpty ? '面板编辑' : '$label面板';
+  String _displayLabel(_A50PanelSessionI18n i18n) =>
+      i18n.panelDisplayLabel(label);
 
-  String get _statusText {
+  String _statusText(_A50PanelSessionI18n i18n) {
     if (pendingTabLabel != null && pendingTabLabel!.isNotEmpty) {
-      return '切换至「$pendingTabLabel」前请先应用或取消当前修改';
+      return i18n.panelStatusPendingTab(pendingTabLabel!);
     }
+    final display = _displayLabel(i18n);
     if (hasChanges) {
-      return '$_displayLabel · 未应用修改（$opCount 项预览）';
+      return i18n.panelStatusUnapplied(display, opCount);
     }
-    return '$_displayLabel · 实时预览中';
+    return i18n.panelStatusLivePreview(display);
   }
 
   Widget _actionButton({
@@ -201,22 +204,26 @@ class PanelEditSessionBar extends StatelessWidget {
     );
   }
 
-  List<Widget> _localHistoryButtons(EditingBayPalette palette) {
+  List<Widget> _localHistoryButtons(
+    EditingBayPalette palette,
+    _A50PanelSessionI18n i18n,
+  ) {
     if (!_showsLocalHistory) return const <Widget>[];
+    final display = _displayLabel(i18n);
     return <Widget>[
       _localHistoryButton(
-              palette: palette,
+        palette: palette,
         buttonKey: localUndoButtonKey,
-        text: '↶ 撤回',
-        semanticLabel: '撤回$_displayLabel内上一步修改（剩余 $localUndoDepth 步）',
+        text: i18n.panelUndoButton(),
+        semanticLabel: i18n.panelUndoSemantics(display, localUndoDepth),
         enabled: onLocalUndo != null && localUndoDepth > 0,
         onPressed: onLocalUndo,
       ),
       _localHistoryButton(
-              palette: palette,
+        palette: palette,
         buttonKey: localRedoButtonKey,
-        text: '↷ 重做',
-        semanticLabel: '重做$_displayLabel内上一步修改（剩余 $localRedoDepth 步）',
+        text: i18n.panelRedoButton(),
+        semanticLabel: i18n.panelRedoSemantics(display, localRedoDepth),
         enabled: onLocalRedo != null && localRedoDepth > 0,
         onPressed: onLocalRedo,
       ),
@@ -224,6 +231,7 @@ class PanelEditSessionBar extends StatelessWidget {
   }
 
   Widget _statusBadge({
+    required _A50PanelSessionI18n i18n,
     required TextAlign textAlign,
     required int maxLines,
     required Color color,
@@ -233,7 +241,7 @@ class PanelEditSessionBar extends StatelessWidget {
       key: statusBadgeKey,
       liveRegion: true,
       child: Text(
-        _statusText,
+        _statusText(i18n),
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
@@ -242,13 +250,29 @@ class PanelEditSessionBar extends StatelessWidget {
     );
   }
 
+  Widget _technicalLtrGuard(EditingBayPalette palette) {
+    return Directionality(
+      key: const Key('a50_panel_session_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        'apply / cancel / undo',
+        style: TextStyle(
+          fontSize: 10,
+          color: Color(palette.textSecondary),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = _A50PanelSessionI18n.of(context);
+    final display = _displayLabel(i18n);
     final cancelBtn = _actionButton(
       buttonKey: const Key('panel-session-cancel-btn'),
-      text: '✕ 取消',
-      semanticLabel: '取消$_displayLabel修改',
+      text: i18n.panelCancelButton(),
+      semanticLabel: i18n.panelCancelSemantics(display),
       foreground: Color(palette.textPrimary),
       background: Color(palette.surface),
       borderColor: Color(palette.hairline),
@@ -256,8 +280,8 @@ class PanelEditSessionBar extends StatelessWidget {
     );
     final applyBtn = _actionButton(
       buttonKey: const Key('panel-session-apply-btn'),
-      text: '✓ 应用',
-      semanticLabel: '应用$_displayLabel修改',
+      text: i18n.panelApplyButton(),
+      semanticLabel: i18n.panelApplySemantics(display),
       foreground: Color(palette.onAccent),
       background: Color(palette.accent),
       borderColor: Color(palette.accent),
@@ -283,13 +307,15 @@ class PanelEditSessionBar extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     cancelBtn,
-                    ..._localHistoryButtons(palette),
+                    ..._localHistoryButtons(palette, i18n),
                     _statusBadge(
+                      i18n: i18n,
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       color: Color(palette.textSecondary),
                       fontWeight: FontWeight.w400,
                     ),
+                    _technicalLtrGuard(palette),
                     applyBtn,
                   ],
                 )
@@ -298,11 +324,18 @@ class PanelEditSessionBar extends StatelessWidget {
                     cancelBtn,
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _statusBadge(
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        color: Color(palette.textSecondary),
-                        fontWeight: FontWeight.w400,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _statusBadge(
+                            i18n: i18n,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            color: Color(palette.textSecondary),
+                            fontWeight: FontWeight.w400,
+                          ),
+                          _technicalLtrGuard(palette),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -344,12 +377,15 @@ class PanelEditSessionBar extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: _statusBadge(
+                      i18n: i18n,
                       textAlign: TextAlign.start,
                       maxLines: 2,
                       color: Color(palette.textPrimary),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  _technicalLtrGuard(palette),
                 ],
               ),
               const SizedBox(height: 8),
@@ -360,7 +396,7 @@ class PanelEditSessionBar extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    ..._localHistoryButtons(palette),
+                    ..._localHistoryButtons(palette, i18n),
                     cancelBtn,
                     applyBtn,
                   ],
@@ -376,4 +412,190 @@ class PanelEditSessionBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Import-locked inline 5-locale catalog for [PanelEditSessionBar] (preserves
+/// frozen U11 T5 two-import guard while structurally reading
+/// `WorkbenchLocaleScope` minify-safe, Web-safe).
+@immutable
+final class _A50PanelSessionI18n {
+  const _A50PanelSessionI18n._(this._idx);
+
+  final int _idx;
+
+  static _A50PanelSessionI18n of(BuildContext context) {
+    int? resolved;
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (element is InheritedElement && widget is InheritedNotifier) {
+        final dynamic notifier = widget.notifier;
+        if (notifier != null) {
+          try {
+            final dynamic locale = notifier.locale;
+            final dynamic dir = notifier.chromeDirection;
+            final dynamic rtlPreview = notifier.forceRtlPreview;
+            final dynamic selectFn = notifier.selectLocale;
+            final dynamic translateFn = notifier.t;
+            if (locale is Enum &&
+                locale.index >= 0 &&
+                locale.index <= 4 &&
+                dir is TextDirection &&
+                rtlPreview is bool &&
+                selectFn is Function &&
+                translateFn is Function) {
+              context.dependOnInheritedElement(element);
+              resolved = locale.index;
+              return false;
+            }
+          } catch (_) {
+            // Not a WorkbenchLocaleStore InheritedNotifier; keep walking ancestors.
+          }
+        }
+      }
+      return true;
+    });
+    return _A50PanelSessionI18n._(resolved ?? 1);
+  }
+
+  String _pick({
+    required String zh,
+    required String en,
+    required String ja,
+    required String es,
+    required String ar,
+  }) => switch (_idx) {
+    0 => en,
+    2 => ja,
+    3 => es,
+    4 => ar,
+    _ => zh,
+  };
+
+  String _localizeKnownPanelName(String label) {
+    if (_idx == 1) return label;
+    return switch (label) {
+      '滤镜' => _pick(zh: label, en: 'Filter', ja: 'フィルター', es: 'Filtro', ar: 'الفلتر'),
+      '调色' => _pick(zh: label, en: 'Color', ja: 'カラー', es: 'Color', ar: 'الألوان'),
+      '音频' => _pick(zh: label, en: 'Audio', ja: 'オーディオ', es: 'Audio', ar: 'الصوت'),
+      '变速' => _pick(zh: label, en: 'Speed', ja: '速度', es: 'Velocidad', ar: 'السرعة'),
+      '转场' => _pick(zh: label, en: 'Transition', ja: 'トランジション', es: 'Transición', ar: 'الانتقال'),
+      '蒙版' => _pick(zh: label, en: 'Mask', ja: 'マスク', es: 'Máscara', ar: 'القناع'),
+      '字幕' => _pick(zh: label, en: 'Captions', ja: '字幕', es: 'Subtítulos', ar: 'الترجمة'),
+      '动画' => _pick(zh: label, en: 'Animation', ja: 'アニメーション', es: 'Animación', ar: 'الحركة'),
+      '特效' => _pick(zh: label, en: 'Effects', ja: 'エフェクト', es: 'Efectos', ar: 'المؤثرات'),
+      '关键帧' => _pick(zh: label, en: 'Keyframes', ja: 'キーフレーム', es: 'Fotogramas clave', ar: 'الإطارات المفتاحية'),
+      '基础' => _pick(zh: label, en: 'Basic', ja: '基本', es: 'Básico', ar: 'أساسي'),
+      '抠像' => _pick(zh: label, en: 'Cutout', ja: '切り抜き', es: 'Recorte', ar: 'العزل'),
+      '贴纸' => _pick(zh: label, en: 'Stickers', ja: 'ステッカー', es: 'Stickers', ar: 'الملصقات'),
+      _ => label,
+    };
+  }
+
+  String panelDisplayLabel(String label) {
+    if (label.isEmpty) {
+      return _pick(
+        zh: '面板编辑',
+        en: 'Panel Edit',
+        ja: 'パネル編集',
+        es: 'Edición de panel',
+        ar: 'تحرير اللوحة',
+      );
+    }
+    final name = _localizeKnownPanelName(label);
+    return _pick(
+      zh: '$label面板',
+      en: '$name Panel',
+      ja: '$nameパネル',
+      es: 'Panel de $name',
+      ar: 'لوحة $name',
+    );
+  }
+
+  String panelStatusPendingTab(String pendingTabLabel) => _pick(
+    zh: '切换至「$pendingTabLabel」前请先应用或取消当前修改',
+    en: 'Apply or cancel current changes before switching to "$pendingTabLabel"',
+    ja: '「$pendingTabLabel」に切り替える前に現在の変更を適用またはキャンセルしてください',
+    es: 'Aplica o cancela los cambios actuales antes de cambiar a "$pendingTabLabel"',
+    ar: 'قم بتطبيق أو إلغاء التغييرات الحالية قبل التبديل إلى "$pendingTabLabel"',
+  );
+
+  String panelStatusUnapplied(String displayLabel, int opCount) => _pick(
+    zh: '$displayLabel · 未应用修改（$opCount 项预览）',
+    en: '$displayLabel · Unapplied changes ($opCount previewed)',
+    ja: '$displayLabel · 未適用の変更（$opCount 件プレビュー）',
+    es: '$displayLabel · Cambios sin aplicar ($opCount en vista previa)',
+    ar: '$displayLabel · تغييرات غير مطبقة ($opCount للمعاينة)',
+  );
+
+  String panelStatusLivePreview(String displayLabel) => _pick(
+    zh: '$displayLabel · 实时预览中',
+    en: '$displayLabel · Live preview',
+    ja: '$displayLabel · リアルタイムプレビュー中',
+    es: '$displayLabel · Vista previa en vivo',
+    ar: '$displayLabel · معاينة مباشرة',
+  );
+
+  String panelUndoButton() => _pick(
+    zh: '↶ 撤回',
+    en: '↶ Undo',
+    ja: '↶ 元に戻す',
+    es: '↶ Deshacer',
+    ar: '↶ تراجع',
+  );
+
+  String panelUndoSemantics(String displayLabel, int depth) => _pick(
+    zh: '撤回$displayLabel内上一步修改（剩余 $depth 步）',
+    en: 'Undo last change in $displayLabel ($depth remaining)',
+    ja: '$displayLabelの直前の変更を元に戻す（残り $depth 回）',
+    es: 'Deshacer último cambio en $displayLabel ($depth restantes)',
+    ar: 'تراجع عن آخر تعديل في $displayLabel (متبقي $depth)',
+  );
+
+  String panelRedoButton() => _pick(
+    zh: '↷ 重做',
+    en: '↷ Redo',
+    ja: '↷ やり直し',
+    es: '↷ Rehacer',
+    ar: '↷ إعادة',
+  );
+
+  String panelRedoSemantics(String displayLabel, int depth) => _pick(
+    zh: '重做$displayLabel内上一步修改（剩余 $depth 步）',
+    en: 'Redo last change in $displayLabel ($depth remaining)',
+    ja: '$displayLabelの直前の変更をやり直す（残り $depth 回）',
+    es: 'Rehacer último cambio en $displayLabel ($depth restantes)',
+    ar: 'إعادة آخر تعديل في $displayLabel (متبقي $depth)',
+  );
+
+  String panelCancelButton() => _pick(
+    zh: '✕ 取消',
+    en: '✕ Cancel',
+    ja: '✕ キャンセル',
+    es: '✕ Cancelar',
+    ar: '✕ إلغاء',
+  );
+
+  String panelCancelSemantics(String displayLabel) => _pick(
+    zh: '取消$displayLabel修改',
+    en: 'Cancel $displayLabel changes',
+    ja: '$displayLabelの変更をキャンセル',
+    es: 'Cancelar cambios de $displayLabel',
+    ar: 'إلغاء تغييرات $displayLabel',
+  );
+
+  String panelApplyButton() => _pick(
+    zh: '✓ 应用',
+    en: '✓ Apply',
+    ja: '✓ 適用',
+    es: '✓ Aplicar',
+    ar: '✓ تطبيق',
+  );
+
+  String panelApplySemantics(String displayLabel) => _pick(
+    zh: '应用$displayLabel修改',
+    en: 'Apply $displayLabel changes',
+    ja: '$displayLabelの変更を適用',
+    es: 'Aplicar cambios de $displayLabel',
+    ar: 'تطبيق تغييرات $displayLabel',
+  );
 }

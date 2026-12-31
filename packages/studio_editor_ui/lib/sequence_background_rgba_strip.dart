@@ -9,18 +9,22 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/preview_workbench_4bars_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+
+enum _BgValidationErrorKind {
+  outOfRange,
+  opaqueOnly,
+}
 
 final class _OpaqueBgPreset {
   const _OpaqueBgPreset({
     required this.keyId,
-    required this.label,
     required this.rgba,
   });
 
   final String keyId;
-  final String label;
   final List<num> rgba;
 }
 
@@ -53,27 +57,22 @@ class _SequenceBackgroundRgbaStripState
   static const List<_OpaqueBgPreset> _presets = <_OpaqueBgPreset>[
     _OpaqueBgPreset(
       keyId: 'black',
-      label: '纯黑 #000000',
       rgba: <num>[0.0, 0.0, 0.0, 1.0],
     ),
     _OpaqueBgPreset(
       keyId: 'cinema-gray',
-      label: '影院深灰 #12151C',
       rgba: <num>[18 / 255, 21 / 255, 28 / 255, 1.0],
     ),
     _OpaqueBgPreset(
       keyId: 'white',
-      label: '纯白 #FFFFFF',
       rgba: <num>[1.0, 1.0, 1.0, 1.0],
     ),
     _OpaqueBgPreset(
       keyId: 'chroma-green',
-      label: '绿幕 #00FF00',
       rgba: <num>[0.0, 1.0, 0.0, 1.0],
     ),
     _OpaqueBgPreset(
       keyId: 'chroma-blue',
-      label: '蓝幕 #0000FF',
       rgba: <num>[0.0, 0.0, 1.0, 1.0],
     ),
   ];
@@ -84,7 +83,7 @@ class _SequenceBackgroundRgbaStripState
 
   late String _sequenceId;
   late List<num> _currentRgba;
-  String? _validationError;
+  _BgValidationErrorKind? _validationErrorKind;
 
   @override
   void initState() {
@@ -130,7 +129,7 @@ class _SequenceBackgroundRgbaStripState
     _rController.text = _formatChannel(_currentRgba[0]);
     _gController.text = _formatChannel(_currentRgba[1]);
     _bController.text = _formatChannel(_currentRgba[2]);
-    _validationError = null;
+    _validationErrorKind = null;
   }
 
   String _formatChannel(num value) {
@@ -159,10 +158,9 @@ class _SequenceBackgroundRgbaStripState
     final parsed = _parseDraftOpaqueRgba();
     setState(() {
       if (parsed == null) {
-        _validationError =
-            'TIMELINE_BACKGROUND_UNSUPPORTED：RGB 必须为 0.0–1.0 有限数值，且 Alpha 固定为 a = 1.0（不支持透明序列背景）。';
+        _validationErrorKind = _BgValidationErrorKind.outOfRange;
       } else {
-        _validationError = null;
+        _validationErrorKind = null;
       }
     });
   }
@@ -170,8 +168,7 @@ class _SequenceBackgroundRgbaStripState
   void _emitOpaqueRgba(List<num> rgba) {
     if (doc.parseOpaqueSequenceBackgroundRgba(rgba) == null) {
       setState(() {
-        _validationError =
-            'TIMELINE_BACKGROUND_UNSUPPORTED：仅允许不透明 RGB（0.0–1.0）与固定 a = 1.0。';
+        _validationErrorKind = _BgValidationErrorKind.opaqueOnly;
       });
       return;
     }
@@ -180,7 +177,7 @@ class _SequenceBackgroundRgbaStripState
       _rController.text = _formatChannel(rgba[0]);
       _gController.text = _formatChannel(rgba[1]);
       _bController.text = _formatChannel(rgba[2]);
-      _validationError = null;
+      _validationErrorKind = null;
     });
     widget.onEmitOperation(
       doc.SetSequenceBackgroundRgba(_sequenceId, rgba),
@@ -191,8 +188,7 @@ class _SequenceBackgroundRgbaStripState
     final parsed = _parseDraftOpaqueRgba();
     if (parsed == null) {
       setState(() {
-        _validationError =
-            'TIMELINE_BACKGROUND_UNSUPPORTED：RGB 必须为 0.0–1.0 有限数值，且 Alpha 固定为 a = 1.0（不支持透明序列背景）。';
+        _validationErrorKind = _BgValidationErrorKind.outOfRange;
       });
       return;
     }
@@ -209,8 +205,14 @@ class _SequenceBackgroundRgbaStripState
 
   @override
   Widget build(BuildContext context) {
+    final i18n = PreviewWorkbench4BarsI18n.of(context);
     final draftRgba = _parseDraftOpaqueRgba();
-    final canSubmit = draftRgba != null && _validationError == null;
+    final validationError = switch (_validationErrorKind) {
+      null => null,
+      _BgValidationErrorKind.outOfRange => i18n.bgValidationOutOfRange(),
+      _BgValidationErrorKind.opaqueOnly => i18n.bgValidationOpaqueOnly(),
+    };
+    final canSubmit = draftRgba != null && _validationErrorKind == null;
     final previewRgba = draftRgba ?? _currentRgba;
 
     return Container(
@@ -238,7 +240,7 @@ class _SequenceBackgroundRgbaStripState
                 ),
               ),
               Text(
-                '序列画布不透明背景色（$_sequenceId）',
+                i18n.bgStripTitle(_sequenceId),
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -246,8 +248,20 @@ class _SequenceBackgroundRgbaStripState
                 ),
               ),
               Text(
-                '当前：[${_formatChannel(_currentRgba[0])}, ${_formatChannel(_currentRgba[1])}, ${_formatChannel(_currentRgba[2])}, 1.0] · 固定 a = 1.0',
+                i18n.bgCurrentReadout(
+                  _formatChannel(_currentRgba[0]),
+                  _formatChannel(_currentRgba[1]),
+                  _formatChannel(_currentRgba[2]),
+                ),
                 style: TextStyle(color: _textMuted, fontSize: 12),
+              ),
+              Directionality(
+                key: const Key('a50_sequence_bg_rgba_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'RGBA #RRGGBBAA',
+                  style: TextStyle(color: _textMuted, fontSize: 11),
+                ),
               ),
             ],
           ),
@@ -289,12 +303,15 @@ class _SequenceBackgroundRgbaStripState
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            preset.label,
-                            style: TextStyle(
-                              color: _textPrimary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              i18n.bgPresetLabel(preset.keyId),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ],
@@ -370,12 +387,12 @@ class _SequenceBackgroundRgbaStripState
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text('应用背景色'),
+                  child: Text(i18n.bgApplyButton()),
                 ),
               ),
             ],
           ),
-          if (_validationError != null) ...[
+          if (validationError != null) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(8),
@@ -385,7 +402,7 @@ class _SequenceBackgroundRgbaStripState
                 border: Border.all(color: _accentBlocked),
               ),
               child: Text(
-                _validationError!,
+                validationError,
                 style: TextStyle(
                   color: _accentBlocked,
                   fontSize: 12,
@@ -396,7 +413,7 @@ class _SequenceBackgroundRgbaStripState
           ],
           const SizedBox(height: 8),
           Text(
-            '固定不透明通道 a = 1.0，变更走 SetSequenceBackgroundRgba 可逆命令栈（支持撤销/重做），绝不放行透明背景。',
+            i18n.bgFooterHonesty(),
             style: TextStyle(color: _textMuted, fontSize: 11),
           ),
         ],
