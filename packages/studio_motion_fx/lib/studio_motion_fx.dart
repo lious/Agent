@@ -43,3 +43,4 @@ export 'src/dblur/dblur.dart';
 export 'src/smartblur/smartblur.dart';
 export 'src/finisher_bake/finisher_bake.dart';
 export 'src/clip_motion_mask.dart';
+export 'src/clip_adjustment_layer.dart';

@@ -666,7 +666,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，audio.gainDb 曲线已接入节目音频（调节图层、倒放/定格/保调未接入；单轨/底轨转场与 Web 导出含非恒等动效/蒙版时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，audio.gainDb 曲线已接入节目音频（倒放/定格/保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层，以及 Web 导出含非恒等动效/蒙版/调节图层时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(

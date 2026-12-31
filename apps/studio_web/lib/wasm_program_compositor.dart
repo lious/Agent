@@ -11,6 +11,8 @@ import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
     show
+        ClipAdjustmentLayerException,
+        ClipAdjustmentLayerSpec,
         ClipColorGradeSpec,
         ClipMotionMaskException,
         ClipMotionMaskSpec,
@@ -251,6 +253,22 @@ void registerWasmEncodeS1Override({
         if (!spec.isIdentity) {
           throw const StudioException(
             'CLIP_MOTION_MASK_WEB_EXPORT_UNSUPPORTED',
+          );
+        }
+      }
+    }
+    final clipAdjustmentLayers = snapshot.clipAdjustmentLayersByClipId;
+    if (clipAdjustmentLayers != null) {
+      for (final raw in clipAdjustmentLayers.values) {
+        final ClipAdjustmentLayerSpec spec;
+        try {
+          spec = ClipAdjustmentLayerSpec.fromProfessionalClipConfig(raw);
+        } on ClipAdjustmentLayerException catch (error) {
+          throw StudioException(error.code);
+        }
+        if (!spec.isIdentity) {
+          throw const StudioException(
+            'CLIP_ADJUSTMENT_LAYER_WEB_EXPORT_UNSUPPORTED',
           );
         }
       }
