@@ -107,3 +107,4 @@ X39（`runResumableWeightedBatch`）已打通按算力权重派发、检查点�
 | 版本 | 日期（UTC+8） | 修改人 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@跨端` | 基于 `147e55a4` 核对 `HANDOFF.md` 新建 Slice X40 纯规划 R1：同会话多分片受限并发派发（`maxConcurrency`）与零墙钟逻辑步数断路器半开恢复（完整保留组 A/B 及两项商业化总清单，严格 3 文件边界）。 | 待 4/4 只读审查 |
+| R2 | 2026-12-31 | `@跨端` | 齐 4/4 后按纯 RED（`X40_PURE_RED_EXIT_CODE=1`）→ GREEN 完成实现：新增 `ComputePeerCircuitState`、`ComputePeerCircuitBreaker`、`ComputeConcurrentBatchOutcome` 与 `runConcurrentWeightedBatch`，`dart analyze` 0 问题，串行 7 文件回归 35/35 全绿。 | 代码待 4/4 独立复测 |
