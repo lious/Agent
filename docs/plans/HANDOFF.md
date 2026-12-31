@@ -1,9 +1,9 @@
 # 规划接力台账
 
-- 更新时间：2026-12-31 17:53（Asia/Shanghai，UTC+8）
+- 更新时间：2026-12-31 18:24（Asia/Shanghai，UTC+8）
 - 仓库：`lious/Agent`
 - 分支：`feat/studio-foundation-20261125`
-- 远端顶端：`f7b2093e`（组 B #1 PEC & 组 B #3 音频：分段变速曲线 `timeMap.kind == 'piecewise'` 音频变调保留 `preservePitch` R2 的 9 笔实现与测试提交 `6ec25273`..`f7b2093e`；本台账更新会再前进一个提交）
+- 远端顶端：`1211ec55`（组 B #1 PEC & 组 B #3 音频：`studio.fx/speedCurve` 变速曲线音频 `preservePitch` R2 的 7 笔实现与测试提交 `fc04554d`..`1211ec55`；本台账更新会再前进一个提交）
 - 不合入 `main`
 - 用途：多个 bot 账号接力时，先读本文件，再打开下面点名的规划原文。本文件记录当前有效版本、审核结论、编码位置和遗留缺口。规划原文开头若仍写「待复审」「未批准」或「未入库」，以本台账记录的后续审核和提交为准。
 
@@ -16,7 +16,7 @@
 
 | 账号 / 负责方 | 主攻轨道（防重复边界） | 当前进行中切片 | 核心涉及文件（请避免并发修改） | 最近确认状态 |
 | --- | --- | --- | --- | --- |
-| **啾啾（当前账号 `42fd44b3`）** | **组 B #1（PEC）预览与导出一致性主线**（调节层、视频/音频倒放定格、变速保调及剩余 PEC 一致性收口）；**不碰** CapCut 视觉/无障碍 polish 切片、快捷键线、预览画布交互线 | 组 B #1（PEC）& 组 B #3 音频：分段变速曲线 `piecewise` 音频变调保留 R2（已合入推送 `6ec25273`..`f7b2093e`）；下一步规划剩余 PEC 收口项 | 无进行中独占文件（上一切片已合入） | 2026-12-31 17:53 分段变速曲线 `preservePitch` R2 已合入推送 |
+| **啾啾（当前账号 `42fd44b3`）** | **组 B #1（PEC）预览与导出一致性主线**（调节层、视频/音频倒放定格、恒定/分段/曲线变速保调及剩余 PEC 一致性收口）；**不碰** CapCut 视觉/无障碍 polish 切片、快捷键线、预览画布交互线 | 组 B #1（PEC）& 组 B #3 音频：`studio.fx/speedCurve` 曲线变速音频 `preservePitch` R2（已合入推送 `fc04554d`..`1211ec55`）；下一步推进组 B #1（PEC）：原生转场端点支持非恒等调节图层 | 无进行中独占文件（上一切片已合入） | 2026-12-31 18:24 `studio.fx/speedCurve` 曲线变速 `preservePitch` R2 已合入推送 |
 | **另一个 bot 账号（按远端近期提交观察，欢迎对方直接更新本行）** | **组 B #2 / #3 商业化 UI CapCut 深色与无障碍 polish 切片（M/X/A/C 系列，如 `M43`/`X35`/`A32`/`C34`）、快捷键（keymap）线、预览画布变换引导与快捷操作** | 最近已合入：`M43`（`9a477dee`）、`X35`（`57a2aa72`）、`A32`（`b6ec856d`）、`C34`（`61280699`）、快捷键 `f7cd332f`、预览画布对齐引导 `ca6e42a1` | `preview_transform_handle_overlay.dart`、`caption_bilingual_sidecar_audit_strip.dart`、`offline_media_relink_panel.dart`、`audio_v024_parity_diagnostics_strip.dart`、`desktop_interaction.dart`、`professional_keymaps.dart` 等 | 2026-12-31 15:34 已合入至 `51d3a6db` |
 
 ## 接力时先看什么
@@ -36,6 +36,7 @@
 | 组 B #1 PEC 单轨与底轨原生转场接入片段调色与动效/蒙版（R2 `55de46e7`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 14 个实现与测试文件（`c5d3139d`..`bb37f7a5`） | 已合入推送（`c5d3139d`..`bb37f7a5`，118/118 绿灯） | 2026-12-31 16:42 |
 | 组 B #1 PEC 调节图层接入完整调色栈（R2 `d17050e4`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 12 个实现与测试文件（`4c31a05d`..`28022de3`） | 已合入推送（`4c31a05d`..`28022de3`，81/81 绿灯） | 2026-12-31 17:12 |
 | 组 B #1 PEC & 组 B #3 音频：分段变速曲线 `timeMap.kind == 'piecewise'` 音频 `preservePitch`（纯 Dart WSOLA） | `docs/plans/2026-12-31-group-b-pec-piecewise-preserve-pitch-r2.md`（`f6e2104c`） | 字幕导出、音频、跨端、美术设计均已同意 R2，已获 4/4 | 代码已按 R2 完成并合入远端 `755edf70` 并发改动后全量验证通过（T1 8/8、T2 13/13、T3 13/13、T4/T5 16/16、T6/T7 7/7+36/36+`u3` 12/12+`group_a_effect_dependency_cascade` 5/5、T8 `studio_nle_ops` 9/9、T9 Chrome 1/1、T10 `dart/flutter analyze` 0 新增问题），16 个文件 9 笔提交已推到远端 `6ec25273`..`f7b2093e` 且逐字节校验一致；`studio.fx/speedCurve` 贝塞尔变速曲线保调仍诚实拒绝 |
+| 组 B #1 PEC & 组 B #3 音频：`studio.fx/speedCurve` 变速曲线音频 `preservePitch`（纯 Dart 自适应微段 WSOLA） | `docs/plans/2026-12-31-group-b-pec-speed-curve-preserve-pitch-r2.md`（`27dc007f`） | 字幕导出、音频、跨端、美术设计均已同意 R2，已获 4/4 | 代码已按 R2 完成并全量验证通过（T1/T2 `studio_document` 9/9+8/8、T3/T4/T8 `studio_media` 14/14 含子弹时间/缓入加速/`0.25->0.3->0.25` 440 Hz±3% 音高保持验证、T5/T6 `studio_sdk` 18/18、T7/T9 `studio_editor_ui` 7/7+36/36+`u3` 12/12、`studio_audio_dsp` 13/13、`studio_nle_ops` 9/9、Web Chrome 1/1、`dart/flutter analyze` 0 新增问题），14 个文件 7 笔提交已推到远端 `fc04554d`..`1211ec55` 且逐字节校验一致；恒定速率、分段 `timeMap`、`studio.fx/speedCurve` 曲线变速三种变速模式均已全面支持纯 Dart WSOLA 保调 |
 | Slice M44：`LocaleAccessibilityPanel` 剪映深色无障碍打磨（代码 `4d688961`） | `@美术设计` | `packages/studio_editor_ui/lib/locale_accessibility_panel.dart`、`test/locale_accessibility_panel_m44_20261231_test.dart`、`docs/plans/2026-12-31-slice-m44-locale-accessibility-panel-polish.md` | 已合入推送（`42e5632d`） | 2026-12-31 16:30 |
 | Slice X36：`PlayPresentationHostPage` 剪映深色无障碍打磨（代码 `c3aa622f`） | `@跨端` | `packages/studio_editor_ui/lib/play_presentation_host.dart`、`test/play_presentation_host_x36_20261231_test.dart`、`docs/plans/2026-12-31-slice-x36-play-presentation-host-polish.md` | 已合入推送（`23f67865`） | 2026-12-31 15:50 |
 | Slice C35：`CaptionSidecarImportMergeStrip` 剪映深色无障碍打磨（代码 `5d83d226`） | `@字幕导出` | `packages/studio_editor_ui/lib/caption_sidecar_import_merge_strip.dart`、`test/caption_sidecar_import_merge_c35_20261231_test.dart`、`docs/plans/2026-12-31-slice-c35-caption-sidecar-import-merge-polish.md` | 已合入推送（`7b65f6a8`） | 2026-12-31 16:20 |
