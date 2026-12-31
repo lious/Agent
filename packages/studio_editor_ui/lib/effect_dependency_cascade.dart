@@ -15,6 +15,9 @@ import 'package:flutter/foundation.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'professional_workbench_controller.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
+import 'cascade_keyframe_raster_3panels_i18n.dart';
 import 'workbench_session.dart';
 
 /// Status of a node in the clip effect dependency chain UI.
@@ -27,15 +30,24 @@ enum EffectCascadeNodeStatus {
   upstreamUnavailable,
   processorUnavailable;
 
-  String get labelZh => switch (this) {
-    EffectCascadeNodeStatus.upToDate => '最新',
-    EffectCascadeNodeStatus.stale => '上游已变化，待重跑',
-    EffectCascadeNodeStatus.queued => '排队中',
-    EffectCascadeNodeStatus.running => '运行中',
-    EffectCascadeNodeStatus.failed => '失败',
-    EffectCascadeNodeStatus.upstreamUnavailable => '上游产物不可用',
-    EffectCascadeNodeStatus.processorUnavailable => '当前平台不可用',
+  CascadeStatusKey get statusKey => switch (this) {
+    EffectCascadeNodeStatus.upToDate => CascadeStatusKey.upToDate,
+    EffectCascadeNodeStatus.stale => CascadeStatusKey.stale,
+    EffectCascadeNodeStatus.queued => CascadeStatusKey.queued,
+    EffectCascadeNodeStatus.running => CascadeStatusKey.running,
+    EffectCascadeNodeStatus.failed => CascadeStatusKey.failed,
+    EffectCascadeNodeStatus.upstreamUnavailable =>
+      CascadeStatusKey.upstreamUnavailable,
+    EffectCascadeNodeStatus.processorUnavailable =>
+      CascadeStatusKey.processorUnavailable,
   };
+
+  String labelForLocale(StudioUiLocale locale) =>
+      CascadeKeyframeRaster3PanelsStrings.forLocale(
+        locale,
+      ).cascadeStatusLabel(statusKey);
+
+  String get labelZh => labelForLocale(StudioUiLocale.zhHans);
 }
 
 /// Read-only view of one node in a clip's effect dependency chain.
@@ -136,7 +148,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           rt.status = EffectCascadeNodeStatus.stale;
         }
       }
-      _lastStatusMessage = '自动重跑已关闭，后续修改需手动更新';
+      _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeAutoRerunDisabled;
     } else {
       _enqueueBacklog(includeFailed: true);
     }
@@ -542,7 +554,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
     if (panel && !_wasPanelActive) {
       _wasPanelActive = true;
       if (_pending.isNotEmpty || _activeClipId != null) {
-        _lastStatusMessage = '正在调整，应用后按最新效果更新';
+        _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeAdjustingDeferred;
         _notify();
       }
     } else if (!panel && _wasPanelActive) {
@@ -915,7 +927,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       deps.add(upJobId);
     }
     final topoIdx = graph.topologicalIndexOf(nodeId);
-    final upLabel = _firstUpstreamLabel(graph, node) ?? '源媒体';
+    final upLabel = _firstUpstreamLabel(graph, node) ?? CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeSourceMediaFallback;
     return (
       dependsOn: deps,
       metadata: {
@@ -1082,7 +1094,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       }
       _pending.clear();
       _lastErrorCode = e.code;
-      _lastStatusMessage = '检测到效果依赖环（${e.code}），已拒绝级联重跑';
+      _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeCycleDetected(e.code);
       _notify();
       return;
     }
@@ -1133,7 +1145,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
         continue;
       }
       rt.status = EffectCascadeNodeStatus.stale;
-      rt.staleReason = '本效果参数已变化';
+      rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeSelfParamChanged;
       rt.upstreamLabelZh = node.labelZh;
       _markJobStale(rt.lastJobId, 'AI_PARAMETER_CHANGED:$nodeId');
       clipsToAutoRerun.add(node.clipId);
@@ -1150,9 +1162,9 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       final triggerNode =
           (triggerId != null ? nextGraph.nodesById[triggerId] : null) ??
           (triggerId != null ? prevGraph.nodesById[triggerId] : null);
-      final triggerLabel = triggerNode?.labelZh ?? '上游效果';
+      final triggerLabel = triggerNode?.labelZh ?? CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamEffectFallback;
       rt.upstreamLabelZh = triggerLabel;
-      rt.staleReason = '因上游 $triggerLabel 变化';
+      rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamChanged(triggerLabel);
 
       if (node.stage == EffectDependencyStage.exportRender) {
         for (final exportJob in controller.queue.jobs) {
@@ -1204,10 +1216,10 @@ class EffectDependencyCascadeController extends ChangeNotifier {
     _syncRuntimeFromGraph(nextGraph);
     _dropPendingForMissingClips();
     if (restoredFromCache) {
-      _lastStatusMessage = '已恢复历史效果结果';
+      _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeHistoryRestored;
     } else if (diff.invalidatedDownstreamNodeIds.isNotEmpty) {
       _lastStatusMessage =
-          '上游效果已变化，${diff.invalidatedDownstreamNodeIds.length} 个下游节点待更新';
+          CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeDownstreamPending(diff.invalidatedDownstreamNodeIds.length);
     }
     _notify();
 
@@ -1288,7 +1300,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
         rt.version++;
         rt.inputFingerprint = node.inputFingerprint;
         rt.status = EffectCascadeNodeStatus.stale;
-        rt.staleReason = '历史状态已恢复，下游需按新指纹更新';
+        rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeHistoryRestoreDownstreamPending;
         _markJobStale(rt.lastJobId, 'UPSTREAM_EFFECT_CHANGED:history_restore');
         clipsToRerun.add(node.clipId);
       } else if (fingerprintChanged) {
@@ -1304,7 +1316,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       controller.invalidationBridge.restoreMatchingFingerprints(toRestoreJobs);
     }
     if (restoredAny) {
-      _lastStatusMessage = '已恢复历史效果结果';
+      _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeHistoryRestored;
     }
     _notify();
 
@@ -1333,10 +1345,10 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       if (rt == null) continue;
       if (rt.status != EffectCascadeNodeStatus.upToDate) {
         rt.status = EffectCascadeNodeStatus.stale;
-        rt.staleReason = '已取消本次更新';
+        rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
       }
     }
-    _lastStatusMessage = '已取消本次更新';
+    _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
     _notify();
     _completeWaitersIfIdle(clipId);
   }
@@ -1425,7 +1437,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       if (upRt == null ||
           upRt.status != EffectCascadeNodeStatus.upToDate ||
           artifactMissing) {
-        return (ok: false, reason: '上游 ${up.labelZh} 未完成，${node.labelZh}未更新');
+        return (ok: false, reason: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamIncomplete(up.labelZh, node.labelZh));
       }
     }
     return (ok: true, reason: null);
@@ -1520,9 +1532,9 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       if (_isClipUnwritable(clipId)) {
         _lockedClips.add(clipId);
         rt.status = EffectCascadeNodeStatus.stale;
-        rt.staleReason = '轨道已锁定，解锁后将更新效果（FIELD_LOCKED）';
+        rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeTrackLocked;
         rt.errorCode = 'FIELD_LOCKED';
-        _lastStatusMessage = '轨道已锁定，解锁后将更新效果（FIELD_LOCKED）';
+        _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeTrackLocked;
         _notify();
         return;
       }
@@ -1540,7 +1552,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       final cached = rt.completedByFingerprint[rt.inputFingerprint];
       if (cached != null && _cacheValid(node, cached, graph)) {
         _restoreFromCache(rt, cached);
-        _lastStatusMessage = '已恢复历史效果结果';
+        _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeHistoryRestored;
         _notify();
         continue;
       }
@@ -1552,8 +1564,8 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       final upstreamLabel =
           rt.upstreamLabelZh ?? _firstUpstreamLabel(graph, node);
       _lastStatusMessage = upstreamLabel == null
-          ? '正在按顺序更新：${node.labelZh}'
-          : '因上游 $upstreamLabel 变化，正在按顺序更新：${node.labelZh}';
+          ? CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdatingInOrder(node.labelZh)
+          : CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdatingInOrder(node.labelZh, upstreamLabel: upstreamLabel);
       _notify();
 
       ({
@@ -1574,7 +1586,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
         resolved = (
           ok: false,
           inputPath: null,
-          message: '${node.labelZh} 上游准备失败',
+          message: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamPrepareFailed(node.labelZh),
           errorCode: 'UPSTREAM_PREPARE_FAILED',
           processorUnavailable: false,
         );
@@ -1599,7 +1611,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       }
       if (_cancelledClips.contains(clipId)) {
         rt.status = EffectCascadeNodeStatus.stale;
-        rt.staleReason = '已取消本次更新';
+        rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
         _notify();
         return;
       }
@@ -1620,7 +1632,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
         inputPath = _targetClipOwnInput(clipId, node.stage);
         if (inputPath == null || inputPath.isEmpty) {
           rt.status = EffectCascadeNodeStatus.upstreamUnavailable;
-          rt.staleReason = '上游源媒体不可用，${node.labelZh}未更新';
+          rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamSourceMediaUnavailable(node.labelZh);
           rt.errorCode = 'SOURCE_PATH_UNAVAILABLE';
           if (firstProblem.isEmpty) firstProblem = rt.staleReason!;
           _notify();
@@ -1667,7 +1679,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
         }
         _deferredDiscardedNodeIds.add(node.nodeId);
         _deferredPanelChange = true;
-        _lastStatusMessage = '正在调整，应用后按最新效果更新';
+        _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeAdjustingDeferred;
         _notify();
         return;
       }
@@ -1676,7 +1688,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           (_cancelEpochByClip[clipId] ?? 0) != cancelEpoch) {
         if (rt.status != EffectCascadeNodeStatus.upToDate) {
           rt.status = EffectCascadeNodeStatus.stale;
-          rt.staleReason = '已取消本次更新';
+          rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
         }
         _notify();
         return;
@@ -1693,9 +1705,9 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       if (_isClipUnwritable(clipId)) {
         _lockedClips.add(clipId);
         rt.status = EffectCascadeNodeStatus.stale;
-        rt.staleReason = '轨道已锁定，解锁后将更新效果（FIELD_LOCKED）';
+        rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeTrackLocked;
         rt.errorCode = 'FIELD_LOCKED';
-        _lastStatusMessage = '轨道已锁定，解锁后将更新效果（FIELD_LOCKED）';
+        _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeTrackLocked;
         _notify();
         return;
       }
@@ -1705,15 +1717,15 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           _cancelledClips.add(clipId);
           _cancelEpochByClip[clipId] = (_cancelEpochByClip[clipId] ?? 0) + 1;
           rt.status = EffectCascadeNodeStatus.stale;
-          rt.staleReason = '已取消本次更新';
-          _lastStatusMessage = '已取消本次更新';
+          rt.staleReason = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
+          _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdateCanceled;
           _notify();
           return;
         }
         rt.status = EffectCascadeNodeStatus.failed;
         rt.staleReason = threw
-            ? '${node.labelZh} 执行异常，已停止该分支'
-            : '${node.labelZh} 未完成';
+            ? CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeNodeExecutionException(node.labelZh)
+            : CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeNodeIncomplete(node.labelZh);
         if (firstProblem.isEmpty) firstProblem = rt.staleReason!;
         _notify();
         continue;
@@ -1724,7 +1736,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           _invalidateUpToDateDependents(clipId, node.nodeId, attempted);
         }
       } else if (firstProblem.isEmpty) {
-        firstProblem = rt.staleReason ?? '${node.labelZh} 未更新';
+        firstProblem = rt.staleReason ?? CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeNodeNotUpdated(node.labelZh);
       }
     }
 
@@ -1739,7 +1751,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
       return rt == null || rt.status == EffectCascadeNodeStatus.upToDate;
     });
     if (allFresh && ranAny) {
-      _lastStatusMessage = '效果已按依赖顺序更新';
+      _lastStatusMessage = CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpdatedInOrder;
     } else if (!allFresh && firstProblem.isNotEmpty) {
       _lastStatusMessage = firstProblem;
     }
@@ -1794,7 +1806,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
             return (
               ok: false,
               inputPath: null,
-              message: '上游人像抠像产物不可用，拒绝回退原始媒体',
+              message: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadePortraitMatteUnavailable,
               errorCode: 'UPSTREAM_ARTIFACT_UNAVAILABLE',
               processorUnavailable: false,
             );
@@ -1816,7 +1828,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           return (
             ok: false,
             inputPath: null,
-            message: '当前平台不可用真实效果链处理',
+            message: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeProcessorUnavailableOnPlatform,
             errorCode: 'EFFECT_CHAIN_PROCESSOR_UNAVAILABLE',
             processorUnavailable: true,
           );
@@ -1840,7 +1852,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           return (
             ok: false,
             inputPath: null,
-            message: '源媒体路径不可用',
+            message: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeSourceMediaPathUnavailable,
             errorCode: 'SOURCE_PATH_UNAVAILABLE',
             processorUnavailable: false,
           );
@@ -1861,7 +1873,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
             inputPath: null,
             message:
                 res.message ??
-                '上游效果链处理失败（${res.errorCode ?? "FAILED"}），不回退原始媒体',
+                CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeUpstreamChainFailed(res.errorCode ?? 'FAILED'),
             errorCode: res.errorCode ?? 'EFFECT_CHAIN_FAILED',
             processorUnavailable: false,
           );
@@ -1888,7 +1900,7 @@ class EffectDependencyCascadeController extends ChangeNotifier {
           return (
             ok: false,
             inputPath: null,
-            message: '上游语音降噪产物不可用，拒绝回退原始媒体',
+            message: CascadeKeyframeRaster3PanelsStrings.forLocale(StudioUiLocale.zhHans).cascadeSpeechDenoiseUnavailable,
             errorCode: 'UPSTREAM_ARTIFACT_UNAVAILABLE',
             processorUnavailable: false,
           );

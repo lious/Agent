@@ -7,9 +7,13 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
+import 'package:studio_editor_ui/cascade_keyframe_raster_3panels_i18n.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
+enum _RasterFeedbackKind { clipNotFound, added, removed, editError }
 
 class InspectorRasterKeyframeControls extends StatefulWidget {
   const InspectorRasterKeyframeControls({
@@ -23,6 +27,7 @@ class InspectorRasterKeyframeControls extends StatefulWidget {
 
   static const Key cropPanelKey = Key('p0c-raster-kf-panel-crop');
   static const Key colorBasicPanelKey = Key('p0c-raster-kf-panel-colorBasic');
+  static const Key technicalLtrKey = Key('c50_raster_keyframe_technical_ltr');
 
   static Key addButtonKey(String effectType) =>
       Key('p0c-raster-kf-add-$effectType');
@@ -51,7 +56,10 @@ class _InspectorRasterKeyframeControlsState
   late String _selectedParam;
   String _interpolation = 'linear';
   double _value = 0.1;
-  String? _inlineFeedback;
+  _RasterFeedbackKind? _feedbackKind;
+  String? _feedbackParam;
+  String? _feedbackErrorCode;
+  String? _feedbackRawMessage;
   bool _isError = false;
 
   @override
@@ -114,10 +122,16 @@ class _InspectorRasterKeyframeControlsState
     if (clipId == null) {
       setState(() {
         _isError = true;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用视频片段';
+        _feedbackKind = _RasterFeedbackKind.clipNotFound;
+        _feedbackParam = _selectedParam;
+        _feedbackErrorCode = 'CLIP_NOT_FOUND';
+        _feedbackRawMessage = null;
       });
       return;
     }
+    final zhStrings = CascadeKeyframeRaster3PanelsStrings.forLocale(
+      StudioUiLocale.zhHans,
+    );
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetRasterEffectKeyframe(
         clipId,
@@ -127,12 +141,24 @@ class _InspectorRasterKeyframeControlsState
         _value,
         interpolation: _interpolation,
       ),
-      okMessage: '已写入 ${widget.effectType}.$_selectedParam 关键帧',
+      okMessage: zhStrings.keyframeAddedOkMessage(
+        widget.effectType,
+        _selectedParam,
+      ),
       idPrefix: 'pro-raster-kf',
     );
     setState(() {
       _isError = !outcome.ok;
-      _inlineFeedback = outcome.message;
+      _feedbackParam = _selectedParam;
+      if (outcome.ok) {
+        _feedbackKind = _RasterFeedbackKind.added;
+        _feedbackErrorCode = null;
+        _feedbackRawMessage = null;
+      } else {
+        _feedbackKind = _RasterFeedbackKind.editError;
+        _feedbackErrorCode = outcome.code;
+        _feedbackRawMessage = outcome.message;
+      }
     });
   }
 
@@ -142,10 +168,16 @@ class _InspectorRasterKeyframeControlsState
     if (clipId == null) {
       setState(() {
         _isError = true;
-        _inlineFeedback = 'CLIP_NOT_FOUND：当前序列无可用视频片段';
+        _feedbackKind = _RasterFeedbackKind.clipNotFound;
+        _feedbackParam = _selectedParam;
+        _feedbackErrorCode = 'CLIP_NOT_FOUND';
+        _feedbackRawMessage = null;
       });
       return;
     }
+    final zhStrings = CascadeKeyframeRaster3PanelsStrings.forLocale(
+      StudioUiLocale.zhHans,
+    );
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.RemoveRasterEffectKeyframe(
         clipId,
@@ -153,24 +185,57 @@ class _InspectorRasterKeyframeControlsState
         _quantizedLocalTime(document),
         _selectedParam,
       ),
-      okMessage: '已移除 ${widget.effectType}.$_selectedParam 关键帧',
+      okMessage: zhStrings.keyframeRemovedOkMessage(
+        widget.effectType,
+        _selectedParam,
+      ),
       idPrefix: 'pro-raster-kf',
     );
     setState(() {
       _isError = !outcome.ok;
-      _inlineFeedback = outcome.message;
+      _feedbackParam = _selectedParam;
+      if (outcome.ok) {
+        _feedbackKind = _RasterFeedbackKind.removed;
+        _feedbackErrorCode = null;
+        _feedbackRawMessage = null;
+      } else {
+        _feedbackKind = _RasterFeedbackKind.editError;
+        _feedbackErrorCode = outcome.code;
+        _feedbackRawMessage = outcome.message;
+      }
     });
+  }
+
+  String? _resolveFeedbackText(CascadeKeyframeRaster3PanelsStrings i18n) {
+    final kind = _feedbackKind;
+    if (kind == null) return null;
+    final param = _feedbackParam ?? _selectedParam;
+    return switch (kind) {
+      _RasterFeedbackKind.clipNotFound => i18n.clipNotFoundFeedback,
+      _RasterFeedbackKind.added => i18n.keyframeAddedUndoableFeedback(
+        widget.effectType,
+        param,
+      ),
+      _RasterFeedbackKind.removed => i18n.keyframeRemovedUndoableFeedback(
+        widget.effectType,
+        param,
+      ),
+      _RasterFeedbackKind.editError => i18n.localizeEditFailure(
+        _feedbackErrorCode,
+        _feedbackRawMessage ?? '',
+      ),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = CascadeKeyframeRaster3PanelsStrings.of(context);
     final panelKey = widget.effectType == 'crop'
         ? InspectorRasterKeyframeControls.cropPanelKey
         : InspectorRasterKeyframeControls.colorBasicPanelKey;
-    final title = widget.effectType == 'crop'
-        ? '裁剪光栅关键帧（crop）'
-        : '基础调色光栅关键帧（colorBasic）';
+    final title = i18n.rasterPanelTitle(widget.effectType);
+    final feedbackText = _resolveFeedbackText(i18n);
 
     return Container(
       key: panelKey,
@@ -184,13 +249,31 @@ class _InspectorRasterKeyframeControlsState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: Color(palette.textPrimary),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: Color(palette.textPrimary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Directionality(
+                key: InspectorRasterKeyframeControls.technicalLtrKey,
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${widget.effectType}.$_selectedParam',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -272,7 +355,7 @@ class _InspectorRasterKeyframeControlsState
                   ),
                   child: OutlinedButton(
                     onPressed: () => setState(() => _interpolation = mode),
-                    child: Text(mode == 'linear' ? '线性' : '定格'),
+                    child: Text(i18n.interpolationLabel(mode)),
                   ),
                 ),
               ConstrainedBox(
@@ -282,7 +365,7 @@ class _InspectorRasterKeyframeControlsState
                     widget.effectType,
                   ),
                   onPressed: _addKeyframe,
-                  child: const Text('写入关键帧'),
+                  child: Text(i18n.addKeyframeButton),
                 ),
               ),
               ConstrainedBox(
@@ -292,15 +375,15 @@ class _InspectorRasterKeyframeControlsState
                     widget.effectType,
                   ),
                   onPressed: _removeKeyframe,
-                  child: const Text('移除关键帧'),
+                  child: Text(i18n.removeKeyframeButton),
                 ),
               ),
             ],
           ),
-          if (_inlineFeedback != null) ...[
+          if (feedbackText != null) ...[
             const SizedBox(height: 6),
             Text(
-              _inlineFeedback!,
+              feedbackText,
               style: TextStyle(
                 color: _isError
                     ? Color(palette.statusError)

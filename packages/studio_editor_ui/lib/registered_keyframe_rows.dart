@@ -9,6 +9,9 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 
 import 'professional_workbench_controller.dart';
 import 'workbench_motion_language.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
+import 'cascade_keyframe_raster_3panels_i18n.dart';
 import 'workbench_session.dart';
 
 enum RegisteredKeyframeSource { document, motionCurve }
@@ -107,50 +110,21 @@ const _registeredDocTypes = <String>{
   'gain',
 };
 
-const _fieldNames = <String, String>{
-  'opacity.value': '不透明度 (opacity.value)',
-  'transform2d.translateX': '位移 X (transform2d.translateX)',
-  'transform2d.translateY': '位移 Y (transform2d.translateY)',
-  'transform2d.scaleX': '缩放 X (transform2d.scaleX)',
-  'transform2d.scaleY': '缩放 Y (transform2d.scaleY)',
-  'transform2d.rotationDeg': '旋转 (transform2d.rotationDeg)',
-  'transform2d.anchorX': '锚点 X (transform2d.anchorX)',
-  'transform2d.anchorY': '锚点 Y (transform2d.anchorY)',
-  'crop.left': '裁剪左 (crop.left)',
-  'crop.top': '裁剪上 (crop.top)',
-  'crop.right': '裁剪右 (crop.right)',
-  'crop.bottom': '裁剪下 (crop.bottom)',
-  'colorBasic.exposureStops': '曝光 (colorBasic.exposureStops)',
-  'colorBasic.contrast': '对比度 (colorBasic.contrast)',
-  'colorBasic.saturation': '饱和度 (colorBasic.saturation)',
-  'mask.transform': '蒙版变换 (mask.transform)',
-  'gain.gainDb': '增益 (gain.gainDb)',
-};
-
-const _curveNames = <String, String>{
-  'opacity': '不透明度 (opacity)',
-  'crop.left': '裁剪左 (crop.left)',
-  'crop.right': '裁剪右 (crop.right)',
-  'crop.top': '裁剪上 (crop.top)',
-  'crop.bottom': '裁剪下 (crop.bottom)',
-  'position.x': '位置 X (position.x)',
-  'position.y': '位置 Y (position.y)',
-  'anchor.x': '锚点 X (anchor.x)',
-  'anchor.y': '锚点 Y (anchor.y)',
-  'scale.x': '缩放 X (scale.x)',
-  'scale.y': '缩放 Y (scale.y)',
-  'rotation': '旋转 (rotation)',
-  'audio.gainDb': '音频增益 (audio.gainDb)',
-};
-
-/// Stable Chinese + English label with an explicit 文档 / 曲线 source tag so
+/// Stable localized label with an explicit Doc / Curve source tag so
 /// `doc:opacity.value` and `curve:opacity` stay distinguishable.
-String registeredKeyframeRowLabel(RegisteredKeyframeRow row) {
-  final base = row.source == RegisteredKeyframeSource.document
-      ? '文档 · ${_fieldNames[row.fieldId.substring(4)] ?? row.fieldId}'
-      : '曲线 · ${_curveNames[row.motionPropertyId] ?? row.fieldId}';
-  final disabled = row.effectEnabled ? '' : ' · 已停用';
-  return '$base · ${row.points.length}$disabled';
+/// Defaults to `StudioUiLocale.zhHans` for 100% backward compatibility.
+String registeredKeyframeRowLabel(
+  RegisteredKeyframeRow row, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
+  return CascadeKeyframeRaster3PanelsStrings.forLocale(locale)
+      .registeredRowLabel(
+        isDocumentSource: row.source == RegisteredKeyframeSource.document,
+        fieldId: row.fieldId,
+        motionPropertyId: row.motionPropertyId,
+        pointCount: row.points.length,
+        effectEnabled: row.effectEnabled,
+      );
 }
 
 AdmittedKeyframeChannel _docChannel(String type) => switch (type) {
