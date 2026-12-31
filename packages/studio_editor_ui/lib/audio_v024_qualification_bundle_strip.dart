@@ -24,7 +24,20 @@ class AudioV024QualificationBundleStrip extends StatefulWidget {
     required this.records,
     this.onBundleUpdated,
     this.onEvaluationError,
+    this.onSummaryCopied,
   });
+
+  static const Key stripKey = Key('v024_bundle_strip_root');
+  static const Key statusBadgeKey = Key('a18-v024-bundle-status-badge');
+  static const Key copiedBadgeKey = Key('a18-v024-copied-badge');
+  static const Key reevaluateButtonKey = Key('v024_bundle_reevaluate_button');
+  static const Key copySummaryButtonKey = Key('a18-v024-copy-summary');
+  static const Key honestyBannerKey = Key('v024_bundle_honesty_banner');
+  static const Key errorBlockKey = Key('v024_bundle_error_block');
+  static const Key filterAllKey = Key('a18-v024-filter-all');
+  static const Key filterPassedKey = Key('a18-v024-filter-passed');
+  static const Key filterPendingKey = Key('a18-v024-filter-pending');
+  static const Key filterEmptyKey = Key('a18-v024-filter-empty');
 
   /// Five permanent non-dismissible V-024 / I-060 honesty invariants.
   static const List<String> permanentHonestyLocks = <String>[
@@ -76,6 +89,7 @@ class AudioV024QualificationBundleStrip extends StatefulWidget {
   final List<V024SliceEvidenceRecord> records;
   final ValueChanged<V024QualificationEvidenceBundle>? onBundleUpdated;
   final ValueChanged<String>? onEvaluationError;
+  final VoidCallback? onSummaryCopied;
 
   @override
   State<AudioV024QualificationBundleStrip> createState() =>
@@ -174,6 +188,7 @@ class _AudioV024QualificationBundleStripState
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   @override
@@ -181,31 +196,36 @@ class _AudioV024QualificationBundleStripState
     final V024QualificationEvidenceBundle? bundle = _bundle;
     final String? error = _evaluationError;
 
-    return Container(
-      key: const Key('v024_bundle_strip_root'),
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _buildHeader(bundle: bundle, error: error),
-          const SizedBox(height: 12),
-          _buildHonestyBanner(bundle),
-          const SizedBox(height: 12),
-          if (error != null)
-            _buildErrorBlock(error)
-          else if (bundle != null) ...<Widget>[
-            _buildSummaryCard(bundle),
+    return Material(
+      color: _bgSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        key: AudioV024QualificationBundleStrip.stripKey,
+        decoration: BoxDecoration(
+          color: _bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _buildHeader(bundle: bundle, error: error),
             const SizedBox(height: 12),
-            _buildSliceList(bundle),
+            _buildHonestyBanner(bundle),
             const SizedBox(height: 12),
-            _buildBlockingGatesCard(bundle),
+            if (error != null)
+              _buildErrorBlock(error)
+            else if (bundle != null) ...<Widget>[
+              _buildSummaryCard(bundle),
+              const SizedBox(height: 12),
+              _buildSliceList(bundle),
+              const SizedBox(height: 12),
+              _buildBlockingGatesCard(bundle),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -236,43 +256,49 @@ class _AudioV024QualificationBundleStripState
                 fontWeight: FontWeight.w700,
               ),
             ),
-            Container(
-              key: const Key('a18-v024-bundle-status-badge'),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: statusTone.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: statusTone.withValues(alpha: 0.55)),
-              ),
-              child: Text(
-                statusText,
-                style: TextStyle(
-                  color: statusTone,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioV024QualificationBundleStrip.statusBadgeKey,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusTone.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: statusTone.withValues(alpha: 0.55)),
+                ),
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    color: statusTone,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
             if (_copiedSummary && bundle != null && !isError)
-              Container(
-                key: const Key('a18-v024-copied-badge'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: _accentPass.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _accentPass.withValues(alpha: 0.55),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: AudioV024QualificationBundleStrip.copiedBadgeKey,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
                   ),
-                ),
-                child: const Text(
-                  '已复制资格摘要',
-                  style: TextStyle(
-                    color: _accentPass,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                  decoration: BoxDecoration(
+                    color: _accentPass.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _accentPass.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: const Text(
+                    '已复制资格摘要',
+                    style: TextStyle(
+                      color: _accentPass,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -289,13 +315,13 @@ class _AudioV024QualificationBundleStripState
           runSpacing: 8,
           children: <Widget>[
             _buildActionButton(
-              key: const Key('v024_bundle_reevaluate_button'),
+              key: AudioV024QualificationBundleStrip.reevaluateButtonKey,
               label: '重新评估证据包',
               onTap: _rerunEvaluation,
             ),
             if (bundle != null && !isError)
               _buildActionButton(
-                key: const Key('a18-v024-copy-summary'),
+                key: AudioV024QualificationBundleStrip.copySummaryButtonKey,
                 label: '复制资格摘要',
                 onTap: () => _copyDeterministicSummary(bundle),
               ),
@@ -310,31 +336,37 @@ class _AudioV024QualificationBundleStripState
     required String label,
     required VoidCallback onTap,
   }) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: EditingBayTokens.minTouch,
-        minHeight: EditingBayTokens.minTouch,
-      ),
-      child: Material(
-        color: _bgCard,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _borderColor),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: _textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Material(
+            color: _bgCard,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: key,
+              onTap: onTap,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _borderColor),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: _textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ),
@@ -350,8 +382,10 @@ class _AudioV024QualificationBundleStripState
     final bool linuxCpuOnly = bundle?.verifiedOnLinuxCpuOnly ?? true;
     final bool platformReview = bundle?.platformReviewAccepted ?? false;
 
-    return Container(
-      key: const Key('v024_bundle_honesty_banner'),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: AudioV024QualificationBundleStrip.honestyBannerKey,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _accentWarn.withValues(alpha: 0.12),
@@ -383,12 +417,15 @@ class _AudioV024QualificationBundleStripState
           ),
         ],
       ),
+      ),
     );
   }
 
   Widget _buildErrorBlock(String error) {
-    return Container(
-      key: const Key('v024_bundle_error_block'),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: AudioV024QualificationBundleStrip.errorBlockKey,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _accentBlocked.withValues(alpha: 0.14),
@@ -412,6 +449,7 @@ class _AudioV024QualificationBundleStripState
             style: const TextStyle(color: _textPrimary, fontSize: 12),
           ),
         ],
+      ),
       ),
     );
   }
@@ -507,19 +545,19 @@ class _AudioV024QualificationBundleStripState
             runSpacing: 8,
             children: <Widget>[
               _buildFilterChip(
-                key: const Key('a18-v024-filter-all'),
+                key: AudioV024QualificationBundleStrip.filterAllKey,
                 label: '全部 (${allIds.length})',
                 selected: _sliceFilter == _V024SliceFilter.all,
                 onTap: () => _setSliceFilter(_V024SliceFilter.all),
               ),
               _buildFilterChip(
-                key: const Key('a18-v024-filter-passed'),
+                key: AudioV024QualificationBundleStrip.filterPassedKey,
                 label: '已通过 ($passedCount)',
                 selected: _sliceFilter == _V024SliceFilter.passed,
                 onTap: () => _setSliceFilter(_V024SliceFilter.passed),
               ),
               _buildFilterChip(
-                key: const Key('a18-v024-filter-pending'),
+                key: AudioV024QualificationBundleStrip.filterPendingKey,
                 label: '缺失/未通过 ($pendingCount)',
                 selected: _sliceFilter == _V024SliceFilter.pending,
                 onTap: () => _setSliceFilter(_V024SliceFilter.pending),
@@ -528,17 +566,20 @@ class _AudioV024QualificationBundleStripState
           ),
           const SizedBox(height: 8),
           if (visibleIds.isEmpty)
-            Container(
-              key: const Key('a18-v024-filter-empty'),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _bgSurface,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: _borderColor),
-              ),
-              child: const Text(
-                '当前筛选条件下无匹配切片。',
-                style: TextStyle(color: _textMuted, fontSize: 12),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioV024QualificationBundleStrip.filterEmptyKey,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _bgSurface,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: const Text(
+                  '当前筛选条件下无匹配切片。',
+                  style: TextStyle(color: _textMuted, fontSize: 12),
+                ),
               ),
             )
           else
@@ -559,10 +600,12 @@ class _AudioV024QualificationBundleStripState
     final Color fg = selected ? _onAccent : _textPrimary;
     final Color border = selected ? _accentPrimary : _borderColor;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ConstrainedBox(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: EditingBayTokens.minTouch,
           minHeight: EditingBayTokens.minTouch,
@@ -592,6 +635,7 @@ class _AudioV024QualificationBundleStripState
             ),
           ),
         ),
+      ),
       ),
     );
   }
