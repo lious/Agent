@@ -133,17 +133,18 @@ class CrossDeviceAuditHandoffComparatorStrip extends StatefulWidget {
 
 class _CrossDeviceAuditHandoffComparatorStripState
     extends State<CrossDeviceAuditHandoffComparatorStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _border = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _green = Color(EditingBayTokens.statusOk);
-  static const Color _amber = Color(EditingBayTokens.statusWarn);
-  static const Color _red = Color(EditingBayTokens.statusError);
-  static const Color _sky = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _border => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _green => Color(_palette.statusOk);
+  Color get _amber => Color(_palette.statusWarn);
+  Color get _red => Color(_palette.statusError);
+  Color get _sky => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
   static const double _radius = EditingBayTokens.cardRadius;
 
   late _ResolvedComparisonState _resolved;
@@ -276,7 +277,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
                 comparison.identical
                     ? '基线与候选审计包完全一致，无工作负载变更。'
                     : '当前筛选分类下暂无变更记录。',
-                style: const TextStyle(color: _textSecondary, fontSize: 13),
+                style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
             )
           else
@@ -323,7 +324,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
             children: <Widget>[
               _buildStatusBadge('状态：校验阻断', _red),
               _buildPill('审计交接校验阻断', _red),
-              const Text(
+              Text(
                 'Fail-Closed 保护已触发',
                 style: TextStyle(
                   color: _textPrimary,
@@ -343,7 +344,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
             ),
             child: Text(
               message,
-              style: const TextStyle(color: _textPrimary, fontSize: 13),
+              style: TextStyle(color: _textPrimary, fontSize: 13),
             ),
           ),
           const SizedBox(height: 12),
@@ -377,7 +378,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        const Text(
+        Text(
           '同会话审计交接对比',
           style: TextStyle(
             color: _textPrimary,
@@ -494,7 +495,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
@@ -556,7 +557,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
                         _showDigests
                             ? '收起对比与双包 SHA-256 摘要'
                             : '展开对比与双包 SHA-256 摘要',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -564,7 +565,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
                       ),
                       Text(
                         'CMP $shortCmp…',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
                         ),
@@ -610,12 +611,12 @@ class _CrossDeviceAuditHandoffComparatorStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
             digest,
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontFamily: 'monospace',
@@ -743,7 +744,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
                 children: <Widget>[
                   Text(
                     item.workloadId,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,

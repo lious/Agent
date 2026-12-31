@@ -59,3 +59,7 @@
 ## 五、修改记录
 
 - **R1（2027-01-01，初稿）**：新增 `docs/plans/2027-01-01-slice-x48-cross-device-final-3strips-dynamic-skin-r1.md` 全文，规划跨端专项线最后 3 块诊断条（`multi_workload_scheduler`、`execution_finalizer`、`audit_handoff_comparator`）共 33 处静态色 M47 动态皮肤清零，完整保留组 A、组 B 与两项商业化总清单、剪映交互对齐与严格 5 文件零冲突边界；待 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 独立只读审查。
+- **R2（2027-01-01，编码与云端 Linux 串行实测实证）**：
+  - **纯 RED**：未修改 `lib/` 前实跑 `cross_device_final_3strips_dynamic_skin_x48_20270101_test.dart` → `X48_PURE_RED_EXIT_CODE=1`（`+1 -4`，T1/T2/T3/T5 真实断言失败）；
+  - **GREEN 实现**：跨端专项线最后 3 份诊断条（`cross_device_multi_workload_scheduler_strip.dart` 11 处、`cross_device_execution_finalizer_strip.dart` 11 处、`cross_device_audit_handoff_comparator_strip.dart` 11 处）全部升级为 `EditingBayPalette.of(context)` 动态读取，清零 33/33 静态色引用，零改动任何既有测试或共享 barrel（合入后 `packages/studio_editor_ui/lib/*cross_device*.dart` 达成 100% M47 动态皮肤清零收口）；
+  - **独立实测**：`flutter analyze --no-pub` 4 项 → **`No issues found!`**；8 份测试文件严格串行回归（`--concurrency=1`：`x48` `5/5` + `x18` `5/5` + `x19` `5/5` + `x28` `5/5` + 3 份 2026-12-18/19 基线测试 `9/9` + `EditingBayTokens` `3/3`）→ **`32/32 All tests passed!`**。

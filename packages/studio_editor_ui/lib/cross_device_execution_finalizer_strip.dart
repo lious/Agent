@@ -81,17 +81,18 @@ class CrossDeviceExecutionFinalizerStrip extends StatefulWidget {
 
 class _CrossDeviceExecutionFinalizerStripState
     extends State<CrossDeviceExecutionFinalizerStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _cardRaisedColor = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _cardRaisedColor => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
   static const double _minTouch = EditingBayTokens.minTouch;
   static const double _cardRadius = EditingBayTokens.cardRadius;
 
@@ -166,7 +167,7 @@ class _CrossDeviceExecutionFinalizerStripState
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   '跨端交付门禁 · 输入校验失败（Fail-Closed）',
                   style: TextStyle(
                     color: _accentBlock,
@@ -180,7 +181,7 @@ class _CrossDeviceExecutionFinalizerStripState
             const SizedBox(height: 6),
             Text(
               error ?? '未知校验错误',
-              style: const TextStyle(color: _textSecondary, fontSize: 12),
+              style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
         ),
@@ -214,7 +215,7 @@ class _CrossDeviceExecutionFinalizerStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '跨端分片交付门禁（studio.computeWorkloadFinalizationReceipt.v1）',
                 style: TextStyle(
                   color: _textPrimary,
@@ -266,7 +267,7 @@ class _CrossDeviceExecutionFinalizerStripState
                 Text(
                   receipt.manifestSha256 ?? '未就绪（manifestSha256 = null）',
                   key: const Key('xd10_finalizer_manifest_sha256'),
-                  style: const TextStyle(color: _textPrimary, fontSize: 11),
+                  style: TextStyle(color: _textPrimary, fontSize: 11),
                 ),
               ],
             ),
@@ -300,7 +301,7 @@ class _CrossDeviceExecutionFinalizerStripState
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(color: _accentReady),
                   ),
-                  child: const Text(
+                  child: Text(
                     '已复制交付封印摘要',
                     style: TextStyle(
                       color: _accentReady,
@@ -324,7 +325,7 @@ class _CrossDeviceExecutionFinalizerStripState
               ),
               child: Text(
                 '阻断原因：${receipt.blockingReasons.join(' · ')}',
-                style: const TextStyle(color: _accentBlock, fontSize: 12),
+                style: TextStyle(color: _accentBlock, fontSize: 12),
               ),
             ),
           ],
@@ -332,7 +333,7 @@ class _CrossDeviceExecutionFinalizerStripState
             const SizedBox(height: 8),
             Text(
               '永久阻断分片：${receipt.permanentlyBlockedChunkIds.join(', ')}',
-              style: const TextStyle(color: _accentBlock, fontSize: 11),
+              style: TextStyle(color: _accentBlock, fontSize: 11),
             ),
           ],
           const SizedBox(height: 10),
@@ -368,7 +369,7 @@ class _CrossDeviceExecutionFinalizerStripState
                 borderRadius: BorderRadius.circular(_cardRadius),
                 border: Border.all(color: _borderColor),
               ),
-              child: const Text(
+              child: Text(
                 '当前筛选条件下暂无分片回执',
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
@@ -387,7 +388,7 @@ class _CrossDeviceExecutionFinalizerStripState
                   '#${entry.chunkIndex} · ${entry.jobId} · '
                   '${entry.executedViaLocalFallback ? "localFallback" : (entry.producedByPeerId ?? "remote")} · '
                   '${entry.artifactDigest} · attempts=${entry.attemptCount}',
-                  style: const TextStyle(color: _textPrimary, fontSize: 11),
+                  style: TextStyle(color: _textPrimary, fontSize: 11),
                 ),
               ),
         ],
@@ -428,13 +429,13 @@ class _CrossDeviceExecutionFinalizerStripState
           color: _cardRaisedColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(_cardRadius),
-            side: const BorderSide(color: _borderColor),
+            side: BorderSide(color: _borderColor),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            key: const Key('xd10_finalizer_copy_summary'),
+            key: Key('xd10_finalizer_copy_summary'),
             onTap: () => _copySummary(receipt),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               child: Text(
                 '复制交付封印摘要',
@@ -520,7 +521,7 @@ class _CrossDeviceExecutionFinalizerStripState
       ),
       child: Text(
         label,
-        style: const TextStyle(color: _textSecondary, fontSize: 10),
+        style: TextStyle(color: _textSecondary, fontSize: 10),
       ),
     );
   }

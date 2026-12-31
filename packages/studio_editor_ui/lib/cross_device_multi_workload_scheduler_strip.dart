@@ -77,17 +77,18 @@ class CrossDeviceMultiWorkloadSchedulerStrip extends StatefulWidget {
 
 class _CrossDeviceMultiWorkloadSchedulerStripState
     extends State<CrossDeviceMultiWorkloadSchedulerStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentInfo = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _raisedColor => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentInfo => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
 
   late ComputeSessionRole _localRole;
   ComputeWorkloadPriority? _priorityFilter;
@@ -209,7 +210,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   '跨端多作业优先级与全局槽位调度 · 输入校验失败（Fail-Closed）',
                   style: TextStyle(
                     color: _accentBlock,
@@ -223,7 +224,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             const SizedBox(height: 6),
             Text(
               error ?? '未知校验错误',
-              style: const TextStyle(color: _textSecondary, fontSize: 12),
+              style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
         ),
@@ -254,7 +255,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '跨端多作业优先级与全局槽位调度（studio.computeSessionMultiWorkloadSchedule.v1）',
                 style: TextStyle(
                   color: _textPrimary,
@@ -277,7 +278,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 ),
                 child: Text(
                   '角色 ${schedule.localRole.name}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _accentInfo,
                     fontWeight: FontWeight.w700,
                     fontSize: 11,
@@ -303,7 +304,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                     ),
                     border: Border.all(color: _accentReady),
                   ),
-                  child: const Text(
+                  child: Text(
                     '已复制确定性调度摘要',
                     style: TextStyle(
                       color: _accentReady,
@@ -346,7 +347,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
               children: [
                 Text(
                   '会话 ${schedule.sessionId} · 当前角色 ${schedule.localRole.name}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12,
@@ -388,10 +389,10 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                   sortedPeerIds.isEmpty
                       ? '节点槽位占用：无'
                       : '节点槽位占用：${sortedPeerIds.map((id) => '$id=${schedule.peerSlotUsageByPeerId[id]}').join(' · ')}',
-                  style: const TextStyle(color: _textSecondary, fontSize: 11),
+                  style: TextStyle(color: _textSecondary, fontSize: 11),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '调度摘要 scheduleSha256（64-hex）',
                   style: TextStyle(
                     color: _textSecondary,
@@ -403,7 +404,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 Text(
                   schedule.scheduleSha256,
                   key: const Key('xd10_multi_schedule_sha256'),
-                  style: const TextStyle(color: _textPrimary, fontSize: 11),
+                  style: TextStyle(color: _textPrimary, fontSize: 11),
                 ),
               ],
             ),
@@ -466,7 +467,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 ),
                 border: Border.all(color: _borderColor),
               ),
-              child: const Text(
+              child: Text(
                 '当前优先级筛选条件下无调度作业。',
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
@@ -505,7 +506,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             children: [
               Text(
                 '#${entry.dispatchRank} · ${entry.partitionPlan.workloadId} · ${entry.partitionPlan.kind.name}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
@@ -535,7 +536,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
           Text(
             '提交序 #${entry.submissionOrder} · 总分片 $totalChunks · '
             '远端分发 ${entry.remoteChunkCount} · 本地回落 ${entry.localFallbackChunkCount}',
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
       ),
@@ -572,7 +573,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -636,7 +637,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
               ),
               child: Text(
                 label,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _textPrimary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
