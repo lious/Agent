@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
+import 'package:studio_editor_ui/shell_panel_host.dart';
+import 'package:studio_editor_ui/workbench_settings_progress_ux_3panels_i18n.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
@@ -408,6 +410,69 @@ void main() {
         ]) {
           expect(modalRe.hasMatch(File(rel).readAsStringSync()), isFalse, reason: 'Modal in $rel');
         }
+      },
+    );
+
+    testWidgets(
+      'T7: SettingsCapabilityCenter renders cleanly & all 4 backend capabilityNotes translate cleanly with zero CJK in en/es/ar',
+      (tester) async {
+        final session = DesktopWorkbenchSession();
+        addTearDown(session.dispose);
+        final theme = EditingBayThemeController();
+        addTearDown(theme.dispose);
+        final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.en);
+        addTearDown(localeStore.dispose);
+        final profile = StudioPlatformUxProfile.resolve(
+          kindOverride: StudioPlatformUxKind.linuxDesktop,
+        );
+
+        await tester.pumpWidget(
+          _wrapM64(
+            localeStore: localeStore,
+            themeController: theme,
+            child: SizedBox(
+              height: 680,
+              child: SettingsCapabilityCenter(
+                profile: profile,
+                controllers: ShellPanelControllers(),
+                professional: session.professional,
+                selected: null,
+                onSelect: (_) {},
+                onClose: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('pro-capability-negotiation-table')), findsOneWidget);
+        expect(find.byKey(const Key('m64_settings_capability_technical_ltr')), findsAtLeastNWidgets(1));
+
+        // Verify all 4 backend capabilityNotes (incl. WebRenderExecutor branches) translate with zero CJK in en/es/ar.
+        const backendNotes = <String>[
+          '桌面本地 FFmpeg 真实编码（H.264/ProRes/WebM/纯音频）+ TimelineFiltergraphPlan（xfade/变速/LUT/增益淡化）；取消 kill 进程；失败清理半成品并保留 stderr；缓存命中需输出文件真实存在且非空。',
+          '桌面端本地 faster-whisper（tiny.en）词级识别；权重在仓库外 /workspace/models/whisper',
+          '桌面端本地 Argos Translate（CTranslate2）；模型在仓库外 /workspace/models/translate',
+          'WebCodecs API 未检测到；本地编码不可用（非 ffmpeg.wasm / 非原生 FFmpeg）',
+          'Web 本地编码能力未就绪',
+          '当前浏览器 Web 编码路径未资格化（safari_unverified）',
+          '浏览器持久存储未授予或可能被回收：eviction_hint',
+          'Web 本地编码：WebCodecs + mp4box demux / mp4muxer mux（非 ffmpeg.wasm；非原生 FFmpeg；60s 正式矩阵未宣称）',
+        ];
+        for (final locale in const [
+          StudioUiLocale.en,
+          StudioUiLocale.es,
+          StudioUiLocale.ar,
+        ]) {
+          for (final raw in backendNotes) {
+            final translated = M64SettingsCapabilityStrings.localizeBackendCapabilityNote(
+              locale,
+              raw,
+            );
+            expect(translated, isNotNull, reason: 'Missing translation for $raw in $locale');
+            expect(cjkPattern.hasMatch(translated!), isFalse, reason: 'CJK leaked in $locale: $translated');
+          }
+        }
+        expect(tester.takeException(), isNull);
       },
     );
   });

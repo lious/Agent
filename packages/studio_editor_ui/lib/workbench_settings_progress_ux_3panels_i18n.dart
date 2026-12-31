@@ -79,6 +79,132 @@ abstract final class M64SettingsCapabilityStrings {
   static const String mobileTransUnavailable = '桌面本地翻译模型端口在移动端不可用';
   static const String mobileEncodeUnavailable = '桌面本地 FFmpeg 编码端口在移动端不可用';
   static const String mobileInterchangeUnverified = '触屏手势、读屏与真机文件互通均无真机证据，未验证';
+
+  static String _pick5(
+    StudioUiLocale locale,
+    String zh,
+    String en,
+    String ja,
+    String es,
+    String ar,
+  ) => switch (locale) {
+    StudioUiLocale.zhHans => zh,
+    StudioUiLocale.en => en,
+    StudioUiLocale.ja => ja,
+    StudioUiLocale.es => es,
+    StudioUiLocale.ar => ar,
+  };
+
+  static final RegExp _webUnqualifiedRe = RegExp(
+    r'^当前浏览器 Web 编码路径未资格化（(.+)）$',
+  );
+  static final RegExp _webStorageRe = RegExp(
+    r'^浏览器持久存储未授予或可能被回收：(.+)$',
+  );
+  static final RegExp _webCodecsReadyRe = RegExp(
+    r'^Web 本地编码：WebCodecs \+ (.+) demux / (.+) mux（非 ffmpeg\.wasm；非原生 FFmpeg；60s 正式矩阵未宣称）$',
+  );
+
+  /// Translates the 4 injected desktop/Web backend `capabilityNote` strings
+  /// (`FfmpegRenderExecutor`, `LocalWhisperAsrTranscriber`,
+  /// `LocalProcessCaptionTranslator`, and all `WebRenderExecutor` branches)
+  /// across all 5 locales while preserving dynamic library IDs verbatim.
+  static String? localizeBackendCapabilityNote(
+    StudioUiLocale locale,
+    String raw,
+  ) {
+    if (locale == StudioUiLocale.zhHans) return raw;
+    if (raw ==
+        '桌面本地 FFmpeg 真实编码（H.264/ProRes/WebM/纯音频）+ TimelineFiltergraphPlan（xfade/变速/LUT/增益淡化）；取消 kill 进程；失败清理半成品并保留 stderr；缓存命中需输出文件真实存在且非空。') {
+      return _pick5(
+        locale,
+        raw,
+        'Desktop local FFmpeg encoding (H.264/ProRes/WebM/audio-only) + TimelineFiltergraphPlan (xfade/speed/LUT/gain fade); cancel kills process; failures clean partial files & keep stderr; cache hit requires non-empty output file.',
+        'デスクトップローカル FFmpeg エンコード（H.264/ProRes/WebM/音声のみ）+ TimelineFiltergraphPlan；キャンセル時はプロセス終了、失敗時は途中ファイルを削除し stderr を保持。',
+        'Codificación local FFmpeg de escritorio (H.264/ProRes/WebM/solo audio) + TimelineFiltergraphPlan; cancelar detiene el proceso y los fallos limpian archivos parciales conservando stderr.',
+        'ترميز FFmpeg المحلي لسطح المكتب (H.264/ProRes/WebM/صوت فقط) + TimelineFiltergraphPlan؛ الإلغاء يوقف العملية والأخطاء تنظف الملفات الجزئية مع حفظ stderr.',
+      );
+    }
+    if (raw ==
+        '桌面端本地 faster-whisper（tiny.en）词级识别；权重在仓库外 /workspace/models/whisper') {
+      return _pick5(
+        locale,
+        raw,
+        'Desktop local faster-whisper (tiny.en) word-level ASR; weights stored outside repo at /workspace/models/whisper.',
+        'デスクトップローカル faster-whisper（tiny.en）単語レベル音声認識；重みはリポジトリ外 /workspace/models/whisper に配置。',
+        'Reconocimiento local faster-whisper (tiny.en) por palabra en escritorio; pesos fuera del repositorio en /workspace/models/whisper.',
+        'التعرف المحلي faster-whisper (tiny.en) على مستوى الكلمة لسطح المكتب؛ الأوزان خارج المستودع في /workspace/models/whisper.',
+      );
+    }
+    if (raw ==
+        '桌面端本地 Argos Translate（CTranslate2）；模型在仓库外 /workspace/models/translate') {
+      return _pick5(
+        locale,
+        raw,
+        'Desktop local Argos Translate (CTranslate2); models stored outside repo at /workspace/models/translate.',
+        'デスクトップローカル Argos Translate（CTranslate2）；モデルはリポジトリ外 /workspace/models/translate に配置。',
+        'Argos Translate local (CTranslate2) en escritorio; modelos fuera del repositorio en /workspace/models/translate.',
+        'ترجمة Argos Translate المحلية (CTranslate2) لسطح المكتب؛ النماذج خارج المستودع في /workspace/models/translate.',
+      );
+    }
+    if (raw ==
+        'WebCodecs API 未检测到；本地编码不可用（非 ffmpeg.wasm / 非原生 FFmpeg）') {
+      return _pick5(
+        locale,
+        raw,
+        'WebCodecs API not detected; local encoding unavailable (not ffmpeg.wasm or native FFmpeg).',
+        'WebCodecs API 未検出のためローカルエンコード利用不可（ffmpeg.wasm / ネイティブ FFmpeg ではありません）。',
+        'API WebCodecs no detectada; codificación local no disponible (no es ffmpeg.wasm ni FFmpeg nativo).',
+        'لم يتم اكتشاف واجهة WebCodecs؛ الترميز المحلي غير متاح (ليس ffmpeg.wasm ولا FFmpeg أصلياً).',
+      );
+    }
+    if (raw == 'Web 本地编码能力未就绪') {
+      return _pick5(
+        locale,
+        raw,
+        'Web local encoding capability is not ready.',
+        'Web ローカルエンコード機能は準備できていません。',
+        'La capacidad de codificación local en Web no está lista.',
+        'قدرة الترميز المحلي على الويب غير جاهزة.',
+      );
+    }
+    final unq = _webUnqualifiedRe.firstMatch(raw);
+    if (unq != null) {
+      return _pick5(
+        locale,
+        raw,
+        'Web encoding path is not qualified on this browser (unverified browser feature).',
+        '現在のブラウザでは Web エンコード経路が未検証のため利用できません。',
+        'La ruta de codificación Web no está calificada en este navegador (función sin verificar).',
+        'مسار ترميز الويب غير مؤهل على هذا المتصفح (ميزة غير موثقة).',
+      );
+    }
+    final stor = _webStorageRe.firstMatch(raw);
+    if (stor != null) {
+      return _pick5(
+        locale,
+        raw,
+        'Browser durable storage is not granted or may be evicted.',
+        'ブラウザの永続ストレージが未許可または回収される可能性があります。',
+        'El almacenamiento persistente del navegador no está concedido o puede ser eliminado.',
+        'لم يتم منح التخزين الدائم للمتصفح أو قد يتم إخلاؤه.',
+      );
+    }
+    final ready = _webCodecsReadyRe.firstMatch(raw);
+    if (ready != null) {
+      final demux = ready.group(1)!;
+      final mux = ready.group(2)!;
+      return _pick5(
+        locale,
+        raw,
+        'Web local encoding: WebCodecs + $demux demux / $mux mux (not ffmpeg.wasm; not native FFmpeg; 60s formal matrix not claimed).',
+        'Web ローカルエンコード：WebCodecs + $demux demux / $mux mux（ffmpeg.wasm・ネイティブ FFmpeg ではなく、60秒正式マトリクス未保証）。',
+        'Codificación local Web: WebCodecs + $demux demux / $mux mux (no es ffmpeg.wasm ni FFmpeg nativo; matriz formal de 60 s no declarada).',
+        'ترميز الويب المحلي: WebCodecs + $demux demux / $mux mux (ليس ffmpeg.wasm ولا FFmpeg أصلياً؛ لم تُعتمد مصفوفة 60 ثانية الرسمية).',
+      );
+    }
+    return null;
+  }
 }
 
 final class WorkbenchTaskBadgeStrings {

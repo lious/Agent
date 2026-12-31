@@ -607,7 +607,9 @@ class WorkbenchTaskProgressList extends StatefulWidget {
 class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
   late LocalAiBackgroundTaskController _ai;
   bool _showOtherBg = false;
-  String? _actionMessage;
+  String? _actionErrorCode;
+  LocalAiTextKey? _actionOkKey;
+  bool _hasActionFeedback = false;
   bool _actionIsError = false;
 
   @override
@@ -655,14 +657,16 @@ class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
 
   Future<void> _apply(
     Future<String?> Function() fn,
-    LocalAiBackgroundStrings s,
+    LocalAiBackgroundStrings _,
     LocalAiTextKey okKey,
   ) async {
     final code = await fn();
     if (!mounted) return;
     setState(() {
+      _hasActionFeedback = true;
       _actionIsError = code != null;
-      _actionMessage = code != null ? s.error(code) : s.text(okKey);
+      _actionErrorCode = code;
+      _actionOkKey = code == null ? okKey : null;
     });
   }
 
@@ -756,11 +760,13 @@ class _WorkbenchTaskProgressListState extends State<WorkbenchTaskProgressList> {
                   session: widget.session,
                   tasks: _ai,
                 ),
-                if (_actionMessage != null)
+                if (_hasActionFeedback)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(bottom: 6),
                     child: Text(
-                      _actionMessage!,
+                      _actionErrorCode != null
+                          ? s.error(_actionErrorCode!)
+                          : s.text(_actionOkKey!),
                       style: TextStyle(
                         color: Color(
                           _actionIsError ? palette.statusError : palette.statusOk,

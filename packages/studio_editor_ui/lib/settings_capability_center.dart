@@ -40,7 +40,13 @@ String _settingsExternalText(
 }) {
   final key = WorkbenchCatalog.mediaSettingsFixedTextKey(raw);
   if (key != null) return workbenchTr(context, key);
-  if (_settingsLocale(context) == StudioUiLocale.zhHans) return raw;
+  final locale = _settingsLocale(context);
+  final backendNote = M64SettingsCapabilityStrings.localizeBackendCapabilityNote(
+    locale,
+    raw,
+  );
+  if (backendNote != null) return backendNote;
+  if (locale == StudioUiLocale.zhHans) return raw;
   final generic = workbenchTr(
     context,
     failed ? 'media.externalFailed' : 'media.externalInfo',
