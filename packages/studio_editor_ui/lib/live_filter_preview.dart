@@ -40,6 +40,7 @@ class LiveFilterPreviewCanvas extends StatelessWidget {
         compareOriginal: compareOriginal,
         sampleWidth: sampleWidth,
         sampleHeight: sampleHeight,
+        splitLineColor: Color(EditingBayPalette.of(context).textPrimary),
       ),
       child: const SizedBox.expand(),
     );
@@ -54,12 +55,15 @@ class LiveFilterPreviewPainter extends CustomPainter {
     required this.compareOriginal,
     required this.sampleWidth,
     required this.sampleHeight,
-  });
+    Color? splitLineColor,
+  }) : splitLineColor =
+           splitLineColor ?? Color(EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue).textPrimary);
 
   final CubeLut lut;
   final double strength, split;
   final bool compareOriginal;
   final int sampleWidth, sampleHeight;
+  final Color splitLineColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -91,7 +95,7 @@ class LiveFilterPreviewPainter extends CustomPainter {
         Offset(x, 0),
         Offset(x, size.height),
         Paint()
-          ..color = const Color(EditingBayTokens.textPrimary)
+          ..color = splitLineColor
           ..strokeWidth = 1.5,
       );
     }
@@ -104,7 +108,8 @@ class LiveFilterPreviewPainter extends CustomPainter {
       oldDelegate.split != split ||
       oldDelegate.compareOriginal != compareOriginal ||
       oldDelegate.sampleWidth != sampleWidth ||
-      oldDelegate.sampleHeight != sampleHeight;
+      oldDelegate.sampleHeight != sampleHeight ||
+      oldDelegate.splitLineColor != splitLineColor;
 }
 
 /// Strength, split-wipe, compare-original, and LUT identity controls.
