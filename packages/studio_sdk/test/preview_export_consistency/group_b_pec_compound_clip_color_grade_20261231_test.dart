@@ -1164,11 +1164,61 @@ void main() {
       await expectReject(doc: asMulti(doc), snapshot: gradeNest, matcher: _nestReject, reason: 'recursive multi');
     });
 
-    test('T5: default opaque [0,0,0,1] inner background rejected for path grade', () async {
+    test('T5: default opaque [0,0,0,1] inner background renders graded inner composite', () async {
+      Future<void> expectOpaque(
+        ProjectDocument doc,
+        NormalizedTimelineSnapshot snapshot,
+        Uint8List expected, {
+        required String reason,
+      }) async {
+        final calls = _Calls();
+        final preview = await _render(
+          _source(doc, src, calls: calls),
+          snapshot,
+        );
+        expect(preview.rgba, orderedEquals(expected), reason: reason);
+        expect(calls.preview, 0, reason: reason);
+        expect(calls.layer, greaterThan(0), reason: reason);
+        final exported = await _render(
+          _source(doc, src),
+          _snapshot(
+            grades: snapshot.clipColorGradesByClipId,
+            fixedProjectJson: doc.toJson(),
+          ),
+        );
+        expect(exported.width, preview.width, reason: reason);
+        expect(exported.height, preview.height, reason: reason);
+        expect(exported.rgba, orderedEquals(preview.rgba), reason: reason);
+      }
+
       final doc = _singleCompoundDoc(childBackground: const [0, 0, 0, 1]);
-      await expectReject(doc: doc, snapshot: gradeNest, matcher: _nestReject, reason: 'opaque bg single');
-      await expectReject(doc: _singleCompoundDoc(childBackground: const [0, 0, 0, 1]), snapshot: _snapshot(grades: {'leaf-v1': _leafGrade}), matcher: _nestReject, reason: 'opaque bg leaf');
-      await expectReject(doc: asMulti(doc), snapshot: gradeNest, matcher: _nestReject, reason: 'opaque bg multi');
+      // Opaque leaf over opaque black inner background: outer grade only.
+      await expectOpaque(doc, gradeNest, _grade(src, _outerGrade), reason: 'opaque bg single');
+      // Leaf grade first, then outer identity.
+      await expectOpaque(
+        _singleCompoundDoc(childBackground: const [0, 0, 0, 1]),
+        _snapshot(grades: {'leaf-v1': _leafGrade}),
+        _grade(src, _leafGrade),
+        reason: 'opaque bg leaf',
+      );
+      // Multi-track: the opaque upper plain track covers the compound.
+      final multi = await _render(_source(asMulti(doc), src), gradeNest);
+      final multiTop = await _render(
+        _source(
+          asMulti(_singleCompoundDoc(childBackground: const [0, 0, 0, 0])),
+          src,
+        ),
+        _snapshot(),
+      );
+      expect(multi.rgba, orderedEquals(multiTop.rgba), reason: 'opaque bg multi');
+      final multiExport = await _render(
+        _source(asMulti(doc), src),
+        _snapshot(
+          grades: gradeNest.clipColorGradesByClipId,
+          fixedProjectJson: asMulti(doc).toJson(),
+        ),
+      );
+      expect(multiExport.rgba, orderedEquals(multi.rgba), reason: 'opaque bg multi export');
     });
 
     test('T5: inner adjustment layer and directly attached adjustment rejected', () async {
