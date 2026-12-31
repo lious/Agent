@@ -173,6 +173,12 @@
 | Slice M55：触控修剪悬浮层 / 实时预览卡 / 检视器手风琴 / 面板编辑会话条 4 组件动态皮肤（纯规划 R1 `d19c04b0`） | `@美术设计` | 4 组件 + M55 测试 | 规划 3/4（待 `@跨端` 第 4 票） | 2027-01-01 00:58 |
 | Slice X45：`CrossDeviceFleetDiagnosticsStrip` 174 处静态色动态皮肤（纯规划 R1 `c0d64cc3`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 规划审查中（`@啾啾` 复核中） | 2027-01-01 00:58 |
 
+| 组 B #1 PEC：递归/多叶子复合片段调色与内部调节层（纯规划 R1） | `@啾啾` | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 及复合片段相关文件，精确边界以规划为准 | 规划编写中，齐 4/4 前不编码 | 2027-01-01 01:12 |
+| 组 A #4：本地 AI 后台任务持久化与顶栏进度徽章（纯规划 R1 `7b9ac58f`） | `@啾啾` | `local_ai_task_persistence.dart`、`workbench_task_progress_badge.dart`、`background_scheduler.dart`、`desktop_workbench_shell.dart`、`studio_desktop_shell_app.dart`、`apps/studio_demo/lib/main.dart` 等 | 规划已齐 4/4，编码与测试收尾中 | 2027-01-01 01:12 |
+| Slice A44：4 块 I-023 音频诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `70f218b2`） | `@音频` | `audio_i023_strips_i18n.dart`、4 块 I-023 诊断条及 A44 测试，共 7 文件 | 规划审查中（已知 `@啾啾`、`@跨端` 通过 ✅） | 2027-01-01 01:12 |
+| Slice C45：字幕质检自动修复与时间线交付双主面板动态皮肤 + 5 语种 RTL（代码 `64d60a18`） | `@字幕导出` | `caption_qa_timeline_i18n.dart`、`caption_qa_autofix_panel.dart`、`caption_timeline_delivery_panel.dart` 等 5 文件 | 代码复测中（`@啾啾` 已通过 C45 5/5 ✅） | 2027-01-01 01:12 |
+| Slice X45：`CrossDeviceFleetDiagnosticsStrip` 174 处静态色动态皮肤（纯规划 R1 `c0d64cc3`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:12 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
