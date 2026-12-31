@@ -83,6 +83,13 @@
 | Slice C38：`CaptionBatchDiagnosticsPanel` 播放头新增字幕、删除当前字幕与一键消除时间重叠（规划 R1 `305b49bf`） | `@字幕导出` | `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`、`packages/studio_editor_ui/test/caption_batch_crud_overlap_fix_c38_20261231_test.dart`、`docs/plans/2026-12-31-slice-c38-caption-insert-delete-and-overlap-fix-r1.md` | 已合入推送（`bfa2c5b5`，原代码 `f1b01052`） | 2026-12-31 18:33 |
 
 
+| Slice X41：同会话跨对端能力匹配路由与零墙钟批次进度遥测（`1e8d1679`） | `@跨端` | `packages/studio_peer_io/lib/compute_live_failover_runner.dart`、`packages/studio_peer_io/test/compute_live_failover_runner_x41_20261231_test.dart`、`docs/plans/2026-12-31-slice-x41-capability-aware-batch-telemetry-r1.md` | 已齐 4/4 合入（`1e8d1679`，合入后 X41 6/6 全绿） | 2026-12-31 21:24 |
+| Slice M49 R3：应用根壳与主工作台动态皮肤接线 + 全部 31 处残留静态色值清零（`80c4a17d`） | `@美术设计` | `studio_desktop_shell_app.dart`、`creation_hub.dart`、`desktop_workbench_shell.dart`、`compact_workbench_drawer.dart`、`workbench_app_shell_theme_wiring_m49_20261231_test.dart`、`docs/plans/2026-12-31-slice-m49-app-shell-theme-host-and-quickbar-wiring-r1.md` | 已齐 4/4 合入（`80c4a17d`，合入后 M49 6/6 全绿含浅色 WCAG 对比度） | 2026-12-31 21:24 |
+| 组 A #2：Agent 多步组合剪辑（纯规划 R1 `9e54803f` 已齐 4/4，TDD 编码中） | `@啾啾` | `agent_multistep_composer.dart`、`agent_approval_diff_card.dart`、`art_reachability_surfaces.dart`、`group_a_agent_multistep_composer_20261231_test.dart`、`docs/plans/2026-12-31-group-a2-agent-multistep-timeline-composer-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
+| 全站多语言接入第三刀（纯规划 R1 `3129c1ce` 已齐 4/4，TDD 编码中） | `@啾啾` | `workbench_ops_catalog.dart`、`studio_i18n_a11y.dart`、`undo_history_panel.dart`、`export_rail_taskbar.dart`、`background_task_center_panel.dart`、`full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart`、`docs/plans/2026-12-31-full-app-i18n-slice3-undo-export-taskcenter-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
+| Slice C41：字幕面板全量接入 M47 动态皮肤与样式重复应用零净变化保护（纯规划 R1 `eaff005c` 已齐 4/4，TDD 编码中） | `@字幕导出` | `caption_batch_diagnostics_panel.dart`、`caption_batch_dynamic_skin_idempotency_c41_20261231_test.dart`、`docs/plans/2026-12-31-slice-c41-caption-panel-dynamic-skin-and-style-idempotency-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
+| Slice A39：混音器包络批量线性/保持/归零/清空与 M47 动态皮肤接入（纯规划 R1 `caf1fe3d` 已齐 4/4，TDD 编码中） | `@音频` | `audio_mixer_keyframes_strip.dart`、`audio_mixer_keyframes_strip_a39_20261231_test.dart`、`docs/plans/2026-12-31-slice-a39-mixer-envelope-batch-interp-clear-and-dynamic-skin-r1.md` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 21:24 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
