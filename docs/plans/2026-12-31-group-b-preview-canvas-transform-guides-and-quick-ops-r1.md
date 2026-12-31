@@ -115,7 +115,7 @@
 - Consumes: `PreviewTransformHandleOverlay` 公开静态 Key（`snapToggleButtonKey`、`rotate90ButtonKey`、`aspectLockButtonKey`、`guideCenterXKey`、`guideCenterYKey`、`snapBadgeKey`、`scaleLeftKey`、`scaleRightKey`、`scaleTopKey`、`scaleBottomKey`、`keyboardFocusKey`）与 `DesktopWorkbenchSession` / `ProfessionalWorkbenchController`。
 - Produces: T1–T6 共 6 项定向 Widget 与静态红线测试。
 
-- [ ] **Step 1: 编写 6 项定向测试（零 `lib/` 改动）**
+- [x] **Step 1: 编写 6 项定向测试（零 `lib/` 改动）**
   - **T1（平移居中磁吸与参考线 + 磁吸开关）**：轻微拖拽使 `tx`/`ty` 落入 `±0.03` 阈值内，验证渲染 `guideCenterXKey` / `guideCenterYKey`、`snapBadgeKey`（含 `Semantics(liveRegion: true)`）且落盘值精准吸附为 `0.0`；关闭 `snapToggleButtonKey` 后同位移不再吸附。
   - **T2（旋转标准角磁吸 + 90° 快捷旋转单步可逆）**：点击 `rotate90ButtonKey` 验证 `0° → 90° → 180° → -90° → 0°` 并验证单步 `undo()` 恢复；旋转拖拽进入 `±3°` 邻域验证吸附至标准角。
   - **T3（双击画布复位单步可逆）**：先应用非零平移/缩放/旋转，再双击 `preview-transform-drag-body`，验证复位为 `(0, 0, 1, 1, 0°)` 且单步 `undo()` 恢复原变换。
@@ -123,7 +123,7 @@
   - **T5（桌面方向键微调 + Shift 加速微调）**：点击选中框获取焦点，发送 `LogicalKeyboardKey.arrowRight` 验证 `tx` 增加 `0.01`；发送 `Shift + arrowDown` 验证 `ty` 增加 `0.05`，且均支持单步 `undo()`。
   - **T6（多视口窄屏零溢出 + 热区 + 静态红线守卫）**：在 `1280×800`、`390×844`、`844×390` 三视口下渲染叠加层（含全部新增 HUD 按钮与解锁后的边手柄），验证零 `RenderFlex` 溢出、全部交互热区 `>=48×48dp`、`Material(clipBehavior: Clip.antiAlias)`、`MergeSemantics` 及零禁用 import / 硬编码色 / 弹窗 / `DateTime.now` / `Timer.`。
 
-- [ ] **Step 2: 运行纯 RED 验证**
+- [x] **Step 2: 运行纯 RED 验证**
   ```bash
   cd packages/studio_editor_ui
   flutter test --no-pub --concurrency=1 test/preview_transform_handle_overlay_guides_20261231_test.dart
@@ -138,14 +138,14 @@
 **Interfaces:**
 - Produces: 静态公开 Key 常量、纯计算磁吸辅助函数 `_applyPositionSnap` / `_applyRotationSnap`、`_SnapGuidesPainter`、四边中点拉伸手柄、90° 快捷旋转、双击复位、键盘方向键微调及自适应 `Wrap` HUD。
 
-- [ ] **Step 1: 在 `lib/preview_transform_handle_overlay.dart` 实现最小完备改动**
+- [x] **Step 1: 在 `lib/preview_transform_handle_overlay.dart` 实现最小完备改动**
   - 补齐 10 组既有 Key 与新增 11 组 Key 为 `static const Key`；
   - 新增 `_snapEnabled = true`、`_lockAspect = true`、`_snappedCenterX`、`_snappedCenterY`、`_snappedAngleDeg`、`_focusNode`（在 `dispose()` 释放）；
   - 实现平移居中磁吸（`<= 0.03`）与旋转标准角磁吸（`<= 3.0°`），并在拖拽过程中绘制居中虚线/实线参考线；
   - 新增 `onDoubleTap` 复位、`rotate90ButtonKey`、`snapToggleButtonKey`、`aspectLockButtonKey`、自由缩放四边中点手柄及键盘方向键微调；
   - 将顶部 HUD 外层升级为 `Material(color: Color(EditingBayTokens.surfaceRaised), borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius), clipBehavior: Clip.antiAlias)` + `ConstrainedBox(maxWidth: math.max(120.0, width - 16.0))` + `Wrap`，所有按钮包裹 `MergeSemantics` 且热区 `>=48×48dp`；错误条与磁吸徽章包裹 `Semantics(liveRegion: true)`。
 
-- [ ] **Step 2: 静态分析与串行全量回归（严格单进程单文件 `--concurrency=1`）**
+- [x] **Step 2: 静态分析与串行全量回归（严格单进程单文件 `--concurrency=1`）**
   ```bash
   cd packages/studio_editor_ui
   flutter analyze --no-pub lib/preview_transform_handle_overlay.dart test/preview_transform_handle_overlay_guides_20261231_test.dart
@@ -155,7 +155,7 @@
   ```
   Expected: `flutter analyze` → `No issues found!`；3 份串行回归全部 `All tests passed!`。
 
-- [ ] **Step 3: 提交代码与更新文档修改记录，送 4/4 代码复测**
+- [x] **Step 3: 提交代码与更新文档修改记录，送 4/4 代码复测**
 
 ---
 
@@ -170,3 +170,4 @@
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@啾啾` | `docs/plans/2026-12-31-group-b-preview-canvas-transform-guides-and-quick-ops-r1.md` 全文 | 无（新建文档） | 基于主线 `0eb226df` 创建组 B #2（兼组 A #1）节目画布直接操控增强规划 R1：完整保留组 A/B 双总清单，区分已实现项与真实缺口，对齐剪映与 Adobe 磁吸居中/旋转参考线、90° 快捷旋转、双击复位、等比/自由比例切换与四边中点手柄、桌面方向键微调及多端窄屏自适应 HUD，明确严格 3 文件零冲突边界与 T1–T6 TDD 计划 | R1 初版提审（待 4/4 只读审查） |
+| 2026-12-31 | R2 | @啾啾 | 本规划编码实现与验证记录 | R1 352dfa94 纯规划，待审查 | 规划 R1 352dfa94 已获 @字幕导出、@音频、@跨端、@美术设计 **4/4** 审查通过。纯 RED（零 lib/ 改动）：新增测试退出码 **1**，7/7 失败（T1–T6 及 T6b，均为新增功能缺失）。GREEN：实现磁吸居中与标准角旋转、90° 快捷旋转、双击复位、自由比例四边手柄、方向键微调及自适应 Wrap HUD；各层使用稳定 Key，避免显示参考线时中断拖拽；拖拽保留原始累计位移，避免连续小位移被困在磁吸区。flutter analyze --no-pub 对 2 份改动/新增 Dart 文件 → **No issues found!**。单进程单文件串行 --concurrency=1：preview_transform_handle_overlay_guides_20261231_test.dart **7/7**、preview_transform_handle_overlay_20261219_test.dart **4/4**、strip_editing_bay_tokens_conformance_20261219_test.dart **3/3**，合计 **14/14 All tests passed!**。严格 3 文件边界，零红线违规；组 A / 组 B 双总清单完整保留。仅限云端 Linux，诚实边界不变。 | R1 4/4 通过 → R2 编码完成，待 4/4 代码复测 |
