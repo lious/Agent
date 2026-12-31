@@ -169,12 +169,13 @@ class CreationHubTemplateGallery extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Material(
-      color: const Color(EditingBayTokens.surface),
+      color: palette.surfaceColor,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: palette.hairlineColor),
       ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -190,7 +191,7 @@ class CreationHubTemplateGallery extends StatelessWidget {
               '模板玩法',
               key: const Key('creation-hub-templates-title'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: const Color(EditingBayTokens.textPrimary),
+                color: palette.textPrimaryColor,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -198,7 +199,7 @@ class CreationHubTemplateGallery extends StatelessWidget {
             Text(
               '从原创预制封面一键新建工程，或切换查看滤镜、贴纸、花字与转场。',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: const Color(EditingBayTokens.textSecondary),
+                color: palette.textSecondaryColor,
               ),
             ),
             const SizedBox(height: 8),
@@ -281,10 +282,11 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final activeLabel = _activeLaneLabel();
     return Material(
       key: const Key('workbench-prefab-media-pane'),
-      color: const Color(EditingBayTokens.surface),
+      color: palette.surfaceColor,
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -305,7 +307,7 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                         '素材库',
                         key: const Key('workbench-media-library-title'),
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: const Color(EditingBayTokens.textPrimary),
+                          color: palette.textPrimaryColor,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -318,18 +320,18 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surfaceRaised),
+                            color: palette.surfaceRaisedColor,
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                             border: Border.all(
-                              color: const Color(EditingBayTokens.accent),
+                              color: palette.accentColor,
                             ),
                           ),
                           child: Text(
                             '当前：$activeLabel',
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                            style: TextStyle(
+                              color: palette.textPrimaryColor,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                             ),
@@ -364,26 +366,20 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                                   lane.$2,
                                   style: TextStyle(
                                     color: _filter == lane.$1
-                                        ? const Color(EditingBayTokens.onAccent)
-                                        : const Color(
-                                            EditingBayTokens.textPrimary,
-                                          ),
+                                        ? palette.onAccentColor
+                                        : palette.textPrimaryColor,
                                     fontWeight: _filter == lane.$1
                                         ? FontWeight.w600
                                         : FontWeight.w500,
                                   ),
                                 ),
                                 selected: _filter == lane.$1,
-                                selectedColor: const Color(
-                                  EditingBayTokens.accent,
-                                ),
-                                backgroundColor: const Color(
-                                  EditingBayTokens.surfaceRaised,
-                                ),
+                                selectedColor: palette.accentColor,
+                                backgroundColor: palette.surfaceRaisedColor,
                                 side: BorderSide(
                                   color: _filter == lane.$1
-                                      ? const Color(EditingBayTokens.accent)
-                                      : const Color(EditingBayTokens.hairline),
+                                      ? palette.accentColor
+                                      : palette.hairlineColor,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(
@@ -449,14 +445,15 @@ class AppliedPrefabStatusBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
+    final palette = EditingBayPalette.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Material(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: palette.surfaceRaisedColor,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: palette.hairlineColor),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -475,18 +472,18 @@ class AppliedPrefabStatusBar extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: palette.surfaceColor,
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: palette.hairlineColor,
                     ),
                   ),
                   child: Text(
                     '已应用 ${items.length} 项',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: palette.textSecondaryColor,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -501,9 +498,9 @@ class AppliedPrefabStatusBar extends StatelessWidget {
                   child: InputChip(
                     key: Key('workbench-applied-${item.id}'),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
-                    backgroundColor: const Color(EditingBayTokens.surface),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.hairline),
+                    backgroundColor: palette.surfaceColor,
+                    side: BorderSide(
+                      color: palette.hairlineColor,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
@@ -512,13 +509,11 @@ class AppliedPrefabStatusBar extends StatelessWidget {
                     ),
                     label: Text(
                       item.label,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: palette.textPrimaryColor,
                       ),
                     ),
-                    deleteIconColor: const Color(
-                      EditingBayTokens.textSecondary,
-                    ),
+                    deleteIconColor: palette.textSecondaryColor,
                     tooltip: item.assetId,
                     onDeleted: () => onRemove(item.id),
                   ),
