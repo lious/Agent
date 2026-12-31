@@ -7,6 +7,7 @@ export 'src/io/local_process_voice_enhancer.dart';
 export 'src/io/local_process_portrait_matter.dart';
 export 'src/io/ffmpeg_proxy_transcoder.dart';
 export 'src/io/ffmpeg_prerender_executor.dart';
+export 'src/io/ffmpeg_effect_chain_processor.dart';
 export 'src/io/local_process_caption_translator.dart';
 export 'src/io/local_process_scene_cut_detector.dart';
 

@@ -774,6 +774,7 @@ void registerNativeBackgroundRunners({
   FfmpegProxyGenerator? proxyGenerator,
   FfmpegProxyTranscoder? proxyTranscoder,
   FfmpegPreRenderExecutor? preRenderExecutor,
+  FfmpegEffectChainProcessor? effectChainProcessor,
 }) {
   final probe = mediaProbe ?? FfmpegMediaProbe();
   final frames =
@@ -793,6 +794,12 @@ void registerNativeBackgroundRunners({
       FfmpegProxyGenerator(cacheDirectory: '$dataRoot/media-cache/proxies');
   final proxyTx = proxyTranscoder ?? FfmpegProxyTranscoder();
   final preRender = preRenderExecutor ?? FfmpegPreRenderExecutor();
+  final effectChain =
+      effectChainProcessor ??
+      FfmpegEffectChainProcessor(
+        outputDirectory: '$dataRoot/media-cache/effect-chains',
+      );
+  session.professional.setEffectChainProcessor(effectChain);
 
   session.professional.registerProductionRunners(
     sourceProbeRunner: _SchedulerManagedSourceProbeRunner(mediaProbe: probe),

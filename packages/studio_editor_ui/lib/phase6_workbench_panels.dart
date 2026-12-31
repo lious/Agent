@@ -7,6 +7,7 @@ import 'package:studio_color_hdr/studio_color_hdr.dart' as color;
 import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
+import 'effect_dependency_cascade.dart';
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -298,6 +299,163 @@ List<Widget> phase6FiltergraphQueueWidgets(
   ],
 ];
 
+
+/// Keys for the inline Effect Dependency Chain section (Group A #4).
+abstract final class EffectDependencyChainKeys {
+  static const Key sectionKey = Key('a4-effect-dependency-chain-section');
+  static const Key statusBannerKey = Key('a4-effect-dependency-status-banner');
+  static const Key rerunDownstreamButtonKey = Key(
+    'a4-effect-dependency-rerun-downstream',
+  );
+  static const Key autoRerunToggleKey = Key('a4-effect-dependency-auto-rerun');
+
+  static Key nodeRowKey(String nodeId) => Key('a4-effect-node-$nodeId');
+}
+
+int _cascadeStatusColorHex(EffectCascadeNodeStatus status) {
+  return switch (status) {
+    EffectCascadeNodeStatus.upToDate => EditingBayTokens.statusOk,
+    EffectCascadeNodeStatus.stale => EditingBayTokens.statusWarn,
+    EffectCascadeNodeStatus.queued => EditingBayTokens.textSecondary,
+    EffectCascadeNodeStatus.running => EditingBayTokens.statusInfo,
+    EffectCascadeNodeStatus.failed ||
+    EffectCascadeNodeStatus.upstreamUnavailable ||
+    EffectCascadeNodeStatus.processorUnavailable =>
+      EditingBayTokens.statusError,
+  };
+}
+
+List<Widget> phase8EffectDependencyChainWidgets(
+  ProfessionalWorkbenchController c,
+) {
+  final cascade = c.effectDependencyCascade;
+  final currentClipId = c.clipId;
+  final nodes = cascade.nodesForClip(currentClipId);
+  final hasProcessor = cascade.processor?.isAvailable ?? false;
+
+  return [
+    const Divider(),
+    Container(
+      key: EffectDependencyChainKeys.sectionKey,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(EditingBayTokens.surface),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '效果依赖链（按叠加顺序执行）',
+            style: TextStyle(
+              color: Color(EditingBayTokens.textPrimary),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              key: EffectDependencyChainKeys.statusBannerKey,
+              cascade.lastStatusMessage ??
+                  (hasProcessor
+                      ? '本地效果链处理器已就绪，修改前置效果后下游将按拓扑顺序更新'
+                      : '当前平台不可用真实效果链处理（不回退原始媒体冒充成功）'),
+              style: TextStyle(
+                color: Color(
+                  hasProcessor
+                      ? EditingBayTokens.textSecondary
+                      : EditingBayTokens.statusWarn,
+                ),
+                fontSize: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton(
+                  key: EffectDependencyChainKeys.rerunDownstreamButtonKey,
+                  onPressed: cascade.hasStaleNodesForClip(currentClipId)
+                      ? () {
+                          cascade.rerunDownstreamForClip(currentClipId);
+                        }
+                      : null,
+                  child: const Text('按依赖顺序重跑下游'),
+                ),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: OutlinedButton(
+                  key: EffectDependencyChainKeys.autoRerunToggleKey,
+                  onPressed: () {
+                    cascade.autoRerunEnabled = !cascade.autoRerunEnabled;
+                  },
+                  child: Text(
+                    cascade.autoRerunEnabled ? '自动重跑：开' : '自动重跑：关',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final node in nodes)
+            Padding(
+              key: EffectDependencyChainKeys.nodeRowKey(node.nodeId),
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Text(
+                    '#${node.topologicalIndex + 1} ${node.labelZh}',
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    node.status.labelZh,
+                    style: TextStyle(
+                      color: Color(_cascadeStatusColorHex(node.status)),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (node.staleReason != null && node.staleReason!.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        node.staleReason!,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.statusWarn),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  ];
+}
+
 List<Widget> phase8MattingWidgets(ProfessionalWorkbenchController c) => [
   const Divider(),
   const Text('Phase 8 · 本地人像抠像与背景替换', key: Key('p8-matting-title')),
@@ -330,6 +488,7 @@ List<Widget> phase8MattingWidgets(ProfessionalWorkbenchController c) => [
         ? (c.mattingNote ?? c.portraitMatter.availabilityNote)
         : c.portraitMatter.availabilityNote,
   ),
+  ...phase8EffectDependencyChainWidgets(c),
 ];
 
 List<Widget> phase8VoiceEnhanceWidgets(ProfessionalWorkbenchController c) => [
