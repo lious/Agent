@@ -1227,6 +1227,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   );
 
   Widget _buildBadge({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required int borderColorValue,
@@ -1235,7 +1236,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     key: key,
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
     decoration: BoxDecoration(
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       border: Border.all(color: Color(borderColorValue)),
       borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
     ),
@@ -1250,6 +1251,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   );
 
   Widget _buildFilterChip({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required _OfflineFilter value,
@@ -1262,13 +1264,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         selected: selected,
         child: Material(
           color: Color(
-            selected ? EditingBayTokens.accent : EditingBayTokens.surface,
+            selected ? palette.accent : palette.surface,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
             side: BorderSide(
               color: Color(
-                selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                selected ? palette.accent : palette.hairline,
               ),
             ),
           ),
@@ -1290,8 +1292,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     style: TextStyle(
                       color: Color(
                         selected
-                            ? EditingBayTokens.onAccent
-                            : EditingBayTokens.textPrimary,
+                            ? palette.onAccent
+                            : palette.textPrimary,
                       ),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1307,7 +1309,9 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return ListenableBuilder(
     listenable: widget.session,
     builder: (context, _) {
       final offline = [
@@ -1342,10 +1346,10 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
         child: Material(
           key: OfflineMediaRelinkPanel.panelKey,
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            side: const BorderSide(color: Color(EditingBayTokens.statusError)),
+            side: BorderSide(color: Color(palette.statusError)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
@@ -1357,8 +1361,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 Text(
                   '离线素材 $totalOffline 个 · 请重新链接或替换',
                   key: OfflineMediaRelinkPanel.titleKey,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusError),
+                  style: TextStyle(
+                    color: Color(palette.statusError),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1367,11 +1371,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Semantics(
                       liveRegion: true,
-                      child: const Text(
+                      child: Text(
                         '此平台未配置媒体文件适配器；不伪造重连',
                         key: OfflineMediaRelinkPanel.noProbeNoticeKey,
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ),
                     ),
@@ -1381,11 +1385,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Semantics(
                       liveRegion: true,
-                      child: const Text(
+                      child: Text(
                         '当前分类无离线项',
                         key: OfflineMediaRelinkPanel.filterEmptyKey,
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ),
                     ),
@@ -1394,13 +1398,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Material(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(color: Color(palette.hairline),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -1411,15 +1414,15 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 4,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.link_off,
                               size: 16,
-                              color: Color(EditingBayTokens.statusError),
+                              color: Color(palette.statusError),
                             ),
                             Text(
                               '离线 · ${e.name}',
-                              style: const TextStyle(
-                                color: Color(EditingBayTokens.statusError),
+                              style: TextStyle(
+                                color: Color(palette.statusError),
                               ),
                             ),
                             MergeSemantics(
@@ -1478,13 +1481,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Material(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(color: Color(palette.hairline),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -1496,8 +1498,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                         child: Text(
                           '离线字幕 · ${c.id}',
                           key: OfflineMediaRelinkPanel.captionKeyFor(c.id),
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.statusError),
+                          style: TextStyle(
+                            color: Color(palette.statusError),
                           ),
                         ),
                       ),
@@ -1508,13 +1510,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Material(
                       key: OfflineMediaRelinkPanel.inlineInputKey,
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(color: Color(palette.hairline),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -1569,9 +1570,9 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                           ),
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
-                                          side: const BorderSide(
+                                          side: BorderSide(
                                             color: Color(
-                                              EditingBayTokens.hairline,
+                                              palette.hairline,
                                             ),
                                           ),
                                         ),
@@ -1616,11 +1617,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                                           v ?? true;
                                                     }),
                                             ),
-                                            const Text(
+                                            Text(
                                               '校验 SHA-256（推荐）',
                                               style: TextStyle(
                                                 color: Color(
-                                                  EditingBayTokens.textPrimary,
+                                                  palette.textPrimary,
                                                 ),
                                                 fontSize: 12,
                                               ),
@@ -1693,13 +1694,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Material(
                       key: OfflineMediaRelinkPanel.recursivePreviewKey,
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.accent),
+                        side: BorderSide(color: Color(palette.accent),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -1711,8 +1711,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           children: [
                             Text(
                               '递归匹配预览（${_recursivePreview!.directory}）',
-                              style: const TextStyle(
-                                color: Color(EditingBayTokens.textPrimary),
+                              style: TextStyle(
+                                color: Color(palette.textPrimary),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12,
                               ),
@@ -1736,9 +1736,9 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   Expanded(
                                     child: Text(
                                       '${m.mediaName} → ${m.relativePath}（${m.reason}）',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: Color(
-                                          EditingBayTokens.textPrimary,
+                                          palette.textPrimary,
                                         ),
                                         fontSize: 12,
                                       ),
@@ -1755,8 +1755,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   '仍缺失 · ${u.mediaName}（${u.reason}）',
                                   key: OfflineMediaRelinkPanel
                                       .recursiveUnmatchedKeyFor(u.mediaId),
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.statusWarn),
+                                  style: TextStyle(
+                                    color: Color(palette.statusWarn),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -1853,18 +1853,21 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           const SizedBox(width: 4),
                         ],
                         _buildFilterChip(
+                        palette: palette,
                           key: OfflineMediaRelinkPanel.filterAllKey,
                           label: '全部 ($totalOffline)',
                           value: _OfflineFilter.all,
                         ),
                         const SizedBox(width: 4),
                         _buildFilterChip(
+                        palette: palette,
                           key: OfflineMediaRelinkPanel.filterMediaKey,
                           label: '音视频 (${offline.length})',
                           value: _OfflineFilter.media,
                         ),
                         const SizedBox(width: 4),
                         _buildFilterChip(
+                        palette: palette,
                           key: OfflineMediaRelinkPanel.filterCaptionsKey,
                           label: '字幕 (${offlineCaptions.length})',
                           value: _OfflineFilter.captions,
@@ -1873,16 +1876,17 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                         Semantics(
                           liveRegion: true,
                           child: _buildBadge(
+                              palette: palette,
                             key: OfflineMediaRelinkPanel.statusBadgeKey,
                             label:
                                 '媒体 ${offline.length} · 字幕 ${offlineCaptions.length} · '
                                 '${hasProbe ? '可重链' : '缺文件适配器'}',
                             borderColorValue: hasProbe
-                                ? EditingBayTokens.statusWarn
-                                : EditingBayTokens.statusError,
+                                ? palette.statusWarn
+                                : palette.statusError,
                             textColorValue: hasProbe
-                                ? EditingBayTokens.statusWarn
-                                : EditingBayTokens.statusError,
+                                ? palette.statusWarn
+                                : palette.statusError,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -1902,8 +1906,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                 ),
                                 tapTargetSize:
                                     MaterialTapTargetSize.shrinkWrap,
-                                side: const BorderSide(
-                                  color: Color(EditingBayTokens.hairline),
+                                side: BorderSide(color: Color(palette.hairline),
                                 ),
                               ),
                               onPressed: () => _copySummary(
@@ -1919,10 +1922,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           Semantics(
                             liveRegion: true,
                             child: _buildBadge(
+                              palette: palette,
                               key: OfflineMediaRelinkPanel.copiedBadgeKey,
                               label: '已复制离线清单',
-                              borderColorValue: EditingBayTokens.statusOk,
-                              textColorValue: EditingBayTokens.statusOk,
+                              borderColorValue: palette.statusOk,
+                              textColorValue: palette.statusOk,
                             ),
                           ),
                         ],
@@ -1962,8 +1966,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                               '当前平台不支持按文件夹递归搜索，可使用单个重新链接',
                               key: OfflineMediaRelinkPanel
                                   .recursiveUnsupportedKey,
-                              style: const TextStyle(
-                                color: Color(EditingBayTokens.textSecondary),
+                              style: TextStyle(
+                                color: Color(palette.textSecondary),
                                 fontSize: 12,
                               ),
                             ),
@@ -1975,7 +1979,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Material(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(palette.surface),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
@@ -1983,8 +1987,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                         side: BorderSide(
                           color: Color(
                             _messageIsError
-                                ? EditingBayTokens.statusError
-                                : EditingBayTokens.statusOk,
+                                ? palette.statusError
+                                : palette.statusOk,
                           ),
                         ),
                       ),
@@ -2002,8 +2006,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                             style: TextStyle(
                               color: Color(
                                 _messageIsError
-                                    ? EditingBayTokens.statusError
-                                    : EditingBayTokens.statusOk,
+                                    ? palette.statusError
+                                    : palette.statusOk,
                               ),
                             ),
                           ),
@@ -2018,4 +2022,5 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       );
     },
   );
+  }
 }

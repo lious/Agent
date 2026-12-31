@@ -511,32 +511,34 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
 
   ({String label, Color tone}) _statusBadgeMeta(
     EditorHwCodecController controller,
+    EditingBayPalette palette,
   ) {
     if (controller.lastErrorCode != null) {
       return (
         label: '策略阻断 · ${controller.lastErrorCode!}',
-        tone: const Color(EditingBayTokens.statusError),
+        tone: Color(palette.statusError),
       );
     }
     if (controller.devOnlyMode) {
       return (
         label: '开发模式 · 非商用',
-        tone: const Color(EditingBayTokens.statusWarn),
+        tone: Color(palette.statusWarn),
       );
     }
     if (controller.lastSelection != null) {
       return (
         label: '已选 · ${controller.lastSelection!.encoder}',
-        tone: const Color(EditingBayTokens.statusOk),
+        tone: Color(palette.statusOk),
       );
     }
     return (
       label: 'LGPL 门禁生效',
-      tone: const Color(EditingBayTokens.statusInfo),
+      tone: Color(palette.statusInfo),
     );
   }
 
   Widget _sectionCard({
+    required EditingBayPalette palette,
     required Widget child,
     Color? backgroundColor,
     Color? borderColor,
@@ -548,11 +550,11 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
     return Padding(
       padding: margin,
       child: Material(
-        color: backgroundColor ?? const Color(EditingBayTokens.surface),
+        color: backgroundColor ?? Color(palette.surface),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           side: BorderSide(
-            color: borderColor ?? const Color(EditingBayTokens.hairline),
+            color: borderColor ?? Color(palette.hairline),
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -587,6 +589,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
@@ -595,7 +598,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
         final diagnostic = controller.lastDiagnostic;
         final report =
             widget.portReport ?? controller.buildPortDiagnosticsReport();
-        final badge = _statusBadgeMeta(controller);
+        final badge = _statusBadgeMeta(controller, palette);
         final cardShape = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         );
@@ -614,10 +617,10 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   'Hardware codec ports',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                    color: Color(palette.textPrimary),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -644,13 +647,14 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                 ),
               ),
               _sectionCard(
+            palette: palette,
                 child: SwitchListTile(
                   key: const Key('hw-codec-lgpl-gate'),
-                  activeThumbColor: const Color(EditingBayTokens.accent),
-                  title: const Text(
+                  activeThumbColor: Color(palette.accent),
+                  title: Text(
                     'Require LGPL-only (commercial distribution gate)',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                     ),
                   ),
                   value: controller.requireLgplOnly,
@@ -659,34 +663,35 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
               ),
               if (controller.devOnlyMode)
                 _sectionCard(
-                  backgroundColor: const Color(
-                    EditingBayTokens.statusWarn,
+            palette: palette,
+                  backgroundColor: Color(palette.statusWarn,
                   ).withValues(alpha: 0.12),
-                  borderColor: const Color(EditingBayTokens.statusWarn),
-                  child: const ListTile(
-                    key: Key('hw-codec-dev-only-banner'),
+                  borderColor: Color(palette.statusWarn),
+                  child: ListTile(
+                    key: const Key('hw-codec-dev-only-banner'),
                     title: Text(
                       'dev-only / non-commercial',
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusWarn),
+                        color: Color(palette.statusWarn),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     subtitle: Text(
                       'The LGPL commercial gate is off for this session. This is a development warning only and is not a commercial compliance pass.',
                       style: TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(palette.textPrimary),
                       ),
                     ),
                   ),
                 ),
               _sectionCard(
+            palette: palette,
                 child: ListTile(
                   key: const Key('hw-codec-probe-host'),
                   title: Text(
                     probe?.hostLabel ?? 'Host probe not yet run',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                    style: TextStyle(
+                      color: Color(palette.textPrimary),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -699,39 +704,40 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                       if (probe != null)
                         'commercialCompliancePassed: ${probe.commercialCompliancePassed}',
                     ].join(' · '),
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
                     ),
                   ),
                 ),
               ),
               if (controller.lastErrorCode != null)
                 _sectionCard(
-                  backgroundColor: const Color(
-                    EditingBayTokens.statusError,
+            palette: palette,
+                  backgroundColor: Color(palette.statusError,
                   ).withValues(alpha: 0.12),
-                  borderColor: const Color(EditingBayTokens.statusError),
+                  borderColor: Color(palette.statusError),
                   child: ListTile(
                     key: const Key('hw-codec-policy-error'),
                     title: Text(
                       controller.lastErrorCode!,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusError),
+                      style: TextStyle(
+                        color: Color(palette.statusError),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
               _sectionCard(
+            palette: palette,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
+                      Text(
                         '目标平台契约（仅代码层诊断，不代表真机验收）',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -749,24 +755,20 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                                   shape: cardShape,
                                   backgroundColor:
                                       controller.selectedPlatform == platform
-                                      ? const Color(
-                                          EditingBayTokens.accent,
+                                      ? Color(palette.accent,
                                         ).withValues(alpha: 0.18)
-                                      : const Color(
-                                          EditingBayTokens.surfaceRaised,
+                                      : Color(palette.surfaceRaised,
                                         ),
                                   foregroundColor:
                                       controller.selectedPlatform == platform
-                                      ? const Color(EditingBayTokens.accent)
-                                      : const Color(
-                                          EditingBayTokens.textPrimary,
+                                      ? Color(palette.accent)
+                                      : Color(palette.textPrimary,
                                         ),
                                   side: BorderSide(
                                     color:
                                         controller.selectedPlatform == platform
-                                        ? const Color(EditingBayTokens.accent)
-                                        : const Color(
-                                            EditingBayTokens.hairline,
+                                        ? Color(palette.accent)
+                                        : Color(palette.hairline,
                                           ),
                                   ),
                                 ),
@@ -786,10 +788,10 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         '目标编码器候选',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -808,24 +810,20 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                                   shape: cardShape,
                                   backgroundColor:
                                       controller.requestedEncoder == encoder
-                                      ? const Color(
-                                          EditingBayTokens.accent,
+                                      ? Color(palette.accent,
                                         ).withValues(alpha: 0.18)
-                                      : const Color(
-                                          EditingBayTokens.surfaceRaised,
+                                      : Color(palette.surfaceRaised,
                                         ),
                                   foregroundColor:
                                       controller.requestedEncoder == encoder
-                                      ? const Color(EditingBayTokens.accent)
-                                      : const Color(
-                                          EditingBayTokens.textPrimary,
+                                      ? Color(palette.accent)
+                                      : Color(palette.textPrimary,
                                         ),
                                   side: BorderSide(
                                     color:
                                         controller.requestedEncoder == encoder
-                                        ? const Color(EditingBayTokens.accent)
-                                        : const Color(
-                                            EditingBayTokens.hairline,
+                                        ? Color(palette.accent)
+                                        : Color(palette.hairline,
                                           ),
                                   ),
                                 ),
@@ -850,11 +848,9 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                             style: FilledButton.styleFrom(
                               minimumSize: touchSize,
                               shape: cardShape,
-                              backgroundColor: const Color(
-                                EditingBayTokens.accent,
+                              backgroundColor: Color(palette.accent,
                               ),
-                              foregroundColor: const Color(
-                                EditingBayTokens.onAccent,
+                              foregroundColor: Color(palette.onAccent,
                               ),
                             ),
                             onPressed: controller.applyPolicySelection,
@@ -865,14 +861,11 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                             style: OutlinedButton.styleFrom(
                               minimumSize: touchSize,
                               shape: cardShape,
-                              backgroundColor: const Color(
-                                EditingBayTokens.surfaceRaised,
+                              backgroundColor: Color(palette.surfaceRaised,
                               ),
-                              foregroundColor: const Color(
-                                EditingBayTokens.textPrimary,
+                              foregroundColor: Color(palette.textPrimary,
                               ),
-                              side: const BorderSide(
-                                color: Color(EditingBayTokens.hairline),
+                              side: BorderSide(color: Color(palette.hairline),
                               ),
                             ),
                             onPressed: controller.inspectSelectedBridge,
@@ -883,14 +876,11 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                             style: OutlinedButton.styleFrom(
                               minimumSize: touchSize,
                               shape: cardShape,
-                              backgroundColor: const Color(
-                                EditingBayTokens.surfaceRaised,
+                              backgroundColor: Color(palette.surfaceRaised,
                               ),
-                              foregroundColor: const Color(
-                                EditingBayTokens.textPrimary,
+                              foregroundColor: Color(palette.textPrimary,
                               ),
-                              side: const BorderSide(
-                                color: Color(EditingBayTokens.hairline),
+                              side: BorderSide(color: Color(palette.hairline),
                               ),
                             ),
                             onPressed: () => _copyDiagnosticsSummary(report),
@@ -900,7 +890,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                             _semanticPill(
                               key: const Key('hw-codec-copied-badge'),
                               label: '已复制确定性诊断摘要',
-                              tone: const Color(EditingBayTokens.statusOk),
+                              tone: Color(palette.statusOk),
                             ),
                         ],
                       ),
@@ -911,36 +901,38 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
               _HwPortDiagnosticsReportCard(report: report),
               if (controller.lastSelection != null)
                 _sectionCard(
-                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                  borderColor: const Color(EditingBayTokens.statusOk),
+            palette: palette,
+                  backgroundColor: Color(palette.surfaceRaised),
+                  borderColor: Color(palette.statusOk),
                   child: ListTile(
                     key: const Key('hw-codec-selection'),
                     title: Text(
                       'Selected ${controller.lastSelection!.encoder} (${controller.lastSelection!.executionPath.name})',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     subtitle: Text(
                       controller.lastSelection!.fallbackReason ??
                           'hardware path',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
                       ),
                     ),
                   ),
                 ),
               if (diagnostic != null)
                 _sectionCard(
-                  backgroundColor: const Color(EditingBayTokens.surfaceRaised),
-                  borderColor: const Color(EditingBayTokens.statusInfo),
+            palette: palette,
+                  backgroundColor: Color(palette.surfaceRaised),
+                  borderColor: Color(palette.statusInfo),
                   child: ListTile(
                     key: const Key('hw-codec-bridge-diagnostic'),
                     title: Text(
                       '${diagnostic.platform.name}: ${diagnostic.encoder} / ${diagnostic.executionPath.name}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -950,8 +942,8 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                           diagnostic.fallbackReason!,
                         'ledger leaks ${diagnostic.liveHandlesAfterClose}',
                       ].join(' · '),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
                       ),
                     ),
                   ),
@@ -992,28 +984,27 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
     HwLgplPolicyVerdict.notProbed => 'notProbed',
   };
 
-  Color _verdictTone(HwLgplPolicyVerdict verdict) => switch (verdict) {
-    HwLgplPolicyVerdict.lgplHardware => const Color(EditingBayTokens.statusOk),
-    HwLgplPolicyVerdict.lgplCpuFallback => const Color(
-      EditingBayTokens.statusInfo,
+  Color _verdictTone(HwLgplPolicyVerdict verdict, EditingBayPalette palette) => switch (verdict) {
+    HwLgplPolicyVerdict.lgplHardware => Color(palette.statusOk),
+    HwLgplPolicyVerdict.lgplCpuFallback => Color(palette.statusInfo,
     ),
-    HwLgplPolicyVerdict.gplForbidden => const Color(
-      EditingBayTokens.statusError,
+    HwLgplPolicyVerdict.gplForbidden => Color(palette.statusError,
     ),
     HwLgplPolicyVerdict.codecNotAvailable ||
-    HwLgplPolicyVerdict.notProbed => const Color(EditingBayTokens.statusWarn),
+    HwLgplPolicyVerdict.notProbed => Color(palette.statusWarn),
   };
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Material(
         key: const Key('hw-codec-port-report-card'),
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: Color(palette.hairline)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -1021,10 +1012,10 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 '四平台硬件编解码端口只读诊断报告',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1036,8 +1027,8 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                   'hasAnyRealDeviceVerification: false · '
                   'activeHandles: ${report.totalActiveHandles} · '
                   'doubleReleaseAttempts: ${report.totalDoubleReleaseAttempts}',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -1048,13 +1039,12 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
                     key: Key('hw-codec-port-row-${status.platform.name}'),
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
-                      side: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      side: BorderSide(color: Color(palette.hairline),
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -1070,8 +1060,8 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                             children: [
                               Text(
                                 _platformTitle(status.platform),
-                                style: const TextStyle(
-                                  color: Color(EditingBayTokens.textPrimary),
+                                style: TextStyle(
+                                  color: Color(palette.textPrimary),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1084,24 +1074,18 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: _verdictTone(
-                                    status.lgplPolicyVerdict,
-                                  ).withValues(alpha: 0.16),
+                                  color: _verdictTone(status.lgplPolicyVerdict, palette).withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(
                                     EditingBayTokens.cardRadius,
                                   ),
                                   border: Border.all(
-                                    color: _verdictTone(
-                                      status.lgplPolicyVerdict,
-                                    ).withValues(alpha: 0.72),
+                                    color: _verdictTone(status.lgplPolicyVerdict, palette).withValues(alpha: 0.72),
                                   ),
                                 ),
                                 child: Text(
                                   _verdictLabel(status.lgplPolicyVerdict),
                                   style: TextStyle(
-                                    color: _verdictTone(
-                                      status.lgplPolicyVerdict,
-                                    ),
+                                    color: _verdictTone(status.lgplPolicyVerdict, palette),
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -1116,8 +1100,8 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                             ),
                             child: Text(
                               '成熟度: ${_maturityLabel(status.maturity)}',
-                              style: const TextStyle(
-                                color: Color(EditingBayTokens.textPrimary),
+                              style: TextStyle(
+                                color: Color(palette.textPrimary),
                                 fontSize: 12,
                               ),
                             ),
@@ -1135,8 +1119,8 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                               if (status.fallbackReason != null)
                                 status.fallbackReason!,
                             ].join(' · '),
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 12,
                             ),
                           ),
