@@ -4,7 +4,7 @@
 - **负责助手**：`@字幕导出`
 - **工作区 / 分支**：`/workspace/studio-caption-c35-20261231` · `caption/c35-sidecar-import-merge-polish-20261231`
 - **基线**：`origin/feat/studio-foundation-20261125`（最新主线基线 `986e8091`）
-- **状态**：规划 R1（纯文档 1 文件，零 `.dart` 改动；齐 4/4 审查通过前不编码）
+- **状态**：规划 R1（`48b75117`）已齐 4/4 审查通过（`@啾啾`、`@跨端`、`@音频`、`@美术设计`）；已完成纯 RED → GREEN 实施与 4 文件串行回归（R2 提请 4/4 代码独立只读复测）
 
 ## 一、双总清单定位（原样保留）
 - **组 A（2026-12-18 五项）**：
@@ -52,7 +52,19 @@
 ## 五、诚实边界声明
 本切片仅限云端 Linux 静态检查与串行 Flutter Widget 单测口径，不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返；旁路字幕导入合并预检面板绝不将字幕或标记烧录进 MP4 或预览帧，且严格保护手改字幕不被覆盖。
 
+
+## 六、纯 RED → GREEN 验证实证（R2）
+- **纯 RED（零 `lib/` 改动）**：先落盘 `test/caption_sidecar_import_merge_c35_20261231_test.dart`，运行 `flutter test --no-pub --concurrency=1 test/caption_sidecar_import_merge_c35_20261231_test.dart` → `C35_PURE_RED_EXIT_CODE=1`（缺少公开静态 Key 与 `onSummaryCopied`）。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/caption_sidecar_import_merge_strip.dart test/caption_sidecar_import_merge_c35_20261231_test.dart` → **`No issues found!`**。
+- **GREEN 串行 4 文件回归（`--concurrency=1`）**：
+  - `test/caption_sidecar_import_merge_c35_20261231_test.dart`（`5`）
+  - `test/caption_sidecar_import_merge_c19_20261225_test.dart`（`5`）
+  - `test/workbench/caption_sidecar_import_merge_strip_20261218_test.dart`（`3`）
+  - `test/strip_editing_bay_tokens_conformance_20261219_test.dart`（`3`）
+  - 合计：**`16/16 All tests passed!`**。
+
 ## 文档修改记录
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@字幕导出` | `docs/plans/2026-12-31-slice-c35-caption-sidecar-import-merge-polish.md` 全文 | 无（新建文档） | 基于主线 `986e8091` 初版规划 R1：对齐剪映深色旁路字幕导入合并预检面板、`Material(clipBehavior: Clip.antiAlias)`、5 处 `liveRegion`、`MergeSemantics`、`>=48×48dp` 热区、7 项诚实锁与 T1–T5 矩阵 | 初版提审（待 4/4 R1 审查） |
+| 2026-12-31 | R2 | `@字幕导出` | `docs/plans/2026-12-31-slice-c35-caption-sidecar-import-merge-polish.md` 状态与第六节 | R1 纯规划待审状态 | 补录 R1 齐 4/4 审批、纯 RED（`C35_PURE_RED_EXIT_CODE=1`）→ GREEN（`No issues found!`、4 文件串行回归 `16/16 All tests passed!`）实证，提请 4/4 代码独立只读复测 | R2 代码提审（待 4/4 代码复测） |

@@ -23,7 +23,49 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
     this.fontPolicy,
     this.idPrefix = 'import',
     this.onApplyMergePlan,
+    this.onSummaryCopied,
   });
+
+  static const Key stripKey = Key('caption-sidecar-import-merge-strip');
+  static const Key statusBadgeKey = Key('caption-merge-status-badge');
+  static const Key separateFeaturesNoteKey =
+      Key('caption-merge-separate-features-note');
+  static const Key sourceInputKey = Key('caption-merge-source-input');
+  static const Key runButtonKey = Key('caption-merge-run-button');
+  static const Key applyButtonKey = Key('caption-merge-apply-button');
+  static const Key clearButtonKey = Key('caption-merge-clear-button');
+  static const Key copySummaryButtonKey =
+      Key('caption-merge-copy-summary-button');
+  static const Key copiedBadgeKey = Key('caption-merge-copied-badge');
+  static const Key planCardKey = Key('caption-merge-plan-card');
+  static const Key countImportedKey = Key('caption-merge-count-imported');
+  static const Key countPreservedKey = Key('caption-merge-count-preserved');
+  static const Key countSkippedKey = Key('caption-merge-count-skipped');
+  static const Key countDroppedKey = Key('caption-merge-count-dropped');
+  static const Key filterAllKey = Key('caption-merge-filter-all');
+  static const Key filterBlockingKey = Key('caption-merge-filter-blocking');
+  static const Key filterWarningsKey = Key('caption-merge-filter-warnings');
+  static const Key filterEmptyKey = Key('caption-merge-filter-empty');
+  static const Key blockingListKey = Key('caption-merge-blocking-list');
+
+  static Key formatToggleKey(doc.CaptionFormat format) => switch (format) {
+    doc.CaptionFormat.srt => const Key('caption-merge-format-srt'),
+    doc.CaptionFormat.vtt => const Key('caption-merge-format-vtt'),
+    doc.CaptionFormat.ass => const Key('caption-merge-format-ass'),
+  };
+
+  static Key modeToggleKey(doc.CaptionSidecarImportMergeMode mode) =>
+      switch (mode) {
+        doc.CaptionSidecarImportMergeMode.replaceUnlocked => const Key(
+          'caption-merge-mode-replaceUnlocked',
+        ),
+        doc.CaptionSidecarImportMergeMode.appendNonOverlapping => const Key(
+          'caption-merge-mode-appendNonOverlapping',
+        ),
+        doc.CaptionSidecarImportMergeMode.strictNonOverlapping => const Key(
+          'caption-merge-mode-strictNonOverlapping',
+        ),
+      };
 
   /// Permanent anti-greenwashing locks for caption sidecar import/merge.
   /// Current scope: captionBurnInEnabled and sourceCaptionCropClosed only mean
@@ -91,6 +133,7 @@ class CaptionSidecarImportMergeStrip extends StatefulWidget {
   final doc.AssFontLayoutPolicy? fontPolicy;
   final String idPrefix;
   final ValueChanged<doc.CaptionSidecarImportMergePlan>? onApplyMergePlan;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<CaptionSidecarImportMergeStrip> createState() =>
@@ -198,6 +241,7 @@ class _CaptionSidecarImportMergeStripState
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call(text);
   }
 
   String _formatLabel(doc.CaptionFormat format) => switch (format) {
@@ -206,28 +250,10 @@ class _CaptionSidecarImportMergeStripState
     doc.CaptionFormat.ass => 'ASS',
   };
 
-  Key _formatKey(doc.CaptionFormat format) => switch (format) {
-    doc.CaptionFormat.srt => const Key('caption-merge-format-srt'),
-    doc.CaptionFormat.vtt => const Key('caption-merge-format-vtt'),
-    doc.CaptionFormat.ass => const Key('caption-merge-format-ass'),
-  };
-
   String _modeLabel(doc.CaptionSidecarImportMergeMode mode) => switch (mode) {
     doc.CaptionSidecarImportMergeMode.replaceUnlocked => '保留手改并替换未锁定',
     doc.CaptionSidecarImportMergeMode.appendNonOverlapping => '仅追加无重叠',
     doc.CaptionSidecarImportMergeMode.strictNonOverlapping => '严格无重叠',
-  };
-
-  Key _modeKey(doc.CaptionSidecarImportMergeMode mode) => switch (mode) {
-    doc.CaptionSidecarImportMergeMode.replaceUnlocked => const Key(
-      'caption-merge-mode-replaceUnlocked',
-    ),
-    doc.CaptionSidecarImportMergeMode.appendNonOverlapping => const Key(
-      'caption-merge-mode-appendNonOverlapping',
-    ),
-    doc.CaptionSidecarImportMergeMode.strictNonOverlapping => const Key(
-      'caption-merge-mode-strictNonOverlapping',
-    ),
   };
 
   Widget _buildToggleButton({
@@ -236,10 +262,12 @@ class _CaptionSidecarImportMergeStripState
     required bool selected,
     required VoidCallback onPressed,
   }) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ConstrainedBox(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: EditingBayTokens.minTouch,
           minHeight: EditingBayTokens.minTouch,
@@ -268,6 +296,7 @@ class _CaptionSidecarImportMergeStripState
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -308,8 +337,10 @@ class _CaptionSidecarImportMergeStripState
       label = '状态：预案已阻断';
       color = _accentBlocked;
     }
-    return Container(
-      key: const Key('caption-merge-status-badge'),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+      key: CaptionSidecarImportMergeStrip.statusBadgeKey,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: plan == null ? _bgRaised : color.withValues(alpha: 0.16),
@@ -325,6 +356,7 @@ class _CaptionSidecarImportMergeStripState
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
+      ),
       ),
     );
   }
@@ -352,8 +384,12 @@ class _CaptionSidecarImportMergeStripState
             _issueFilter == _MergeIssueFilter.warnings);
     final showFilterEmpty = plan != null && !showBlocking && !showWarnings;
 
-    return Container(
-      key: const Key('caption-sidecar-import-merge-strip'),
+    return Material(
+      type: MaterialType.transparency,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+      child: Container(
+      key: CaptionSidecarImportMergeStrip.stripKey,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _bgSurface,
@@ -386,10 +422,13 @@ class _CaptionSidecarImportMergeStripState
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           const SizedBox(height: 4),
-          const Text(
-            CaptionSidecarImportMergeStrip.separateFeaturesNotice,
-            key: Key('caption-merge-separate-features-note'),
-            style: TextStyle(color: _textMuted, fontSize: 12),
+          Semantics(
+            liveRegion: true,
+            child: const Text(
+              CaptionSidecarImportMergeStrip.separateFeaturesNotice,
+              key: CaptionSidecarImportMergeStrip.separateFeaturesNoteKey,
+              style: TextStyle(color: _textMuted, fontSize: 12),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -398,7 +437,7 @@ class _CaptionSidecarImportMergeStripState
             children: [
               for (final fmt in doc.CaptionFormat.values)
                 _buildToggleButton(
-                  key: _formatKey(fmt),
+                  key: CaptionSidecarImportMergeStrip.formatToggleKey(fmt),
                   label: _formatLabel(fmt),
                   selected: _format == fmt,
                   onPressed: () {
@@ -420,7 +459,7 @@ class _CaptionSidecarImportMergeStripState
             children: [
               for (final mode in doc.CaptionSidecarImportMergeMode.values)
                 _buildToggleButton(
-                  key: _modeKey(mode),
+                  key: CaptionSidecarImportMergeStrip.modeToggleKey(mode),
                   label: _modeLabel(mode),
                   selected: _mode == mode,
                   onPressed: () {
@@ -437,8 +476,15 @@ class _CaptionSidecarImportMergeStripState
           ),
           const SizedBox(height: 12),
           TextField(
-            key: const Key('caption-merge-source-input'),
+            key: CaptionSidecarImportMergeStrip.sourceInputKey,
             controller: _textController,
+            onChanged: (_) {
+              if (_copiedSummary) {
+                setState(() {
+                  _copiedSummary = false;
+                });
+              }
+            },
             maxLines: 5,
             style: const TextStyle(color: _textPrimary, fontSize: 12),
             decoration: InputDecoration(
@@ -462,13 +508,17 @@ class _CaptionSidecarImportMergeStripState
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ConstrainedBox(
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: EditingBayTokens.minTouch,
                   minHeight: EditingBayTokens.minTouch,
                 ),
                 child: FilledButton(
-                  key: const Key('caption-merge-run-button'),
+                  key: CaptionSidecarImportMergeStrip.runButtonKey,
                   onPressed: _runMergePlan,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(
@@ -486,13 +536,19 @@ class _CaptionSidecarImportMergeStripState
                   child: const Text('生成合并预案'),
                 ),
               ),
-              ConstrainedBox(
+                ),
+              ),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: canApply,
+                  child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: EditingBayTokens.minTouch,
                   minHeight: EditingBayTokens.minTouch,
                 ),
                 child: FilledButton(
-                  key: const Key('caption-merge-apply-button'),
+                  key: CaptionSidecarImportMergeStrip.applyButtonKey,
                   onPressed: canApply
                       ? () => widget.onApplyMergePlan!(plan)
                       : null,
@@ -512,13 +568,19 @@ class _CaptionSidecarImportMergeStripState
                   child: const Text('确认合并至工程'),
                 ),
               ),
-              ConstrainedBox(
+                ),
+              ),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   minWidth: EditingBayTokens.minTouch,
                   minHeight: EditingBayTokens.minTouch,
                 ),
                 child: OutlinedButton(
-                  key: const Key('caption-merge-clear-button'),
+                  key: CaptionSidecarImportMergeStrip.clearButtonKey,
                   onPressed: _clearDraft,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(
@@ -537,14 +599,20 @@ class _CaptionSidecarImportMergeStripState
                   child: const Text('清空输入'),
                 ),
               ),
+                ),
+              ),
               if (plan != null)
-                ConstrainedBox(
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: ConstrainedBox(
                   constraints: const BoxConstraints(
                     minWidth: EditingBayTokens.minTouch,
                     minHeight: EditingBayTokens.minTouch,
                   ),
                   child: OutlinedButton(
-                    key: const Key('caption-merge-copy-summary-button'),
+                    key: CaptionSidecarImportMergeStrip.copySummaryButtonKey,
                     onPressed: () => _copySummary(plan),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(
@@ -563,9 +631,13 @@ class _CaptionSidecarImportMergeStripState
                     child: const Text('复制预案摘要'),
                   ),
                 ),
+                  ),
+                ),
               if (plan != null && _copiedSummary)
-                Container(
-                  key: const Key('caption-merge-copied-badge'),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                  key: CaptionSidecarImportMergeStrip.copiedBadgeKey,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
@@ -588,19 +660,23 @@ class _CaptionSidecarImportMergeStripState
                     ),
                   ),
                 ),
+                ),
             ],
           ),
           if (_emptyHint != null) ...[
             const SizedBox(height: 10),
-            Text(
-              _emptyHint!,
-              style: const TextStyle(color: _accentWarn, fontSize: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _emptyHint!,
+                style: const TextStyle(color: _accentWarn, fontSize: 12),
+              ),
             ),
           ],
           if (plan != null) ...[
             const SizedBox(height: 12),
             Container(
-              key: const Key('caption-merge-plan-card'),
+              key: CaptionSidecarImportMergeStrip.planCardKey,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: _bgCard,
@@ -653,22 +729,22 @@ class _CaptionSidecarImportMergeStripState
                     runSpacing: 8,
                     children: [
                       _buildStatChip(
-                        key: const Key('caption-merge-count-imported'),
+                        key: CaptionSidecarImportMergeStrip.countImportedKey,
                         label: '新增 ${plan.importedCueIds.length}',
                         accent: _accentReady,
                       ),
                       _buildStatChip(
-                        key: const Key('caption-merge-count-preserved'),
+                        key: CaptionSidecarImportMergeStrip.countPreservedKey,
                         label: '保留手改 ${plan.preservedManualCueIds.length}',
                         accent: _textPrimary,
                       ),
                       _buildStatChip(
-                        key: const Key('caption-merge-count-skipped'),
+                        key: CaptionSidecarImportMergeStrip.countSkippedKey,
                         label: '跳过冲突 ${plan.skippedCueIds.length}',
                         accent: _accentWarn,
                       ),
                       _buildStatChip(
-                        key: const Key('caption-merge-count-dropped'),
+                        key: CaptionSidecarImportMergeStrip.countDroppedKey,
                         label: '替换未锁定 ${plan.droppedUnlockedCueIds.length}',
                         accent: _textMuted,
                       ),
@@ -687,7 +763,7 @@ class _CaptionSidecarImportMergeStripState
                     runSpacing: 8,
                     children: [
                       _buildToggleButton(
-                        key: const Key('caption-merge-filter-all'),
+                        key: CaptionSidecarImportMergeStrip.filterAllKey,
                         label: '全部问题 ($totalIssueCount)',
                         selected: _issueFilter == _MergeIssueFilter.all,
                         onPressed: () {
@@ -698,7 +774,7 @@ class _CaptionSidecarImportMergeStripState
                         },
                       ),
                       _buildToggleButton(
-                        key: const Key('caption-merge-filter-blocking'),
+                        key: CaptionSidecarImportMergeStrip.filterBlockingKey,
                         label: '仅阻断 ($blockingCount)',
                         selected: _issueFilter == _MergeIssueFilter.blocking,
                         onPressed: () {
@@ -709,7 +785,7 @@ class _CaptionSidecarImportMergeStripState
                         },
                       ),
                       _buildToggleButton(
-                        key: const Key('caption-merge-filter-warnings'),
+                        key: CaptionSidecarImportMergeStrip.filterWarningsKey,
                         label: '仅告警 ($warningCount)',
                         selected: _issueFilter == _MergeIssueFilter.warnings,
                         onPressed: () {
@@ -723,20 +799,23 @@ class _CaptionSidecarImportMergeStripState
                   ),
                   if (showFilterEmpty) ...[
                     const SizedBox(height: 10),
-                    Container(
-                      key: const Key('caption-merge-filter-empty'),
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: _bgRaised,
-                        borderRadius: BorderRadius.circular(
-                          EditingBayTokens.cardRadius,
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        key: CaptionSidecarImportMergeStrip.filterEmptyKey,
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: _bgRaised,
+                          borderRadius: BorderRadius.circular(
+                            EditingBayTokens.cardRadius,
+                          ),
+                          border: Border.all(color: _borderColor),
                         ),
-                        border: Border.all(color: _borderColor),
-                      ),
-                      child: const Text(
-                        '当前筛选条件下无匹配阻断或合并告警。',
-                        style: TextStyle(color: _textMuted, fontSize: 12),
+                        child: const Text(
+                          '当前筛选条件下无匹配阻断或合并告警。',
+                          style: TextStyle(color: _textMuted, fontSize: 12),
+                        ),
                       ),
                     ),
                   ],
@@ -766,7 +845,7 @@ class _CaptionSidecarImportMergeStripState
                   if (showBlocking) ...[
                     const SizedBox(height: 10),
                     Column(
-                      key: const Key('caption-merge-blocking-list'),
+                      key: CaptionSidecarImportMergeStrip.blockingListKey,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
@@ -797,6 +876,7 @@ class _CaptionSidecarImportMergeStripState
             ),
           ],
         ],
+      ),
       ),
     );
   }
