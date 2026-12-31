@@ -418,33 +418,48 @@ void fill_transform_matrix(Transform2d &t, const J &p) {
   if(t.ax<0 || t.ax>1 || t.ay<0 || t.ay>1)throw Error("TRANSFORM_ANCHOR_RANGE");
   if(std::abs(t.tx)>1000000 || std::abs(t.ty)>1000000 || std::abs(t.deg)>1000000 || t.sx<.000001 || t.sy<.000001)throw Error("TRANSFORM_CPU_PROFILE_RANGE");
 }
+void fill_raster_effects(Transform2d &t, const J &r) {
+  if(!r.is_object() || r.empty() || r.size()>2)throw Error("RASTER_PARAMETERS_UNSUPPORTED");
+  for(auto it=r.begin();it!=r.end();++it)if(it.key()!="crop" && it.key()!="colorBasic")throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
+  auto number=[](const J &p,const char *k){if(!p[k].is_number())throw Error("RASTER_PARAMETERS_UNSUPPORTED");const double v=p[k].get<double>();if(!std::isfinite(v))throw Error("RASTER_PARAMETERS_UNSUPPORTED");return v;};
+  if(r.contains("crop")){const auto &p=r["crop"];keys(p,{"left","top","right","bottom"});t.left=number(p,"left");t.top=number(p,"top");t.right=number(p,"right");t.bottom=number(p,"bottom");if(t.left<0||t.top<0||t.right>1||t.bottom>1||t.left>=t.right||t.top>=t.bottom)throw Error("CROP_RANGE");}
+  if(r.contains("colorBasic")){const auto &p=r["colorBasic"];keys(p,{"exposureStops","contrast","saturation"});t.exposure=number(p,"exposureStops");t.contrast=number(p,"contrast");t.saturation=number(p,"saturation");if(t.exposure < -8 || t.exposure>8 || t.contrast<0 || t.contrast>2 || t.saturation<0 || t.saturation>2)throw Error("COLOR_BASIC_RANGE");}
+}
 // Dart compiles hold/linear schedules; native never interpolates a second copy.
-std::vector<Transform2d> transform_frames(const J &recipe, int64_t length, const Transform2d &base) {
-  std::vector<Transform2d> out;
-  if(!recipe.contains("transformFrames")) return out;
-  if(recipe.contains("transform2d")) throw Error("TRANSFORM_SCHEDULE_RANGE");
-  const auto &values=recipe["transformFrames"];
-  if(!values.is_array() || values.size()!=static_cast<size_t>(length)) throw Error("TRANSFORM_SCHEDULE_RANGE");
-  out.reserve(static_cast<size_t>(length));
-  for(const auto &p: values){
-    Transform2d t=base;
-    fill_transform_matrix(t, p);
-    out.push_back(t);
+std::vector<Transform2d> build_frame_transforms(const J &recipe, int64_t length, const Transform2d &base) {
+  const bool has_tf = recipe.contains("transformFrames");
+  const bool has_rf = recipe.contains("rasterEffectsFrames");
+  if(!has_tf && !has_rf) return {};
+  if(has_tf) {
+    if(recipe.contains("transform2d")) throw Error("TRANSFORM_SCHEDULE_RANGE");
+    const auto &values=recipe["transformFrames"];
+    if(!values.is_array() || values.size()!=static_cast<size_t>(length)) throw Error("TRANSFORM_SCHEDULE_RANGE");
+  }
+  if(has_rf) {
+    if(recipe.contains("rasterEffects")) throw Error("RASTER_SCHEDULE_RANGE");
+    const auto &values=recipe["rasterEffectsFrames"];
+    if(!values.is_array() || values.size()!=static_cast<size_t>(length)) throw Error("RASTER_SCHEDULE_RANGE");
+  }
+  std::vector<Transform2d> out(static_cast<size_t>(length), base);
+  if(has_tf) {
+    const auto &values=recipe["transformFrames"];
+    for(size_t i=0;i<static_cast<size_t>(length);++i) fill_transform_matrix(out[i], values[i]);
+  }
+  if(has_rf) {
+    const auto &values=recipe["rasterEffectsFrames"];
+    for(size_t i=0;i<static_cast<size_t>(length);++i) {
+      if(!values[i].is_null()) fill_raster_effects(out[i], values[i]);
+    }
   }
   return out;
 }
 Transform2d transform2d(const J &recipe) {
   Transform2d t;
   if(recipe.contains("transform2d")){
-  fill_transform_matrix(t, recipe["transform2d"]);
+    fill_transform_matrix(t, recipe["transform2d"]);
   }
   if(recipe.contains("rasterEffects")){
-    const auto &r=recipe["rasterEffects"];
-    if(!r.is_object() || r.empty() || r.size()>2)throw Error("RASTER_PARAMETERS_UNSUPPORTED");
-    for(auto it=r.begin();it!=r.end();++it)if(it.key()!="crop" && it.key()!="colorBasic")throw Error("UNSUPPORTED_EDIT_TECHNIQUE");
-    auto number=[](const J &p,const char *k){if(!p[k].is_number())throw Error("RASTER_PARAMETERS_UNSUPPORTED");const double v=p[k].get<double>();if(!std::isfinite(v))throw Error("RASTER_PARAMETERS_UNSUPPORTED");return v;};
-    if(r.contains("crop")){const auto &p=r["crop"];keys(p,{"left","top","right","bottom"});t.left=number(p,"left");t.top=number(p,"top");t.right=number(p,"right");t.bottom=number(p,"bottom");if(t.left<0||t.top<0||t.right>1||t.bottom>1||t.left>=t.right||t.top>=t.bottom)throw Error("CROP_RANGE");}
-    if(r.contains("colorBasic")){const auto &p=r["colorBasic"];keys(p,{"exposureStops","contrast","saturation"});t.exposure=number(p,"exposureStops");t.contrast=number(p,"contrast");t.saturation=number(p,"saturation");if(t.exposure < -8 || t.exposure>8 || t.contrast<0 || t.contrast>2 || t.saturation<0 || t.saturation>2)throw Error("COLOR_BASIC_RANGE");}
+    fill_raster_effects(t, recipe["rasterEffects"]);
   }
   return t;
 }
@@ -2127,7 +2142,7 @@ J render(Engine &engine, const J &recipe) {
   std::vector<std::vector<Transform2d>> right_transform_schedules;
   int64_t last_end = 0;
   for (const auto &segment : segments) {
-    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");base.erase("slide");base.erase("wipe");base.erase("dipToColor");base.erase("irisWipe");base.erase("clockWipe");base.erase("zoom");
+    auto base=segment;base.erase("opacityQ16");base.erase("opacityFramesQ16");base.erase("transform2d");base.erase("transformFrames");base.erase("rasterEffects");base.erase("rasterEffectsFrames");base.erase("secondary");base.erase("mixFramesQ16");base.erase("lumaWipe");base.erase("push");base.erase("slide");base.erase("wipe");base.erase("dipToColor");base.erase("irisWipe");base.erase("clockWipe");base.erase("zoom");
     keys(base,{"path", "startFrame", "frameCount", "sourceStart", "streamIndex"});
     transforms.push_back(transform2d(segment));
     if(segment.contains("opacityQ16")) integer(segment,"opacityQ16",0,65536);
@@ -2140,7 +2155,7 @@ J render(Engine &engine, const J &recipe) {
     }
     Transform2d rt;
     if(segment.contains("secondary")){
-      const auto &right=segment["secondary"];auto rb=right;rb.erase("transform2d");rb.erase("transformFrames");rb.erase("rasterEffects");rb.erase("opacityQ16");rb.erase("opacityFramesQ16");keys(rb,{"path","sourceStart","streamIndex"});
+      const auto &right=segment["secondary"];auto rb=right;rb.erase("transform2d");rb.erase("transformFrames");rb.erase("rasterEffects");rb.erase("rasterEffectsFrames");rb.erase("opacityQ16");rb.erase("opacityFramesQ16");keys(rb,{"path","sourceStart","streamIndex"});
       rt=transform2d(right);integer(right,"streamIndex",0,63);local_file(right.at("path").get<std::string>());
       if(right.contains("opacityQ16"))integer(right,"opacityQ16",0,65536);
       if(right.contains("opacityFramesQ16")){
@@ -2210,8 +2225,8 @@ J render(Engine &engine, const J &recipe) {
       }
     } else if(segment.contains("mixFramesQ16")||segment.contains("lumaWipe")||segment.contains("push")||segment.contains("slide")||segment.contains("wipe")||segment.contains("dipToColor")||segment.contains("irisWipe")||segment.contains("clockWipe")||segment.contains("zoom"))throw Error("DISSOLVE_RECIPE_FIELDS");
     right_transforms.push_back(rt);
-    transform_schedules.push_back(transform_frames(segment, length, transforms.back()));
-    right_transform_schedules.push_back(segment.contains("secondary")?transform_frames(segment["secondary"], length, rt):std::vector<Transform2d>{});
+    transform_schedules.push_back(build_frame_transforms(segment, length, transforms.back()));
+    right_transform_schedules.push_back(segment.contains("secondary")?build_frame_transforms(segment["secondary"], length, rt):std::vector<Transform2d>{});
     integer(segment, "streamIndex", 0, 63);
     if (begin < last_end || length > count - begin)
       throw Error("SEGMENT_OVERLAP_OR_RANGE");
@@ -2248,101 +2263,123 @@ J render(Engine &engine, const J &recipe) {
       if (engine.epoch.load() != epoch)
         throw Error("CANCELED");
     };
-  std::unique_ptr<Input> input,right_input;
-  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
-  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
-  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_normalized(nullptr,[](AVFrame *p){owned_frame_free(&p);});
-  std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_right_canvas(nullptr,[](AVFrame *p){owned_frame_free(&p);});
-  AVFrame *still_primary = nullptr;
-  AVFrame *still_secondary = nullptr;
-  bool segment_is_still = false;
+  struct ExportDecoderSlot {
+    std::unique_ptr<Input> input;
+    std::string path;
+    int stream_index = -1;
+    bool is_still = false;
+    std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_norm{
+        nullptr, [](AVFrame *p) { owned_frame_free(&p); }};
+    std::unique_ptr<AVFrame, void(*)(AVFrame*)> still_canvas{
+        nullptr, [](AVFrame *p) { owned_frame_free(&p); }};
+    AVFrame *still_frame = nullptr;
+
+    void reset() {
+      still_frame = nullptr;
+      still_canvas.reset();
+      still_norm.reset();
+      input.reset();
+      path.clear();
+      stream_index = -1;
+      is_still = false;
+    }
+
+    void prepare_for(const std::string &seg_path, int seg_stream,
+                     const J &seg_source_start, int w, int h, AVRational fps,
+                     const std::function<void()> &check) {
+      if (input && path == seg_path && stream_index == seg_stream) {
+        if (is_still && still_frame != nullptr) {
+          return;
+        }
+        if (!is_still && input->current != nullptr) {
+          const auto first_target = target_ticks(
+              seg_source_start, 0, av_inv_q(fps),
+              input->format->streams[input->video]);
+          if (first_target >= input->pts(input->current)) {
+            return;
+          }
+        }
+      }
+      reset();
+      auto next_in = std::make_unique<Input>();
+      next_in->check = check;
+      next_in->open(seg_path);
+      next_in->video = seg_stream;
+      if (next_in->video < 0 ||
+          static_cast<unsigned>(next_in->video) >= next_in->format->nb_streams ||
+          next_in->format->streams[next_in->video]->codecpar->codec_type !=
+              AVMEDIA_TYPE_VIDEO)
+        throw Error("VIDEO_STREAM_REQUIRED");
+      next_in->prepare();
+      const bool still = still_image_format(next_in->format);
+      if (still) {
+        auto *st = next_in->format->streams[next_in->video];
+        if (st->start_time == AV_NOPTS_VALUE)
+          st->start_time = 0;
+        next_in->current = next_in->decode();
+        if (!next_in->current)
+          throw Error("EMPTY_VIDEO");
+        if (next_in->current->best_effort_timestamp == AV_NOPTS_VALUE)
+          next_in->current->best_effort_timestamp = 0;
+        next_in->next = next_in->decode();
+        AVFrame *norm = ensure_yuv420p_bt709_limited(
+            next_in->current, still_norm, next_in->check);
+        still_frame =
+            fit_yuv420p_into_canvas(norm, w, h, still_canvas, next_in->check);
+      }
+      input = std::move(next_in);
+      path = seg_path;
+      stream_index = seg_stream;
+      is_still = still;
+    }
+
+    AVFrame *frame_at(const J &seg_source_start, int64_t offset, AVRational fps) {
+      if (is_still) return still_frame;
+      const auto target = target_ticks(
+          seg_source_start, offset, av_inv_q(fps),
+          input->format->streams[input->video]);
+      return input->at(target);
+    }
+  };
+
+  const std::function<void()> cancel_check = [&engine, epoch] {
+    if (engine.epoch.load() != epoch)
+      throw Error("CANCELED");
+  };
+  ExportDecoderSlot primary_slot, secondary_slot;
   size_t si = 0;
   int current_segment = -1;
   for (int64_t frame = 0; frame < count; frame++) {
-    if (engine.epoch.load() != epoch)
-      throw Error("CANCELED");
+    cancel_check();
     while (si < segments.size() &&
            frame >= segments[si]["startFrame"].get<int64_t>() +
                         segments[si]["frameCount"].get<int64_t>())
       si++;
-    AVFrame *source = nullptr,*second=nullptr;
+    AVFrame *source = nullptr, *second = nullptr;
     if (si < segments.size() &&
         frame >= segments[si]["startFrame"].get<int64_t>()) {
       const auto &seg = segments[si];
       if (current_segment != static_cast<int>(si)) {
-        input = std::make_unique<Input>();
-        input->check = [&engine, epoch] {
-          if (engine.epoch.load() != epoch)
-            throw Error("CANCELED");
-        };
-        input->open(seg.at("path").get<std::string>());
-        input->video = seg.at("streamIndex").get<int>();
-        if (input->video < 0 ||
-            static_cast<unsigned>(input->video) >= input->format->nb_streams ||
-            input->format->streams[input->video]->codecpar->codec_type !=
-                AVMEDIA_TYPE_VIDEO)
-          throw Error("VIDEO_STREAM_REQUIRED");
-        input->prepare();
-        right_input.reset();
-        still_normalized.reset();
-        still_canvas.reset();
-        still_right_normalized.reset();
-        still_right_canvas.reset();
-        still_primary = nullptr;
-        still_secondary = nullptr;
-        segment_is_still = still_image_format(input->format);
-        if (segment_is_still) {
-          auto *st = input->format->streams[input->video];
-          if (st->start_time == AV_NOPTS_VALUE)
-            st->start_time = 0;
-          input->current = input->decode();
-          if (!input->current)
-            throw Error("EMPTY_VIDEO");
-          if (input->current->best_effort_timestamp == AV_NOPTS_VALUE)
-            input->current->best_effort_timestamp = 0;
-          input->next = input->decode();
-          AVFrame *norm = ensure_yuv420p_bt709_limited(
-              input->current, still_normalized, input->check);
-          still_primary =
-              fit_yuv420p_into_canvas(norm, w, h, still_canvas, input->check);
-        }
-        if(seg.contains("secondary")) {
-          const auto &r=seg["secondary"];right_input=std::make_unique<Input>();right_input->check=input->check;right_input->open(r["path"].get<std::string>());right_input->video=r["streamIndex"].get<int>();
-          if(right_input->video<0 || static_cast<unsigned>(right_input->video)>=right_input->format->nb_streams || right_input->format->streams[right_input->video]->codecpar->codec_type!=AVMEDIA_TYPE_VIDEO)throw Error("VIDEO_STREAM_REQUIRED");
-          right_input->prepare();
-          if (still_image_format(right_input->format)) {
-            auto *st = right_input->format->streams[right_input->video];
-            if (st->start_time == AV_NOPTS_VALUE)
-              st->start_time = 0;
-            right_input->current = right_input->decode();
-            if (!right_input->current)
-              throw Error("EMPTY_VIDEO");
-            if (right_input->current->best_effort_timestamp == AV_NOPTS_VALUE)
-              right_input->current->best_effort_timestamp = 0;
-            right_input->next = right_input->decode();
-            AVFrame *norm = ensure_yuv420p_bt709_limited(
-                right_input->current, still_right_normalized, input->check);
-            still_secondary = fit_yuv420p_into_canvas(
-                norm, w, h, still_right_canvas, input->check);
-          }
-        }
-        current_segment = si;
-      }
-      if (segment_is_still) {
-        source = still_primary;
-      } else {
-        const auto target = target_ticks(
-            seg.at("sourceStart"), frame - seg.at("startFrame").get<int64_t>(),
-            av_inv_q(fps), input->format->streams[input->video]);
-        source = input->at(target);
-      }
-      if(right_input){
-        const auto &r=seg["secondary"];
-        if (still_secondary) {
-          second = still_secondary;
+        primary_slot.prepare_for(
+            seg.at("path").get<std::string>(),
+            seg.at("streamIndex").get<int>(),
+            seg.at("sourceStart"), w, h, fps, cancel_check);
+        if (seg.contains("secondary")) {
+          const auto &r = seg["secondary"];
+          secondary_slot.prepare_for(
+              r.at("path").get<std::string>(),
+              r.at("streamIndex").get<int>(),
+              r.at("sourceStart"), w, h, fps, cancel_check);
         } else {
-          second=right_input->at(target_ticks(r["sourceStart"],frame-seg["startFrame"].get<int64_t>(),av_inv_q(fps),right_input->format->streams[right_input->video]));
+          secondary_slot.reset();
         }
+        current_segment = static_cast<int>(si);
+      }
+      const int64_t seg_offset = frame - seg.at("startFrame").get<int64_t>();
+      source = primary_slot.frame_at(seg.at("sourceStart"), seg_offset, fps);
+      if (secondary_slot.input) {
+        const auto &r = seg["secondary"];
+        second = secondary_slot.frame_at(r.at("sourceStart"), seg_offset, fps);
       }
     }
     int opacity = source ? segments[si].value("opacityQ16",65536) : 65536;
@@ -2674,6 +2711,8 @@ char *sm_capabilities(void) {
         {"videoTrackLayerCoverageV1", true},
         {"videoTrackStackLinearSourceOverV1", true},
         {"staticRasterV1", true},
+        {"linearRasterKeyframesV1", true},
+        {"continuousSubsegmentDecoderReuseV1", true},
         {"staticTransform2dV1", true},
         {"linearTransform2dKeyframesV1", true},
         {"linearOpacityV1", true},

@@ -343,3 +343,22 @@ struct ExportDecoderSlot {
 | 日期 | 文档 | 节次 | 改前 | 改后 |
 | --- | --- | --- | --- | --- |
 | 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-sm-export-decoder-reuse-and-raster-frames-r1.md` | 全文（R1 初稿） | 无（`sm_export` 每段重建 `Input` 无复用且缺 `rasterEffectsFrames`，Web 密集光栅动画受 `32/64` 子段上限拒绝） | 新建组 B #1 PEC ③-a 纯规划 R1：明确连续子段解码器 RAII 复用与非单调显式重置策略、`rasterEffectsFrames` 主/次轨逐帧调度与 ABI v1 能力位兼容、`4 MiB` `RECIPE_LIMIT` 双守卫、剪映/Adobe 对齐、本机 NDK+Emscripten 工具链实查、精确 5 文件边界、纯 RED→GREEN TDD 与完整总清单保留 |
+| 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-sm-export-decoder-reuse-and-raster-frames-r1.md` | R2 编码与实测补录 | 纯规划 R1（未改生产代码） | 完成组 B #1 PEC ③-a 严格 5 文件纯 RED → GREEN 编码与本地提交：原生 `studio_media.cpp` 落地栈级 RAII `ExportDecoderSlot` 连续子段解码器复用、`fill_raster_effects` / `build_frame_transforms` / `rasterEffectsFrames`（主/次轨正交调度）与 `sm_capabilities` 能力位（`sm_abi_version() == 1`）；Web `wasm_program_compositor.dart` 落地能力探测、单段 `rasterEffectsFrames` 解除 32/64 上限、旧宿主回落、`4 MiB` UTF-8 `RECIPE_LIMIT` 前置守卫与 `finally` 释放 |
+
+---
+
+## 八、R2 纯 RED → GREEN 实测记录（2027-01-01，云端 Linux 口径）
+
+- **原生纯 RED**：未改 `native/studio_media/src/studio_media.cpp` 前，以 NDK `clang++`（`FF=/workspace/toolchains/ffmpeg-host-7.1.1/include`，只读 `PA=/workspace/agent-foundation-20261125/native/studio_media/third_party/pulseaudio-17.0/src`）编译 `libstudio_media.so` 与 `abi_test`，运行 `studio_media_abi_test raster_frames_reuse` → **`NATIVE_PURE_RED_EXIT_CODE=1`**（N1 能力位断言失败）。
+- **原生 GREEN（4/4 全绿，零泄露）**：实施 `ExportDecoderSlot` + `rasterEffectsFrames` + `sm_capabilities` 后重编并串行运行 4 组 `abi_test`：
+  - `handles: PASS; fd delta=0`
+  - `errors: PASS; fd delta=0`
+  - `cancel: PASS; fd delta=0`
+  - `raster_frames_reuse: PASS; fd delta=0`（覆盖 N1–N5：`sm_abi_version()==1`、`rasterEffectsFrames` vs `sm_preview` 与连续 1 帧子段 0-LSB 对齐、`transformFrames+rasterEffectsFrames+opacityFramesQ16` 正交组合、转场 `secondary` `rasterEffectsFrames`、80 连续子段复用 + 后退跳回重置 + 切流 + 静帧复用与次轨释放、8 项 Fail-Closed 错误码与取消路径 `sm_live_owned_frames()==0`）。
+- **Emscripten WASM 编译核验（诚实披露）**：`em++ -std=c++20 -O2 -fPIC -fexceptions -c native/studio_media/src/studio_media.cpp -o studio_media.o` **0 错误通过**；最终 JS/WASM 链接因云端盒子 `/workspace/toolchains/emsdk/upstream/emscripten/dist/compiler.mjs` 缺失而受限（不伪造链接产物，不提交忽略目录中的构建文件）。
+- **Web 纯 RED**：未改 `apps/studio_web/lib/wasm_program_compositor.dart` 前，以 `dart test --concurrency=1 --timeout=60s -p chrome test/group_b_pec_web_export_raster_frames_and_decoder_reuse_20270101_test.dart` 实跑 → **`WEB_PURE_RED_EXIT_CODE=1`**（`+2 -5`，T1/T2/T3/T4/T6 真实失败）。
+- **Web GREEN 静态分析与串行全回归**：
+  - `dart analyze apps/studio_web/lib/wasm_program_compositor.dart apps/studio_web/test/group_b_pec_web_export_raster_frames_and_decoder_reuse_20270101_test.dart` → **`No issues found!`**
+  - 6 份 Chrome 浏览器测试串行回归（`--concurrency=1 --timeout=60s -p chrome`：`group_b_pec_web_export_raster_frames_and_decoder_reuse_20270101_test.dart` 7/7 + `group_b_pec_web_export_keyframed_raster_effects_20261231_test.dart` + `group_b_pec_web_export_transition_segment_parity_20261231_test.dart` + `clip_retime_web_export_guard_20261231_test.dart` + `clip_adjustment_layer_web_export_guard_20261231_test.dart` + `native_transition_grade_motion_web_guard_20261231_test.dart`）→ **`68/68 All tests passed!`**
+  - VM 回归 `apps/studio_web/test/group_b_caption_pec_20261228_test.dart`（`--concurrency=1 --timeout=30s`）→ **`1/1 All tests passed!`**
+  - 附注：`wasm_program_compositor_wiring_test.dart`（VM）前 2 项源码接线用例通过（`2/3`），第 3 项 `wasm module synced` 因工作区无未入库 `studio_media.wasm` 产物及上述 emsdk `dist/compiler.mjs` 缺失未通过，如实记录。
