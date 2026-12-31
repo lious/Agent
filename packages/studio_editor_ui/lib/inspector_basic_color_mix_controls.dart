@@ -161,7 +161,7 @@ class _InspectorBasicTransformCropOpacityControlsState
           statusLabel: _cropStatusLabel,
           statusColor: _isCropDefault
               ? Color(EditingBayPalette.of(context).textSecondary)
-              : const Color(EditingBayTokens.statusInfo),
+              : Color(EditingBayPalette.of(context).statusInfo),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

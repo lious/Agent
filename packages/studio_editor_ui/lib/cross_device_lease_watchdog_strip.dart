@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_governance_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -115,6 +116,8 @@ class CrossDeviceLeaseWatchdogStrip extends StatefulWidget {
 class _CrossDeviceLeaseWatchdogStripState
     extends State<CrossDeviceLeaseWatchdogStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceGovernance4StripsStrings get _strings =>
+      CrossDeviceGovernance4StripsStrings.of(context);
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
   Color get _bgRaised => Color(_palette.surfaceRaised);
@@ -186,7 +189,7 @@ class _CrossDeviceLeaseWatchdogStripState
       return _ResolvedWatchdogState.ok(report);
     } on ArgumentError catch (e) {
       return _ResolvedWatchdogState.error(
-        '租约看门狗参数或会话状态校验失败：${e.message ?? e}',
+        '${e.message ?? e}',
       );
     }
   }
@@ -216,7 +219,7 @@ class _CrossDeviceLeaseWatchdogStripState
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
-      return _buildErrorCard(_resolved.errorMessage!);
+      return _buildErrorCard('${_strings.watchdogErrorPrefix}${_resolved.errorMessage!}');
     }
     final report = _resolved.report!;
     final filteredVerdicts = _applyFilter(report.peerVerdicts);
@@ -252,7 +255,7 @@ class _CrossDeviceLeaseWatchdogStripState
                 border: Border.all(color: _border),
               ),
               child: Text(
-                '当前筛选条件下暂无节点判定记录。',
+                _strings.watchdogFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
             )
@@ -313,10 +316,10 @@ class _CrossDeviceLeaseWatchdogStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _buildStatusBadge('校验阻断', _red),
-              _buildPill('租约看门狗校验阻断', _red),
+              _buildStatusBadge(_strings.statusBlockedShort, _red),
+              _buildPill(_strings.watchdogBlockedPill, _red),
               Text(
-                'Fail-Closed 保护已触发',
+                _strings.failClosedTriggered,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
@@ -347,18 +350,18 @@ class _CrossDeviceLeaseWatchdogStripState
 
   Widget _buildHeader(ComputeSessionLeaseWatchdogReport r) {
     final roleLabel = _effectiveRole == ComputeSessionRole.coordinator
-        ? '协调者'
-        : '工作端';
+        ? _strings.watchdogRoleCoordinator
+        : _strings.watchdogRoleWorker;
     final hasStalePeer = r.peerVerdicts.any(
       (v) =>
           v.health == ComputePeerLeaseHealth.staleHeartbeat ||
           v.health == ComputePeerLeaseHealth.staleAndLeaseExpired,
     );
     final (statusLabel, statusColor) = hasStalePeer
-        ? ('需撤离告警', _red)
+        ? (_strings.watchdogStatusEvacAlert, _red)
         : (r.expiredLeaseJobIds.isNotEmpty || r.evacuatedPeerIds.isNotEmpty)
-        ? ('租约预警', _amber)
-        : ('全员健康', _green);
+        ? (_strings.watchdogStatusLeaseWarn, _amber)
+        : (_strings.watchdogStatusAllHealthy, _green);
 
     return Wrap(
       spacing: 8,
@@ -366,7 +369,7 @@ class _CrossDeviceLeaseWatchdogStripState
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          '同会话租约看门狗',
+          _strings.watchdogTitle,
           style: TextStyle(
             color: _textPrimary,
             fontSize: 15,
@@ -374,10 +377,14 @@ class _CrossDeviceLeaseWatchdogStripState
           ),
         ),
         _buildStatusBadge(statusLabel, statusColor),
-        _buildPill('会话 ${r.sessionId}', _sky),
-        _buildPill('负载 ${r.workloadId}', _textSecondary),
+        Directionality(
+          key: const Key('x50_watchdog_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: _buildPill('${_strings.sessionLabel} ${r.sessionId}', _sky),
+        ),
+        _buildPill('${_strings.workloadLabel} ${r.workloadId}', _textSecondary),
         _buildPill(
-          '时钟 ${r.nowMs}ms · 心跳≤${r.heartbeatTimeoutMs}ms · 租约≤${r.chunkLeaseTtlMs}ms',
+          '${_strings.clockLabel} ${r.nowMs}ms · ${_strings.watchdogHeartbeatLimitPrefix}${r.heartbeatTimeoutMs}ms · ${_strings.watchdogLeaseLimitPrefix}${r.chunkLeaseTtlMs}ms',
           _amber,
         ),
         Semantics(
@@ -403,18 +410,14 @@ class _CrossDeviceLeaseWatchdogStripState
                   ),
                   border: Border.all(color: _sky),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      '当前角色：$roleLabel（点击切换）',
-                      style: TextStyle(
-                        color: _onAccent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${_strings.watchdogCurrentRolePrefix}$roleLabel${_strings.watchdogTapToSwitchSuffix}',
+                  softWrap: true,
+                  style: TextStyle(
+                    color: _onAccent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -447,7 +450,7 @@ class _CrossDeviceLeaseWatchdogStripState
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      '复制看门狗摘要',
+                      _strings.watchdogCopySummary,
                       style: TextStyle(
                         color: _textPrimary,
                         fontSize: 12,
@@ -474,7 +477,7 @@ class _CrossDeviceLeaseWatchdogStripState
                 border: Border.all(color: _green),
               ),
               child: Text(
-                '已复制看门狗摘要',
+                _strings.watchdogCopiedSummary,
                 style: TextStyle(
                   color: _green,
                   fontSize: 11,
@@ -496,19 +499,19 @@ class _CrossDeviceLeaseWatchdogStripState
       spacing: 8,
       runSpacing: 8,
       children: <Widget>[
-        _buildKpiTile('健康节点', '$healthyCount / ${r.peerVerdicts.length}', _green),
+        _buildKpiTile(_strings.watchdogKpiHealthyPeers, '$healthyCount / ${r.peerVerdicts.length}', _green),
         _buildKpiTile(
-          '需撤离节点',
+          _strings.watchdogKpiEvacPeers,
           '${r.evacuatedPeerIds.length}',
           r.evacuatedPeerIds.isEmpty ? _green : _red,
         ),
         _buildKpiTile(
-          '过期租约分片',
+          _strings.watchdogKpiExpiredChunks,
           '${r.expiredLeaseJobIds.length}',
           r.expiredLeaseJobIds.isEmpty ? _green : _amber,
         ),
         _buildKpiTile(
-          '撤离后重派/回退',
+          _strings.watchdogKpiReassignedFallback,
           '${r.drainPlan.reassignedToHealthyPeerCount} / ${r.drainPlan.evacuatedToLocalFallbackCount}',
           _sky,
         ),
@@ -589,8 +592,8 @@ class _CrossDeviceLeaseWatchdogStripState
                   children: <Widget>[
                     Text(
                       _showDigests
-                          ? '收起看门狗与撤离计划 SHA-256'
-                          : '展开看门狗与撤离计划 SHA-256',
+                          ? _strings.watchdogCollapseSha
+                          : _strings.watchdogExpandSha,
                       style: TextStyle(
                         color: _textPrimary,
                         fontSize: 13,
@@ -622,9 +625,9 @@ class _CrossDeviceLeaseWatchdogStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _buildHashLine('看门狗封签 watchdogSha256', r.watchdogSha256),
+                _buildHashLine(_strings.watchdogHashSealLabel, r.watchdogSha256),
                 _buildHashLine(
-                  '撤离计划 drainPlan.planSha256',
+                  _strings.watchdogHashDrainLabel,
                   r.drainPlan.planSha256,
                 ),
               ],
@@ -686,27 +689,27 @@ class _CrossDeviceLeaseWatchdogStripState
       children: <Widget>[
         _buildFilterChip(
           key: const Key('xd10_lease_watchdog_filter_all'),
-          label: '全部 (${all.length})',
+          label: '${_strings.allLabel} (${all.length})',
           target: _WatchdogFilter.all,
         ),
         _buildFilterChip(
           key: const Key('xd10_lease_watchdog_filter_evacuate'),
-          label: '需撤离 ($evacCount)',
+          label: '${_strings.watchdogFilterEvac} ($evacCount)',
           target: _WatchdogFilter.evacuate,
         ),
         _buildFilterChip(
           key: const Key('xd10_lease_watchdog_filter_stale'),
-          label: '心跳失联 ($staleCount)',
+          label: '${_strings.watchdogFilterStale} ($staleCount)',
           target: _WatchdogFilter.stale,
         ),
         _buildFilterChip(
           key: const Key('xd10_lease_watchdog_filter_expired'),
-          label: '租约过期 ($expiredCount)',
+          label: '${_strings.watchdogFilterExpired} ($expiredCount)',
           target: _WatchdogFilter.expired,
         ),
         _buildFilterChip(
           key: const Key('xd10_lease_watchdog_filter_healthy'),
-          label: '健康 ($healthyCount)',
+          label: '${_strings.watchdogFilterHealthy} ($healthyCount)',
           target: _WatchdogFilter.healthy,
         ),
       ],
@@ -792,14 +795,14 @@ class _CrossDeviceLeaseWatchdogStripState
 
   Widget _buildVerdictCard(ComputePeerWatchdogVerdict v) {
     final (healthLabel, healthColor) = switch (v.health) {
-      ComputePeerLeaseHealth.healthy => ('健康', _green),
-      ComputePeerLeaseHealth.staleHeartbeat => ('心跳失联', _red),
-      ComputePeerLeaseHealth.leaseExpired => ('租约过期', _amber),
-      ComputePeerLeaseHealth.staleAndLeaseExpired => ('失联且租约过期', _red),
+      ComputePeerLeaseHealth.healthy => (_strings.watchdogHealthHealthy, _green),
+      ComputePeerLeaseHealth.staleHeartbeat => (_strings.watchdogHealthStale, _red),
+      ComputePeerLeaseHealth.leaseExpired => (_strings.watchdogHealthExpired, _amber),
+      ComputePeerLeaseHealth.staleAndLeaseExpired => (_strings.watchdogHealthStaleAndExpired, _red),
     };
     final ageLabel = v.heartbeatAgeMs == null
-        ? '心跳间隔：无心跳样本'
-        : '心跳间隔：${v.heartbeatAgeMs}ms';
+        ? _strings.watchdogNoHeartbeatSample
+        : '${_strings.watchdogHeartbeatAgePrefix}${v.heartbeatAgeMs}ms';
 
     return Semantics(
       button: true,
@@ -833,13 +836,13 @@ class _CrossDeviceLeaseWatchdogStripState
                   ),
                 ),
                 _buildPill(healthLabel, healthColor),
-                if (v.shouldEvacuate) _buildPill('触发撤离', _red),
+                if (v.shouldEvacuate) _buildPill(_strings.watchdogTriggerEvacPill, _red),
                 Text(
                   ageLabel,
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
                 if (v.expiredJobIds.isNotEmpty)
-                  _buildPill('过期分片 ${v.expiredJobIds.length}', _amber),
+                  _buildPill('${_strings.watchdogExpiredChunksPillPrefix}${v.expiredJobIds.length}', _amber),
               ],
             ),
           ),
@@ -853,9 +856,9 @@ class _CrossDeviceLeaseWatchdogStripState
       spacing: 8,
       runSpacing: 6,
       children: <Widget>[
-        _buildPill('直接 RTC 不可用（托管网络策略）', _amber),
-        _buildPill('仅限云端 Linux 本机验证', _textSecondary),
-        _buildPill('未完成六端真机验收', _textSecondary),
+        _buildPill(_strings.honestyDirectRtcUnavailable, _amber),
+        _buildPill(_strings.honestyLinuxOnlyLocal, _textSecondary),
+        _buildPill(_strings.honestySixPlatformUnverified, _textSecondary),
       ],
     );
   }

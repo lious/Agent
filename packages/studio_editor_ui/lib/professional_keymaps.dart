@@ -474,7 +474,7 @@ Map<String, Object?> _overrideMap(
   'op': op,
   'actionId': actionId,
   'context': context,
-  if (key != null) 'key': key,
+  'key': ?key,
   if (modifiers != null)
     'modifiers': (modifiers.map((m) => m.name).toList()..sort()),
   if (description != null && description.isNotEmpty) 'description': description,
@@ -990,7 +990,7 @@ class _ProfessionalKeymapsInlinePanelState
 
   Set<KeyModifier> get _chosen => {
     if (_primary) KeyModifier.primary,
-    if (_explicitOther != null) _explicitOther!,
+    ?_explicitOther,
     if (_alt) KeyModifier.alt,
     if (_shift) KeyModifier.shift,
   };
@@ -1080,7 +1080,7 @@ class _ProfessionalKeymapsInlinePanelState
         padding: const EdgeInsets.all(8),
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          border: Border.all(color: Color(EditingBayPalette.of(context).hairline)),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(
@@ -1247,8 +1247,8 @@ class _ProfessionalKeymapsInlinePanelState
           margin: const EdgeInsets.all(8),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surfaceRaised),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            color: Color(EditingBayPalette.of(context).surfaceRaised),
+            border: Border.all(color: Color(EditingBayPalette.of(context).hairline)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(

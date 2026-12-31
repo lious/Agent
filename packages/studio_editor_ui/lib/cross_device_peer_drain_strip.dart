@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_governance_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -84,6 +85,8 @@ class CrossDevicePeerDrainStrip extends StatefulWidget {
 
 class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceGovernance4StripsStrings get _strings =>
+      CrossDeviceGovernance4StripsStrings.of(context);
   Color get _surfaceColor => Color(_palette.canvas);
   Color get _cardColor => Color(_palette.surface);
   Color get _surfaceRaised => Color(_palette.surfaceRaised);
@@ -200,18 +203,18 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
 
   (String, Color) _resolveStatusBadge(ComputeSessionPeerDrainPlan? plan) {
     if (plan == null) {
-      return ('校验阻断', _accentBlock);
+      return (_strings.statusBlockedShort, _accentBlock);
     }
     if (plan.evacuatedToLocalFallbackCount > 0) {
-      return ('存在本地回落', _accentWarn);
+      return (_strings.drainStatusFallback, _accentWarn);
     }
     if (plan.reassignedToHealthyPeerCount > 0) {
-      return ('全量节点转交', _accentInfo);
+      return (_strings.drainStatusAllReassigned, _accentInfo);
     }
     if (plan.drainedPeerIds.isNotEmpty) {
-      return ('排空已就绪', _statusInfo);
+      return (_strings.drainStatusReady, _statusInfo);
     }
-    return ('全部稳定', _accentReady);
+    return (_strings.drainStatusAllStable, _accentReady);
   }
 
   Widget _buildStatusBadge(String label, Color color) {
@@ -245,15 +248,15 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
   String _drainReasonLabel(ComputePeerDrainReason reason) {
     switch (reason) {
       case ComputePeerDrainReason.explicitDrain:
-        return '显式排空 (explicitDrain)';
+        return _strings.drainReasonExplicit;
       case ComputePeerDrainReason.peerOffline:
-        return '节点离线 (peerOffline)';
+        return _strings.drainReasonOffline;
       case ComputePeerDrainReason.peerNotAcceptingJobs:
-        return '拒收任务 (peerNotAcceptingJobs)';
+        return _strings.drainReasonNotAccepting;
       case ComputePeerDrainReason.peerGplBlocked:
-        return 'GPL 合规阻断 (peerGplBlocked)';
+        return _strings.drainReasonGplBlocked;
       case ComputePeerDrainReason.peerMissingFromSnapshot:
-        return '快照缺失 (peerMissingFromSnapshot)';
+        return _strings.drainReasonMissingSnapshot;
     }
   }
 
@@ -279,7 +282,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '跨端节点排空与疏散编排 · 输入校验失败（Fail-Closed）',
+                  _strings.drainFailClosedTitle,
                   style: TextStyle(
                     color: _accentBlock,
                     fontWeight: FontWeight.w700,
@@ -291,7 +294,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             ),
             const SizedBox(height: 6),
             Text(
-              error ?? '未知校验错误',
+              error ?? _strings.drainUnknownError,
               style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
@@ -328,7 +331,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '跨端节点排空与在途分片疏散（studio.computeSessionPeerDrainPlan.v1）',
+                _strings.drainTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
@@ -355,8 +358,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 ),
                 child: Text(
                   plan.evacuatedAssignments.isEmpty
-                      ? '无需疏散 (0)'
-                      : '待疏散分片 (${plan.evacuatedAssignments.length})',
+                      ? _strings.drainNoEvacNeeded
+                      : '${_strings.drainPendingEvacPrefix} (${plan.evacuatedAssignments.length})',
                   style: TextStyle(
                     color: plan.evacuatedAssignments.isEmpty
                         ? _accentReady
@@ -375,13 +378,13 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             runSpacing: 6,
             children: [
               _honestyBadge(
-                '直接 RTC 不可用 (directRtcAvailable=${plan.directRtcAvailable})',
+                '${_strings.drainHonestyDirectRtcPrefix}${plan.directRtcAvailable})',
               ),
               _honestyBadge(
-                plan.verifiedOnLinuxOnly ? '仅云端 Linux 验证' : '非仅云端 Linux 验证',
+                plan.verifiedOnLinuxOnly ? _strings.drainHonestyLinuxOnly : _strings.drainHonestyNonLinuxOnly,
               ),
               _honestyBadge(
-                plan.sixPlatformHardwareVerified ? '六端真机已验收' : '六端真机未验收',
+                plan.sixPlatformHardwareVerified ? _strings.drainHonestySixPlatformVerified : _strings.drainHonestySixPlatformUnverified,
               ),
             ],
           ),
@@ -398,18 +401,22 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '会话 ${plan.sessionId} · 作业 ${plan.workloadId} · '
-                  '类型 ${plan.kind.name} · 角色 ${plan.localRole.name}',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                Directionality(
+                  key: const Key('x50_drain_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '${_strings.sessionLabel} ${plan.sessionId} · ${_strings.drainJobLabel} ${plan.workloadId} · '
+                    '${_strings.drainKindLabel} ${plan.kind.name} · ${_strings.drainRoleLabel} ${plan.localRole.name}',
+                    style: TextStyle(
+                      color: _textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '已排空节点：${plan.drainedPeerIds.isEmpty ? '无' : plan.drainedPeerIds.join(', ')}',
+                  '${_strings.drainDrainedPeersPrefix}${plan.drainedPeerIds.isEmpty ? _strings.noneWord : plan.drainedPeerIds.join(', ')}',
                   style: TextStyle(color: _textSecondary, fontSize: 11),
                 ),
                 const SizedBox(height: 8),
@@ -419,31 +426,31 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                   children: [
                     _metricPill(
                       key: const Key('xd10_drain_count_reassigned'),
-                      label: '转交健康节点',
+                      label: _strings.drainKpiReassigned,
                       value: '${plan.reassignedToHealthyPeerCount}',
                       color: _accentReady,
                     ),
                     _metricPill(
                       key: const Key('xd10_drain_count_local_fallback'),
-                      label: '回落本地',
+                      label: _strings.drainKpiLocalFallback,
                       value: '${plan.evacuatedToLocalFallbackCount}',
                       color: _accentWarn,
                     ),
                     _metricPill(
                       key: const Key('xd10_drain_count_preserved_completed'),
-                      label: '保留已完成',
+                      label: _strings.drainKpiPreservedCompleted,
                       value: '${plan.preservedCompletedChunkCount}',
                       color: _accentInfo,
                     ),
                     _metricPill(
                       key: const Key('xd10_drain_count_unaffected_pending'),
-                      label: '保留健康在途',
+                      label: _strings.drainKpiPreservedInflight,
                       value: '${plan.unaffectedPendingChunkCount}',
                       color: _textSecondary,
                     ),
                     _metricPill(
                       key: const Key('xd10_drain_count_skipped_failed'),
-                      label: '跳过已失败',
+                      label: _strings.drainKpiSkippedFailed,
                       value: '${plan.skippedFailedChunkCount}',
                       color: _accentBlock,
                     ),
@@ -451,7 +458,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '计划摘要 planSha256（64-hex）',
+                  _strings.drainPlanShaLabel,
                   style: TextStyle(
                     color: _textSecondary,
                     fontWeight: FontWeight.w600,
@@ -472,7 +479,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                   children: [
                     _actionButton(
                       key: CrossDevicePeerDrainStrip.copySummaryKey,
-                      label: '复制排空摘要',
+                      label: _strings.drainCopySummary,
                       onTap: () => _copySummary(plan),
                     ),
                     if (_summaryCopied)
@@ -490,7 +497,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                             border: Border.all(color: _accentReady),
                           ),
                           child: Text(
-                            '已复制排空摘要',
+                            _strings.drainCopiedSummary,
                             style: TextStyle(
                               color: _accentReady,
                               fontWeight: FontWeight.w700,
@@ -514,8 +521,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
               _touchChip(
                 key: const Key('xd10_drain_toggle_auto_evacuate'),
                 label: _evacuateOfflineOrIneligiblePeers
-                    ? '自动疏散离线/不合规节点：开启'
-                    : '自动疏散离线/不合规节点：关闭',
+                    ? _strings.drainAutoEvacOn
+                    : _strings.drainAutoEvacOff,
                 selected: _evacuateOfflineOrIneligiblePeers,
                 accentColor: _accentInfo,
                 onTap: _toggleAutoEvacuate,
@@ -525,8 +532,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 return _touchChip(
                   key: Key('xd10_drain_peer_chip_${peer.peerId}'),
                   label: selected
-                      ? '排空 ${peer.peerId}（已选）'
-                      : '排空 ${peer.peerId}',
+                      ? '${_strings.drainPeerButtonPrefix}${peer.peerId}${_strings.drainPeerSelectedSuffix}'
+                      : '${_strings.drainPeerButtonPrefix}${peer.peerId}',
                   selected: selected,
                   accentColor: _accentWarn,
                   onTap: () => _toggleExplicitDrainPeer(peer.peerId),
@@ -542,7 +549,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             children: [
               _touchChip(
                 key: const Key('xd10_drain_filter_all'),
-                label: '全部 (${plan.evacuatedAssignments.length})',
+                label: '${_strings.allLabel} (${plan.evacuatedAssignments.length})',
                 selected: _destinationFilter == _DrainDestinationFilter.all,
                 accentColor: _accentInfo,
                 onTap: () =>
@@ -550,7 +557,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
               ),
               _touchChip(
                 key: const Key('xd10_drain_filter_reassigned'),
-                label: '转交健康节点 (${plan.reassignedToHealthyPeerCount})',
+                label: '${_strings.drainKpiReassigned} (${plan.reassignedToHealthyPeerCount})',
                 selected: _destinationFilter ==
                     _DrainDestinationFilter.reassignedToPeer,
                 accentColor: _accentReady,
@@ -560,7 +567,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
               ),
               _touchChip(
                 key: const Key('xd10_drain_filter_local_fallback'),
-                label: '回落本地执行 (${plan.evacuatedToLocalFallbackCount})',
+                label: '${_strings.drainFilterLocalFallback} (${plan.evacuatedToLocalFallbackCount})',
                 selected:
                     _destinationFilter == _DrainDestinationFilter.localFallback,
                 accentColor: _accentWarn,
@@ -582,7 +589,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                 border: Border.all(color: _borderColor),
               ),
               child: Text(
-                '当前筛选条件下无待疏散分片。',
+                _strings.drainFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             )
@@ -601,8 +608,8 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
     final isPeerOffload =
         evac.decision.executionMode == ComputeExecutionMode.peerOffload;
     final targetLabel = isPeerOffload
-        ? '转交健康节点：${evac.decision.selectedPeerId ?? '未知'}'
-        : '回落本地执行 (${evac.decision.fallbackCode?.name ?? 'localFallback'})';
+        ? '${_strings.drainTargetPeerPrefix}${evac.decision.selectedPeerId ?? _strings.unknownWord}'
+        : '${_strings.drainTargetLocalPrefix}${evac.decision.fallbackCode?.name ?? 'localFallback'})';
     final badgeColor = isPeerOffload ? _accentReady : _accentWarn;
 
     return Container(
@@ -624,7 +631,7 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '分片 #${evac.chunkIndex} · ${evac.jobId}',
+                '${_strings.drainChunkPrefix}${evac.chunkIndex} · ${evac.jobId}',
                 style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
@@ -651,13 +658,13 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
           ),
           const SizedBox(height: 6),
           Text(
-            '时间范围：${_formatUs(evac.startUs)} – ${_formatUs(evac.endUs)} '
-            '（时长 ${_formatUs(evac.durationUs)}）',
+            '${_strings.drainTimeRangePrefix}${_formatUs(evac.startUs)} – ${_formatUs(evac.endUs)} '
+            '${_strings.drainDurationPrefix}${_formatUs(evac.durationUs)}${_strings.drainDurationSuffix}',
             style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 4),
           Text(
-            '源节点：${evac.sourcePeerId} · 排空原因：${_drainReasonLabel(evac.drainReason)}',
+            '${_strings.drainSourcePeerPrefix}${evac.sourcePeerId} · ${_strings.drainReasonPrefix}${_drainReasonLabel(evac.drainReason)}',
             style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
@@ -793,18 +800,14 @@ class _CrossDevicePeerDrainStripState extends State<CrossDevicePeerDrainStrip> {
                     color: selected ? accentColor : _borderColor,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: selected ? _onAccent : _textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  label,
+                  softWrap: true,
+                  style: TextStyle(
+                    color: selected ? _onAccent : _textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

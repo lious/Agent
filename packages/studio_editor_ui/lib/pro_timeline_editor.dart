@@ -625,7 +625,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                     child: Container(
                                       key: const Key('timeline-snap-guide'),
                                       width: 2,
-                                      color: const Color(EditingBayTokens.focusRing),
+                                      color: Color(EditingBayPalette.of(context).focusRing),
                                     ),
                                   ),
                               ],

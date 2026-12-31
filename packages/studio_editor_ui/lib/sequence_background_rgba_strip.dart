@@ -41,13 +41,14 @@ class SequenceBackgroundRgbaStrip extends StatefulWidget {
 
 class _SequenceBackgroundRgbaStripState
     extends State<SequenceBackgroundRgbaStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   static const List<_OpaqueBgPreset> _presets = <_OpaqueBgPreset>[
     _OpaqueBgPreset(
@@ -222,7 +223,10 @@ class _SequenceBackgroundRgbaStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 width: 24,
@@ -233,20 +237,17 @@ class _SequenceBackgroundRgbaStripState
                   border: Border.all(color: _textMuted),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '序列画布不透明背景色（$_sequenceId）',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                '序列画布不透明背景色（$_sequenceId）',
+                style: TextStyle(
+                  color: _textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
                 '当前：[${_formatChannel(_currentRgba[0])}, ${_formatChannel(_currentRgba[1])}, ${_formatChannel(_currentRgba[2])}, 1.0] · 固定 a = 1.0',
-                style: const TextStyle(color: _textMuted, fontSize: 12),
+                style: TextStyle(color: _textMuted, fontSize: 12),
               ),
             ],
           ),
@@ -290,7 +291,7 @@ class _SequenceBackgroundRgbaStripState
                           const SizedBox(width: 8),
                           Text(
                             preset.label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _textPrimary,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
@@ -311,13 +312,13 @@ class _SequenceBackgroundRgbaStripState
                   key: const Key('seq-bg-input-r'),
                   controller: _rController,
                   onChanged: _onChannelChanged,
-                  style: const TextStyle(color: _textPrimary, fontSize: 13),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: _textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
                     labelText: 'R (0.0–1.0)',
                     labelStyle: TextStyle(color: _textMuted, fontSize: 12),
                     filled: true,
                     fillColor: _bgCard,
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -327,13 +328,13 @@ class _SequenceBackgroundRgbaStripState
                   key: const Key('seq-bg-input-g'),
                   controller: _gController,
                   onChanged: _onChannelChanged,
-                  style: const TextStyle(color: _textPrimary, fontSize: 13),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: _textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
                     labelText: 'G (0.0–1.0)',
                     labelStyle: TextStyle(color: _textMuted, fontSize: 12),
                     filled: true,
                     fillColor: _bgCard,
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -343,13 +344,13 @@ class _SequenceBackgroundRgbaStripState
                   key: const Key('seq-bg-input-b'),
                   controller: _bController,
                   onChanged: _onChannelChanged,
-                  style: const TextStyle(color: _textPrimary, fontSize: 13),
-                  decoration: const InputDecoration(
+                  style: TextStyle(color: _textPrimary, fontSize: 13),
+                  decoration: InputDecoration(
                     labelText: 'B (0.0–1.0)',
                     labelStyle: TextStyle(color: _textMuted, fontSize: 12),
                     filled: true,
                     fillColor: _bgCard,
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
@@ -385,7 +386,7 @@ class _SequenceBackgroundRgbaStripState
               ),
               child: Text(
                 _validationError!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: _accentBlocked,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -394,7 +395,7 @@ class _SequenceBackgroundRgbaStripState
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '固定不透明通道 a = 1.0，变更走 SetSequenceBackgroundRgba 可逆命令栈（支持撤销/重做），绝不放行透明背景。',
             style: TextStyle(color: _textMuted, fontSize: 11),
           ),
