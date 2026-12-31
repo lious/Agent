@@ -171,10 +171,21 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
       'indexed': true,
       'opacityQ16': secondary.opacityQ16,
       if (secondary.transform2d != null) 'transform2d': secondary.transform2d,
+      if (secondary.rasterEffects != null)
+        'rasterEffects': secondary.rasterEffects,
     };
   }
   final media = WasmStudioMedia.create(namespace);
   try {
+    final hasNonDissolve =
+        point.lumaWipe != null ||
+        point.push != null ||
+        point.slide != null ||
+        point.wipe != null ||
+        point.dipToColor != null ||
+        point.irisWipe != null ||
+        point.clockWipe != null ||
+        point.zoom != null;
     final recipe = <String, dynamic>{
       'path': virt,
       'time': resolveClipRetimeSourceTime(
@@ -186,9 +197,16 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
       if (point.transform2d != null) 'transform2d': point.transform2d,
       if (point.rasterEffects != null) 'rasterEffects': point.rasterEffects,
       'secondary': ?secondaryRecipe,
-      if (secondaryRecipe != null && point.lumaWipe == null)
+      if (secondaryRecipe != null && !hasNonDissolve)
         'mixQ16': point.mixQ16,
       'lumaWipe': ?point.lumaWipe?.toRecipe(),
+      'push': ?point.push?.toRecipe(),
+      'slide': ?point.slide?.toRecipe(),
+      'wipe': ?point.wipe?.toRecipe(),
+      'dipToColor': ?point.dipToColor?.toRecipe(),
+      'irisWipe': ?point.irisWipe?.toRecipe(),
+      'clockWipe': ?point.clockWipe?.toRecipe(),
+      'zoom': ?point.zoom?.toRecipe(),
     };
     final value = media.preview(recipe);
     return SourcePreviewFrame(value);
@@ -203,8 +221,12 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
 /// - Multiple video tracks → [S5_MULTI_VIDEO_TRACK_NOT_IMPLEMENTED]
 /// - Piecewise/curve retime on a clip → [UNSUPPORTED_EDIT_TECHNIQUE] via RetimeMap
 /// - Missing media bytes / URI → [WEB_WASM_MEDIA_*]
-/// - Dissolve/luma secondary on export segment recipe not yet mapped from
-///   arbitrary NLE items (monitor path via composePixels/sm_preview still can)
+/// - Enabled speed curves → [WEB_WASM_EXPORT_RETIME_NOT_MAPPED]
+/// - Hidden single video track → [WEB_WASM_EXPORT_HIDDEN_VIDEO_TRACK_UNSUPPORTED]
+///
+/// Single-track native transitions, document opacity, transforms and raster
+/// effects are compiled by [TimelineVideoGraph.compileDissolves]; disabled
+/// clips are omitted. Gaps left by disabled clips are refused.
 void registerWasmEncodeS1Override({
   required PreviewAssetUriResolver resolveAssetUri,
   Namespace? namespace,
@@ -336,10 +358,31 @@ void registerWasmEncodeS1Override({
       }
     }
 
-    final fps = FrameRate(fpsNum, fpsDen);
-    final segments = <Map<String, dynamic>>[];
+    final seq0 = json['sequences'][0] as Map;
+    if (!visibleVideoTrackIds(
+      Map<String, dynamic>.from(seq0),
+    ).contains(tracks.first['id'])) {
+      throw const StudioException(
+        'UNSUPPORTED_EDIT_TECHNIQUE',
+        'WEB_WASM_EXPORT_HIDDEN_VIDEO_TRACK_UNSUPPORTED',
+      );
+    }
+    final graph = TimelineVideoGraph(
+      doc,
+      allowSourceCanvasMismatch: true,
+      ignoreCaptionsForSampling: true,
+    );
     for (final clip in clips) {
+      if (clip['enabled'] != false && speedCurveMapForClip(json, clip) != null) {
+        throw const StudioException('WEB_WASM_EXPORT_RETIME_NOT_MAPPED');
+      }
+    }
+
+    final byClip = <String, Map<String, dynamic>>{};
+    for (final clip in clips) {
+      if (clip['enabled'] == false) continue;
       final source = Map<String, dynamic>.from(clip['source'] as Map);
+      if (source['kind'] != 'asset') continue;
       final assetId = source['id'] as String? ?? '';
       final uri = resolveAssetUri(assetId) ??
           snapshot.mediaBinUriByAssetId?[assetId] ??
@@ -353,42 +396,9 @@ void registerWasmEncodeS1Override({
       }
       final virtIn = _virtualPathForUri(uri);
       WasmStudioMedia.mountBytes(virtIn, bytes);
-      final startFrame = fps
-          .frameIndex(
-            Q.fromJson(Map<String, dynamic>.from(clip['timelineRange']['start'] as Map)),
-            Rounding.tiesToEven,
-          )
-          .toInt();
-      final clipFrames = fps
-          .frameIndex(
-            Q.fromJson(
-              Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map),
-            ),
-            Rounding.tiesToEven,
-          )
-          .toInt();
-      if (clipFrames < 1) continue;
-      Map<String, dynamic> sourceStart = {'n': '0', 'd': 1};
-      if (clip['sourceRange'] is Map) {
-        final sr = Map<String, dynamic>.from(clip['sourceRange'] as Map);
-        if (sr['start'] != null) {
-          sourceStart = Map<String, dynamic>.from(Q.fromJson(sr['start']).toJson());
-        }
-      }
-      final seg = <String, dynamic>{
-        'path': virtIn,
-        'startFrame': startFrame,
-        'frameCount': clipFrames,
-        'sourceStart': sourceStart,
-        'streamIndex': 0,
-      };
-      // Static opacity only when present as scalar (schedules need per-frame arrays).
-      final opacity = clip['opacityQ16'];
-      if (opacity is int) {
-        seg['opacityQ16'] = opacity;
-      }
-      segments.add(seg);
+      byClip[clip['id'] as String] = {'path': virtIn, 'streamIndex': 0};
     }
+    final segments = graph.compileDissolves(byClip);
     if (segments.isEmpty) {
       throw const StudioException('S1_EMPTY_TRACK');
     }
@@ -416,6 +426,15 @@ void registerWasmEncodeS1Override({
       // when the clip starts at 0 (common workbench pad-to-ruler case).
       if (segments.first['startFrame'] == 0) {
         segments.first['frameCount'] = frameCount;
+        for (final key in const ['opacityFramesQ16', 'transformFrames']) {
+          final values = segments.first[key];
+          if (values is List && values.isNotEmpty) {
+            segments.first[key] = <dynamic>[
+              ...values,
+              for (var i = values.length; i < frameCount; i++) values.last,
+            ];
+          }
+        }
         lastEnd = frameCount;
       }
     }
