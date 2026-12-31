@@ -7,6 +7,7 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
+import 'package:studio_editor_ui/workbench_locale.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
@@ -67,6 +68,7 @@ class CreationHubScreen extends StatefulWidget {
     this.prefabLoader,
     this.prefabRegistry,
     this.mediaToolbar,
+    this.localeStore,
   });
 
   final CreationDraftsController drafts;
@@ -79,6 +81,7 @@ class CreationHubScreen extends StatefulWidget {
   final PrefabAssetLoader? prefabLoader;
   final PrefabRegistry? prefabRegistry;
   final Widget? mediaToolbar;
+  final WorkbenchLocaleStore? localeStore;
 
   @override
   State<CreationHubScreen> createState() => _CreationHubScreenState();
@@ -89,6 +92,8 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   _DraftInlineMode _inlineMode = _DraftInlineMode.none;
   final TextEditingController _renameController = TextEditingController();
   final GlobalKey _inlinePanelKey = GlobalKey();
+  bool _languagePickerOpen = false;
+  final FocusNode _languageToggleFocusNode = FocusNode();
 
   CreationDraftsController get drafts => widget.drafts;
   StudioPlatformUxProfile get profile => widget.profile;
@@ -104,6 +109,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   @override
   void dispose() {
     _renameController.dispose();
+    _languageToggleFocusNode.dispose();
     super.dispose();
   }
 
@@ -165,27 +171,60 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
     _scrollInlinePanelIntoView();
   }
 
+  WorkbenchLocaleStore get _localeStore =>
+      widget.localeStore ?? WorkbenchLocaleStore.shared;
+
+  Widget _languageToggleButton(BuildContext context) {
+    final label = workbenchTr(context, 'language.label');
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        toggled: _languagePickerOpen,
+        label: label,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: IconButton(
+            key: const Key('creation-hub-language-toggle'),
+            focusNode: _languageToggleFocusNode,
+            tooltip: label,
+            icon: const Icon(Icons.language),
+            onPressed: () {
+              setState(() {
+                _languagePickerOpen = !_languagePickerOpen;
+              });
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: drafts,
-      builder: (context, _) {
-        final compact = profile.showBottomNavigation;
-        final body = _body(context);
-        return KeyedSubtree(
-          key: CreationHubScreen.screenKey,
-          child: Material(
-            color: const Color(EditingBayTokens.canvas),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                if (!compact) _desktopNav(context),
-                ?mediaToolbar,
-                Expanded(child: body),
-                if (compact) _bottomNav(context),
-              ],
-            ),
-          ),
+    return WorkbenchLocaleHost(
+      store: _localeStore,
+      builder: (context) {
+        return ListenableBuilder(
+          listenable: drafts,
+          builder: (context, _) {
+            final compact = profile.showBottomNavigation;
+            final body = _body(context);
+            return KeyedSubtree(
+              key: CreationHubScreen.screenKey,
+              child: Material(
+                color: const Color(EditingBayTokens.canvas),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    if (!compact) _desktopNav(context),
+                    ?mediaToolbar,
+                    Expanded(child: body),
+                    if (compact) _bottomNav(context),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -202,21 +241,21 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             _navButton(
               key: 'creation-hub-nav-home',
               icon: Icons.home_outlined,
-              label: '创作',
+              label: workbenchTr(context, 'hub.create'),
               selected: drafts.section == CreationHubSection.home,
               onTap: () => drafts.setSection(CreationHubSection.home),
             ),
             _navButton(
               key: 'creation-hub-nav-drafts',
               icon: Icons.video_library_outlined,
-              label: '草稿',
+              label: workbenchTr(context, 'hub.drafts'),
               selected: drafts.section == CreationHubSection.drafts,
               onTap: () => drafts.setSection(CreationHubSection.drafts),
             ),
             _navButton(
               key: 'creation-hub-nav-templates',
               icon: Icons.auto_awesome_motion_outlined,
-              label: '模板',
+              label: workbenchTr(context, 'hub.templates'),
               selected: drafts.section == CreationHubSection.templates,
               onTap: () => drafts.setSection(CreationHubSection.templates),
             ),
@@ -224,10 +263,11 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             _navButton(
               key: 'creation-hub-nav-settings',
               icon: Icons.settings_outlined,
-              label: '设置与能力',
+              label: workbenchTr(context, 'common.settingsCapabilities'),
               selected: false,
               onTap: onOpenSettings,
             ),
+            _languageToggleButton(context),
           ],
         ),
       ),
@@ -254,17 +294,17 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
           _ => CreationHubSection.home,
         });
       },
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), label: '创作'),
+      destinations: [
+        NavigationDestination(icon: const Icon(Icons.home_outlined), label: workbenchTr(context, 'hub.create')),
         NavigationDestination(
-          icon: Icon(Icons.video_library_outlined),
-          label: '草稿',
+          icon: const Icon(Icons.video_library_outlined),
+          label: workbenchTr(context, 'hub.drafts'),
         ),
         NavigationDestination(
-          icon: Icon(Icons.auto_awesome_motion_outlined),
-          label: '模板',
+          icon: const Icon(Icons.auto_awesome_motion_outlined),
+          label: workbenchTr(context, 'hub.templates'),
         ),
-        NavigationDestination(icon: Icon(Icons.settings_outlined), label: '设置'),
+        NavigationDestination(icon: const Icon(Icons.settings_outlined), label: workbenchTr(context, 'common.settings')),
       ],
     );
   }
@@ -314,12 +354,38 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   }
 
   Widget _header(BuildContext context) {
+    final compact = profile.showBottomNavigation;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('创作', style: Theme.of(context).textTheme.headlineSmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  workbenchTr(context, 'hub.create'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              if (compact) _languageToggleButton(context),
+            ],
+          ),
+          if (_languagePickerOpen)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: WorkbenchLanguagePickerBar(
+                store: _localeStore,
+                maxHeight: 144,
+                returnFocusNode: _languageToggleFocusNode,
+                onClose: () {
+                  if (!mounted) return;
+                  setState(() {
+                    _languagePickerOpen = false;
+                  });
+                },
+              ),
+            ),
           const SizedBox(height: 4),
           Semantics(
             liveRegion: true,
@@ -341,12 +407,12 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             ),
           if (profile.showCrossDeviceHandoff)
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: const Key('creation-hub-handoff'),
                 onPressed: onOpenHandoff,
                 icon: const Icon(Icons.devices_outlined),
-                label: const Text('跨端协作接力'),
+                label: Text(workbenchTr(context, 'hub.handoff')),
               ),
             ),
         ],
@@ -400,45 +466,45 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             children: [
               cta(
                 key: const Key('creation-hub-start'),
-                label: featureEntryTitle(StudioFeatureEntry.newVideoProject),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.newVideoProject),
                 primary: true,
                 onPressed: () =>
                     onHubAction(StudioFeatureEntry.newVideoProject),
               ),
               cta(
                 key: const Key('creation-hub-agent'),
-                label: featureEntryTitle(StudioFeatureEntry.agentConversation),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.agentConversation),
                 onPressed: () =>
                     onHubAction(StudioFeatureEntry.agentConversation),
               ),
               cta(
                 key: const Key('creation-hub-ai-script'),
-                label: featureEntryTitle(StudioFeatureEntry.aiScriptToFilm),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.aiScriptToFilm),
                 onPressed: () => onHubAction(StudioFeatureEntry.aiScriptToFilm),
               ),
               cta(
 key: const Key('creation-hub-image-edit'),
-                label: featureEntryTitle(StudioFeatureEntry.imageEditErase),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.imageEditErase),
                 onPressed: () => onHubAction(StudioFeatureEntry.imageEditErase),
               ),
               cta(
                 key: const Key('creation-hub-cast'),
-                label: featureEntryTitle(StudioFeatureEntry.castCrew),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.castCrew),
                 onPressed: () => onHubAction(StudioFeatureEntry.castCrew),
               ),
               cta(
                 key: const Key('creation-hub-murder'),
-                label: featureEntryTitle(StudioFeatureEntry.murderMystery),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.murderMystery),
                 onPressed: () => onHubAction(StudioFeatureEntry.murderMystery),
               ),
               cta(
                 key: const Key('creation-hub-crew-play'),
-                label: featureEntryTitle(StudioFeatureEntry.crewPlay),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.crewPlay),
                 onPressed: () => onHubAction(StudioFeatureEntry.crewPlay),
               ),
               cta(
                 key: const Key('creation-hub-mystery-play'),
-                label: featureEntryTitle(StudioFeatureEntry.mysteryPlay),
+                label: workbenchFeatureTitle(context, StudioFeatureEntry.mysteryPlay),
                 onPressed: () => onHubAction(StudioFeatureEntry.mysteryPlay),
               ),
             ],
@@ -458,7 +524,7 @@ key: const Key('creation-hub-image-edit'),
                   ),
                 ),
                 onPressed: drafts.toggleScenesExpanded,
-                child: Text(drafts.scenesExpanded ? '收起场景向导' : '展开场景向导'),
+                child: Text(drafts.scenesExpanded ? workbenchTr(context, 'hub.scenesCollapse') : workbenchTr(context, 'hub.scenesExpand')),
               ),
             ),
           ),
@@ -498,7 +564,7 @@ key: const Key('creation-hub-image-edit'),
                                         'creation-hub-scene-${sceneIdFor(scene)}',
                                       ),
                                       onPressed: () => onHubAction(scene),
-                                      child: Text(featureEntryTitle(scene)),
+                                      child: Text(workbenchFeatureTitle(context, scene)),
                                     ),
                                   ),
                                 ),
@@ -515,7 +581,7 @@ key: const Key('creation-hub-image-edit'),
                                   'creation-hub-scene-${sceneIdFor(scene)}',
                                 ),
                                 onPressed: () => onHubAction(scene),
-                                child: Text(featureEntryTitle(scene)),
+                                child: Text(workbenchFeatureTitle(context, scene)),
                               ),
                           ],
                         ),
@@ -542,7 +608,7 @@ key: const Key('creation-hub-image-edit'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('快捷工具', style: Theme.of(context).textTheme.titleMedium),
+          Text(workbenchTr(context, 'hub.quickTools'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -559,7 +625,7 @@ key: const Key('creation-hub-image-edit'),
                   child: OutlinedButton(
                     key: item.$2,
                     onPressed: () => onHubAction(item.$1),
-                    child: Text(featureEntryTitle(item.$1)),
+                    child: Text(workbenchFeatureTitle(context, item.$1)),
                   ),
                 ),
             ],
@@ -596,7 +662,7 @@ key: const Key('creation-hub-image-edit'),
             children: [
               Expanded(
                 child: Text(
-                  '我的草稿箱',
+                  workbenchTr(context, 'hub.myDrafts'),
                   key: const Key('creation-hub-drafts'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -615,7 +681,7 @@ key: const Key('creation-hub-image-edit'),
                     ),
                     onPressed: () =>
                         onHubAction(StudioFeatureEntry.newVideoProject),
-                    child: const Text('新建草稿'),
+                    child: Text(workbenchTr(context, 'hub.newDraft')),
                   ),
                 ),
               ),
@@ -624,7 +690,7 @@ key: const Key('creation-hub-image-edit'),
           const SizedBox(height: 8),
           TextField(
             key: const Key('creation-hub-search'),
-            decoration: const InputDecoration(hintText: '搜索草稿', isDense: true),
+            decoration: InputDecoration(hintText: workbenchTr(context, 'hub.searchDrafts'), isDense: true),
             onChanged: drafts.setQuery,
           ),
           const SizedBox(height: 8),
@@ -636,7 +702,7 @@ key: const Key('creation-hub-image-edit'),
                 child: Column(
                   key: CreationHubScreen.draftsEmptyKey,
                   children: [
-                    const Text('草稿箱是空的'),
+                    Text(workbenchTr(context, 'hub.emptyDrafts')),
                     const SizedBox(height: 12),
                     FilledButton(
                       key: const Key('creation-hub-empty-new-video'),
@@ -648,7 +714,7 @@ key: const Key('creation-hub-image-edit'),
                       ),
                       onPressed: () =>
                           onHubAction(StudioFeatureEntry.newVideoProject),
-                      child: const Text('新建视频工程'),
+                      child: Text(workbenchTr(context, 'hub.newVideo')),
                     ),
                   ],
                 ),
@@ -659,10 +725,10 @@ key: const Key('creation-hub-image-edit'),
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Semantics(
                 liveRegion: true,
-                child: const Column(
+                child: Column(
                   key: CreationHubScreen.draftsSearchEmptyKey,
                   children: [
-                    Text('没有匹配的草稿'),
+                    Text(workbenchTr(context, 'hub.noMatchingDrafts')),
                   ],
                 ),
               ),
@@ -711,7 +777,7 @@ key: const Key('creation-hub-image-edit'),
                   padding: const EdgeInsets.only(right: 4),
                   child: IconButton(
                     key: Key('creation-hub-draft-menu-${draft.id}'),
-                    tooltip: '草稿菜单',
+                    tooltip: workbenchTr(context, 'hub.draftMenu'),
                     constraints: const BoxConstraints(
                       minWidth: EditingBayTokens.minTouch,
                       minHeight: EditingBayTokens.minTouch,
@@ -762,13 +828,13 @@ key: const Key('creation-hub-image-edit'),
                 _closeInlinePanel();
                 onOpenDraft(draft);
               },
-              child: const Text('打开'),
+              child: Text(workbenchTr(context, 'hub.open')),
             ),
             OutlinedButton(
               key: const Key('draft-menu-rename'),
               style: OutlinedButton.styleFrom(minimumSize: minTouch),
               onPressed: () => _startInlineRename(draft),
-              child: const Text('重命名'),
+              child: Text(workbenchTr(context, 'hub.rename')),
             ),
             OutlinedButton(
               key: const Key('draft-menu-duplicate'),
@@ -777,7 +843,7 @@ key: const Key('creation-hub-image-edit'),
                 drafts.duplicate(draft.id);
                 _closeInlinePanel();
               },
-              child: const Text('复制'),
+              child: Text(workbenchTr(context, 'hub.duplicate')),
             ),
             OutlinedButton(
               key: const Key('draft-menu-delete'),
@@ -786,13 +852,13 @@ key: const Key('creation-hub-image-edit'),
                 foregroundColor: const Color(EditingBayTokens.statusError),
               ),
               onPressed: () => _startInlineDeleteConfirm(draft),
-              child: const Text('删除'),
+              child: Text(workbenchTr(context, 'hub.delete')),
             ),
             TextButton(
               key: const Key('creation-hub-inline-cancel'),
               style: TextButton.styleFrom(minimumSize: minTouch),
               onPressed: _closeInlinePanel,
-              child: const Text('取消'),
+              child: Text(workbenchTr(context, 'common.cancel')),
             ),
           ],
         ),
@@ -800,7 +866,7 @@ key: const Key('creation-hub-image-edit'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '重命名草稿',
+              workbenchTr(context, 'hub.renameDraft'),
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: const Color(EditingBayTokens.textPrimary),
               ),
@@ -810,9 +876,9 @@ key: const Key('creation-hub-image-edit'),
               key: const Key('creation-hub-rename-field'),
               controller: _renameController,
               autofocus: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: '输入新草稿名称',
+                hintText: workbenchTr(context, 'hub.renameHint'),
               ),
               onSubmitted: (_) => _commitInlineRename(draft),
             ),
@@ -825,13 +891,13 @@ key: const Key('creation-hub-image-edit'),
                   key: const Key('creation-hub-rename-confirm'),
                   style: FilledButton.styleFrom(minimumSize: minTouch),
                   onPressed: () => _commitInlineRename(draft),
-                  child: const Text('确定'),
+                  child: Text(workbenchTr(context, 'common.confirm')),
                 ),
                 TextButton(
                   key: const Key('creation-hub-inline-cancel'),
                   style: TextButton.styleFrom(minimumSize: minTouch),
                   onPressed: _closeInlinePanel,
-                  child: const Text('取消'),
+                  child: Text(workbenchTr(context, 'common.cancel')),
                 ),
               ],
             ),
@@ -841,7 +907,7 @@ key: const Key('creation-hub-image-edit'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '确定删除「${draft.title}」？',
+              workbenchTr(context, 'hub.deleteConfirm', {'title': draft.title}),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: const Color(EditingBayTokens.statusError),
               ),
@@ -862,13 +928,13 @@ key: const Key('creation-hub-image-edit'),
                     drafts.delete(draft.id);
                     _closeInlinePanel();
                   },
-                  child: const Text('删除'),
+                  child: Text(workbenchTr(context, 'hub.delete')),
                 ),
                 TextButton(
                   key: const Key('creation-hub-inline-cancel'),
                   style: TextButton.styleFrom(minimumSize: minTouch),
                   onPressed: _closeInlinePanel,
-                  child: const Text('取消'),
+                  child: Text(workbenchTr(context, 'common.cancel')),
                 ),
               ],
             ),

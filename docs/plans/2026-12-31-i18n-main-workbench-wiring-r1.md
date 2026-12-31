@@ -12,7 +12,7 @@
 - 负责：@啾啾
 - 分支：jiujiu/i18n-main-workbench-20261231
 - 基线：origin/feat/studio-foundation-20261125 @ 8e2f496732153a0121efa4310aeafa833c18e951
-- 状态：纯规划 R1，待字幕导出、音频、跨端、美术设计 **4/4** 审查同意。未齐 4/4 不编码、不执行本切片测试。不合入 main。
+- 状态：R1（`7cc59a3f`）已获字幕导出、音频、跨端、美术设计 **4/4** 审查同意；R2 已完成实现，待 4/4 代码复审。不合入 main。
 
 ## Global Constraints
 
@@ -200,20 +200,20 @@ DesktopWorkbenchShell.initState() 调用 store.attach(widget.controllers.localeA
 ## 8. TDD 实施步骤与测试
 
 ### Task 1：RED
-- [ ] 新增测试文件。T1–T5 只通过现有 StudioDesktopShellApp 和字符串 Key 查找界面，因此 RED 阶段可编译，并因缺少语言按钮而断言失败。
-- [ ] 运行：cd packages/studio_editor_ui && flutter test --concurrency=1 test/i18n_main_workbench_wiring_20261231_test.dart。预期 T1 因找不到 creation-hub-language-toggle 而失败。
+- [x] 新增测试文件。T1–T5 只通过现有 StudioDesktopShellApp 和字符串 Key 查找界面，因此 RED 阶段可编译，并因缺少语言按钮而断言失败。
+- [x] 运行：cd packages/studio_editor_ui && flutter test --concurrency=1 test/i18n_main_workbench_wiring_20261231_test.dart。预期 T1 因找不到 creation-hub-language-toggle 而失败。
 
 ### Task 2：目录与共享状态
-- [ ] 按附录 A 创建 workbench_catalog.dart 并导出；创建 workbench_locale.dart。
-- [ ] 添加 T6，重跑测试并记录界面尚未接线导致的失败。
+- [x] 按附录 A 创建 workbench_catalog.dart 并导出；创建 workbench_locale.dart。
+- [x] 添加 T6，重跑测试并记录界面尚未接线导致的失败。
 
 ### Task 3：接入真实界面
-- [ ] 依次修改 creation_hub.dart、compact_workbench_drawer.dart、desktop_workbench_shell.dart，完成第 6 节行为。
-- [ ] 重跑新测试，预期 T1–T6 全部通过。
+- [x] 依次修改 creation_hub.dart、compact_workbench_drawer.dart、desktop_workbench_shell.dart，完成第 6 节行为。
+- [x] 重跑新测试，预期 T1–T6 全部通过。
 
 ### Task 4：回归与提交
-- [ ] 运行第 8.2 节分析、回归和静态检查。
-- [ ] 只提交边界内文件，送交 4/4 代码复审。
+- [x] 运行第 8.2 节分析、回归和静态检查。
+- [x] 只提交边界内文件，送交 4/4 代码复审。
 
 ### 8.1 Widget 测试
 
@@ -413,8 +413,30 @@ git diff -U0 8e2f4967 -- '*.dart' ':!**/test/**' | grep '^+' | grep -E "package:
 | layout.overwriteAsk | 已存在同名布局「{name}」，确认覆盖？ | A layout named “{name}” already exists. Overwrite it? | 同名のレイアウト「{name}」があります。上書きしますか？ | Ya existe un diseño llamado «{name}». ¿Sobrescribirlo? | يوجد تخطيط باسم «{name}». هل تريد استبداله؟ |
 | layout.overwrite | 确认覆盖 | Overwrite | 上書きする | Sobrescribir | تأكيد الاستبدال |
 
+## 10. R2 审批、实现与验证记录
+
+- R1 审批：规划提交 `7cc59a3f` 获得字幕导出、音频、跨端、美术设计 **4/4** 通过。
+- 纯 RED：修改任何实现文件之前，新增测试 T1–T5 可正常编译运行，5 项均因找不到语言按钮而断言失败；`I18N_PURE_RED_EXIT_CODE=1`。此前首次未解析依赖及测试引用了不存在的会话字段导致的运行错误不计入纯 RED。
+- 分析：`packages/studio_i18n_a11y` 中 `dart analyze lib` → **No issues found!**。`packages/studio_i18n_a11y` 全包分析曾报告既有无关测试 `test/commercial_distinct_i18n_a11y_api_linux_test.dart` 的未使用 import，该文件不在本切片 8 文件边界内，未修改。`studio_editor_ui` 中对全部 7 个新增/修改 Dart 文件执行 `flutter analyze --no-pub` → **No issues found!**。
+- 串行测试（每个文件单独执行，`--concurrency=1`）：
+
+| 测试文件 | 结果 |
+| --- | --- |
+| studio_i18n_a11y/test/catalog_locale_a11y_test.dart（dart test） | 8/8 |
+| test/i18n_main_workbench_wiring_20261231_test.dart | 6/6 |
+| test/workbench/creation_hub/creation_hub_and_workbench_test.dart | 13/13 |
+| test/creation_hub_m41_20261231_test.dart | 5/5 |
+| test/compact_bottom_category_bar_x1_20261225_test.dart | 4/4 |
+| test/desktop_workbench_shell_transport_m9_20261225_test.dart | 5/5 |
+| test/locale_accessibility_panel_test.dart | 5/5 |
+| test/group_a_undo_history_panel_20261231_test.dart | 6/6 |
+
+- 合计：`studio_editor_ui` 44/44，连同 `studio_i18n_a11y` 共 52/52 通过。新增实现内容的静态红线扫描无输出。
+- 验证范围仅为云端 Linux 静态检查与串行测试；不宣称跨重启持久化、物理真机、六端验收或其他总清单条目通过。
+
 ## 修改记录
 
 | 版本 | 日期（UTC+8） | 修改内容 | 原因 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 新建纯规划：核实五语种现有接入情况，确定创作首页与主工作台共享语言存储、RTL 与时间线 LTR、8 文件边界、避让清单、T1–T6 和后续阶段 | 用户 2026-12-31 将全站多语言接入纳入 Studio 总清单 |
+| R2 | 2026-12-31 | 补录 R1 的 4/4 审批、纯 RED 退出码、分析结果、串行测试通过数及实现完成状态 | 按已批准的 R1 完成五语种与 RTL 接线，提交代码复审 |

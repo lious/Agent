@@ -5,8 +5,26 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_locale.dart';
 
 /// CapCut-aligned mobile bottom toolbar categories.
+String compactBottomCategoryLabel(
+  BuildContext context,
+  CompactBottomCategory category,
+) {
+  return switch (category) {
+    CompactBottomCategory.edit => workbenchTr(context, 'compact.edit'),
+    CompactBottomCategory.audio => workbenchTr(context, 'compact.audio'),
+    CompactBottomCategory.text => workbenchTr(context, 'compact.text'),
+    CompactBottomCategory.sticker => workbenchTr(context, 'compact.sticker'),
+    CompactBottomCategory.effects => workbenchTr(context, 'compact.effects'),
+    CompactBottomCategory.transitions => workbenchTr(
+      context,
+      'compact.transitions',
+    ),
+  };
+}
+
 enum CompactBottomCategory {
   edit('edit', '剪辑', Icons.content_cut),
   audio('audio', '音频', Icons.graphic_eq),
@@ -69,7 +87,7 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
                 _BottomAction(
                   buttonKey: Key(category.keyName),
                   icon: category.icon,
-                  label: category.label,
+                  label: compactBottomCategoryLabel(context, category),
                   active: inspectorOpen && selectedCategory == category,
                   stacked: !landscapeCompact,
                   onPressed: () {
@@ -94,7 +112,7 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
               _BottomAction(
                 buttonKey: const Key('compact-bottom-inspector-drawer-btn'),
                 icon: Icons.tune,
-                label: '检查器',
+                label: workbenchTr(context, 'wb.inspector'),
                 active: inspectorOpen && selectedCategory == null,
                 stacked: !landscapeCompact,
                 onPressed: onToggleInspector,
@@ -102,7 +120,7 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
               _BottomAction(
                 buttonKey: const Key('compact-bottom-export-btn'),
                 icon: Icons.ios_share,
-                label: '导出',
+                label: workbenchTr(context, 'edit.export'),
                 active: false,
                 stacked: !landscapeCompact,
                 onPressed: onOpenExport,
@@ -110,7 +128,7 @@ class CompactWorkbenchBottomBar extends StatelessWidget {
               _BottomAction(
                 buttonKey: const Key('compact-bottom-settings-btn'),
                 icon: Icons.settings,
-                label: '设置',
+                label: workbenchTr(context, 'common.settings'),
                 active: false,
                 stacked: !landscapeCompact,
                 onPressed: onOpenSettings,
@@ -209,7 +227,7 @@ class CompactInspectorDrawer extends StatelessWidget {
     required this.maxHeight,
     required this.onClose,
     required this.child,
-    this.title = '检查器',
+    this.title,
     this.landscapeCompact = false,
     this.bottomInset = 0.0,
   });
@@ -217,7 +235,7 @@ class CompactInspectorDrawer extends StatelessWidget {
   final double maxHeight;
   final VoidCallback onClose;
   final Widget child;
-  final String title;
+  final String? title;
   final bool landscapeCompact;
   final double bottomInset;
 
@@ -267,7 +285,7 @@ class CompactInspectorDrawer extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        title,
+                        title ?? workbenchTr(context, 'wb.inspector'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -282,7 +300,7 @@ class CompactInspectorDrawer extends StatelessWidget {
                       height: 48,
                       child: IconButton(
                         key: const Key('compact-inspector-drawer-close'),
-                        tooltip: '收起检查器',
+                        tooltip: workbenchTr(context, 'compact.closeInspector'),
                         onPressed: onClose,
                         icon: const Icon(
                           Icons.close,
@@ -360,7 +378,7 @@ class _CompactWorkbenchDrawerHostState
 
   void _toggleDrawer() {
     if (_drawerOpen) {
-      _requestLeaveAndThen('关闭面板');
+      _requestLeaveAndThen(workbenchTr(context, 'compact.closeInspector'));
       return;
     }
     setState(() {
@@ -380,7 +398,7 @@ class _CompactWorkbenchDrawerHostState
 
   void _handleSelectCategory(CompactBottomCategory category) {
     if (_drawerOpen && _selectedCategory == category) {
-      _requestLeaveAndThen('关闭面板');
+      _requestLeaveAndThen(workbenchTr(context, 'compact.closeInspector'));
       return;
     }
     setState(() {
@@ -397,8 +415,10 @@ class _CompactWorkbenchDrawerHostState
     final landscapeCompact =
         effectiveWidth > widget.maxHeight && widget.maxHeight <= 480.0;
     final drawerTitle = _selectedCategory != null
-        ? '检查器 · ${_selectedCategory!.label}'
-        : '检查器';
+        ? workbenchTr(context, 'compact.inspectorCategory', {
+            'category': compactBottomCategoryLabel(context, _selectedCategory!),
+          })
+        : workbenchTr(context, 'wb.inspector');
 
     final bottomBar = widget.compactLayout
         ? CompactWorkbenchBottomBar(
@@ -409,14 +429,14 @@ class _CompactWorkbenchDrawerHostState
             onToggleInspector: _toggleDrawer,
             onOpenExport: () {
               if (_drawerOpen) {
-                _requestLeaveAndThen('导出', widget.onOpenExport);
+                _requestLeaveAndThen(workbenchTr(context, 'edit.export'), widget.onOpenExport);
               } else {
                 widget.onOpenExport();
               }
             },
             onOpenSettings: () {
               if (_drawerOpen) {
-                _requestLeaveAndThen('设置', widget.onOpenSettings);
+                _requestLeaveAndThen(workbenchTr(context, 'common.settings'), widget.onOpenSettings);
               } else {
                 widget.onOpenSettings();
               }
@@ -441,7 +461,7 @@ class _CompactWorkbenchDrawerHostState
             title: drawerTitle,
             landscapeCompact: landscapeCompact,
             bottomInset: landscapeCompact ? 51.0 : 55.0,
-            onClose: () => _requestLeaveAndThen('关闭面板'),
+            onClose: () => _requestLeaveAndThen(workbenchTr(context, 'compact.closeInspector')),
             child: widget.drawerBuilder(context),
           ),
         ],

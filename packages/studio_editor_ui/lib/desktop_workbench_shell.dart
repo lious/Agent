@@ -14,6 +14,7 @@ import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'pro_timeline_editor.dart';
+import 'workbench_locale.dart';
 import 'professional_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
@@ -87,6 +88,7 @@ class DesktopWorkbenchShell extends StatefulWidget {
     this.onCommitTouchTrim,
     this.workspaceLayoutStorage,
     this.workspaceLayouts,
+    this.localeStore,
   });
 
   final DesktopWorkbenchSession session;
@@ -123,6 +125,7 @@ class DesktopWorkbenchShell extends StatefulWidget {
   final ValueChanged<doc.EditOperation>? onCommitTouchTrim;
   final WorkspaceLayoutStoragePort? workspaceLayoutStorage;
   final WorkspaceLayoutController? workspaceLayouts;
+  final WorkbenchLocaleStore? localeStore;
 
   @override
   State<DesktopWorkbenchShell> createState() => _DesktopWorkbenchShellState();
@@ -132,12 +135,17 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   WorkspaceLayoutController? _ownedLayouts;
   bool _layoutBarOpen = false;
   bool _historyPanelOpen = false;
+  bool _languagePickerOpen = false;
+  final FocusNode _languageToggleFocusNode = FocusNode();
   bool _initialLayoutSynced = false;
   String? _lastOpenDraftId;
   double _lastViewportWidth = 1280.0;
 
   WorkspaceLayoutController get _layouts =>
       widget.workspaceLayouts ?? _ownedLayouts!;
+
+  WorkbenchLocaleStore get _localeStore =>
+      widget.localeStore ?? WorkbenchLocaleStore.shared;
 
   @override
   void initState() {
@@ -148,6 +156,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
       );
     }
     _lastOpenDraftId = widget.drafts.openDraftId;
+    _localeStore.attach(widget.controllers.localeA11y);
     widget.drafts.addListener(_onDraftsChanged);
     widget.session.leftCollapsed = _layouts.leftCollapsed;
     if (_layouts.basePreset != WorkbenchWorkspacePreset.edit) {
@@ -160,6 +169,12 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   @override
   void didUpdateWidget(covariant DesktopWorkbenchShell oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.localeStore != widget.localeStore ||
+        oldWidget.controllers != widget.controllers) {
+      (oldWidget.localeStore ?? WorkbenchLocaleStore.shared)
+          .detach(oldWidget.controllers.localeA11y);
+      _localeStore.attach(widget.controllers.localeA11y);
+    }
     if (oldWidget.drafts != widget.drafts) {
       oldWidget.drafts.removeListener(_onDraftsChanged);
       _lastOpenDraftId = widget.drafts.openDraftId;
@@ -178,6 +193,8 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
 
   @override
   void dispose() {
+    _localeStore.detach(widget.controllers.localeA11y);
+    _languageToggleFocusNode.dispose();
     widget.drafts.removeListener(_onDraftsChanged);
     _ownedLayouts?.dispose();
     super.dispose();
@@ -325,8 +342,10 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
             final historyPanelMaxHeight = shortViewport
                 ? 140.0
                 : (compactLayout ? 200.0 : 240.0);
+            final languageBarMaxHeight = shortViewport ? 96.0 : 144.0;
             final reservedTop =
                 56.0 +
+                (_languagePickerOpen ? languageBarMaxHeight : 0.0) +
                 (_layoutBarOpen ? layoutBarMaxHeight : 0.0) +
                 (_historyPanelOpen ? historyPanelMaxHeight : 0.0) +
                 (mediaToolbar != null ? 48.0 : 0.0) +
@@ -344,7 +363,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               constraints.maxHeight * minTimelineFraction,
               dockMax,
             );
-            return CompactWorkbenchDrawerHost(
+            return WorkbenchLocaleHost(
+              store: _localeStore,
+              builder: (context) => CompactWorkbenchDrawerHost(
               compactLayout: compactLayout,
               maxHeight: constraints.maxHeight,
               maxWidth: width,
@@ -398,13 +419,41 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                         profile: profile,
                         onBackToHub: onBackToHub,
                         onOpenSettings: onOpenSettings,
+                        languagePickerOpen: _languagePickerOpen,
+                        languageToggleFocusNode: _languageToggleFocusNode,
+                        onToggleLanguagePicker: () => setState(() {
+                          _languagePickerOpen = !_languagePickerOpen;
+                          if (_languagePickerOpen) {
+                            _layoutBarOpen = false;
+                            _historyPanelOpen = false;
+                          }
+                        }),
                         layoutBarOpen: _layoutBarOpen,
-                        onToggleLayoutBar: () =>
-                            setState(() => _layoutBarOpen = !_layoutBarOpen),
+                        onToggleLayoutBar: () => setState(() {
+                          _layoutBarOpen = !_layoutBarOpen;
+                          if (_layoutBarOpen) {
+                            _languagePickerOpen = false;
+                            _historyPanelOpen = false;
+                          }
+                        }),
                         historyPanelOpen: _historyPanelOpen,
-                        onToggleHistoryPanel: () => setState(
-                          () => _historyPanelOpen = !_historyPanelOpen,
-                        ),
+                        onToggleHistoryPanel: () => setState(() {
+                          _historyPanelOpen = !_historyPanelOpen;
+                          if (_historyPanelOpen) {
+                            _languagePickerOpen = false;
+                            _layoutBarOpen = false;
+                          }
+                        }),
+                      ),
+                    if (!shortLandscapeMediaFocus && _languagePickerOpen)
+                      WorkbenchLanguagePickerBar(
+                        store: _localeStore,
+                        maxHeight: languageBarMaxHeight,
+                        returnFocusNode: _languageToggleFocusNode,
+                        onClose: () {
+                          if (!mounted) return;
+                          setState(() => _languagePickerOpen = false);
+                        },
                       ),
                     if (!shortLandscapeMediaFocus && _layoutBarOpen)
                       _WorkspaceLayoutInlineBar(
@@ -557,6 +606,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                   ),
                 );
               },
+            ),
             );
           },
         );
@@ -572,6 +622,9 @@ class _TopBar extends StatelessWidget {
     required this.profile,
     required this.onBackToHub,
     required this.onOpenSettings,
+    required this.languagePickerOpen,
+    required this.languageToggleFocusNode,
+    required this.onToggleLanguagePicker,
     required this.layoutBarOpen,
     required this.onToggleLayoutBar,
     required this.historyPanelOpen,
@@ -583,6 +636,9 @@ class _TopBar extends StatelessWidget {
   final StudioPlatformUxProfile profile;
   final VoidCallback onBackToHub;
   final VoidCallback onOpenSettings;
+  final bool languagePickerOpen;
+  final FocusNode languageToggleFocusNode;
+  final VoidCallback onToggleLanguagePicker;
   final bool layoutBarOpen;
   final VoidCallback onToggleLayoutBar;
   final bool historyPanelOpen;
@@ -594,7 +650,7 @@ class _TopBar extends StatelessWidget {
     final compact = width < 600;
     final tight = width < 1100;
     final modifier = profile.primaryModifierLabel;
-    final title = drafts.openDraft?.title ?? '未命名工程';
+    final title = drafts.openDraft?.title ?? workbenchTr(context, 'wb.untitled');
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: SizedBox(
@@ -603,13 +659,37 @@ class _TopBar extends StatelessWidget {
           children: [
             IconButton(
               key: const Key('workbench-back-to-hub'),
-              tooltip: '返回创作首页',
+              tooltip: workbenchTr(context, 'wb.back'),
               constraints: const BoxConstraints(
                 minWidth: EditingBayTokens.minTouch,
                 minHeight: EditingBayTokens.minTouch,
               ),
               onPressed: onBackToHub,
               icon: const Icon(Icons.arrow_back),
+            ),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                toggled: languagePickerOpen,
+                label: workbenchTr(context, 'language.label'),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: IconButton(
+                    key: const Key('workbench-language-toggle'),
+                    focusNode: languageToggleFocusNode,
+                    tooltip: workbenchTr(context, 'language.label'),
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    onPressed: onToggleLanguagePicker,
+                    icon: const Icon(Icons.language),
+                  ),
+                ),
+              ),
             ),
             Expanded(
               child: _TitleField(
@@ -622,17 +702,17 @@ class _TopBar extends StatelessWidget {
             ),
             Flexible(
               child: Align(
-                alignment: Alignment.centerRight,
+                alignment: AlignmentDirectional.centerEnd,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (!compact)
                         IconButton(
                           key: const Key('pro-interchange'),
-                          tooltip: '工程互通',
+                          tooltip: workbenchTr(context, 'wb.interchange'),
                           constraints: const BoxConstraints(
                             minWidth: EditingBayTokens.minTouch,
                             minHeight: EditingBayTokens.minTouch,
@@ -643,7 +723,7 @@ class _TopBar extends StatelessWidget {
                       if (!compact)
                         IconButton(
                           key: const Key('pro-render-queue'),
-                          tooltip: '渲染队列',
+                          tooltip: workbenchTr(context, 'wb.renderQueue'),
                           constraints: const BoxConstraints(
                             minWidth: EditingBayTokens.minTouch,
                             minHeight: EditingBayTokens.minTouch,
@@ -656,7 +736,7 @@ class _TopBar extends StatelessWidget {
                       if (!compact)
                         IconButton(
                           key: const Key('p6-review-open'),
-                          tooltip: '审片与快照',
+                          tooltip: workbenchTr(context, 'wb.review'),
                           constraints: const BoxConstraints(
                             minWidth: EditingBayTokens.minTouch,
                             minHeight: EditingBayTokens.minTouch,
@@ -668,23 +748,23 @@ class _TopBar extends StatelessWidget {
                         key: 'workbench-undo',
                         icon: Icons.undo,
                         tooltip: profile.showShortcutBadges
-                            ? '撤销 $modifier+Z'
-                            : '撤销',
+                            ? '${workbenchTr(context, 'edit.undo')} $modifier+Z'
+                            : workbenchTr(context, 'edit.undo'),
                         onPressed: (!session.hasActivePanelSession && session.canUndo) ? session.undo : null,
                       ),
                       _iconAction(
                         key: 'workbench-redo',
                         icon: Icons.redo,
                         tooltip: profile.showShortcutBadges
-                            ? '重做 $modifier+Shift+Z'
-                            : '重做',
+                            ? '${workbenchTr(context, 'edit.redo')} $modifier+Shift+Z'
+                            : workbenchTr(context, 'edit.redo'),
                         onPressed: (!session.hasActivePanelSession && session.canRedo) ? session.redo : null,
                       ),
                       MergeSemantics(
                         child: Semantics(
                           button: true,
                           selected: historyPanelOpen,
-                          label: '编辑历史（可撤销 ${session.undoDepth} 步）',
+                          label: workbenchTr(context, 'wb.historySemantics', {'count': '${session.undoDepth}'}),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(
                               minWidth: EditingBayTokens.minTouch,
@@ -693,7 +773,7 @@ class _TopBar extends StatelessWidget {
                             child: tight
                                 ? IconButton(
                                     key: const Key('workbench-history-toggle'),
-                                    tooltip: '编辑历史（${session.undoDepth}）',
+                                    tooltip: workbenchTr(context, 'wb.historyTooltip', {'count': '${session.undoDepth}'}),
                                     constraints: const BoxConstraints(
                                       minWidth: EditingBayTokens.minTouch,
                                       minHeight: EditingBayTokens.minTouch,
@@ -725,7 +805,7 @@ class _TopBar extends StatelessWidget {
                                           ? const Color(EditingBayTokens.accent)
                                           : null,
                                     ),
-                                    label: Text('历史 ${session.undoDepth}'),
+                                    label: Text(workbenchTr(context, 'wb.history', {'count': '${session.undoDepth}'})),
                                   ),
                           ),
                         ),
@@ -738,30 +818,30 @@ class _TopBar extends StatelessWidget {
                       EditingBayActionButton(
                         key: const Key('workbench-export'),
                         label: tight
-                            ? '导出'
+                            ? workbenchTr(context, 'edit.export')
                             : (profile.showShortcutBadges
-                                  ? '导出 $modifier+E'
-                                  : '导出'),
+                                  ? '${workbenchTr(context, 'edit.export')} $modifier+E'
+                                  : workbenchTr(context, 'edit.export')),
                         onPressed: () =>
                             session.handleShortcut(DesktopShortcutId.export),
                       ),
                       if (compact)
                         PopupMenuButton<String>(
                           key: const Key('pro-compact-menu'),
-                          tooltip: '更多专业工具',
-                          itemBuilder: (_) => const [
+                          tooltip: workbenchTr(context, 'wb.moreTools'),
+                          itemBuilder: (context) => [
                             PopupMenuItem(
                               value: 'interchange',
-                              child: Text('工程互通'),
+                              child: Text(workbenchTr(context, 'wb.interchange')),
                             ),
-                            PopupMenuItem(value: 'queue', child: Text('渲染队列')),
+                            PopupMenuItem(value: 'queue', child: Text(workbenchTr(context, 'wb.renderQueue'))),
                             PopupMenuItem(
                               value: 'review',
-                              child: Text('审片与快照'),
+                              child: Text(workbenchTr(context, 'wb.review')),
                             ),
                             PopupMenuItem(
                               value: 'shortcuts',
-                              child: Text('快捷键速查'),
+                              child: Text(workbenchTr(context, 'wb.shortcuts')),
                             ),
                           ],
                           onSelected: (value) {
@@ -784,7 +864,7 @@ class _TopBar extends StatelessWidget {
                       else
                         IconButton(
                           key: const Key('workbench-cheatsheet-toggle'),
-                          tooltip: '快捷键速查',
+                          tooltip: workbenchTr(context, 'wb.shortcuts'),
                           constraints: const BoxConstraints(
                             minWidth: EditingBayTokens.minTouch,
                             minHeight: EditingBayTokens.minTouch,
@@ -797,7 +877,7 @@ class _TopBar extends StatelessWidget {
                       PreferProxyPreviewSwitch(session: session),
                       IconButton(
                         key: const Key('workbench-layout-toggle'),
-                        tooltip: '工作区布局',
+                        tooltip: workbenchTr(context, 'wb.layout'),
                         constraints: const BoxConstraints(
                           minWidth: EditingBayTokens.minTouch,
                           minHeight: EditingBayTokens.minTouch,
@@ -812,7 +892,7 @@ class _TopBar extends StatelessWidget {
                       const SizedBox(width: 4),
                       IconButton(
                         key: const Key('workbench-settings'),
-                        tooltip: '设置与能力',
+                        tooltip: workbenchTr(context, 'common.settingsCapabilities'),
                         constraints: const BoxConstraints(
                           minWidth: EditingBayTokens.minTouch,
                           minHeight: EditingBayTokens.minTouch,
@@ -916,10 +996,10 @@ class _TitleFieldState extends State<_TitleField> {
       key: const Key('workbench-title-field'),
       controller: _controller,
       autofocus: true,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         isDense: true,
         border: InputBorder.none,
-        hintText: '工程标题',
+        hintText: workbenchTr(context, 'wb.titleHint'),
       ),
       onSubmitted: _commitTitle,
       onTapOutside: (_) => _commitTitle(_controller.text),
@@ -968,11 +1048,11 @@ class _UpperStage extends StatelessWidget {
     if (compact) {
       final compactTabs = Column(
           children: [
-            const TabBar(
+            TabBar(
               tabs: [
-                Tab(key: Key('workbench-compact-preview-tab'), text: '预览'),
-                Tab(key: Key('workbench-compact-media-tab'), text: '素材'),
-                Tab(key: Key('workbench-compact-inspector-tab'), text: '检查器'),
+                Tab(key: const Key('workbench-compact-preview-tab'), text: workbenchTr(context, 'wb.preview')),
+                Tab(key: const Key('workbench-compact-media-tab'), text: workbenchTr(context, 'wb.media')),
+                Tab(key: const Key('workbench-compact-inspector-tab'), text: workbenchTr(context, 'wb.inspector')),
               ],
             ),
             Expanded(
@@ -1023,7 +1103,9 @@ class _UpperStage extends StatelessWidget {
             keyName: 'workbench-splitter-left',
             cursor: SystemMouseCursors.resizeColumn,
             onDrag: (dx) {
-              session.setLeftFraction(session.leftFraction + dx / width);
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              final signedDx = rtl ? -dx : dx;
+              session.setLeftFraction(session.leftFraction + signedDx / width);
               layouts.updateLiveGeometry(
                 leftRailWidth: session.leftFraction * width,
               );
@@ -1040,7 +1122,9 @@ class _UpperStage extends StatelessWidget {
             keyName: 'workbench-splitter-right',
             cursor: SystemMouseCursors.resizeColumn,
             onDrag: (dx) {
-              session.setRightFraction(session.rightFraction - dx / width);
+              final rtl = Directionality.of(context) == TextDirection.rtl;
+              final signedDx = rtl ? -dx : dx;
+              session.setRightFraction(session.rightFraction - signedDx / width);
               layouts.updateLiveGeometry(
                 rightInspectorWidth: session.rightFraction * width,
               );
@@ -1100,10 +1184,10 @@ class _MediaPane extends StatelessWidget {
                 initialIndex: session.leftMediaTabIndex.clamp(0, 1),
                 child: Column(
                   children: [
-                    const TabBar(
+                    TabBar(
                       tabs: [
-                        Tab(text: '预制'),
-                        Tab(key: Key('media-bin-tab'), text: '素材箱'),
+                        Tab(text: workbenchTr(context, 'wb.presets')),
+                        Tab(key: const Key('media-bin-tab'), text: workbenchTr(context, 'wb.mediaBin')),
                       ],
                     ),
                     Expanded(
@@ -1122,10 +1206,10 @@ class _MediaPane extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
               key: const Key('workbench-rail-search'),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
-                hintText: '搜索素材轨 / 时间线片段',
-                prefixIcon: Icon(Icons.search, size: 20),
+                hintText: workbenchTr(context, 'wb.search'),
+                prefixIcon: const Icon(Icons.search, size: 20),
               ),
               onChanged: session.setRailQuery,
             ),
@@ -1138,9 +1222,9 @@ class _MediaPane extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
                   if (mediaHits.isEmpty && clipHits.isEmpty)
-                    const Text(
-                      '无匹配',
-                      key: Key('workbench-rail-search-empty'),
+                    Text(
+                      workbenchTr(context, 'wb.noMatch'),
+                      key: const Key('workbench-rail-search-empty'),
                     ),
                   for (final e in mediaHits)
                     ListTile(
@@ -1213,7 +1297,7 @@ class _MediaPane extends StatelessWidget {
                             ? '新素材'
                             : session.appliedPrefabs.last.label,
                       ),
-                      child: const Text('插入素材片段'),
+                      child: Text(workbenchTr(context, 'wb.insert')),
                     ),
                     TextButton(
                       key: const Key('media-overwrite'),
@@ -1226,7 +1310,7 @@ class _MediaPane extends StatelessWidget {
                             : session.appliedPrefabs.last.label,
                         overwrite: true,
                       ),
-                      child: const Text('覆盖素材片段'),
+                      child: Text(workbenchTr(context, 'wb.overwrite')),
                     ),
                   ],
                 ),
@@ -1318,18 +1402,20 @@ class _PreviewState extends State<_Preview> {
                                         Icons.transform,
                                         size: EditingBayTokens.iconSize,
                                       ),
-                                      label: const Text('画布变换手柄'),
+                                      label: Text(workbenchTr(context, 'wb.transformHandles')),
                                     ),
                                   ),
                                 ],
                               ),
-                              PreviewTransformHandleOverlay(
-                                controller: session.professional,
-                                enabled: _showTransformHandles,
-                                child: ProgramCompositorMonitor(
-                                  session: session,
-                                  compositor:
-                                      session.professional.programCompositor,
+                              WorkbenchLtrMedia(
+                                child: PreviewTransformHandleOverlay(
+                                  controller: session.professional,
+                                  enabled: _showTransformHandles,
+                                  child: ProgramCompositorMonitor(
+                                    session: session,
+                                    compositor:
+                                        session.professional.programCompositor,
+                                  ),
                                 ),
                               ),
                               // User t506u: center program preview shows only the
@@ -1373,12 +1459,14 @@ class _PreviewState extends State<_Preview> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
-                          '已挂载模板：${session.mountedTemplateLabel}',
+                          workbenchTr(context, 'wb.mountedTemplate', {'name': '${session.mountedTemplateLabel}'}),
                           key: const Key('workbench-mounted-template'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
-                    DecoratedBox(
+                    WorkbenchLtrMedia(
+                      key: const Key('workbench-transport-ltr'),
+                      child: DecoratedBox(
                       key: const Key('workbench-transport-bar'),
                       decoration: const BoxDecoration(
                         color: Color(EditingBayTokens.surface),
@@ -1397,7 +1485,7 @@ class _PreviewState extends State<_Preview> {
                             children: [
                               IconButton(
                                 key: const Key('workbench-frame-back'),
-                                tooltip: '上一帧',
+                                tooltip: workbenchTr(context, 'wb.frameBack'),
                                 constraints: const BoxConstraints(
                                   minWidth: EditingBayTokens.minTouch,
                                   minHeight: EditingBayTokens.minTouch,
@@ -1409,7 +1497,7 @@ class _PreviewState extends State<_Preview> {
                               ),
                               IconButton(
                                 key: const Key('workbench-play'),
-                                tooltip: session.isPlaying ? '暂停' : '播放',
+                                tooltip: session.isPlaying ? workbenchTr(context, 'transport.pause') : workbenchTr(context, 'transport.play'),
                                 constraints: const BoxConstraints(
                                   minWidth: EditingBayTokens.minTouch,
                                   minHeight: EditingBayTokens.minTouch,
@@ -1425,7 +1513,7 @@ class _PreviewState extends State<_Preview> {
                               ),
                               IconButton(
                                 key: const Key('workbench-frame-forward'),
-                                tooltip: '下一帧',
+                                tooltip: workbenchTr(context, 'wb.frameForward'),
                                 constraints: const BoxConstraints(
                                   minWidth: EditingBayTokens.minTouch,
                                   minHeight: EditingBayTokens.minTouch,
@@ -1467,7 +1555,7 @@ class _PreviewState extends State<_Preview> {
                                 onPressed: () => session.handleShortcut(
                                   DesktopShortcutId.markIn,
                                 ),
-                                child: Text('入点 ${session.inPointUs ?? '—'}'),
+                                child: Text(workbenchTr(context, 'wb.markIn', {'value': '${session.inPointUs ?? '—'}'})),
                               ),
                               TextButton(
                                 key: const Key('workbench-mark-out'),
@@ -1480,7 +1568,7 @@ class _PreviewState extends State<_Preview> {
                                 onPressed: () => session.handleShortcut(
                                   DesktopShortcutId.markOut,
                                 ),
-                                child: Text('出点 ${session.outPointUs ?? '—'}'),
+                                child: Text(workbenchTr(context, 'wb.markOut', {'value': '${session.outPointUs ?? '—'}'})),
                               ),
                               OutlinedButton(
                                 key: const Key('slip'),
@@ -1508,6 +1596,7 @@ class _PreviewState extends State<_Preview> {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ],
                 ),
@@ -1566,16 +1655,16 @@ class _RightRailHost extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '智能字幕',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                            workbenchTr(context, 'entry.toolCaptions'),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            '实时字幕检视与导出诊断（不映射 qaErase，非 ASR 自动覆盖）',
+                            workbenchTr(context, 'wb.captionDescription'),
                             style: TextStyle(
                               fontSize: 11,
                               color: Color(EditingBayTokens.textSecondary),
@@ -1586,7 +1675,7 @@ class _RightRailHost extends StatelessWidget {
                     ),
                     IconButton(
                       key: const Key('shell-smart-captions-rail-close'),
-                      tooltip: '关闭智能字幕栏',
+                      tooltip: workbenchTr(context, 'wb.closeCaptions'),
                       constraints: const BoxConstraints(
                         minWidth: EditingBayTokens.minTouch,
                         minHeight: EditingBayTokens.minTouch,
@@ -1662,7 +1751,7 @@ class _DrawerPane extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: ChoiceChip(
                         key: Key('pro-tab-$tab'),
-                        label: Text(tab),
+                        label: Text(workbenchInspectorTabLabel(context, tab)),
                         selected:
                             session.professional.inspectorTab ==
                             (tab == '基础' ? '' : tab),
@@ -1684,7 +1773,7 @@ class _DrawerPane extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: ChoiceChip(
                       key: Key('workbench-drawer-tab-${entry.name}'),
-                      label: Text(featureEntryTitle(entry)),
+                      label: Text(workbenchFeatureTitle(context, entry)),
                       selected: session.drawerTool == entry,
                       onSelected: (_) {
                         session.professional.selectInspector('');
@@ -1803,7 +1892,7 @@ class _TimelineDock extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
-                          '时间线预制：${session.appliedPrefabs.map((item) => item.label).join(' · ')}',
+                          workbenchTr(context, 'wb.timelinePrefabs', {'names': session.appliedPrefabs.map((item) => item.label).join(' · ')}),
                           key: const Key('workbench-timeline-applied'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1820,7 +1909,9 @@ class _TimelineDock extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListenableBuilder(
+              child: WorkbenchLtrMedia(
+                key: const Key('workbench-timeline-ltr'),
+                child: ListenableBuilder(
                 listenable: Listenable.merge([
                   session,
                   session.closedItems,
@@ -1883,6 +1974,7 @@ class _TimelineDock extends StatelessWidget {
                   );
                 },
               ),
+              ),
             ),
           ],
         );
@@ -1923,8 +2015,8 @@ class _Splitter extends StatelessWidget {
             onDrag(vertical ? details.delta.dy : details.delta.dx),
         onDoubleTap: onReset,
         child: SizedBox(
-          width: vertical ? null : 12,
-          height: vertical ? 12 : null,
+          width: vertical ? double.infinity : 12,
+          height: vertical ? 12 : double.infinity,
           child: ColoredBox(color: Color(EditingBayTokens.hairline)),
         ),
       ),
@@ -1969,10 +2061,10 @@ class _Cheatsheet extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
                             child: Row(
                               children: [
-                                const Expanded(
+                                Expanded(
                                   child: Text(
-                                    '快捷键速查',
-                                    style: TextStyle(
+                                    workbenchTr(context, 'wb.shortcuts'),
+                                    style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -1980,7 +2072,7 @@ class _Cheatsheet extends StatelessWidget {
                                 ),
                                 IconButton(
                                   key: const Key('workbench-cheatsheet-close'),
-                                  tooltip: '关闭快捷键速查',
+                                  tooltip: workbenchTr(context, 'common.closeShortcuts'),
                                   constraints: const BoxConstraints(
                                     minWidth: EditingBayTokens.minTouch,
                                     minHeight: EditingBayTokens.minTouch,
@@ -2095,7 +2187,7 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('工作区布局'),
+                  Text(workbenchTr(context, 'wb.layout')),
                   DropdownButton<String>(
                     key: const Key('workbench-layout-dropdown'),
                     value: layouts.activeLayoutId,
@@ -2106,7 +2198,7 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                           key: Key('workbench-layout-option-${item.id}'),
                           value: item.id,
                           child: Text(
-                            item.isBuiltIn ? '${item.name}（内置）' : item.name,
+                            item.isBuiltIn ? workbenchTr(context, 'layout.builtin', {'name': item.name}) : item.name,
                           ),
                         ),
                     ],
@@ -2119,11 +2211,11 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                     child: TextField(
                       key: const Key('workbench-layout-name-input'),
                       controller: _nameController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        hintText: '布局名称',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
+                        hintText: workbenchTr(context, 'layout.nameHint'),
+                        border: const OutlineInputBorder(),
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 6,
                         ),
@@ -2139,33 +2231,33 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                       );
                       if (ok) _nameController.clear();
                     },
-                    child: const Text('保存当前布局'),
+                    child: Text(workbenchTr(context, 'layout.save')),
                   ),
                   OutlinedButton(
                     key: const Key('workbench-layout-delete'),
                     onPressed: layouts.isActiveBuiltIn
                         ? null
                         : () => layouts.deleteLayout(layouts.activeLayoutId),
-                    child: const Text('删除所选自定义布局'),
+                    child: Text(workbenchTr(context, 'layout.delete')),
                   ),
                   TextButton(
                     key: const Key('workbench-layout-reset'),
                     onPressed: widget.onResetLayout,
-                    child: const Text('恢复默认布局'),
+                    child: Text(workbenchTr(context, 'layout.reset')),
                   ),
                   TextButton(
                     key: const Key('workbench-layout-toggle-left'),
                     onPressed: widget.onToggleLeftCollapsed,
-                    child: Text(layouts.leftCollapsed ? '展开左栏' : '折叠左栏'),
+                    child: Text(layouts.leftCollapsed ? workbenchTr(context, 'layout.expandLeft') : workbenchTr(context, 'layout.collapseLeft')),
                   ),
                   TextButton(
                     key: const Key('workbench-layout-toggle-right'),
                     onPressed: widget.onToggleRightCollapsed,
-                    child: Text(layouts.rightCollapsed ? '展开右栏' : '折叠右栏'),
+                    child: Text(layouts.rightCollapsed ? workbenchTr(context, 'layout.expandRight') : workbenchTr(context, 'layout.collapseRight')),
                   ),
                   IconButton(
                     key: const Key('workbench-layout-bar-close'),
-                    tooltip: '收起布局条',
+                    tooltip: workbenchTr(context, 'layout.close'),
                     onPressed: widget.onClose,
                     icon: const Icon(Icons.close, size: 18),
                   ),
@@ -2180,7 +2272,7 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '已存在同名布局「${layouts.pendingOverwriteName}」，确认覆盖？',
+                        workbenchTr(context, 'layout.overwriteAsk', {'name': '${layouts.pendingOverwriteName}'}),
                         key: const Key('workbench-layout-overwrite-prompt'),
                       ),
                       OutlinedButton(
@@ -2195,12 +2287,12 @@ class _WorkspaceLayoutInlineBarState extends State<_WorkspaceLayoutInlineBar> {
                             _nameController.clear();
                           }
                         },
-                        child: const Text('确认覆盖'),
+                        child: Text(workbenchTr(context, 'layout.overwrite')),
                       ),
                       TextButton(
                         key: const Key('workbench-layout-overwrite-cancel'),
                         onPressed: layouts.cancelPendingOverwrite,
-                        child: const Text('取消'),
+                        child: Text(workbenchTr(context, 'common.cancel')),
                       ),
                     ],
                   ),
