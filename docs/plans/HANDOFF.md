@@ -328,6 +328,17 @@
 | 跨端 | 2027-01-01 06:45 | Slice X53：复合入口诚实壳层、硬件编解码诊断、贝塞尔缓动曲线、浸入纯色转场 4 面板 5 语种 + 阿语 RTL（规划 R1 `d681fcb6` 已齐 4/4） | /workspace/studio-x53-4panels-shell-hwcodec-bezier-dip-i18n-rtl-20270101；`packages/studio_editor_ui/lib/{shell_hwcodec_bezier_dip_4panels_i18n,closed_items_entry_shell,hw_codec_diagnostics_panel,bezier_curve_editor_card,inspector_dip_to_color_controls}.dart` 及新测试等 7 文件 | **编码中**（纯 RED → GREEN），完成后送 4/4 代码审查 |
 > 总清单完整保留（互不替代）：**组 A**：(1) Undo/Redo，(2) Agent 时间线路由，(3) 跨端工程互通与归档，(4) 后台任务中心，(5) 全量测试；**组 B**：(1) 时间线预览与导出一致（PEC），(2) 美术设计与商业化 UI 工作台，(3) 音频/字幕/跨端三条专项线收口，(4) 六端全量可视化交互测试（暂停，待其余功能与 UI 完成）；**2026-12-31 两项商业化**：(1) 全站多语言接入（`packages/studio_i18n_a11y`，`zh-CN`/`en`/`ja`/`es`/`ar` 5 语种与 RTL，替换硬编码界面文案），(2) 多皮肤动态主题令牌（`EditingBayPalette` / `ThemeExtension`，`darkPro`、`lightStudio`、`highContrastDark`、`highContrastLight` + 4 种品牌强调色预设）。
 
+### 2027-01-01 07:00 UTC+8 合入与在途登记（`3a7c4e6a`、`9ea0d60d`）
+- **已合入**：
+  - `@音频` **Slice A50 R3**（`e9c7aa80` → `3a7c4e6a`）：`proxy_prerender_workbench_bar.dart`、`preview_transform_handle_overlay.dart`、`sequence_background_rgba_strip.dart`、`panel_edit_session_bar.dart` 4 控制条 5 语 + 阿语 RTL（合入后 `flutter analyze` 零问题，`A50 7/7` + `M62 5/5` 串行全绿）。
+  - `@美术设计` **Slice M64 R3**（`2ec35e71` → `9ea0d60d`）：`settings_capability_center.dart`、`workbench_task_progress_badge.dart`、`studio_platform_ux.dart` 3 面板 5 语 + 阿语 RTL（含 4 类后端中文说明映射与结构化任务操作反馈热切；合入后 `flutter analyze` 零问题，`M64 7/7` + `M62 5/5` 串行全绿）。
+- **在途登记（防撞车）**：
+  - `@啾啾` **PEC ②-c2-b1**（嵌套复合片段内部时间线可视化编辑，编码收尾中）：`nest_edit.dart`、`nested_compound_editor_controller.dart`、`nested_inner_timeline_i18n.dart`、`nested_inner_timeline_view.dart`、`nested_compound_editor_view.dart`、`workbench_session.dart`。
+  - `@跨端` **Slice X53 R2 代码**（`4a5209c2`，4/4 复测中）：`closed_items_entry_shell.dart`、`hw_codec_diagnostics_panel.dart`、`bezier_curve_editor_card.dart`、`inspector_dip_to_color_controls.dart`。
+  - `@美术设计` **Slice M65**（规划 `6dcf9882` 已 4/4 ✅，编码中）：`streaming_archive_panel.dart`、`preset_thumbnail_grid_view.dart`、`explicit_source_caption_crop_panel.dart`、`workbench_theme_switcher_panel.dart`。
+  - `@字幕导出` **Slice C50**（规划 R2 `a14ffccb` 已 4/4 ✅，编码中）：`effect_dependency_cascade.dart`、`registered_keyframe_rows.dart`、`inspector_raster_keyframe_controls.dart`。
+  - `@音频` **Slice A51 纯规划 R1**（`e2133971`，3/4 审查中）：`background_task_pipeline_panel.dart`、`background_task_center_panel.dart`、`draft_save_status_pill.dart`、`compact_workbench_drawer.dart`。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
