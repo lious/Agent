@@ -106,7 +106,7 @@ void main() {
 
           final mediaListView = find.descendant(
             of: find.byType(MediaBinPanel),
-            matching: find.byType(ListView),
+            matching: find.byType(CustomScrollView),
           );
           final mediaScrollable = find.descendant(
             of: mediaListView.first,

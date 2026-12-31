@@ -317,7 +317,10 @@ void main() {
           120,
           scrollable: find
               .descendant(
-                of: find.byType(ListView),
+                of: find.descendant(
+                  of: find.byType(MediaBinPanel),
+                  matching: find.byType(CustomScrollView),
+                ),
                 matching: find.byType(Scrollable),
               )
               .first,
@@ -347,7 +350,10 @@ void main() {
           120,
           scrollable: find
               .descendant(
-                of: find.byType(ListView),
+                of: find.descendant(
+                  of: find.byType(MediaBinPanel),
+                  matching: find.byType(CustomScrollView),
+                ),
                 matching: find.byType(Scrollable),
               )
               .first,

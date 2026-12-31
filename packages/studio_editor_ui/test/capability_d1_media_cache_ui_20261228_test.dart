@@ -26,6 +26,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('参考帧瓦片（非解码帧）'), findsWidgets);
     expect(find.text('未生成 PCM 波形'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('media-cache-toggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('media-cache-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('media-cache-unavailable')), findsOneWidget);
