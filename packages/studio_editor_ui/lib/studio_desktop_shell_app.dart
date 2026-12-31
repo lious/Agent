@@ -881,15 +881,26 @@ playHost = null;
     _syncing = false;
     if (widget.pairingIsWeb && widget.webMediaByteStore != null) {
       final targetId = draft.id;
+      // Group A #4: the restore runs as a background task; only apply its
+      // notice while the same draft and project generation are still open,
+      // and never let a non-cancel failure surface as an unhandled error.
+      final startGeneration = session.projectGeneration;
       unawaited(
         session
             .restoreWebMediaBytes(widget.webMediaByteStore!, draftId: targetId)
-            .then((report) {
-          if (!mounted || session.boundDraftId != targetId) return;
-          if (report.notice != null) {
-            setState(() => saveStatus = report.notice!);
-          }
-        }),
+            .then(
+              (report) {
+                if (!mounted ||
+                    session.boundDraftId != targetId ||
+                    session.projectGeneration != startGeneration) {
+                  return;
+                }
+                if (report.notice != null) {
+                  setState(() => saveStatus = report.notice!);
+                }
+              },
+              onError: (Object _, StackTrace _) {},
+            ),
       );
     }
     setState(() => route = StudioDesktopRoute.workbench);

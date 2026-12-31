@@ -370,6 +370,49 @@ final class _ActiveOfflineScan {
   bool wroteBack = false;
 }
 
+/// Group A #4: one in-flight Web media byte restore registered in the
+/// background task center.
+final class _ActiveWebMediaRestore {
+  _ActiveWebMediaRestore({
+    required this.port,
+    required this.draftId,
+    required this.boundDraftId,
+    required this.generation,
+    required this.projectRoot,
+    required this.epoch,
+  });
+
+  final WebMediaByteStoragePort port;
+
+  /// Storage key passed by the caller.
+  final String draftId;
+
+  /// Session draft binding captured when the restore started (may be null).
+  final String? boundDraftId;
+  final int generation;
+  final String? projectRoot;
+  final int epoch;
+
+  /// Outer wrapped future: cancellation completes normally with an empty report.
+  late Future<WebMediaRestoreReport> future;
+  String? jobId;
+  bool canceledBySession = false;
+  bool invalidatedBySourceMedia = false;
+  bool wroteBack = false;
+}
+
+/// One item read from Web byte storage, kept as raw bytes until the final
+/// synchronous writeback decides the item still matches the current project.
+final class _WebMediaRestoreRead {
+  const _WebMediaRestoreRead.restored(Uint8List this.bytes)
+    : quotaExceeded = false;
+  const _WebMediaRestoreRead.offline({this.quotaExceeded = false})
+    : bytes = null;
+
+  final Uint8List? bytes;
+  final bool quotaExceeded;
+}
+
 final class _Snapshot {
   const _Snapshot({
     required this.clips,
@@ -1094,6 +1137,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (activeScan != null) {
       _cancelOfflineScanRecord(activeScan);
     }
+    final activeRestore = _activeWebMediaRestore;
+    if (activeRestore != null) {
+      _cancelWebMediaRestoreRecord(activeRestore);
+    }
     super.dispose();
   }
 
@@ -1172,6 +1219,24 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Monotonic per-session sequence for offline scan fingerprints.
   int _offlineScanSequence = 0;
   _ActiveOfflineScan? _activeOfflineScan;
+
+  /// Group A #4: bumped whenever the project content identity changes in a way
+  /// that invalidates an in-flight Web media byte restore (draft switch,
+  /// successful project JSON restore including undoable autosave snapshot
+  /// restore, undo/redo snapshot restore).
+  int _webMediaRestoreEpoch = 0;
+
+  /// Monotonic per-session sequence for Web media restore fingerprints.
+  int _webMediaRestoreSequence = 0;
+  _ActiveWebMediaRestore? _activeWebMediaRestore;
+
+  static const WebMediaRestoreReport _emptyWebMediaRestoreReport =
+      WebMediaRestoreReport(
+        restoredCount: 0,
+        offlineIds: <String>[],
+        quotaExceeded: false,
+        notice: null,
+      );
 
   /// Monotonically increasing project/session generation counter (R4 §3.4.2 #6 & §7 #3-6).
   int get projectGeneration => backgroundScheduler.currentGeneration;
@@ -1551,6 +1616,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           scanJobId != null &&
           backgroundScheduler.job(scanJobId)?.status.isActive == true) {
         scan.invalidatedBySourceMedia = true;
+      }
+      final restore = _activeWebMediaRestore;
+      final restoreJobId = restore?.jobId;
+      if (restore != null &&
+          _isWebMediaRestoreContextValid(restore) &&
+          restoreJobId != null &&
+          backgroundScheduler.job(restoreJobId)?.status.isActive == true) {
+        restore.invalidatedBySourceMedia = true;
       }
     }
     final change = ProjectChangeInput(
@@ -2391,116 +2464,365 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   /// Restores Web media, caption sidecar, and font bytes from IndexedDB into
   /// runtime blob URLs; marks missing or quota-blocked entries offline.
+  ///
+  /// Group A #4: registered in the background task center through
+  /// professional.backgroundCoordinator.runScheduled. Cancellation (task
+  /// center, draft switch, project restore, undo/redo, dispose) completes
+  /// normally with an empty report and never writes back.
   Future<WebMediaRestoreReport> restoreWebMediaBytes(
     WebMediaByteStoragePort port, {
     required String draftId,
+    bool userInitiated = false,
+  }) {
+    if (_disposed) {
+      return Future<WebMediaRestoreReport>.value(_emptyWebMediaRestoreReport);
+    }
+    final existing = _activeWebMediaRestore;
+    if (existing != null) {
+      final existingJobId = existing.jobId;
+      final ended =
+          existing.wroteBack ||
+          (existingJobId != null &&
+              backgroundScheduler.job(existingJobId)?.status.isActive != true);
+      if (!ended) {
+        if (_isWebMediaRestoreContextValid(existing) &&
+            identical(existing.port, port) &&
+            existing.draftId == draftId) {
+          return existing.future;
+        }
+        _cancelWebMediaRestoreRecord(existing);
+      }
+    }
+    final pendingTotal =
+        _media.where((e) => !e.source.uri.startsWith('blob:')).length +
+        _captionSidecars.where((c) => !c.uri.startsWith('blob:')).length +
+        _fontRefUris.values.where((u) => !u.startsWith('blob:')).length;
+    if (pendingTotal == 0) {
+      return Future<WebMediaRestoreReport>.value(_emptyWebMediaRestoreReport);
+    }
+    final record = _ActiveWebMediaRestore(
+      port: port,
+      draftId: draftId,
+      boundDraftId: boundDraftId,
+      generation: projectGeneration,
+      projectRoot: projectRoot,
+      epoch: _webMediaRestoreEpoch,
+    );
+    _activeWebMediaRestore = record;
+    final future = _runWebMediaRestoreLoop(record, userInitiated: userInitiated);
+    record.future = future;
+    return future;
+  }
+
+  bool _isWebMediaRestoreContextValid(_ActiveWebMediaRestore record) =>
+      !_disposed &&
+      boundDraftId == record.boundDraftId &&
+      projectGeneration == record.generation &&
+      projectRoot == record.projectRoot &&
+      _webMediaRestoreEpoch == record.epoch;
+
+  /// Session-initiated cancellation: marks the record first so a resulting
+  /// [ScheduledTaskCanceledException] never triggers an automatic restart.
+  void _cancelWebMediaRestoreRecord(_ActiveWebMediaRestore record) {
+    record.canceledBySession = true;
+    final jobId = record.jobId;
+    if (jobId != null &&
+        backgroundScheduler.job(jobId)?.status.isActive == true) {
+      professional.backgroundCoordinator.cancel(jobId);
+    }
+  }
+
+  void _invalidateActiveWebMediaRestore() {
+    _webMediaRestoreEpoch++;
+    final active = _activeWebMediaRestore;
+    if (active != null) {
+      _cancelWebMediaRestoreRecord(active);
+    }
+  }
+
+  Future<WebMediaRestoreReport> _runWebMediaRestoreLoop(
+    _ActiveWebMediaRestore record, {
+    required bool userInitiated,
   }) async {
+    var autoRestarts = 0;
+    try {
+      ensureBackgroundSchedulerReady();
+      while (true) {
+        final bound = record.boundDraftId;
+        final projectId = (bound != null && bound.isNotEmpty)
+            ? bound
+            : (record.draftId.isNotEmpty ? record.draftId : null);
+        try {
+          return await professional.backgroundCoordinator
+              .runScheduled<WebMediaRestoreReport>(
+                BackgroundMediaJobRequest(
+                  fingerprint:
+                      'source-probe:web-media-restore:${++_webMediaRestoreSequence}',
+                  priority: MediaJobPriority.playheadDirtyPrerender,
+                  kind: BackgroundTaskKind.sourceProbe,
+                  estimatedBytes: 256 * 1024,
+                  writeLocks: const <String>{},
+                  projectId: projectId,
+                  generation: record.generation,
+                  userInitiated: userInitiated,
+                  createdAt: backgroundSchedulerClock().toUtc(),
+                  metadata: {
+                    'operation': 'web_media_restore',
+                    'titleZh': '恢复 Web 工程素材',
+                    'trigger': userInitiated ? 'manual' : 'auto',
+                  },
+                ),
+                (context) => _executeWebMediaRestore(context, record),
+                supportsCooperativePause: false,
+                retryOnFailure: false,
+                onJobEnqueued: (jobId) {
+                  // Also refreshes the id after a sourceMedia auto-restart.
+                  record.jobId = jobId;
+                },
+              );
+        } on ScheduledTaskCanceledException {
+          if (record.invalidatedBySourceMedia &&
+              !record.canceledBySession &&
+              _isWebMediaRestoreContextValid(record) &&
+              autoRestarts < 2) {
+            record.invalidatedBySourceMedia = false;
+            autoRestarts++;
+            continue;
+          }
+          // Intentional cap (< 2) or user/session/project cancellation:
+          // finish normally without writeback.
+          return _emptyWebMediaRestoreReport;
+        }
+      }
+    } finally {
+      if (identical(_activeWebMediaRestore, record)) {
+        _activeWebMediaRestore = null;
+      }
+    }
+  }
+
+  Future<WebMediaRestoreReport> _executeWebMediaRestore(
+    BackgroundTaskContext context,
+    _ActiveWebMediaRestore record,
+  ) async {
+    final token = context.cancellationToken;
+    final port = record.port;
+    final draftId = record.draftId;
+    bool stopped() =>
+        token.isCanceled ||
+        record.canceledBySession ||
+        !_isWebMediaRestoreContextValid(record);
+    void abandonIfContextLost() {
+      if (!token.isCanceled &&
+          !record.canceledBySession &&
+          !_isWebMediaRestoreContextValid(record)) {
+        _cancelWebMediaRestoreRecord(record);
+      }
+    }
+
+    if (record.wroteBack) return _emptyWebMediaRestoreReport;
+    if (stopped()) {
+      abandonIfContextLost();
+      return _emptyWebMediaRestoreReport;
+    }
+    final mediaSnapshot = [
+      for (final e in _media)
+        if (!e.source.uri.startsWith('blob:')) e,
+    ];
+    final captionSnapshot = [
+      for (final c in _captionSidecars)
+        if (!c.uri.startsWith('blob:')) c,
+    ];
+    final fontSnapshot = <String, String>{
+      for (final entry in _fontRefUris.entries)
+        if (!entry.value.startsWith('blob:')) entry.key: entry.value,
+    };
+    final total =
+        mediaSnapshot.length + captionSnapshot.length + fontSnapshot.length;
+    if (total == 0) {
+      context.reportProgress(1.0, stage: 'web_media_restore');
+      return _emptyWebMediaRestoreReport;
+    }
+    var processed = 0;
+    const stage = 'web_media_restore';
+    final mediaReads = <int, _WebMediaRestoreRead>{};
+    final captionReads = <int, _WebMediaRestoreRead>{};
+    final fontReads = <String, _WebMediaRestoreRead>{};
+
+    // Reads bytes only; runtime blob URLs are created later, during the final
+    // synchronous writeback, so canceled / switched / deleted items never leak
+    // orphan blob: URLs.
+    Future<_WebMediaRestoreRead?> read(
+      String relativePath,
+      String? contentHash,
+    ) async {
+      if (stopped()) return null;
+      _WebMediaRestoreRead result;
+      try {
+        final bytes = await port.getAssetBytes(
+          draftId: draftId,
+          relativePath: relativePath,
+          contentHash: contentHash,
+        );
+        result = (bytes != null && bytes.isNotEmpty)
+            ? _WebMediaRestoreRead.restored(bytes)
+            : const _WebMediaRestoreRead.offline();
+      } on ScheduledTaskCanceledException {
+        rethrow;
+      } on WebMediaStorageQuotaException {
+        result = const _WebMediaRestoreRead.offline(quotaExceeded: true);
+      } catch (_) {
+        result = const _WebMediaRestoreRead.offline();
+      }
+      // Cancellation / context checks stay outside the storage catch.
+      if (stopped()) return null;
+      processed++;
+      context.reportProgress(processed / total, stage: stage);
+      return result;
+    }
+
+    for (var i = 0; i < mediaSnapshot.length; i++) {
+      final snap = mediaSnapshot[i];
+      final result = await read(snap.source.uri, snap.source.sourceHash);
+      if (result == null) {
+        abandonIfContextLost();
+        return _emptyWebMediaRestoreReport;
+      }
+      mediaReads[i] = result;
+    }
+    for (var i = 0; i < captionSnapshot.length; i++) {
+      final snap = captionSnapshot[i];
+      final result = await read(snap.uri, snap.hash);
+      if (result == null) {
+        abandonIfContextLost();
+        return _emptyWebMediaRestoreReport;
+      }
+      captionReads[i] = result;
+    }
+    for (final entry in fontSnapshot.entries) {
+      final result = await read(entry.value, null);
+      if (result == null) {
+        abandonIfContextLost();
+        return _emptyWebMediaRestoreReport;
+      }
+      fontReads[entry.key] = result;
+    }
+
+    // Synchronous merge writeback: no await between the final check and here.
+    if (record.wroteBack) return _emptyWebMediaRestoreReport;
+    if (stopped()) {
+      abandonIfContextLost();
+      return _emptyWebMediaRestoreReport;
+    }
+    record.wroteBack = true;
+    var changed = false;
     var restoredCount = 0;
-    final offlineIds = <String>[];
     var quotaExceeded = false;
+    final offlineIds = <String>[];
+
+    final mediaById = <String, int>{
+      for (var i = 0; i < mediaSnapshot.length; i++) mediaSnapshot[i].id: i,
+    };
     final nextMedia = <MediaBinEntry>[];
-
-    for (final entry in _media) {
-      final rel = entry.source.uri;
-      if (rel.startsWith('blob:')) {
-        nextMedia.add(entry);
-        continue;
-      }
-      try {
-        final bytes = await port.getAssetBytes(
-          draftId: draftId,
-          relativePath: rel,
-          contentHash: entry.source.sourceHash,
-        );
-        if (bytes != null && bytes.isNotEmpty) {
-          final blobUrl = port.createRuntimeBlobUrl(bytes);
-          nextMedia.add(
-            entry.copyWith(
-              offline: false,
-              source: MediaCacheSource(
-                assetId: entry.source.assetId,
-                sourceHash: entry.source.sourceHash,
-                uri: blobUrl,
-                durationUs: entry.source.durationUs,
-                sampleRate: entry.source.sampleRate,
-                channels: entry.source.channels,
+    for (final current in _media) {
+      final index = mediaById[current.id];
+      if (index != null && !current.source.uri.startsWith('blob:')) {
+        final snap = mediaSnapshot[index];
+        final readResult = mediaReads[index]!;
+        if (current.source.uri == snap.source.uri &&
+            current.source.sourceHash == snap.source.sourceHash) {
+          final bytes = readResult.bytes;
+          if (bytes != null) {
+            final blobUrl = port.createRuntimeBlobUrl(bytes);
+            nextMedia.add(
+              current.copyWith(
+                offline: false,
+                source: MediaCacheSource(
+                  assetId: current.source.assetId,
+                  sourceHash: current.source.sourceHash,
+                  uri: blobUrl,
+                  durationUs: current.source.durationUs,
+                  sampleRate: current.source.sampleRate,
+                  channels: current.source.channels,
+                ),
               ),
-            ),
-          );
-          restoredCount++;
-        } else {
-          nextMedia.add(entry.copyWith(offline: true));
-          offlineIds.add(entry.id);
+            );
+            restoredCount++;
+          } else {
+            nextMedia.add(current.copyWith(offline: true));
+            offlineIds.add(current.id);
+            if (readResult.quotaExceeded) quotaExceeded = true;
+          }
+          changed = true;
+          continue;
         }
-      } on WebMediaStorageQuotaException {
-        quotaExceeded = true;
-        nextMedia.add(entry.copyWith(offline: true));
-        offlineIds.add(entry.id);
-      } catch (_) {
-        nextMedia.add(entry.copyWith(offline: true));
-        offlineIds.add(entry.id);
       }
+      nextMedia.add(current);
     }
-    _media = nextMedia;
 
+    final captionById = <String, int>{
+      for (var i = 0; i < captionSnapshot.length; i++) captionSnapshot[i].id: i,
+    };
     final nextCaptions = <WorkbenchCaptionSidecar>[];
-    for (final cap in _captionSidecars) {
-      if (cap.uri.startsWith('blob:')) {
-        nextCaptions.add(cap);
+    for (final current in _captionSidecars) {
+      final index = captionById[current.id];
+      if (index != null && !current.uri.startsWith('blob:')) {
+        final snap = captionSnapshot[index];
+        final readResult = captionReads[index]!;
+        if (current.uri == snap.uri && current.hash == snap.hash) {
+          final bytes = readResult.bytes;
+          if (bytes != null) {
+            nextCaptions.add(
+              current.copyWith(
+                uri: port.createRuntimeBlobUrl(bytes),
+                offline: false,
+              ),
+            );
+            restoredCount++;
+          } else {
+            nextCaptions.add(current.copyWith(offline: true));
+            offlineIds.add(current.id);
+            if (readResult.quotaExceeded) quotaExceeded = true;
+          }
+          changed = true;
+          continue;
+        }
+      }
+      nextCaptions.add(current);
+    }
+
+    Map<String, String>? nextFonts;
+    for (final entry in fontSnapshot.entries) {
+      final key = entry.key;
+      if (!_fontRefUris.containsKey(key) || _fontRefUris[key] != entry.value) {
         continue;
       }
-      try {
-        final bytes = await port.getAssetBytes(
-          draftId: draftId,
-          relativePath: cap.uri,
-          contentHash: cap.hash,
-        );
-        if (bytes != null && bytes.isNotEmpty) {
-          nextCaptions.add(cap.copyWith(uri: port.createRuntimeBlobUrl(bytes), offline: false));
-          restoredCount++;
-        } else {
-          nextCaptions.add(cap.copyWith(offline: true));
-          offlineIds.add(cap.id);
-        }
-      } on WebMediaStorageQuotaException {
-        quotaExceeded = true;
-        nextCaptions.add(cap.copyWith(offline: true));
-        offlineIds.add(cap.id);
-      } catch (_) {
-        nextCaptions.add(cap.copyWith(offline: true));
-        offlineIds.add(cap.id);
+      final readResult = fontReads[key]!;
+      final bytes = readResult.bytes;
+      if (bytes != null) {
+        nextFonts ??= Map<String, String>.of(_fontRefUris);
+        nextFonts[key] = port.createRuntimeBlobUrl(bytes);
+        restoredCount++;
+        changed = true;
+      } else {
+        offlineIds.add('font:$key');
+        if (readResult.quotaExceeded) quotaExceeded = true;
       }
     }
+
+    _media = nextMedia;
     _captionSidecars = nextCaptions;
-
-    for (final key in _fontRefUris.keys.toList()) {
-      final rel = _fontRefUris[key]!;
-      if (rel.startsWith('blob:')) continue;
-      try {
-        final bytes = await port.getAssetBytes(
-          draftId: draftId,
-          relativePath: rel,
-        );
-        if (bytes != null && bytes.isNotEmpty) {
-          _fontRefUris[key] = port.createRuntimeBlobUrl(bytes);
-          restoredCount++;
-        } else {
-          offlineIds.add('font:$key');
-        }
-      } on WebMediaStorageQuotaException {
-        quotaExceeded = true;
-        offlineIds.add('font:$key');
-      } catch (_) {
-        offlineIds.add('font:$key');
-      }
+    if (nextFonts != null) {
+      _fontRefUris = nextFonts;
     }
-
-    notifyListeners();
+    if ((changed || offlineIds.isNotEmpty) && !_disposed) {
+      notifyListeners();
+    }
     final notice = offlineIds.isEmpty
         ? null
         : (quotaExceeded
-            ? '浏览器存储配额不足，部分素材已标为离线，请重新选择文件。'
-            : '浏览器站点数据中未找到部分素材，已标为离线，请重新选择文件。');
+              ? '浏览器存储配额不足，部分素材已标为离线，请重新选择文件。'
+              : '浏览器站点数据中未找到部分素材，已标为离线，请重新选择文件。');
     return WebMediaRestoreReport(
       restoredCount: restoredCount,
       offlineIds: List.unmodifiable(offlineIds),
@@ -5919,6 +6241,9 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _prefabSeq = seq;
       mountedTemplateId = template;
       mountedTemplateLabel = templateLabel;
+      // Group A #4: any successful restore replaces media/caption/font state,
+      // including an undoable autosave snapshot restore.
+      _invalidateActiveWebMediaRestore();
       if (undoable) {
         _editVersion++;
         final postRestoreFp = _panelEditFingerprint();
@@ -6215,6 +6540,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }) {
     if (boundDraftId == draftId) return;
     _offlineScanEpoch++;
+    _invalidateActiveWebMediaRestore();
     _closeUndoCoalesceAtBoundary();
     _autoCloseMoveEnabled = false;
     keyframesExpanded = false;
@@ -6562,6 +6888,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void _restore(_Snapshot snap) {
     _offlineScanEpoch++;
+    _invalidateActiveWebMediaRestore();
     _professional = _deepCopyJsonMap(snap.professional);
     _media = List.of(snap.media);
     _captionSidecars = List.of(snap.captionSidecars);
