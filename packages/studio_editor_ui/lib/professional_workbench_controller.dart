@@ -2748,12 +2748,12 @@ class ProfessionalWorkbenchController {
 
   String motionPropertyStatus(String id) {
     if (id == 'opacity') {
-      return '文档通道已接入；本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
+      return '文档通道已接入；本页曲线已接入节目监视器与桌面导出（Web 导出含曲线时显式拒绝）';
     }
     if (id == 'audio.gainDb') {
       return '文档增益关键帧与本页 audio.gainDb 曲线均已接入节目监视器与桌面导出（本页曲线默认 0 dB，作为增量叠加于片段基础增益）';
     }
-    return '本页曲线已接入节目监视器与桌面导出（Web 导出与单轨/底轨转场含曲线时显式拒绝）';
+    return '本页曲线已接入节目监视器与桌面导出（Web 导出含曲线时显式拒绝）';
   }
 
   motion.KeyframeTrack get motionTrack {
