@@ -69,6 +69,21 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
       clipMotionMasks = copy;
     }
   }
+  final adjustmentLayersRaw = timeline['clipAdjustmentLayersByClipId'];
+  Map<String, Map<String, dynamic>>? clipAdjustmentLayers;
+  if (adjustmentLayersRaw is Map && adjustmentLayersRaw.isNotEmpty) {
+    final copy = <String, Map<String, dynamic>>{};
+    for (final e in adjustmentLayersRaw.entries) {
+      if (e.key is String && e.value is Map) {
+        copy[e.key as String] = _deepCopyMap(
+          Map<String, dynamic>.from(e.value as Map),
+        );
+      }
+    }
+    if (copy.isNotEmpty) {
+      clipAdjustmentLayers = copy;
+    }
+  }
   final mixerConfigRaw = timeline['programAudioMixerConfig'];
   final Map<String, dynamic>? programAudioMixerConfig =
       mixerConfigRaw is Map && mixerConfigRaw.isNotEmpty
@@ -150,6 +165,7 @@ NormalizedTimelineSnapshot _snapshotFromTimeline(Map<String, dynamic> timeline) 
         timeline['includeEmbeddedAudioInProgramAudio'] == true,
     clipColorGradesByClipId: clipColorGrades,
     clipMotionMasksByClipId: clipMotionMasks,
+    clipAdjustmentLayersByClipId: clipAdjustmentLayers,
     programAudioMixerConfig: programAudioMixerConfig,
     clipAudioGainCurvesByClipId: clipAudioGainCurves,
     burnCaptions: burnCaptions,
