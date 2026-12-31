@@ -127,13 +127,14 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: Color(EditingBayTokens.accent)),
+            Icon(icon, size: 48, color: Color(palette.accent)),
             const SizedBox(height: 12),
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -2073,6 +2074,7 @@ class CharactersPage extends StatefulWidget {
 }
 
 class _CharactersPageState extends State<CharactersPage> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   bool _showVoice = false;
   bool _lastGenerateOk = false;
   int _attemptSeq = 0;
@@ -2149,16 +2151,16 @@ class _CharactersPageState extends State<CharactersPage> {
                       key: Key('character-lane-${item.$1}'),
                       color: Color(
                         _selectedLookId == item.$3
-                            ? EditingBayTokens.surfaceRaised
-                            : EditingBayTokens.surface,
+                            ? _palette.surfaceRaised
+                            : _palette.surface,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                         side: BorderSide(
                           color: Color(
                             _selectedLookId == item.$3
-                                ? EditingBayTokens.accent
-                                : EditingBayTokens.hairline,
+                                ? _palette.accent
+                                : _palette.hairline,
                           ),
                           width: _selectedLookId == item.$3 ? 1.5 : 1,
                         ),
@@ -2173,13 +2175,13 @@ class _CharactersPageState extends State<CharactersPage> {
                               Icon(
                                 Icons.person_outline,
                                 size: 40,
-                                color: Color(EditingBayTokens.accent),
+                                color: Color(_palette.accent),
                               ),
                               const SizedBox(height: 8),
                               Text(
                                 item.$2,
-                                style: const TextStyle(
-                                  color: Color(EditingBayTokens.textPrimary),
+                                style: TextStyle(
+                                  color: Color(_palette.textPrimary),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -2192,8 +2194,8 @@ class _CharactersPageState extends State<CharactersPage> {
                                   fontSize: 12,
                                   color: Color(
                                     _selectedLookId == item.$3
-                                        ? EditingBayTokens.accent
-                                        : EditingBayTokens.textSecondary,
+                                        ? _palette.accent
+                                        : _palette.textSecondary,
                                   ),
                                 ),
                               ),

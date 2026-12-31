@@ -38,3 +38,17 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初版纯规划：锁定 4 块工作台面板 24 处静态色动态皮肤清零范围、剪映交互对齐与 T1–T5 纯 RED → GREEN 方案 |
+
+## 七、R2 实施与实测记录（云端 Linux 口径）
+- **日期**：2027-01-01（`art/m59-4panels-dynamic-skin-20270101`）
+- **纯 RED 实证**：未改 `lib/` 前实跑 `workbench_art_pointer_monitor_phase6_skin_m59_20270101_test.dart` → `M59_PURE_RED_EXIT_CODE=1`（`+2 -3`，T2 检出 `Phase6MonitorOverlayBar` `emerald` 强调色未动态更新、T4 检出 4 源码残留静态 `EditingBayTokens.*` 颜色）。
+- **GREEN 实证**：
+  - 4 块面板（`art_reachability_surfaces.dart` 9、`pointer_timeline.dart` 6、`program_compositor_monitor.dart` 5、`phase6_workbench_panels.dart` 4）合计 **24/24 处静态色清零**，统一接入 `EditingBayPalette.of(context)`。
+  - `flutter analyze --no-pub` 5 项 → **`No issues found!`**。
+  - **严格串行回归**（`--concurrency=1`）：`m59` `5/5` + `characters_page_look_preview_20261219` `3/3` + `voice_clone_character_panel_20261217` 全绿；`phase6_workbench_assembly_test.dart` 中与本切片 `_p6SelectChip` 相关的 `6.01`/`6.03`/`6.04`/`6.05`/`6.07-6.08` 均通过（`6.06` `p6-snapshot-diff-note` 为既有基线差异，本切片未触碰快照回滚弹窗）。
+- **诚实声明**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 主题原生监听、跨重启落盘、付费接口、模型权重下载、商店发行或六端全量完成。
+
+### R2 修改记录追加
+| 版本 | 日期 | 修改摘要 |
+| --- | --- | --- |
+| R2 | 2027-01-01 | 完成 4 块面板 24/24 静态色 M47 动态皮肤清零与纯 RED → GREEN 串行回归验证 |

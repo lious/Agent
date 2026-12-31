@@ -975,12 +975,13 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = EditingBayPalette.of(context);
     return SizedBox(
       key: const Key('program-compositor-frame'),
       height: widget.height,
       width: double.infinity,
       child: ColoredBox(
-        color: const Color(EditingBayTokens.canvas),
+        color: Color(palette.canvas),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -995,7 +996,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                   height: _display!.height.toDouble(),
                   child: _image != null
                       ? RawImage(image: _image, fit: BoxFit.fill)
-                      : const ColoredBox(color: Color(EditingBayTokens.surface)),
+                      : ColoredBox(color: Color(palette.surface)),
                 ),
               )
             else
@@ -1020,9 +1021,9 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                 child: DecoratedBox(
                   key: const Key('program-compositor-clock-source-badge'),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(palette.surface),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.statusWarn),
+                      color: Color(palette.statusWarn),
                     ),
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -1034,7 +1035,7 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                     child: Text(
                       widget.session.playbackClockStatusLabel!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: const Color(EditingBayTokens.statusWarn),
+                        color: Color(palette.statusWarn),
                       ),
                     ),
                   ),
