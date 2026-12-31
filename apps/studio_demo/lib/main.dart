@@ -7,6 +7,8 @@ import 'skill_import_host.dart';
 import 'creation_drafts_file_storage.dart';
 import 'workspace_layouts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
+import 'linux_local_ai_background_executor.dart';
+import 'package:studio_editor_ui/local_ai_background_tasks.dart';
 import 'demo_caption_font.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_store/atomic_draft_storage.dart';
@@ -410,6 +412,10 @@ Future<void> main(List<String> args) async {
             },
             onWorkbenchSessionBound: (session) {
               boundSession = session;
+              LocalAiBackgroundExecutorRegistry.register(
+                session,
+                LinuxLocalAiBackgroundExecutor(),
+              );
               session.agentOriginalMediaByteReader = ({
                 required String draftId,
                 required String mediaBinId,
