@@ -5,7 +5,7 @@ import 'package:studio_document/caption_asr_field_merge_planner.dart';
 import 'package:studio_document/caption_bilingual_sidecar_audit.dart';
 import 'package:studio_document/caption_export_readiness_gate.dart';
 import 'package:studio_document/caption_sidecar_delivery_manifest.dart';
-import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/caption_delivery_export_strips_i18n.dart';
 
 enum _DeliveryEntryFilter { all, deliverable, warning, blocked }
 
@@ -40,6 +40,7 @@ class CaptionSidecarDeliveryManifestStrip extends StatefulWidget {
   static const Key failClosedErrorKey = Key(
     'caption_delivery_fail_closed_error',
   );
+  static const Key technicalLtrKey = Key('c46-manifest-technical-ltr');
 
   static Key entryCardKey(CaptionFormat format) =>
       Key('caption_delivery_entry_${format.name}');
@@ -108,17 +109,21 @@ class CaptionSidecarDeliveryManifestStrip extends StatefulWidget {
 
 class _CaptionSidecarDeliveryManifestStripState
     extends State<CaptionSidecarDeliveryManifestStrip> {
-  static const Color _surfaceColor = Color(EditingBayTokens.canvas);
-  static const Color _cardColor = Color(EditingBayTokens.surface);
-  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _accentColor = Color(EditingBayTokens.accent);
-  static const Color _onAccentColor = Color(EditingBayTokens.onAccent);
-  static const Color _accentReady = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlock = Color(EditingBayTokens.statusError);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CaptionDeliveryExportStripsStrings get _t =>
+      CaptionDeliveryExportStripsStrings.of(context);
+
+  Color get _surfaceColor => Color(_palette.canvas);
+  Color get _cardColor => Color(_palette.surface);
+  Color get _raisedColor => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _accentColor => Color(_palette.accent);
+  Color get _onAccentColor => Color(_palette.onAccent);
+  Color get _accentReady => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlock => Color(_palette.statusError);
 
   _DeliveryEntryFilter _filter = _DeliveryEntryFilter.all;
   bool _copiedSummary = false;
@@ -164,11 +169,11 @@ class _CaptionSidecarDeliveryManifestStripState
   (String, Color) _verdictStyle(CaptionSidecarDeliveryVerdict verdict) {
     switch (verdict) {
       case CaptionSidecarDeliveryVerdict.ready:
-        return ('可交付', _accentReady);
+        return (_t.verdictDeliverable, _accentReady);
       case CaptionSidecarDeliveryVerdict.readyWithWarnings:
-        return ('含警告可交付', _accentWarn);
+        return (_t.verdictDeliverableWithWarnings, _accentWarn);
       case CaptionSidecarDeliveryVerdict.blocked:
-        return ('已阻塞', _accentBlock);
+        return (_t.verdictBlocked, _accentBlock);
     }
   }
 
@@ -177,19 +182,19 @@ class _CaptionSidecarDeliveryManifestStripState
     String? error,
   ) {
     if (error != null || manifest == null) {
-      return ('校验阻断', _accentBlock);
+      return (_t.manifestStatusValidationBlocked, _accentBlock);
     }
     if (!manifest.allRequestedDeliverable) {
-      return ('部分/全部阻塞', _accentBlock);
+      return (_t.manifestStatusSomeBlocked, _accentBlock);
     }
     final hasWarnings = manifest.entries.any(
       (entry) =>
           entry.verdict == CaptionSidecarDeliveryVerdict.readyWithWarnings,
     );
     if (hasWarnings) {
-      return ('含警告可交付', _accentWarn);
+      return (_t.verdictDeliverableWithWarnings, _accentWarn);
     }
-    return ('全格式可交付', _accentReady);
+    return (_t.manifestStatusAllReady, _accentReady);
   }
 
   bool _matchesFilter(CaptionSidecarDeliveryEntry entry) {
@@ -232,7 +237,7 @@ class _CaptionSidecarDeliveryManifestStripState
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: _textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -273,7 +278,7 @@ class _CaptionSidecarDeliveryManifestStripState
       child: Semantics(
         button: true,
         enabled: true,
-        label: '复制交付摘要',
+        label: _t.manifestCopySummary,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: EditingBayTokens.minTouch,
@@ -283,18 +288,18 @@ class _CaptionSidecarDeliveryManifestStripState
             color: _raisedColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-              side: const BorderSide(color: _accentColor),
+              side: BorderSide(color: _accentColor),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: CaptionSidecarDeliveryManifestStrip.copySummaryButtonKey,
               onTap: () => _copySummary(manifest),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Center(
                   widthFactor: 1,
                   child: Text(
-                    '复制交付摘要',
+                    _t.manifestCopySummary,
                     style: TextStyle(
                       color: _textPrimary,
                       fontSize: 13,
@@ -372,7 +377,7 @@ class _CaptionSidecarDeliveryManifestStripState
         color: _cardColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: _borderColor),
+          side: BorderSide(color: _borderColor),
         ),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
@@ -389,7 +394,7 @@ class _CaptionSidecarDeliveryManifestStripState
                   children: [
                     Text(
                       _formatLabel(entry.format),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -422,37 +427,37 @@ class _CaptionSidecarDeliveryManifestStripState
                   runSpacing: 6,
                   children: [
                     Text(
-                      '双语审计: ${entry.bilingualAudited ? "已审" : "未附加"}',
-                      style: const TextStyle(
+                      _t.manifestBilingualChip(entry.bilingualAudited),
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 12,
                       ),
                     ),
                     if (entry.hasRtl)
-                      const Text(
-                        'RTL: 是',
+                      Text(
+                        _t.manifestRtlYes,
                         style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
                     if (entry.hasEmoji)
-                      const Text(
-                        'Emoji: 是',
+                      Text(
+                        _t.manifestEmojiYes,
                         style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
                     if (entry.fallbackFontUsed)
-                      const Text(
-                        '回退字体: 已启用',
+                      Text(
+                        _t.manifestFallbackUsed,
                         style: TextStyle(color: _accentWarn, fontSize: 12),
                       ),
                     Text(
-                      'ASR 保护: ${entry.asrProtectionApplied ? "已应用" : "未附加"}',
-                      style: const TextStyle(
+                      _t.manifestAsrProtection(entry.asrProtectionApplied),
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 12,
                       ),
                     ),
                     Text(
-                      'ASR 保护字段: ${entry.protectedManualFieldCount}',
-                      style: const TextStyle(
+                      _t.manifestAsrFieldCount(entry.protectedManualFieldCount),
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 12,
                       ),
@@ -462,15 +467,15 @@ class _CaptionSidecarDeliveryManifestStripState
                 if (entry.warningCodes.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '警告码 (${entry.warningCodes.length}): ${entry.warningCodes.join(", ")}',
-                    style: const TextStyle(color: _accentWarn, fontSize: 12),
+                    _t.manifestWarningsLine(entry.warningCodes.length, entry.warningCodes.join(', ')),
+                    style: TextStyle(color: _accentWarn, fontSize: 12),
                   ),
                 ],
                 if (entry.blockingIssues.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '阻塞项 (${entry.blockingIssues.length}): ${entry.blockingIssues.join(" | ")}',
-                    style: const TextStyle(color: _accentBlock, fontSize: 12),
+                    _t.manifestBlockingLine(entry.blockingIssues.length, entry.blockingIssues.join(' | ')),
+                    style: TextStyle(color: _accentBlock, fontSize: 12),
                   ),
                 ],
               ],
@@ -509,7 +514,7 @@ class _CaptionSidecarDeliveryManifestStripState
       color: _surfaceColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: _borderColor),
+        side: BorderSide(color: _borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -523,8 +528,8 @@ class _CaptionSidecarDeliveryManifestStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '外挂字幕交付清单 (只读) · ${manifest?.deliveryLabel ?? widget.deliveryLabel}',
-                  style: const TextStyle(
+                  _t.manifestTitle(manifest?.deliveryLabel ?? widget.deliveryLabel),
+                  style: TextStyle(
                     color: _textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -543,10 +548,10 @@ class _CaptionSidecarDeliveryManifestStripState
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildHonestyBadge('绝不烧录字幕'),
-                _buildHonestyBadge('不宣称任意 ASS 无损'),
-                _buildHonestyBadge('ASR 绝不覆盖手改'),
-                _buildHonestyBadge('仅云端 Linux 验证'),
+                _buildHonestyBadge(_t.honestyNoBurnInShort),
+                _buildHonestyBadge(_t.honestyNoAssLosslessShort),
+                _buildHonestyBadge(_t.honestyAsrManualShort),
+                _buildHonestyBadge(_t.honestyLinuxOnlyShort),
               ],
             ),
             if (error != null) ...[
@@ -560,7 +565,7 @@ class _CaptionSidecarDeliveryManifestStripState
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
-                    side: const BorderSide(color: _accentBlock),
+                    side: BorderSide(color: _accentBlock),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: SizedBox(
@@ -568,8 +573,8 @@ class _CaptionSidecarDeliveryManifestStripState
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child: Text(
-                        '校验失败 (fail-closed): $error',
-                        style: const TextStyle(
+                        _t.manifestFailClosed(error),
+                        style: TextStyle(
                           color: _accentBlock,
                           fontSize: 12,
                         ),
@@ -589,7 +594,7 @@ class _CaptionSidecarDeliveryManifestStripState
                   if (_copiedSummary)
                     _buildStatusPill(
                       key: CaptionSidecarDeliveryManifestStrip.copiedBadgeKey,
-                      text: '已复制交付摘要',
+                      text: _t.manifestCopiedSummary,
                       color: _accentReady,
                       liveRegion: true,
                     ),
@@ -602,7 +607,7 @@ class _CaptionSidecarDeliveryManifestStripState
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  side: const BorderSide(color: _borderColor),
+                  side: BorderSide(color: _borderColor),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: SizedBox(
@@ -613,8 +618,8 @@ class _CaptionSidecarDeliveryManifestStripState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '可交付 ${manifest.deliverableFormats.length} · 已阻塞 ${manifest.blockedFormats.length}',
-                          style: const TextStyle(
+                          _t.manifestCountsLine(manifest.deliverableFormats.length, manifest.blockedFormats.length),
+                          style: TextStyle(
                             color: _textPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -623,15 +628,18 @@ class _CaptionSidecarDeliveryManifestStripState
                         const SizedBox(height: 4),
                         Text(
                           'sourceReadinessSha256: ${manifest.sourceReadinessSha256}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: _textSecondary,
                             fontSize: 11,
                             fontFamily: 'monospace',
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          'manifestSha256: ${manifest.manifestSha256 ?? "未签发 (null)"}',
+                        Directionality(
+                        key: CaptionSidecarDeliveryManifestStrip.technicalLtrKey,
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          _t.manifestShaLine(manifest.manifestSha256),
                           style: TextStyle(
                             color: manifest.manifestSha256 == null
                                 ? _accentBlock
@@ -639,6 +647,7 @@ class _CaptionSidecarDeliveryManifestStripState
                             fontSize: 11,
                             fontFamily: 'monospace',
                           ),
+                        ),
                         ),
                       ],
                     ),
@@ -652,23 +661,23 @@ class _CaptionSidecarDeliveryManifestStripState
                 children: [
                   _buildFilterChip(
                     key: CaptionSidecarDeliveryManifestStrip.filterAllKey,
-                    label: '全部 (${manifest.entries.length})',
+                    label: _t.pkgFilterAll(manifest.entries.length),
                     value: _DeliveryEntryFilter.all,
                   ),
                   _buildFilterChip(
                     key: CaptionSidecarDeliveryManifestStrip
                         .filterDeliverableKey,
-                    label: '可交付 ($deliverableCount)',
+                    label: _t.manifestFilterDeliverable(deliverableCount),
                     value: _DeliveryEntryFilter.deliverable,
                   ),
                   _buildFilterChip(
                     key: CaptionSidecarDeliveryManifestStrip.filterWarningKey,
-                    label: '含警告 ($warningCount)',
+                    label: _t.manifestFilterWarning(warningCount),
                     value: _DeliveryEntryFilter.warning,
                   ),
                   _buildFilterChip(
                     key: CaptionSidecarDeliveryManifestStrip.filterBlockedKey,
-                    label: '已阻塞 ($blockedCount)',
+                    label: _t.manifestFilterBlocked(blockedCount),
                     value: _DeliveryEntryFilter.blocked,
                   ),
                 ],
@@ -685,15 +694,15 @@ class _CaptionSidecarDeliveryManifestStripState
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(color: _borderColor),
+                        side: BorderSide(color: _borderColor),
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: const SizedBox(
+                      child: SizedBox(
                         width: double.infinity,
                         child: Padding(
-                          padding: EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(10),
                           child: Text(
-                            '当前筛选条件下无匹配格式',
+                            _t.filterEmptyFormats,
                             style: TextStyle(
                               color: _textSecondary,
                               fontSize: 13,
