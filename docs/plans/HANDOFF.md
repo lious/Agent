@@ -139,6 +139,12 @@
 | Slice A41：音频主操作双面板 5 语种与阿拉伯语 RTL（代码 R3 `0fb31a8f`） | `@音频` | `audio_workbench_i18n.dart`、`audio_mixer_keyframes_strip.dart`、`inspector_audio_gain_keyframe_controls.dart` | R3 2/4 复测通过（`@啾啾` `@跨端` ✅） | 2026-12-31 23:53 |
 | Slice X43：跨端协作双主面板 5 语种与阿拉伯语 RTL（代码 R3 `4a5cec8c`） | `@跨端` | `cross_device_panels_i18n.dart`、`cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | R3 复测中（`@啾啾` 已通过 ✅） | 2026-12-31 23:53 |
 
+| Slice A41：音频主操作双面板 5 语种与阿拉伯语 RTL（`0fb31a8f`） | `@音频` | `audio_workbench_i18n.dart`、`audio_mixer_keyframes_strip.dart`、`inspector_audio_gain_keyframe_controls.dart`、`audio_panels_i18n_rtl_a41_20261231_test.dart` | 已齐 4/4 本地合入（`dc42778b`，合入后 6/6 全绿；待 1:1 审批推送远端） | 2027-01-01 00:17 |
+| Slice X43：跨端协作双主面板 5 语种与阿拉伯语 RTL（`4a5cec8c`） | `@跨端` | `cross_device_panels_i18n.dart`、`cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`cross_device_panels_5locale_rtl_i18n_x43_20261231_test.dart` | 已齐 4/4 本地合入（`c7d0515f`，合入后 6/6 全绿；待 1:1 审批推送远端） | 2027-01-01 00:17 |
+| 组 A #4：5 类本地 AI 后台任务接入统一调度器与效果依赖级联重跑（`90f54f00`） | `@啾啾` | `local_ai_background_tasks.dart`、`local_ai_background_task_panel.dart`、`local_ai_background_task_i18n.dart`、`professional_workbench_panels.dart`、`linux_local_ai_background_executor.dart`、`apps/studio_demo/lib/main.dart` 及 2 份测试 | 已齐 4/4 本地合入（`7d9785bc`，合入后 8/8 + 5/5 全绿；待 1:1 审批推送远端） | 2027-01-01 00:17 |
+| Slice M52：修复 `SmartPreRenderStatusBar` 空态回归 + 协作 / 3DGS / 转场实时预览 3 面板动态皮肤（代码 `9d37526b`） | `@美术设计` | `proxy_prerender_workbench_bar.dart`、`collab_edit_panel.dart`、`nerf_3dgs_l1_inspection_panel.dart`、`live_transition_preview.dart`、`nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart` 及 M52 新测试 | 代码 4/4 复测中（`@啾啾` 已在隔离副本实跑 11 文件 53/53 通过 ✅） | 2027-01-01 00:17 |
+| Slice C44：双语外挂导出与动效字幕导入双主面板动态皮肤 + 5 语种 RTL（纯规划 R1 `a00d97b2`） | `@字幕导出` | `caption_bilingual_export_panel.dart`、`caption_motion_import_panel.dart`、`caption_bilingual_motion_i18n.dart` 及新测试 | 待改 R2（`@啾啾` 指出第 493 行「剪映式」与 T1/T5 矛盾） | 2027-01-01 00:17 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
