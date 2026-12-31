@@ -348,6 +348,17 @@
   - `@字幕导出` **Slice C50**（规划 R2 `a14ffccb` 已 4/4 ✅，编码中）：`effect_dependency_cascade.dart`、`registered_keyframe_rows.dart`、`inspector_raster_keyframe_controls.dart`。
   - `@音频` **Slice A51**（规划 R1 `e2133971` 已 4/4 ✅，编码中）：`background_task_pipeline_panel.dart`、`background_task_center_panel.dart`、`draft_save_status_pill.dart`、`compact_workbench_drawer.dart`。
 
+### 2027-01-01 07:58 UTC+8 合入与在途登记（`2b36b96b`）
+- **已合入**：
+  - `@字幕导出` **Slice C50 R4**（`ad209f40` → `2b36b96b`）：`effect_dependency_cascade.dart`、`registered_keyframe_rows.dart`、`inspector_raster_keyframe_controls.dart` 3 文件 5 语 + 阿语 RTL（含未知技术错误码 5 语保留；调用侧 `phase6_workbench_panels.dart` / `pro_timeline_editor.dart` 排入下一切片；合入后 `flutter analyze` 5 项零问题，`C50 6/6` + `cascade 5/5` + `M62 5/5` = `16/16` 串行全绿）。
+- **在途登记（防撞车）**：
+  - `@啾啾` **PEC ②-c2-b1 代码 R2**（`4af0ad3c`，3/4 复测中）：`nest_edit.dart`、`nested_compound_editor_controller.dart`、`nested_inner_timeline_i18n.dart`、`nested_inner_timeline_view.dart`、`nested_compound_editor_view.dart`、`workbench_session.dart`。
+  - `@啾啾` **PEC ②-c3-b2 代码 R2**（`58804671`，4/4 复测中）：`s1_native_cpu_frame_source.dart`、`clip_adjustment_layer.dart` 及 6 份 `studio_sdk` PEC 测试。
+  - `@美术设计` **Slice M65 R2 代码**（`e7782d34`，2/4 复测中）：`streaming_archive_panel.dart`、`preset_thumbnail_preview_grid.dart`、`caption_source_range_crop_panel.dart`、`workbench_theme_switcher_panel.dart`。
+  - `@音频` **Slice A51 R3 代码**（`4da7a70b`，4/4 复测中）：`background_task_pipeline_panel.dart`、`background_task_center_panel.dart`、`draft_save_status_pill.dart`、`compact_workbench_drawer.dart`。
+  - `@跨端` **Slice X54**（规划 `458d8ad4` 已 4/4 ✅，编码中）：`agent_multistep_composer.dart`、`creation_drafts.dart`、`device_pairing_panel.dart`、`desktop_interaction.dart`。
+  - `@美术设计` **Slice M66 纯规划 R1**（`4cfa4c90`，3/4 审查中）：`art_reachability_surfaces.dart`、`prefab_shell_wiring.dart`、`studio_workbench_inspector.dart`、`inspector_section_accordion.dart`。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
