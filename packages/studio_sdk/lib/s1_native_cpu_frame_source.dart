@@ -11,6 +11,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart'
         ClipMotionMaskSpec,
         ClipRetimeException,
         ClipRetimeSpec,
+        KeyframeEvaluator,
         applyClipAdjustmentLayerToRgba8,
         applyClipMotionMaskToRgba8,
         blendClipAdjustmentLayerRgba8;
@@ -53,6 +54,8 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
 /// Ordered inner step for the offscreen compound compositor (PEC 2-b).
 /// Future PEC 2-c extends this sealed hierarchy with a recursive nested step.
+typedef _CompoundMask = ({ClipMotionMaskSpec spec, Q localTime});
+
 sealed class _CompoundInnerStep {
   const _CompoundInnerStep();
 }
@@ -62,11 +65,13 @@ final class _CompoundInnerLeafStep extends _CompoundInnerStep {
     required this.leafId,
     required this.trackId,
     required this.opacityQ16,
+    this.mask,
   });
 
   final String leafId;
   final String trackId;
   final int opacityQ16;
+  final _CompoundMask? mask;
 }
 
 final class _CompoundInnerAdjustmentStep extends _CompoundInnerStep {
@@ -101,6 +106,7 @@ final class _CompoundInnerNestedStep extends _CompoundInnerStep {
     required this.innerBackgroundRgba8,
     required this.innerSteps,
     this.transform2d,
+    this.mask,
   });
 
   final String clipId;
@@ -110,6 +116,7 @@ final class _CompoundInnerNestedStep extends _CompoundInnerStep {
   final List<int> innerBackgroundRgba8;
   final List<_CompoundInnerStep> innerSteps;
   final Map<String, double>? transform2d;
+  final _CompoundMask? mask;
 }
 
 /// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null when the
@@ -124,6 +131,7 @@ typedef _CompoundGradePlan = ({
   String? childSeqId,
   Map<String, double>? rootTransform2d,
   bool offscreenContainerTransforms,
+  _CompoundMask? rootMask,
 });
 
 final class NestedRenderedRgbaLayer {
@@ -403,6 +411,9 @@ final class S1NativeCpuFrameSource {
       pointLayers,
       input.snapshot,
       allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(
+        singleCompoundPlan,
+      ),
+      allowedMotionMaskIds: _admittedCompoundMotionMaskIds(
         singleCompoundPlan,
       ),
     );
@@ -2294,8 +2305,9 @@ final class S1NativeCpuFrameSource {
   static void _refuseCompoundPathUnsupportedEffects(
     Map<String, dynamic> docJson,
     Iterable<String> pathIds,
-    NormalizedTimelineSnapshot snapshot,
-  ) {
+    NormalizedTimelineSnapshot snapshot, {
+    Set<String> allowedMotionMaskIds = const <String>{},
+  }) {
     final ids = pathIds.toSet();
     final effects = docJson['effects'];
     if (effects is List) {
@@ -2311,7 +2323,8 @@ final class S1NativeCpuFrameSource {
       }
     }
     for (final id in ids) {
-      if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+      if ((!allowedMotionMaskIds.contains(id) &&
+              _hasNonIdentityClipMotionMask(id, snapshot)) ||
           _hasNonIdentityClipRetime(id, snapshot) ||
           _hasNonIdentityClipAdjustmentLayer(id, snapshot)) {
         throw _nestSnapshotEffectUnsupported;
@@ -2450,6 +2463,77 @@ final class S1NativeCpuFrameSource {
     final out = <String>{};
     _collectInnerAdjustmentIds(plan.innerSteps, out);
     return out;
+  }
+
+  static _CompoundMask? _compoundMask(
+    String clipId,
+    Q localTime,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipMotionMaskSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return null;
+    return (spec: spec, localTime: localTime);
+  }
+
+  static double _compoundMaskOpacityFactor(_CompoundMask? mask) {
+    if (mask == null) return 1.0;
+    final track = mask.spec.visualTracks['opacity'];
+    if (track == null) return 1.0;
+    final localTimeSec = _secondsFromQ(mask.localTime);
+    final t = localTimeSec.isFinite && localTimeSec > 0.0 ? localTimeSec : 0.0;
+    return const KeyframeEvaluator().evaluate(track, t).clamp(0.0, 1.0);
+  }
+
+  static void _collectCompoundMotionMaskIds(
+    List<_CompoundInnerStep> steps,
+    Set<String> out,
+  ) {
+    for (final step in steps) {
+      switch (step) {
+        case _CompoundInnerLeafStep leaf:
+          if (leaf.mask != null) out.add(leaf.leafId);
+        case _CompoundInnerNestedStep nested:
+          if (nested.mask != null) out.add(nested.clipId);
+          _collectCompoundMotionMaskIds(nested.innerSteps, out);
+        case _CompoundInnerAdjustmentStep():
+          break;
+      }
+    }
+  }
+
+  static Set<String> _admittedCompoundMotionMaskIds(_CompoundGradePlan? plan) {
+    if (plan == null || plan.innerBackgroundRgba8 == null) {
+      return const <String>{};
+    }
+    final out = <String>{};
+    if (plan.rootMask != null) out.add(plan.compoundId);
+    _collectCompoundMotionMaskIds(plan.innerSteps, out);
+    return out;
+  }
+
+  static ({Uint8List rgba, double opacityFactor}) _applyCompoundMaskRgba(
+    Uint8List rgba,
+    int width,
+    int height,
+    _CompoundMask? mask,
+  ) {
+    if (mask == null) return (rgba: rgba, opacityFactor: 1.0);
+    final result = applyClipMotionMaskToRgba8(
+      rgba: rgba,
+      width: width,
+      height: height,
+      spec: mask.spec,
+      localTimeSec: _secondsFromQ(mask.localTime),
+    );
+    final out = Uint8List.fromList(result.rgba);
+    for (var i = 3; i < out.length; i += 4) {
+      if (out[i] == 0) {
+        out[i - 3] = 0;
+        out[i - 2] = 0;
+        out[i - 1] = 0;
+      }
+    }
+    return (rgba: out, opacityFactor: result.opacityFactor);
   }
 
   /// Applies an inner upper-track pure-grading adjustment step directly onto
@@ -2696,8 +2780,24 @@ final class S1NativeCpuFrameSource {
       }
     }
 
+    final admitOffscreenMasks =
+        !hasSnapshotDoc && useInnerCompositor && (pathGrade || hasInnerAdjustment);
+    final rootMask = admitOffscreenMasks
+        ? _compoundMask(compoundId, l0, snapshot)
+        : null;
+    final allowedMotionMaskIds = <String>{};
+    if (admitOffscreenMasks) {
+      if (rootMask != null) allowedMotionMaskIds.add(compoundId);
+      _collectCompoundMotionMaskIds(innerSteps, allowedMotionMaskIds);
+    }
+
     final pathIds = <String>{...compoundIds, ...leafIds};
-    _refuseCompoundPathUnsupportedEffects(docJson, pathIds, snapshot);
+    _refuseCompoundPathUnsupportedEffects(
+      docJson,
+      pathIds,
+      snapshot,
+      allowedMotionMaskIds: allowedMotionMaskIds,
+    );
 
     for (final id in pathIds) {
       _validateCompoundGradeLut(id, snapshot);
@@ -2714,6 +2814,7 @@ final class S1NativeCpuFrameSource {
         childSeqId: null,
         rootTransform2d: null,
         offscreenContainerTransforms: false,
+        rootMask: null,
       );
     }
 
@@ -2745,7 +2846,10 @@ final class S1NativeCpuFrameSource {
       innerSteps: innerSteps,
     );
 
-    final outerOpacityQ16 = _outerCompoundOpacityQ16(docJson, compound, l0);
+    final outerOpacityQ16 = _effectiveOpacityQ16(
+      _outerCompoundOpacityQ16(docJson, compound, l0),
+      _compoundMaskOpacityFactor(rootMask),
+    );
     return (
       compoundId: compoundId,
       leafId: null,
@@ -2755,6 +2859,7 @@ final class S1NativeCpuFrameSource {
       childSeqId: childSeqId,
       rootTransform2d: rootTransform2d,
       offscreenContainerTransforms: offscreenContainerTransforms,
+      rootMask: rootMask,
     );
   }
 
@@ -2889,6 +2994,7 @@ final class S1NativeCpuFrameSource {
               outMatchedContentKeys: outMatchedContentKeys,
             );
             final opQ16 = _outerCompoundOpacityQ16(docJson, clip, localTime);
+            final nestedMask = _compoundMask(clipId, localTime, snapshot);
             steps.add(
               _CompoundInnerNestedStep(
                 clipId: clipId,
@@ -2898,6 +3004,7 @@ final class S1NativeCpuFrameSource {
                 innerBackgroundRgba8: grandBg,
                 innerSteps: grandSteps,
                 transform2d: containerTransform2d,
+                mask: nestedMask,
               ),
             );
           } else {
@@ -2931,11 +3038,13 @@ final class S1NativeCpuFrameSource {
               );
             } else {
               outLeafIds.add(clipId);
+              final leafMask = _compoundMask(clipId, localTime, snapshot);
               steps.add(
                 _CompoundInnerLeafStep(
                   leafId: clipId,
                   trackId: vt.id,
                   opacityQ16: opQ16,
+                  mask: leafMask,
                 ),
               );
             }
@@ -3360,6 +3469,7 @@ final class S1NativeCpuFrameSource {
     required int outputHeight,
     required NormalizedTimelineSnapshot snapshot,
     required bool offscreenContainerTransforms,
+    _CompoundMask? mask,
   }) async {
     final expectedBytes = outputWidth * outputHeight * 4;
     var inner = Uint8List(expectedBytes);
@@ -3402,6 +3512,7 @@ final class S1NativeCpuFrameSource {
             outputHeight: outputHeight,
             snapshot: snapshot,
             offscreenContainerTransforms: offscreenContainerTransforms,
+            mask: nested.mask,
           );
           if (nested.transform2d != null) {
             childRgba = _transformCompoundContainerRgba(
@@ -3411,7 +3522,10 @@ final class S1NativeCpuFrameSource {
               transform2d: nested.transform2d,
             );
           }
-          final oC = nested.opacityQ16;
+          final oC = _effectiveOpacityQ16(
+            nested.opacityQ16,
+            _compoundMaskOpacityFactor(nested.mask),
+          );
           if (oC != 65536) {
             childRgba = Uint8List.fromList(childRgba);
             for (var i = 3; i < childRgba.length; i += 4) {
@@ -3465,7 +3579,17 @@ final class S1NativeCpuFrameSource {
               x.length != expectedBytes) {
             throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
           }
-          final oL = leaf.opacityQ16;
+          final maskedLeaf = _applyCompoundMaskRgba(
+            x,
+            outputWidth,
+            outputHeight,
+            leaf.mask,
+          );
+          x = maskedLeaf.rgba;
+          final oL = _effectiveOpacityQ16(
+            leaf.opacityQ16,
+            maskedLeaf.opacityFactor,
+          );
           if (oL != 65536) {
             for (var i = 3; i < x.length; i += 4) {
               x[i] = ((x[i] * oL) + 32768) >> 16;
@@ -3475,7 +3599,16 @@ final class S1NativeCpuFrameSource {
       }
     }
 
-    return _gradeCompoundPathClipRgba(inner, clipId, snapshot);
+    var graded = _gradeCompoundPathClipRgba(inner, clipId, snapshot);
+    if (mask != null) {
+      graded = _applyCompoundMaskRgba(
+        graded,
+        outputWidth,
+        outputHeight,
+        mask,
+      ).rgba;
+    }
+    return graded;
   }
 
   Future<Uint8List> _renderInnerCompositedCompound({
@@ -3499,6 +3632,7 @@ final class S1NativeCpuFrameSource {
       outputHeight: outputHeight,
       snapshot: snapshot,
       offscreenContainerTransforms: plan.offscreenContainerTransforms,
+      mask: plan.rootMask,
     );
     if (plan.rootTransform2d != null) {
       out = _transformCompoundContainerRgba(
@@ -3636,6 +3770,7 @@ final class S1NativeCpuFrameSource {
         layers,
         snapshot,
         allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(plan),
+        allowedMotionMaskIds: _admittedCompoundMotionMaskIds(plan),
       );
       if (plan != null) {
         if (previewLayerDocumentAt == null) {
@@ -3651,6 +3786,7 @@ final class S1NativeCpuFrameSource {
     List<TimelineVideoPoint> layers,
     NormalizedTimelineSnapshot snapshot, {
     Set<String> allowedInnerAdjustmentIds = const <String>{},
+    Set<String> allowedMotionMaskIds = const <String>{},
   }) {
     for (final layer in layers) {
       if (!layer.isNestedResolved) continue;
@@ -3659,7 +3795,8 @@ final class S1NativeCpuFrameSource {
           : <String>[layer.clipId];
       for (final id in ids) {
         final allowAdj = allowedInnerAdjustmentIds.contains(id);
-        if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+        final allowMask = allowedMotionMaskIds.contains(id);
+        if ((!allowMask && _hasNonIdentityClipMotionMask(id, snapshot)) ||
             (!allowAdj && _hasNonIdentityClipAdjustmentLayer(id, snapshot)) ||
             _hasNonIdentityClipRetime(id, snapshot)) {
           throw const StudioException(
@@ -3909,6 +4046,9 @@ final class S1NativeCpuFrameSource {
         pointLayers,
         input.snapshot,
         allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(
+          compoundPlans[trackIndex],
+        ),
+        allowedMotionMaskIds: _admittedCompoundMotionMaskIds(
           compoundPlans[trackIndex],
         ),
       );

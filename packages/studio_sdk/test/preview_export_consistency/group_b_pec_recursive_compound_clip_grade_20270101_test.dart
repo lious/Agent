@@ -1847,15 +1847,25 @@ void main() {
           },
         );
 
-        // 6. Deep motionMask
-        await expectFailClosed(
-          doc: base3(),
-          expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          grades: const {'nest-outer': _outerGrade},
-          masks: const {
-            'leaf-grand': {'mask': 'circle'},
-          },
-        );
+        // 6. Deep motionMask now renders (PEC 2-c3-b1)
+        {
+          final maskDoc = base3();
+          final leafRgba = _solid(8, 8, 210, 60, 40);
+          final unmasked = await _renderPair(
+            doc: maskDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: leafRgba)}),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+          );
+          final masked = await _renderPair(
+            doc: maskDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: leafRgba)}),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+            masks: const {'leaf-grand': {'mask': 'circle'}},
+          );
+          expect(masked.preview, isNot(orderedEquals(unmasked.preview)));
+        }
 
         // 7. Intermediate non-1x speed (I-007 still refused)
         await expectFailClosed(

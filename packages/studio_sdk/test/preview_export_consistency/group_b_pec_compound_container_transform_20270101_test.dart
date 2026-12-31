@@ -2030,17 +2030,34 @@ void main() {
           grades: const {'nest-inner': _badLutGrade},
         );
 
-        // 3. Container with motionMask still refused
-        await expectZeroSampleError(
-          doc: _transform(
+        // 3. Container with motionMask now renders (PEC 2-c3-b1)
+        {
+          final maskDoc = _transform(
             _base3LevelDoc(multiTrack: multi),
             'nest-inner',
             translateX: 1.0,
-          ),
-          expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          grades: const {'nest-outer': _outerGrade},
-          masks: const {'nest-inner': {'mask': 'circle'}},
-        );
+          );
+          final maskFrames = <String, ({int w, int h, Uint8List rgba})>{
+            'root-base': (w: 8, h: 8, rgba: _solid(8, 8, 90, 80, 70)),
+            'leaf-mid-sib': (w: 8, h: 8, rgba: _solid(8, 8, 40, 60, 200)),
+            'leaf-v1': (w: 8, h: 8, rgba: _solid(8, 8, 30, 160, 50)),
+            'leaf-v2': (w: 8, h: 8, rgba: _solid(8, 8, 220, 40, 30)),
+          };
+          final unmasked = await _renderPair(
+            doc: maskDoc,
+            sampler: _TransformTestSampler(maskFrames),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+          );
+          final masked = await _renderPair(
+            doc: maskDoc,
+            sampler: _TransformTestSampler(maskFrames),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+            masks: const {'nest-inner': {'mask': 'circle'}},
+          );
+          expect(masked.preview, isNot(orderedEquals(unmasked.preview)));
+        }
 
         // 4. Historical snapshot pin still refused
         final pinJson = _base3LevelDoc(multiTrack: multi).toJson();
