@@ -9,6 +9,8 @@ import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' hide FrameRate;
 import 'package:studio_sdk/preview_cache.dart' show SourcePreviewFrame;
+import 'package:studio_sdk/clip_retime_source_override.dart'
+    show resolveClipRetimeSourceTime;
 import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
     show
         ClipAdjustmentLayerException,
@@ -16,6 +18,8 @@ import 'package:studio_sdk/s1_native_cpu_frame_source.dart'
         ClipColorGradeSpec,
         ClipMotionMaskException,
         ClipMotionMaskSpec,
+        ClipRetimeException,
+        ClipRetimeSpec,
         S1NativeCpuFrameSource;
 import 'package:studio_web_media/studio_web_media.dart';
 
@@ -173,7 +177,10 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
   try {
     final recipe = <String, dynamic>{
       'path': virt,
-      'time': point.sourceTime.toJson(),
+      'time': resolveClipRetimeSourceTime(
+        point.clipId,
+        point.sourceTime,
+      ).toJson(),
       'indexed': true,
       if (point.opacityQ16 != 65536) 'opacityQ16': point.opacityQ16,
       if (point.transform2d != null) 'transform2d': point.transform2d,
@@ -270,6 +277,20 @@ void registerWasmEncodeS1Override({
           throw const StudioException(
             'CLIP_ADJUSTMENT_LAYER_WEB_EXPORT_UNSUPPORTED',
           );
+        }
+      }
+    }
+    final clipRetime = snapshot.clipRetimeByClipId;
+    if (clipRetime != null) {
+      for (final raw in clipRetime.values) {
+        final ClipRetimeSpec spec;
+        try {
+          spec = ClipRetimeSpec.fromProfessionalClipConfig(raw);
+        } on ClipRetimeException catch (error) {
+          throw StudioException(error.code);
+        }
+        if (!spec.isIdentity) {
+          throw const StudioException('CLIP_RETIME_WEB_EXPORT_UNSUPPORTED');
         }
       }
     }
