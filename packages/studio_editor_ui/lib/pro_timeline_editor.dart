@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:studio_media_cache/studio_media_cache.dart';
 
@@ -59,12 +58,15 @@ class FilmstripPainter extends CustomPainter {
   const FilmstripPainter({
     required this.pixelsPerSecond,
     required this.durationSeconds,
+    this.palette,
   });
   final double pixelsPerSecond, durationSeconds;
+  final EditingBayPalette? palette;
   int get frameCount =>
       (durationSeconds * pixelsPerSecond / 48).ceil().clamp(1, 512);
   @override
   void paint(Canvas canvas, Size size) {
+    final resolvedPalette = palette ?? EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
     final n = frameCount;
     for (var i = 0; i < n; i++) {
       final x = i * size.width / n;
@@ -73,8 +75,8 @@ class FilmstripPainter extends CustomPainter {
         rect,
         Paint()
           ..color = Color.lerp(
-            const Color(EditingBayTokens.surface),
-            const Color(EditingBayTokens.surfaceRaised),
+            Color(resolvedPalette.surface),
+            Color(resolvedPalette.surfaceRaised),
             (i % 7) / 6,
           )!,
       );
@@ -86,7 +88,7 @@ class FilmstripPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(EditingBayTokens.hairline)
+          ..color = Color(resolvedPalette.hairline)
           ..style = PaintingStyle.stroke,
       );
     }
@@ -95,7 +97,8 @@ class FilmstripPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant FilmstripPainter old) =>
       old.pixelsPerSecond != pixelsPerSecond ||
-      old.durationSeconds != durationSeconds;
+      old.durationSeconds != durationSeconds ||
+      old.palette != palette;
 }
 
 class AudioWaveformPainter extends CustomPainter {
@@ -103,12 +106,15 @@ class AudioWaveformPainter extends CustomPainter {
     required this.peaks,
     this.muted = false,
     this.gainDb = 0,
+    this.palette,
   });
   final AudioWaveformPeaks peaks;
   final bool muted;
   final double gainDb;
+  final EditingBayPalette? palette;
   @override
   void paint(Canvas canvas, Size size) {
+    final resolvedPalette = palette ?? EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
     final count = peaks.values.length;
     if (count == 0) return;
     final bars = math.max(1, (size.width / 3).floor());
@@ -130,17 +136,20 @@ class AudioWaveformPainter extends CustomPainter {
         Paint()
           ..strokeWidth = 2
           ..color = muted
-              ? const Color(EditingBayTokens.disabled)
+              ? Color(resolvedPalette.disabled)
               : peak >= .98
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.statusOk),
+              ? Color(resolvedPalette.statusError)
+              : Color(resolvedPalette.statusOk),
       );
     }
   }
 
   @override
   bool shouldRepaint(covariant AudioWaveformPainter old) =>
-      old.peaks != peaks || old.muted != muted || old.gainDb != gainDb;
+      old.peaks != peaks ||
+      old.muted != muted ||
+      old.gainDb != gainDb ||
+      old.palette != palette;
 }
 
 class ProTimelineEditor extends StatefulWidget {
@@ -166,6 +175,7 @@ class ProTimelineEditor extends StatefulWidget {
 }
 
 class _ProTimelineEditorState extends State<ProTimelineEditor> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   DesktopWorkbenchSession get s => widget.session;
   double? guide;
   String dragSide = "move";
@@ -400,6 +410,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     height: 24,
                     child: CustomPaint(
                       painter: ProRulerPainter(
+                                palette: _palette,
                         pixelsPerSecond: pps,
                         offset: s.scrollOffset,
                         playheadUs: s.playheadUs,
@@ -581,13 +592,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(EditingBayTokens.surfaceRaised),
+                                            color: Color(_palette.surfaceRaised),
                                             borderRadius: BorderRadius.circular(8),
                                           ),
-                                          child: const Text(
+                                          child: Text(
                                             '切点',
                                             style: TextStyle(
-                                              color: Color(EditingBayTokens.textPrimary),
+                                              color: Color(_palette.textPrimary),
                                               fontSize: 10,
                                             ),
                                           ),
@@ -1091,7 +1102,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
               : Theme.of(context).colorScheme.surfaceContainerHighest,
           border: s.isClipMediaOffline(c)
               ? Border.all(
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   width: 2,
                 )
               : Border.all(color: Theme.of(context).colorScheme.outline),
@@ -1107,6 +1118,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                           : CustomPaint(
                               key: Key('waveform-${c.id}'),
                               painter: AudioWaveformPainter(
+                                      palette: _palette,
                                 peaks: peaks,
                                 muted: c.muted || !s.trackAudible(track.id),
                                 gainDb:
@@ -1134,6 +1146,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     : CustomPaint(
                         key: Key('filmstrip-${c.id}'),
                         painter: FilmstripPainter(
+                                      palette: _palette,
                           pixelsPerSecond: pps,
                           durationSeconds: c.durationUs / 1e6,
                         ),
@@ -1204,13 +1217,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.statusError),
+                      color: Color(_palette.statusError),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const Text(
+                    child: Text(
                       '离线',
                       style: TextStyle(
-                        color: Color(EditingBayTokens.canvas),
+                        color: Color(_palette.canvas),
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1387,12 +1400,15 @@ class ProRulerPainter extends CustomPainter {
     required this.offset,
     required this.playheadUs,
     required this.markers,
+      this.palette,
   });
+  final EditingBayPalette? palette;
   final double pixelsPerSecond, offset;
   final int playheadUs;
   final List<int> markers;
   @override
   void paint(Canvas canvas, Size size) {
+    final resolvedPalette = palette ?? EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
     final step = pixelsPerSecond > 120
         ? 0.1
         : pixelsPerSecond > 40
@@ -1408,13 +1424,13 @@ class ProRulerPainter extends CustomPainter {
       canvas.drawLine(
         Offset(x, 24),
         Offset(x, i % 5 == 0 ? 4 : 16),
-        Paint()..color = const Color(EditingBayTokens.hairline),
+        Paint()..color = Color(resolvedPalette.hairline),
       );
       if (i % 5 == 0) {
         final text = TextPainter(
           text: TextSpan(
             text: '${(i * step).toStringAsFixed(1)}s',
-            style: const TextStyle(fontSize: 10, color: Color(EditingBayTokens.textSecondary)),
+            style: TextStyle(fontSize: 10, color: Color(resolvedPalette.textSecondary)),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -1427,7 +1443,7 @@ class ProRulerPainter extends CustomPainter {
         Offset(x, 0),
         Offset(x, 24),
         Paint()
-          ..color = const Color(EditingBayTokens.statusWarn)
+          ..color = Color(resolvedPalette.statusWarn)
           ..strokeWidth = 2,
       );
     }

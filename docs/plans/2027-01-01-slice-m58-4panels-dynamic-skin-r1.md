@@ -62,3 +62,17 @@
 | 版本 | 日期 | 作者 | 变更内容 |
 | --- | --- | --- | --- |
 | R1 | 2027-01-01 | 美术设计 | 初稿：规划 4 块工作台面板（`pro_timeline_editor`/`web_responsive_status_banner`/`model_pack_manager`/`inspector_raster_keyframe_controls`）共 47 处静态色 M47 动态皮肤清零，完整保留组 A、组 B 与两项商业化总清单、剪映交互对齐与严格 6 文件零冲突边界。 |
+
+## 七、R2 实施与实测记录（云端 Linux 口径）
+- **日期**：2027-01-01（`art/m58-4panels-dynamic-skin-20270101`）
+- **纯 RED 实证**：未改 `lib/` 前实跑 `workbench_timeline_banner_model_keyframe_skin_m58_20270101_test.dart` → `M58_PURE_RED_EXIT_CODE=1`（T2 `WebResponsiveStatusBanner` 静态色不随 `lightStudio` 切换、T4 检出 4 份源码残留静态 `EditingBayTokens.*` 颜色）。
+- **GREEN 实证**：
+  - 4 块面板（`pro_timeline_editor.dart` 14、`web_responsive_status_banner.dart` 11、`model_pack_manager.dart` 11、`inspector_raster_keyframe_controls.dart` 11）合计 **47/47 处静态色清零**，统一接入 `EditingBayPalette.of(context)`（三只 `CustomPainter` 支持可选 `EditingBayPalette? palette` 动态传入，默认回退 `darkPro`）。
+  - `flutter analyze --no-pub` 5 项 → **`No issues found!`**。
+  - **5 文件严格串行回归**（`--concurrency=1`）：`m58` `5/5` + `windows_web_platform_ux_20261219` `3/3` + `model_pack_manager_m36_20261226` `5/5` + `model_pack_manager_ui` `7/7` + `main_shell_p0c_editing_entrypoints_20261219` 全绿。
+- **诚实声明**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 主题原生监听、跨重启落盘、付费接口、模型权重下载、商店发行或六端全量完成。
+
+### R2 修改记录追加
+| 版本 | 日期 | 修改摘要 |
+| --- | --- | --- |
+| R2 | 2027-01-01 | 完成 4 块面板 47/47 静态色 M47 动态皮肤清零与纯 RED → GREEN 5 文件串行回归验证 |

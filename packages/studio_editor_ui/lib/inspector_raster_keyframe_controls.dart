@@ -164,6 +164,7 @@ class _InspectorRasterKeyframeControlsState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final panelKey = widget.effectType == 'crop'
         ? InspectorRasterKeyframeControls.cropPanelKey
         : InspectorRasterKeyframeControls.colorBasicPanelKey;
@@ -176,17 +177,17 @@ class _InspectorRasterKeyframeControlsState
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.canvas),
+        color: Color(palette.canvas),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+            style: TextStyle(
+              color: Color(palette.textPrimary),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -215,19 +216,19 @@ class _InspectorRasterKeyframeControlsState
                       ),
                       decoration: BoxDecoration(
                         color: _selectedParam == p
-                            ? const Color(EditingBayTokens.surfaceRaised)
-                            : const Color(EditingBayTokens.surface),
+                            ? Color(palette.surfaceRaised)
+                            : Color(palette.surface),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: _selectedParam == p
-                              ? const Color(EditingBayTokens.accent)
-                              : const Color(EditingBayTokens.hairline),
+                              ? Color(palette.accent)
+                              : Color(palette.hairline),
                         ),
                       ),
                       child: Text(
                         p,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(palette.textPrimary),
                           fontSize: 11,
                         ),
                       ),
@@ -252,8 +253,8 @@ class _InspectorRasterKeyframeControlsState
               ),
               Text(
                 _value.toStringAsFixed(2),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
@@ -302,8 +303,8 @@ class _InspectorRasterKeyframeControlsState
               _inlineFeedback!,
               style: TextStyle(
                 color: _isError
-                    ? const Color(EditingBayTokens.statusError)
-                    : const Color(EditingBayTokens.statusOk),
+                    ? Color(palette.statusError)
+                    : Color(palette.statusOk),
                 fontSize: 11,
               ),
             ),
