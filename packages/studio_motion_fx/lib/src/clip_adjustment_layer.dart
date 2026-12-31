@@ -385,3 +385,111 @@ Uint8List applyClipAdjustmentLayerToRgba8({
   }
   return out;
 }
+
+/// Pure Dart CPU blender for adjustment-layer full color-grade results on
+/// straight RGBA8 buffers.
+///
+/// Linearly blends [targetRgba] onto [baseRgba] in straight sRGB RGBA8 byte
+/// space using `weight = intensity * opacity * coverage` where masks are
+/// sampled in canvas-normalized coordinates `((px + 0.5) / width, (py + 0.5) / height)`.
+/// Alpha (`baseRgba[idx + 3]`) is strictly unchanged.
+Uint8List blendClipAdjustmentLayerRgba8({
+  required Uint8List baseRgba,
+  required Uint8List targetRgba,
+  required int width,
+  required int height,
+  required ClipAdjustmentLayerSpec spec,
+  required double localTimeSec,
+  double layerOpacity = 1.0,
+}) {
+  if (width <= 0 || height <= 0) {
+    return Uint8List.fromList(baseRgba);
+  }
+  final expected = width * height * 4;
+  if (baseRgba.length != expected) {
+    throw ArgumentError.value(
+      baseRgba.length,
+      'baseRgba.length',
+      'Expected $expected bytes for ${width}x$height RGBA8',
+    );
+  }
+  if (targetRgba.length != expected) {
+    throw ArgumentError.value(
+      targetRgba.length,
+      'targetRgba.length',
+      'Expected $expected bytes for ${width}x$height RGBA8',
+    );
+  }
+  final opacity = layerOpacity.isFinite ? layerOpacity.clamp(0.0, 1.0) : 0.0;
+  if (!spec.enabled || opacity <= 1e-9) {
+    return Uint8List.fromList(baseRgba);
+  }
+  final intensity = spec.evaluateIntensity(localTimeSec).clamp(0.0, 1.0);
+  if (intensity <= 1e-9) {
+    return Uint8List.fromList(baseRgba);
+  }
+
+  final out = Uint8List.fromList(baseRgba);
+  final masks = spec.masks;
+  final baseWeight = (intensity * opacity).clamp(0.0, 1.0);
+
+  if (masks == null) {
+    if (baseWeight >= 1.0 - 1e-9) {
+      for (var idx = 0; idx < expected; idx += 4) {
+        out[idx] = targetRgba[idx];
+        out[idx + 1] = targetRgba[idx + 1];
+        out[idx + 2] = targetRgba[idx + 2];
+        // Alpha out[idx + 3] is strictly unchanged.
+      }
+      return out;
+    }
+    final inv = 1.0 - baseWeight;
+    for (var idx = 0; idx < expected; idx += 4) {
+      out[idx] = (baseRgba[idx] * inv + targetRgba[idx] * baseWeight)
+          .round()
+          .clamp(0, 255);
+      out[idx + 1] =
+          (baseRgba[idx + 1] * inv + targetRgba[idx + 1] * baseWeight)
+              .round()
+              .clamp(0, 255);
+      out[idx + 2] =
+          (baseRgba[idx + 2] * inv + targetRgba[idx + 2] * baseWeight)
+              .round()
+              .clamp(0, 255);
+      // Alpha out[idx + 3] is strictly unchanged.
+    }
+    return out;
+  }
+
+  final evalTime =
+      localTimeSec.isFinite && localTimeSec > 0.0 ? localTimeSec : 0.0;
+  for (var py = 0; py < height; py++) {
+    final ny = (py + 0.5) / height;
+    final rowOffset = py * width * 4;
+    for (var px = 0; px < width; px++) {
+      final nx = (px + 0.5) / width;
+      final coverage = masks.coverageAt(nx, ny, time: evalTime).clamp(0.0, 1.0);
+      final w = (baseWeight * coverage).clamp(0.0, 1.0);
+      if (w <= 1e-9) continue;
+      final idx = rowOffset + px * 4;
+      if (w >= 1.0 - 1e-9) {
+        out[idx] = targetRgba[idx];
+        out[idx + 1] = targetRgba[idx + 1];
+        out[idx + 2] = targetRgba[idx + 2];
+        continue;
+      }
+      final inv = 1.0 - w;
+      out[idx] = (baseRgba[idx] * inv + targetRgba[idx] * w)
+          .round()
+          .clamp(0, 255);
+      out[idx + 1] = (baseRgba[idx + 1] * inv + targetRgba[idx + 1] * w)
+          .round()
+          .clamp(0, 255);
+      out[idx + 2] = (baseRgba[idx + 2] * inv + targetRgba[idx + 2] * w)
+          .round()
+          .clamp(0, 255);
+      // Alpha out[idx + 3] is strictly unchanged.
+    }
+  }
+  return out;
+}
