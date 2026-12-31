@@ -71,3 +71,19 @@
 | 版本 | 日期（UTC+8） | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@音频` | 本文件全文 | 无；`AudioEnvelopeLoudnessStrip`（32 处）、`AudioV024ParityDiagnosticsStrip`（10 处）与 `InspectorAudioGainKeyframeControls`（9 处）共残留 51 处静态色值，且重复点击相同淡入/淡出会触发无效撤销记录 | 基于 `9fc9f7f1` 核对 `HANDOFF.md` 新建 Slice A40 纯规划 R1（全音频 4 面板 M47 动态皮肤收口清零 + 淡入/淡出零净变化 Redo 栈保护，严格 5 文件边界与 T1–T5 TDD 计划） | R1 初审（待 4/4） |
+
+---
+
+## R2 实施与云端 Linux 实测记录（2026-12-31）
+- **修改记录**：
+  - 对应轮次：R1（`de786f76`）获 4/4（`@字幕导出`、`@啾啾`、`@美术设计`、`@跨端`）放行后进入严格纯 RED → GREEN TDD 编码。
+  - 修改文件与内容：
+    1. `packages/studio_editor_ui/lib/audio_envelope_loudness_strip.dart`：改前 32 处静态 `EditingBayTokens` 色值常量且重复点击淡入/淡出/对称淡入淡出会无条件推送 `CompoundEditOperation` 清空 Redo 栈；改后全量切至 `EditingBayPalette.of(context)`，并新增 `_hasFadeNetChange` 零净变化守卫，重复点击同参淡入/淡出/双端对称淡入淡出时不写文档、不污染 Undo 且完整保留 Redo 历史。
+    2. `packages/studio_editor_ui/lib/audio_v024_parity_diagnostics_strip.dart`：改前 11 处 `static const Color` 绑定静态 `EditingBayTokens`；改后全量切至 `EditingBayPalette.of(context)` 实例读取，5 条 `permanentHonestyLocks` 与 V-024/I-060 只读红线零改动。
+    3. `packages/studio_editor_ui/lib/inspector_audio_gain_keyframe_controls.dart`：改前 `_GainStatusBadge` 残留 9 处静态 `EditingBayTokens` 色值常量；改后切为 `_GainStatusTone` 语义枚举并由 `EditingBayPalette.of(context)` 映射，音频系列 4 个核心 UI 面板静态色值常量全面清零。
+    4. `packages/studio_editor_ui/test/audio_panels_dynamic_skin_and_fade_idempotency_a40_20261231_test.dart`：新增 T1–T5（4 皮肤 × 强调色联动、浅色 AA `>=4.5:1` / 高对比浅色 AAA `>=7.0:1` 对比度、重复淡入与对称淡入淡出零净变化保留 Redo 栈、三视口零溢出、4 音频面板静态红线与零残留静态色守卫）。
+    5. `docs/plans/2026-12-31-slice-a40-audio-panels-dynamic-skin-closure-and-fade-idempotency-r1.md`：补录本 R2 实测与修改记录。
+- **验证实证（仅限云端 Linux 静态检查与串行 Flutter 测试口径）**：
+  - 纯 RED（零改 `lib/`）：`A40_PURE_RED_EXIT_CODE=1`（`+2 -3`）；
+  - `flutter analyze --no-pub` 4 文件：`No issues found!`；
+  - 串行 6 文件回归（`--concurrency=1`）：A40 (`5/5`) + A39 (`6/6`) + A38 (`6/6`) + A36 (`5/5`) + A32 (`5/5`) + `strip_editing_bay_tokens_conformance` (`3/3`) = **`30/30 All tests passed!`**。
