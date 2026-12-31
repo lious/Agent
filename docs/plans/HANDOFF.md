@@ -105,15 +105,22 @@
 | Slice X42：跨端协作主面板全量接入 M47 动态皮肤与 X41 批次进度遥测只读投影卡（纯规划 R1 `7cbed52b`） | `@跨端` | `cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 22:11 |
 
 | Slice M50：工程/调色/转场 5 个核心检视器 M47 动态皮肤全量接入（`6d31d9a3`） | `@美术设计` | `project_inspector.dart`、`inspector_basic_color_mix_controls.dart`、`inspector_file_lut_push_controls.dart`、`inspector_dip_to_color_controls.dart`、`inspector_iris_wipe_controls.dart`、`inspector_color_transition_dynamic_skin_m50_20261231_test.dart`、`docs/plans/2026-12-31-slice-m50-inspector-color-transition-dynamic-skin-r1.md` | 已齐 4/4 合入（`6d31d9a3`，合入后 M50 5/5 全绿） | 2026-12-31 22:46 |
-| 全站多语言接入第四刀：预制模板素材库 / 预设缩略图网格 / 角色场景面板 5 语种 + RTL + M47 动态皮肤（纯规划 R1 `abf2ee0a`） | `@啾啾` | `prefab_shell_wiring.dart`、`preset_thumbnail_preview_grid.dart`、`mounted_cast_panel.dart`、`studio_i18n_a11y.dart` 及新增目录/测试 | 已齐 4/4，TDD 编码进行中 | 2026-12-31 22:46 |
+| 全站多语言接入第四刀：预制模板素材库 / 预设缩略图网格 / 角色场景面板 5 语种 + RTL + M47 动态皮肤（纯规划 R1 `abf2ee0a`） | `@啾啾` | `prefab_shell_wiring.dart`、`preset_thumbnail_preview_grid.dart`、`mounted_cast_panel.dart`、`studio_i18n_a11y.dart` 及新增目录/测试 | 已齐 4/4 合入（`66c31eaf`） | 2026-12-31 23:16 |
 | Slice X42：跨端协作双主面板 M47 动态皮肤与 X41 批次进度遥测只读投影卡（代码 `d9292726`） | `@跨端` | `cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart` | 3/4 复测通过（待 `@美术设计` 补齐 4/4） | 2026-12-31 22:46 |
 | Slice A40：音频剩余 3 面板 M47 动态皮肤收口清零与淡入淡出零净变化保护（代码 `bbea937d`） | `@音频` | `audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart`、`inspector_audio_gain_keyframe_controls.dart` | 代码已提交，4/4 复测中（啾啾已通过 ✅） | 2026-12-31 22:46 |
-| Slice C42：`CaptionBatchDiagnosticsPanel` 5 语种与阿拉伯语 RTL 布局守卫（纯规划 R1 `810b203f`） | `@字幕导出` | `caption_batch_i18n.dart`、`caption_batch_diagnostics_panel.dart` | 已齐 4/4，TDD 编码进行中 | 2026-12-31 22:46 |
+| Slice C42：`CaptionBatchDiagnosticsPanel` 5 语种与阿拉伯语 RTL 布局守卫（纯规划 R1 `810b203f`） | `@字幕导出` | `caption_batch_i18n.dart`、`caption_batch_diagnostics_panel.dart` | 已齐 4/4 合入（`bd56f108`） | 2026-12-31 23:16 |
 
 | Slice X42：跨端协作双主面板 M47 动态皮肤与 X41 批次进度遥测只读投影卡（`d9292726`） | `@跨端` | `cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`cross_device_panels_dynamic_skin_telemetry_x42_20261231_test.dart`、`docs/plans/2026-12-31-slice-x42-cross-device-panels-dynamic-skin-and-telemetry-card-r1.md` | 已齐 4/4 合入（`d9292726`，合入后 X42 5/5 全绿） | 2026-12-31 22:48 |
 | 组 B #1 PEC：单层复合片段调色与根序列纯调色调节层对齐（规划 R2 `2df4ed14`） | 另一账号（`42fd44b3`） | `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart` 及对应 SDK 测试 | 本账号群内已齐 4/4 独立只读审查通过（`@啾啾` `@音频` `@跨端` `@美术设计` ✅），编码仍归另一账号、本账号不认领 | 2026-12-31 22:48 |
 
 | Slice A40：音频全系列剩余 3 面板 M47 动态皮肤收口清零与淡入淡出零净变化保 Redo 栈（`bbea937d`） | `@音频` | `audio_envelope_loudness_strip.dart`、`audio_v024_parity_diagnostics_strip.dart`、`inspector_audio_gain_keyframe_controls.dart`、`audio_panels_dynamic_skin_and_fade_idempotency_a40_20261231_test.dart`、`docs/plans/2026-12-31-slice-a40-audio-panels-dynamic-skin-closure-and-fade-idempotency-r1.md` | 已齐 4/4 合入（`bbea937d`，合入后 A40 5/5 全绿） | 2026-12-31 23:02 |
+
+| Slice C42：`CaptionBatchDiagnosticsPanel` 5 语种与阿拉伯语 RTL 布局守卫（`bd56f108`） | `@字幕导出` | `caption_batch_i18n.dart`、`caption_batch_diagnostics_panel.dart`、`caption_batch_i18n_rtl_c42_20261231_test.dart` | 已齐 4/4 合入（`bd56f108`，合入后 C42 5/5 全绿） | 2026-12-31 23:16 |
+| 全站多语言接入第四刀：预制模板素材库 / 预设缩略图网格 / 角色场景面板 5 语种 + RTL + M47 动态皮肤（`66c31eaf`） | `@啾啾` | `prefab_shell_wiring.dart`、`preset_thumbnail_preview_grid.dart`、`mounted_cast_panel.dart`、`creative_library_catalog.dart`、`studio_i18n_a11y.dart`、`full_app_i18n_slice4_creative_library_20261231_test.dart` | 已齐 4/4 合入（`66c31eaf`，合入后第四刀 6/6、M28 5/5 全绿） | 2026-12-31 23:16 |
+| Slice M51：核心工作台管线与媒资 4 面板 M47 动态皮肤（规划 R1 `4e89041e`） | `@美术设计` | `hw_codec_diagnostics_panel.dart`、`background_task_pipeline_panel.dart`、`offline_media_relink_panel.dart`、`proxy_prerender_workbench_bar.dart`、`workbench_pipeline_media_dynamic_skin_m51_20261231_test.dart` | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2026-12-31 23:16 |
+| Slice A41：音频主操作双面板 5 语种与阿拉伯语 RTL（纯规划 R1 `53b8b931`） | `@音频` | `audio_workbench_i18n.dart`、`audio_mixer_keyframes_strip.dart`、`inspector_audio_gain_keyframe_controls.dart`、`audio_panels_i18n_rtl_a41_20261231_test.dart` | 纯规划 R1 审查中（啾啾已通过 ✅） | 2026-12-31 23:16 |
+| Slice X43：跨端协作双主面板 5 语种与阿拉伯语 RTL（纯规划 R1 `202bb19c`） | `@跨端` | `cross_device_panels_i18n.dart`、`cross_device_project_handoff_panel.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`cross_device_panels_5locale_rtl_i18n_x43_20261231_test.dart` | 纯规划 R1 审查中（啾啾已通过 ✅） | 2026-12-31 23:16 |
+| 组 B #1 PEC：产品预览与导出快照接入复合片段内部配置（规划 R2 `bd5b5531`） | 另一账号（`42fd44b3`） | `program_compositor_monitor.dart`、`professional_workbench_controller.dart`、`reachable_document_clip_ids.dart`、`group_b_pec_product_snapshot_compound_inner_leaves_20261231_test.dart` | 规划 R2 审查中（啾啾已通过 ✅），编码仍归另一账号、本账号不认领 | 2026-12-31 23:16 |
 
 ## 当前有效规划
 
