@@ -17,6 +17,10 @@ class PanelEditSessionBar extends StatelessWidget {
     required this.onCancel,
     required this.onApply,
     this.pendingTabLabel,
+    this.localUndoDepth = 0,
+    this.localRedoDepth = 0,
+    this.onLocalUndo,
+    this.onLocalRedo,
   });
 
   final String label;
@@ -26,6 +30,18 @@ class PanelEditSessionBar extends StatelessWidget {
   final String? pendingTabLabel;
   final VoidCallback onCancel;
   final VoidCallback onApply;
+
+  /// Optional panel-local undo/redo depth and callbacks. When both callbacks
+  /// are null the bar renders exactly as before (backward compatible).
+  final int localUndoDepth;
+  final int localRedoDepth;
+  final VoidCallback? onLocalUndo;
+  final VoidCallback? onLocalRedo;
+
+  static const Key localUndoButtonKey = Key('panel-session-local-undo-btn');
+  static const Key localRedoButtonKey = Key('panel-session-local-redo-btn');
+
+  bool get _showsLocalHistory => onLocalUndo != null || onLocalRedo != null;
 
   /// U11 three-state status badge (pending tab / unapplied changes / live preview).
   static const Key statusBadgeKey = Key('panel-session-u11-status-badge');
@@ -127,6 +143,83 @@ class PanelEditSessionBar extends StatelessWidget {
     );
   }
 
+  Widget _localHistoryButton({
+    required Key buttonKey,
+    required String text,
+    required String semanticLabel,
+    required bool enabled,
+    required VoidCallback? onPressed,
+  }) {
+    final foreground = enabled
+        ? const Color(EditingBayTokens.textPrimary)
+        : const Color(EditingBayTokens.disabled);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: semanticLabel,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: Material(
+            color: const Color(EditingBayTokens.surface),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: const BorderSide(
+                color: Color(EditingBayTokens.hairline),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: buttonKey,
+              onTap: enabled ? onPressed : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                child: Center(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _localHistoryButtons() {
+    if (!_showsLocalHistory) return const <Widget>[];
+    return <Widget>[
+      _localHistoryButton(
+        buttonKey: localUndoButtonKey,
+        text: '↶ 撤回',
+        semanticLabel: '撤回$_displayLabel内上一步修改（剩余 $localUndoDepth 步）',
+        enabled: onLocalUndo != null && localUndoDepth > 0,
+        onPressed: onLocalUndo,
+      ),
+      _localHistoryButton(
+        buttonKey: localRedoButtonKey,
+        text: '↷ 重做',
+        semanticLabel: '重做$_displayLabel内上一步修改（剩余 $localRedoDepth 步）',
+        enabled: onLocalRedo != null && localRedoDepth > 0,
+        onPressed: onLocalRedo,
+      ),
+    ];
+  }
+
   Widget _statusBadge({
     required TextAlign textAlign,
     required int maxLines,
@@ -178,22 +271,40 @@ class PanelEditSessionBar extends StatelessWidget {
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
-              cancelBtn,
-              const SizedBox(width: 8),
-              Expanded(
-                child: _statusBadge(
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  color: const Color(EditingBayTokens.textSecondary),
-                  fontWeight: FontWeight.w400,
+          child: _showsLocalHistory
+              ? Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    cancelBtn,
+                    ..._localHistoryButtons(),
+                    _statusBadge(
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      color: const Color(EditingBayTokens.textSecondary),
+                      fontWeight: FontWeight.w400,
+                    ),
+                    applyBtn,
+                  ],
+                )
+              : Row(
+                  children: [
+                    cancelBtn,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _statusBadge(
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        color: const Color(EditingBayTokens.textSecondary),
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    applyBtn,
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              applyBtn,
-            ],
-          ),
         ),
       );
     }
@@ -238,10 +349,23 @@ class PanelEditSessionBar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [cancelBtn, const SizedBox(width: 8), applyBtn],
-              ),
+              if (_showsLocalHistory)
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ..._localHistoryButtons(),
+                    cancelBtn,
+                    applyBtn,
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [cancelBtn, const SizedBox(width: 8), applyBtn],
+                ),
             ],
           ),
         ),

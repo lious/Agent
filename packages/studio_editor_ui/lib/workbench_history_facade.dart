@@ -70,6 +70,22 @@ final class DesktopSessionHistoryFacade implements WorkbenchHistoryFacade {
 
   @override
   Future<bool> applyPanelSession() async => session.applyPanelSession();
+
+  /// Panel-session local history depth (0 outside a panel session).
+  bool get canPanelLocalUndo => session.canPanelLocalUndo;
+  bool get canPanelLocalRedo => session.canPanelLocalRedo;
+  int get panelLocalUndoDepth => session.panelLocalUndoDepth;
+  int get panelLocalRedoDepth => session.panelLocalRedoDepth;
+
+  /// Scope-aware availability: local stack inside a panel session, global
+  /// stack otherwise.
+  bool get canUndoActiveScope => session.canUndoActiveScope;
+  bool get canRedoActiveScope => session.canRedoActiveScope;
+
+  /// Scope-aware Undo/Redo (CapCut / Adobe aligned). Inside a panel session
+  /// routes strictly to the local stack and never penetrates the global one.
+  Future<bool> undoActiveScope() async => session.undoActiveScope();
+  Future<bool> redoActiveScope() async => session.redoActiveScope();
 }
 
 /// Facade for [MemoryProjectCommandPort] and [DraftBoundProjectPort] (S-3).
