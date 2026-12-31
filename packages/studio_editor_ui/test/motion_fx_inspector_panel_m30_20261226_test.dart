@@ -80,7 +80,7 @@ void main() {
         );
         expect(
           find.text(
-            '纯 Dart CPU 求值：12 项视觉动效曲线与形状蒙版已接入节目监视器与桌面导出；未接 GPU、未接 Web 导出，调节图层与 AI 分割未接线。',
+            '纯 Dart CPU 求值：12 项视觉动效曲线、形状蒙版与调节图层（color.exposure）已接入节目监视器与桌面导出；未接 GPU、未接 Web 导出，AI 分割未接线。',
           ),
           findsOneWidget,
         );
