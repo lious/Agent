@@ -11,6 +11,7 @@
 | 版本 | 日期（UTC+8） | 修改人 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@美术设计` | 首版规划：按 M48 复测必补要求，将 M48 的 `WorkbenchThemeHost` 与 `WorkbenchThemeQuickBar` 正式挂载到真实应用根部（`studio_desktop_shell_app.dart`）、创作中心（`creation_hub.dart`）、主工作台顶栏（`desktop_workbench_shell.dart`）与窄屏抽屉（`compact_workbench_drawer.dart`），附 T1–T5 TDD 验证计划。 | 待 4/4 审查 |
+| R2 | 2026-12-31 | `@美术设计` | 齐 4/4 规划放行（`@啾啾`/`@字幕导出`/`@跨端`/`@音频`）后按纯 RED（`M49_PURE_RED_EXIT_CODE=1`）→ GREEN 完成实现：`flutter analyze --no-pub` 5 文件 0 问题，串行 5 文件回归 `24/24 All tests passed!`（M49 `5` + M48 `5` + M47 `5` + 多语言第一刀 `6` + `EditingBayTokens` `3`），严格 6 文件边界。 | 待 4/4 代码复测 |
 
 ---
 

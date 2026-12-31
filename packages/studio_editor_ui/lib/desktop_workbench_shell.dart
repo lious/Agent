@@ -15,6 +15,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'pro_timeline_editor.dart';
 import 'workbench_locale.dart';
+import 'workbench_theme_switcher_panel.dart';
 import 'professional_workbench_panels.dart';
 import 'closed_items_entry_shell.dart';
 import 'phase6_workbench_panels.dart';
@@ -51,6 +52,7 @@ import 'package:studio_editor_ui/compact_workbench_drawer.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatefulWidget {
+  static const Key themeToggleKey = Key('desktop-workbench-theme-toggle');
   const DesktopWorkbenchShell({
     super.key,
     required this.session,
@@ -136,6 +138,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   bool _layoutBarOpen = false;
   bool _historyPanelOpen = false;
   bool _languagePickerOpen = false;
+  bool _themeBarOpen = false;
   final FocusNode _languageToggleFocusNode = FocusNode();
   bool _initialLayoutSynced = false;
   String? _lastOpenDraftId;
@@ -346,6 +349,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
             final reservedTop =
                 56.0 +
                 (_languagePickerOpen ? languageBarMaxHeight : 0.0) +
+                (_themeBarOpen ? languageBarMaxHeight : 0.0) +
                 (_layoutBarOpen ? layoutBarMaxHeight : 0.0) +
                 (_historyPanelOpen ? historyPanelMaxHeight : 0.0) +
                 (mediaToolbar != null ? 48.0 : 0.0) +
@@ -363,7 +367,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               constraints.maxHeight * minTimelineFraction,
               dockMax,
             );
-            return WorkbenchLocaleHost(
+            final shellTree = WorkbenchLocaleHost(
               store: _localeStore,
               builder: (context) => CompactWorkbenchDrawerHost(
               compactLayout: compactLayout,
@@ -424,6 +428,16 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                         onToggleLanguagePicker: () => setState(() {
                           _languagePickerOpen = !_languagePickerOpen;
                           if (_languagePickerOpen) {
+                            _themeBarOpen = false;
+                            _layoutBarOpen = false;
+                            _historyPanelOpen = false;
+                          }
+                        }),
+                        themeBarOpen: _themeBarOpen,
+                        onToggleThemeBar: () => setState(() {
+                          _themeBarOpen = !_themeBarOpen;
+                          if (_themeBarOpen) {
+                            _languagePickerOpen = false;
                             _layoutBarOpen = false;
                             _historyPanelOpen = false;
                           }
@@ -433,6 +447,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                           _layoutBarOpen = !_layoutBarOpen;
                           if (_layoutBarOpen) {
                             _languagePickerOpen = false;
+                            _themeBarOpen = false;
                             _historyPanelOpen = false;
                           }
                         }),
@@ -441,6 +456,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                           _historyPanelOpen = !_historyPanelOpen;
                           if (_historyPanelOpen) {
                             _languagePickerOpen = false;
+                            _themeBarOpen = false;
                             _layoutBarOpen = false;
                           }
                         }),
@@ -454,6 +470,19 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                           if (!mounted) return;
                           setState(() => _languagePickerOpen = false);
                         },
+                      ),
+                    if (!shortLandscapeMediaFocus && _themeBarOpen)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: languageBarMaxHeight,
+                        ),
+                        child: const SingleChildScrollView(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: WorkbenchThemeQuickBar(),
+                        ),
                       ),
                     if (!shortLandscapeMediaFocus && _layoutBarOpen)
                       _WorkspaceLayoutInlineBar(
@@ -608,6 +637,10 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               },
             ),
             );
+            if (WorkbenchThemeHost.maybeControllerOf(context) != null) {
+              return shellTree;
+            }
+            return WorkbenchThemeHost(child: shellTree);
           },
         );
       },
@@ -625,6 +658,8 @@ class _TopBar extends StatelessWidget {
     required this.languagePickerOpen,
     required this.languageToggleFocusNode,
     required this.onToggleLanguagePicker,
+    required this.themeBarOpen,
+    required this.onToggleThemeBar,
     required this.layoutBarOpen,
     required this.onToggleLayoutBar,
     required this.historyPanelOpen,
@@ -639,6 +674,8 @@ class _TopBar extends StatelessWidget {
   final bool languagePickerOpen;
   final FocusNode languageToggleFocusNode;
   final VoidCallback onToggleLanguagePicker;
+  final bool themeBarOpen;
+  final VoidCallback onToggleThemeBar;
   final bool layoutBarOpen;
   final VoidCallback onToggleLayoutBar;
   final bool historyPanelOpen;
@@ -687,6 +724,30 @@ class _TopBar extends StatelessWidget {
                     ),
                     onPressed: onToggleLanguagePicker,
                     icon: const Icon(Icons.language),
+                  ),
+                ),
+              ),
+            ),
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                selected: themeBarOpen,
+                enabled: true,
+                label: '外观主题',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: EditingBayTokens.minTouch,
+                    minHeight: EditingBayTokens.minTouch,
+                  ),
+                  child: IconButton(
+                    key: DesktopWorkbenchShell.themeToggleKey,
+                    tooltip: '外观主题',
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    onPressed: onToggleThemeBar,
+                    icon: const Icon(Icons.palette_outlined),
                   ),
                 ),
               ),

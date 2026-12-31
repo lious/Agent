@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_locale.dart';
+import 'workbench_theme_switcher_panel.dart';
 
 /// CapCut-aligned mobile bottom toolbar categories.
 String compactBottomCategoryLabel(
@@ -221,7 +222,7 @@ class _BottomAction extends StatelessWidget {
   }
 }
 
-class CompactInspectorDrawer extends StatelessWidget {
+class CompactInspectorDrawer extends StatefulWidget {
   const CompactInspectorDrawer({
     super.key,
     required this.maxHeight,
@@ -232,6 +233,8 @@ class CompactInspectorDrawer extends StatelessWidget {
     this.bottomInset = 0.0,
   });
 
+  static const Key themeToggleKey = Key('compact-drawer-theme-toggle');
+
   final double maxHeight;
   final VoidCallback onClose;
   final Widget child;
@@ -240,37 +243,46 @@ class CompactInspectorDrawer extends StatelessWidget {
   final double bottomInset;
 
   @override
+  State<CompactInspectorDrawer> createState() => _CompactInspectorDrawerState();
+}
+
+class _CompactInspectorDrawerState extends State<CompactInspectorDrawer> {
+  bool _themeBarOpen = false;
+
+  @override
   Widget build(BuildContext context) {
-    final availableHeight = (maxHeight - bottomInset).clamp(0.0, maxHeight);
-    final drawerHeight = landscapeCompact
-        ? (maxHeight * 0.62).clamp(160.0, 260.0)
-        : (maxHeight * 0.52).clamp(200.0, 440.0);
+    final palette = EditingBayPalette.of(context);
+    final availableHeight =
+        (widget.maxHeight - widget.bottomInset).clamp(0.0, widget.maxHeight);
+    final drawerHeight = widget.landscapeCompact
+        ? (widget.maxHeight * 0.62).clamp(160.0, 260.0)
+        : (widget.maxHeight * 0.52).clamp(200.0, 440.0);
     final safeHeight = drawerHeight > availableHeight
         ? availableHeight
         : drawerHeight;
     return Positioned(
       left: 0,
       right: 0,
-      bottom: bottomInset,
+      bottom: widget.bottomInset,
       height: safeHeight,
       child: Material(
         key: const Key('compact-inspector-drawer'),
-        color: const Color(EditingBayTokens.surface),
+        color: palette.surfaceColor,
         elevation: 6,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
             top: Radius.circular(EditingBayTokens.cardRadius),
           ),
-          side: BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: palette.hairlineColor),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Material(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: palette.surfaceRaisedColor,
               child: SizedBox(
-                height: 48,
+                height: EditingBayTokens.minTouch,
                 child: Row(
                   children: [
                     const SizedBox(width: 12),
@@ -278,34 +290,59 @@ class CompactInspectorDrawer extends StatelessWidget {
                       width: 28,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.hairline),
+                        color: palette.hairlineColor,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        title ?? workbenchTr(context, 'wb.inspector'),
+                        widget.title ?? workbenchTr(context, 'wb.inspector'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: palette.textPrimaryColor,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),
                       ),
                     ),
+                    MergeSemantics(
+                      child: Semantics(
+                        button: true,
+                        selected: _themeBarOpen,
+                        enabled: true,
+                        label: '外观主题',
+                        child: SizedBox(
+                          width: EditingBayTokens.minTouch,
+                          height: EditingBayTokens.minTouch,
+                          child: IconButton(
+                            key: CompactInspectorDrawer.themeToggleKey,
+                            tooltip: '外观主题',
+                            onPressed: () =>
+                                setState(() => _themeBarOpen = !_themeBarOpen),
+                            icon: Icon(
+                              Icons.palette_outlined,
+                              size: EditingBayTokens.iconSize,
+                              color: _themeBarOpen
+                                  ? palette.accentColor
+                                  : palette.textSecondaryColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     SizedBox(
-                      width: 48,
-                      height: 48,
+                      width: EditingBayTokens.minTouch,
+                      height: EditingBayTokens.minTouch,
                       child: IconButton(
                         key: const Key('compact-inspector-drawer-close'),
                         tooltip: workbenchTr(context, 'compact.closeInspector'),
-                        onPressed: onClose,
-                        icon: const Icon(
+                        onPressed: widget.onClose,
+                        icon: Icon(
                           Icons.close,
                           size: EditingBayTokens.iconSize,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: palette.textSecondaryColor,
                         ),
                       ),
                     ),
@@ -313,12 +350,22 @@ class CompactInspectorDrawer extends StatelessWidget {
                 ),
               ),
             ),
-            const Divider(
+            Divider(
               height: 1,
               thickness: 1,
-              color: Color(EditingBayTokens.hairline),
+              color: palette.hairlineColor,
             ),
-            Expanded(child: child),
+            if (_themeBarOpen)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: (safeHeight * 0.45).clamp(72.0, 220.0),
+                ),
+                child: const SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(10, 6, 10, 6),
+                  child: WorkbenchThemeQuickBar(),
+                ),
+              ),
+            Expanded(child: widget.child),
           ],
         ),
       ),

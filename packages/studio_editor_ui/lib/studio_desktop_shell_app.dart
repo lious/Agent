@@ -61,6 +61,7 @@ import 'package:studio_editor_ui/studio_workbench_models.dart'
     show WorkspaceLayoutController, WorkspaceLayoutStoragePort;
 import 'package:studio_editor_ui/web_responsive_status_banner.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
+import 'package:studio_editor_ui/workbench_theme_switcher_panel.dart';
 import 'package:studio_editor_ui/timeline_touch_gesture_coordinator.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -94,6 +95,7 @@ class StudioDesktopShellApp extends StatefulWidget {
     this.profileOverride,
     this.drafts,
     this.session,
+    this.themeController,
     this.initialRoute = StudioDesktopRoute.hub,
     this.initialWidth,
     this.prefabLoader,
@@ -182,6 +184,7 @@ class StudioDesktopShellApp extends StatefulWidget {
   final StudioPlatformUxProfile? profileOverride;
   final CreationDraftsController? drafts;
   final DesktopWorkbenchSession? session;
+  final EditingBayThemeController? themeController;
   final StudioDesktopRoute initialRoute;
   final double? initialWidth;
   final PrefabAssetLoader? prefabLoader;
@@ -1169,9 +1172,16 @@ playHost = null;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: EditingBayTokens.themeData(),
+    final activeThemeController =
+        widget.themeController ?? WorkbenchThemeStore.shared;
+    return WorkbenchThemeHost(
+      controller: activeThemeController,
+      child: AnimatedBuilder(
+        animation: activeThemeController,
+        builder: (context, _) {
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: activeThemeController.themeData,
       home: LayoutBuilder(
         builder: (context, constraints) {
           final width = widget.initialWidth ?? constraints.maxWidth;
@@ -1428,6 +1438,9 @@ playHost = null;
                 ),
               ),
             ),
+          );
+        },
+      ),
           );
         },
       ),

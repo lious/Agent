@@ -8,6 +8,7 @@ import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
+import 'package:studio_editor_ui/workbench_theme_switcher_panel.dart';
 import 'package:studio_editor_ui/workbench_visual_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
@@ -17,6 +18,7 @@ class CreationHubScreen extends StatefulWidget {
   static const Key screenKey = Key('creation-hub-screen');
   static const Key bottomNavKey = Key('creation-hub-bottom-nav');
   static const Key honestyBadgeKey = Key('creation-hub-honesty-badge');
+  static const Key themeToggleKey = Key('creation-hub-theme-toggle');
   static const Key webBannerKey = Key('creation-hub-web-banner');
   static const Key handoffKey = Key('creation-hub-handoff');
   static const Key startKey = Key('creation-hub-start');
@@ -93,6 +95,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   final TextEditingController _renameController = TextEditingController();
   final GlobalKey _inlinePanelKey = GlobalKey();
   bool _languagePickerOpen = false;
+  bool _themeBarOpen = false;
   final FocusNode _languageToggleFocusNode = FocusNode();
 
   CreationDraftsController get drafts => widget.drafts;
@@ -191,6 +194,35 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
             onPressed: () {
               setState(() {
                 _languagePickerOpen = !_languagePickerOpen;
+                if (_languagePickerOpen) _themeBarOpen = false;
+              });
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _themeToggleButton(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: _themeBarOpen,
+        enabled: true,
+        label: '外观主题',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: IconButton(
+            key: CreationHubScreen.themeToggleKey,
+            tooltip: '外观主题',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () {
+              setState(() {
+                _themeBarOpen = !_themeBarOpen;
+                if (_themeBarOpen) _languagePickerOpen = false;
               });
             },
           ),
@@ -201,18 +233,20 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WorkbenchLocaleHost(
-      store: _localeStore,
-      builder: (context) {
-        return ListenableBuilder(
-          listenable: drafts,
-          builder: (context, _) {
-            final compact = profile.showBottomNavigation;
-            final body = _body(context);
-            return KeyedSubtree(
-              key: CreationHubScreen.screenKey,
-              child: Material(
-                color: const Color(EditingBayTokens.canvas),
+    Widget buildContent(BuildContext context) {
+      return WorkbenchLocaleHost(
+        store: _localeStore,
+        builder: (context) {
+          return ListenableBuilder(
+            listenable: drafts,
+            builder: (context, _) {
+              final compact = profile.showBottomNavigation;
+              final palette = EditingBayPalette.of(context);
+              final body = _body(context);
+              return KeyedSubtree(
+                key: CreationHubScreen.screenKey,
+                child: Material(
+                  color: palette.canvasColor,
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
@@ -221,12 +255,19 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                     Expanded(child: body),
                     if (compact) _bottomNav(context),
                   ],
+                  ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+              );
+            },
+          );
+        },
+      );
+    }
+    if (WorkbenchThemeHost.maybeControllerOf(context) != null) {
+      return buildContent(context);
+    }
+    return WorkbenchThemeHost(
+      child: Builder(builder: buildContent),
     );
   }
 
@@ -267,6 +308,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
               selected: false,
               onTap: onOpenSettings,
             ),
+            _themeToggleButton(context),
             _languageToggleButton(context),
           ],
         ),
@@ -368,6 +410,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
+              if (compact) _themeToggleButton(context),
               if (compact) _languageToggleButton(context),
             ],
           ),
@@ -385,6 +428,11 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
                   });
                 },
               ),
+            ),
+          if (_themeBarOpen)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: WorkbenchThemeQuickBar(),
             ),
           const SizedBox(height: 4),
           Semantics(
