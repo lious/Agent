@@ -1460,12 +1460,33 @@ class _AgentTimelinePlanApprovalCardState
                       ),
                     ),
                     Expanded(
-                      child: Text(
-                        '${entity.entityType} ${entity.entityId}${entity.trackId != null ? ' · ${entity.trackId}' : ''}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(EditingBayTokens.textPrimary),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${entity.entityType} ${entity.entityId}${entity.trackId != null ? ' · ${entity.trackId}' : ''}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(EditingBayTokens.textPrimary),
+                            ),
+                          ),
+                          if (entity.entityType == 'marker')
+                            ...(() {
+                              final detail = _formatMarkerDiffDetail(entity);
+                              if (detail == null) return const <Widget>[];
+                              return <Widget>[
+                                const SizedBox(height: 2),
+                                Text(
+                                  detail,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(EditingBayTokens.textSecondary),
+                                  ),
+                                ),
+                              ];
+                            })(),
+                        ],
                       ),
                     ),
                   ],
@@ -3503,39 +3524,17 @@ TimelineEditPlan buildAgentTimelinePlanFromIntent({
     return ag9Plan ?? unrecognizedPlan();
   }
 
-  // 2. Marker intent -> timeline.marker.set (preserves existing markers).
+  // 2. Marker intent -> timeline.marker.set (edit or add, preserving colorRGBA & anchor).
   if (trimmed.contains('标记') || trimmed.contains('打点') || lower.contains('marker')) {
-    final existing = <Map<String, Object?>>[
-      for (final raw in (json['markers'] as List? ?? const []).cast<Map>())
-        {
-          if (raw['id'] != null) 'id': raw['id'],
-          if (raw['sequenceId'] != null) 'sequenceId': raw['sequenceId'],
-          'label': raw['label'] ?? '标记',
-          'time': raw['time'] ?? Q.of(0).toJson(),
-          if (raw['duration'] != null) 'duration': raw['duration'],
-          if (raw['ripple'] != null) 'ripple': raw['ripple'],
-        },
-    ];
-    final markerLabel = _extractPayloadAfterColon(trimmed) ?? trimmed;
-    existing.add({
-      'id': 'agent-marker-$sequence',
-      'sequenceId': ?seqId,
-      'label': markerLabel,
-      'time': anchor.toJson(),
-      'duration': Q.of(0).toJson(),
-    });
-    return TimelineEditPlan(
+    return _buildAgentMarkerPlan(
+      trimmed: trimmed,
+      lower: lower,
+      json: json,
+      seqId: seqId,
+      anchor: anchor,
       planId: planId,
-      expectedRevision: rev,
-      mode: TimelinePlanMode.dryRun,
-      label: trimmed,
-      steps: [
-        TimelinePlanStep(
-          stepId: 's1-marker',
-          capabilityId: 'timeline.marker.set',
-          args: {'markers': existing},
-        ),
-      ],
+      rev: rev,
+      sequence: sequence,
     );
   }
 
@@ -5133,6 +5132,414 @@ String? _extractPayloadAfterColon(String input) {
   if (idx < 0 || idx + 1 >= input.length) return null;
   final tail = input.substring(idx + 1).trim();
   return tail.isEmpty ? null : tail;
+}
+
+const Map<String, List<num>> _markerNamedColors = {
+  '红': [1, 0, 0, 1],
+  'red': [1, 0, 0, 1],
+  '橙': [1, 0.5, 0, 1],
+  'orange': [1, 0.5, 0, 1],
+  '黄': [1, 0.8, 0.2, 1],
+  'yellow': [1, 0.8, 0.2, 1],
+  '绿': [0, 0.7, 0.2, 1],
+  'green': [0, 0.7, 0.2, 1],
+  '蓝': [0.2, 0.5, 1, 1],
+  'blue': [0.2, 0.5, 1, 1],
+  '紫': [0.6, 0.3, 0.9, 1],
+  'purple': [0.6, 0.3, 0.9, 1],
+};
+
+Map<String, Object?> _markerMapToCapabilityArg(Map raw) {
+  final out = <String, Object?>{
+    if (raw['id'] != null) 'id': raw['id'],
+    if (raw['sequenceId'] != null) 'sequenceId': raw['sequenceId'],
+    'label': raw['label'] ?? '标记',
+    'time': raw['time'] ?? Q.of(0).toJson(),
+    if (raw['duration'] != null) 'duration': raw['duration'],
+    if (raw['ripple'] != null) 'ripple': raw['ripple'],
+    if (raw['colorRGBA'] is List) 'colorRGBA': List<num>.from(raw['colorRGBA'] as List),
+  };
+  final rawAnchor = raw['anchor'];
+  if (rawAnchor is Map) {
+    final kind = rawAnchor['kind'] as String?;
+    final clipId = rawAnchor['clipId'] as String?;
+    if (kind == 'absolute' || kind == 'clipLocal') {
+      out['anchorKind'] = kind;
+      if (kind == 'clipLocal' && clipId != null && clipId.isNotEmpty) {
+        out['anchorClipId'] = clipId;
+      }
+    }
+  } else if (raw['anchorKind'] is String) {
+    final kind = raw['anchorKind'] as String;
+    final clipId = raw['anchorClipId'] as String?;
+    if (kind == 'absolute' || kind == 'clipLocal') {
+      out['anchorKind'] = kind;
+      if (kind == 'clipLocal' && clipId != null && clipId.isNotEmpty) {
+        out['anchorClipId'] = clipId;
+      }
+    }
+  }
+  return out;
+}
+
+FrameRate? _tryRootSequenceFrameRate(Map<String, dynamic> json) {
+  final rootSeqId = json['rootSequenceId'] as String?;
+  final sequences = (json['sequences'] as List? ?? const []).cast<Map>();
+  Map? seq;
+  for (final s in sequences) {
+    if (s['id'] == rootSeqId) {
+      seq = s;
+      break;
+    }
+  }
+  seq ??= sequences.isNotEmpty ? sequences.first : null;
+  final rawFps = seq?['frameRate'];
+  if (rawFps is! Map) return null;
+  try {
+    final n = rawFps['n'];
+    final d = rawFps['d'];
+    if (n is! num || d is! num || n <= 0 || d <= 0) return null;
+    return FrameRate(n.toInt(), d.toInt());
+  } catch (_) {
+    return null;
+  }
+}
+
+final RegExp _markerNegativeTimeRe = RegExp(
+  r'-s*d+(?:.d+)?s*(?:秒钟|秒|secs?|s|毫秒|ms|帧|frames?)',
+  caseSensitive: false,
+);
+
+Q? _parseSingleMarkerTime(String input, Map<String, dynamic> json) {
+  if (_markerNegativeTimeRe.hasMatch(input)) return null;
+  final hasFrameUnit = _ag8FrameTimeRe.hasMatch(input);
+  final FrameRate fps;
+  if (hasFrameUnit) {
+    final resolved = _tryRootSequenceFrameRate(json);
+    if (resolved == null) return null;
+    fps = resolved;
+  } else {
+    fps = _rootSequenceFrameRate(json);
+  }
+  final scan = _ag8ScanTimes(input, fps);
+  if (scan.malformed || scan.times.length != 1) return null;
+  final t = scan.times.single;
+  if (t < Q.of(0)) return null;
+  return t;
+}
+
+List<num>? _parseMarkerColor(String trimmed, String lower) {
+  final matched = <String, List<num>>{};
+  const zhColors = <String, String>{
+    '红': 'red',
+    '橙': 'orange',
+    '黄': 'yellow',
+    '绿': 'green',
+    '蓝': 'blue',
+    '紫': 'purple',
+  };
+  for (final entry in zhColors.entries) {
+    if (trimmed.contains(entry.key) ||
+        RegExp('\b${entry.value}\b').hasMatch(lower)) {
+      matched[entry.value] = _markerNamedColors[entry.value]!;
+    }
+  }
+  if (matched.length != 1) return null;
+  return List<num>.from(matched.values.single);
+}
+
+TimelineEditPlan _buildAgentMarkerPlan({
+  required String trimmed,
+  required String lower,
+  required Map<String, dynamic> json,
+  required String? seqId,
+  required Q anchor,
+  required String planId,
+  required BigInt rev,
+  required int sequence,
+}) {
+  TimelineEditPlan unrecognized(String label) => TimelineEditPlan(
+        planId: planId,
+        expectedRevision: rev,
+        mode: TimelinePlanMode.dryRun,
+        label: label,
+        steps: const [
+          TimelinePlanStep(
+            stepId: 's1-unrecognized',
+            capabilityId: 'timeline.intent.unrecognized',
+            args: {},
+          ),
+        ],
+      );
+
+  final existing = <Map<String, Object?>>[
+    for (final raw in (json['markers'] as List? ?? const []).cast<Map>())
+      _markerMapToCapabilityArg(raw),
+  ];
+
+  final isDelete = trimmed.contains('删除') ||
+      trimmed.contains('移除') ||
+      trimmed.contains('去掉') ||
+      trimmed.contains('清除') ||
+      trimmed.contains('取消') ||
+      RegExp(r'\b(delete|remove)\b').hasMatch(lower);
+  final isRename = trimmed.contains('重命名') ||
+      trimmed.contains('改名') ||
+      RegExp(r'\brename\b').hasMatch(lower);
+  final isMove = trimmed.contains('移动') ||
+      trimmed.contains('移到') ||
+      trimmed.contains('挪到') ||
+      RegExp(r'\bmove\b').hasMatch(lower);
+  final isRecolor = trimmed.contains('颜色') ||
+      trimmed.contains('改色') ||
+      RegExp(r'\bcolor\b').hasMatch(lower);
+  final hasAddWord = trimmed.contains('添加') ||
+      trimmed.contains('新增') ||
+      trimmed.contains('新建') ||
+      trimmed.contains('打点') ||
+      RegExp(r'\b(add|new)\b').hasMatch(lower);
+  final isRangeEdit = !hasAddWord &&
+      (trimmed.contains('区间') ||
+          trimmed.contains('时长') ||
+          RegExp(r'\bduration\b').hasMatch(lower));
+
+  final editVerbCount = [isDelete, isRename, isMove, isRecolor, isRangeEdit]
+      .where((v) => v)
+      .length;
+  if (editVerbCount > 1) {
+    return unrecognized('不支持同时执行多项标记编辑：$trimmed');
+  }
+
+  if (editVerbCount == 1) {
+    // 2.3 Target marker selection: id -> unique label after colon (except rename) -> playhead.
+    int? targetIndex;
+
+    final idMatches = <int>[];
+    for (var i = 0; i < existing.length; i++) {
+      final id = existing[i]['id'];
+      if (id is String && id.isNotEmpty && trimmed.contains(id)) {
+        idMatches.add(i);
+      }
+    }
+    if (idMatches.length > 1) {
+      return unrecognized('目标标记不唯一：$trimmed');
+    }
+    if (idMatches.length == 1) {
+      targetIndex = idMatches.single;
+    }
+
+    if (targetIndex == null && !isRename) {
+      final payload = _extractPayloadAfterColon(trimmed);
+      if (payload != null) {
+        final labelMatches = <int>[];
+        for (var i = 0; i < existing.length; i++) {
+          if (existing[i]['label'] == payload) {
+            labelMatches.add(i);
+          }
+        }
+        if (labelMatches.length > 1) {
+          return unrecognized('目标标记不唯一：$trimmed');
+        }
+        if (labelMatches.length == 1) {
+          targetIndex = labelMatches.single;
+        }
+      }
+    }
+
+    if (targetIndex == null) {
+      final playheadMatches = <int>[];
+      for (var i = 0; i < existing.length; i++) {
+        final rawTime = existing[i]['time'];
+        if (rawTime is! Map) continue;
+        final t = Q.fromJson(Map<String, dynamic>.from(rawTime));
+        final rawDur = existing[i]['duration'];
+        final d = rawDur is Map
+            ? Q.fromJson(Map<String, dynamic>.from(rawDur))
+            : Q.of(0);
+        final hit = d == Q.of(0)
+            ? t == anchor
+            : (anchor >= t && anchor < t + d);
+        if (hit) {
+          playheadMatches.add(i);
+        }
+      }
+      if (playheadMatches.length > 1) {
+        return unrecognized('目标标记不唯一：$trimmed');
+      }
+      if (playheadMatches.length == 1) {
+        targetIndex = playheadMatches.single;
+      }
+    }
+
+    if (targetIndex == null) {
+      return unrecognized('未找到唯一的目标标记：$trimmed');
+    }
+
+    if (isDelete) {
+      existing.removeAt(targetIndex);
+    } else if (isRename) {
+      final newLabel = _extractPayloadAfterColon(trimmed);
+      if (newLabel == null || newLabel.isEmpty) {
+        return unrecognized('重命名标记缺少新标签：$trimmed');
+      }
+      existing[targetIndex]['label'] = newLabel;
+    } else if (isMove) {
+      final newTime = _parseSingleMarkerTime(trimmed, json);
+      if (newTime == null) {
+        return unrecognized('移动标记需要唯一有效的非负时间：$trimmed');
+      }
+      existing[targetIndex]['time'] = newTime.toJson();
+    } else if (isRecolor) {
+      final color = _parseMarkerColor(trimmed, lower);
+      if (color == null) {
+        return unrecognized('未识别的标记颜色：$trimmed');
+      }
+      existing[targetIndex]['colorRGBA'] = color;
+    } else if (isRangeEdit) {
+      final newDuration = _parseSingleMarkerTime(trimmed, json);
+      if (newDuration == null) {
+        return unrecognized('修改标记区间需要唯一有效的非负时长：$trimmed');
+      }
+      existing[targetIndex]['duration'] = newDuration.toJson();
+    }
+
+    return TimelineEditPlan(
+      planId: planId,
+      expectedRevision: rev,
+      mode: TimelinePlanMode.dryRun,
+      label: trimmed,
+      steps: [
+        TimelinePlanStep(
+          stepId: 's1-marker',
+          capabilityId: 'timeline.marker.set',
+          args: {'markers': existing},
+        ),
+      ],
+    );
+  }
+
+  // Add marker (point by default; range if 区间 + single valid duration given).
+  var newDuration = Q.of(0);
+  if (trimmed.contains('区间')) {
+    final idxZh = trimmed.indexOf('：');
+    final idxEn = trimmed.indexOf(':');
+    final colonIdx = idxZh >= 0 && idxEn >= 0
+        ? (idxZh < idxEn ? idxZh : idxEn)
+        : (idxZh >= 0 ? idxZh : idxEn);
+    final timeRegion = colonIdx >= 0 ? trimmed.substring(0, colonIdx) : trimmed;
+    final parsedDur = _parseSingleMarkerTime(timeRegion, json);
+    if (parsedDur != null) {
+      newDuration = parsedDur;
+    }
+  }
+
+  final markerLabel = _extractPayloadAfterColon(trimmed) ?? trimmed;
+  existing.add({
+    'id': 'agent-marker-$sequence',
+    'sequenceId': ?seqId,
+    'label': markerLabel,
+    'time': anchor.toJson(),
+    'duration': newDuration.toJson(),
+  });
+  return TimelineEditPlan(
+    planId: planId,
+    expectedRevision: rev,
+    mode: TimelinePlanMode.dryRun,
+    label: trimmed,
+    steps: [
+      TimelinePlanStep(
+        stepId: 's1-marker',
+        capabilityId: 'timeline.marker.set',
+        args: {'markers': existing},
+      ),
+    ],
+  );
+}
+
+String? _formatMarkerColorLabel(Object? rawColor) {
+  if (rawColor is! List || rawColor.length != 4) return null;
+  final vals = [for (final v in rawColor) if (v is num) v.toDouble()];
+  if (vals.length != 4) return null;
+  const known = <(String, List<double>)>[
+    ('红', [1.0, 0.0, 0.0, 1.0]),
+    ('橙', [1.0, 0.5, 0.0, 1.0]),
+    ('黄', [1.0, 0.8, 0.2, 1.0]),
+    ('绿', [0.0, 0.7, 0.2, 1.0]),
+    ('蓝', [0.2, 0.5, 1.0, 1.0]),
+    ('紫', [0.6, 0.3, 0.9, 1.0]),
+  ];
+  for (final (name, ref) in known) {
+    var eq = true;
+    for (var i = 0; i < 4; i++) {
+      if ((vals[i] - ref[i]).abs() > 1e-6) {
+        eq = false;
+        break;
+      }
+    }
+    if (eq) return name;
+  }
+  return 'rgba(${vals.map((v) => v.toStringAsFixed(2)).join(',')})';
+}
+
+String? _formatMarkerSnapshot(Map<String, Object?>? snap) {
+  if (snap == null) return null;
+  final parts = <String>[];
+  final label = snap['label'];
+  if (label is String && label.isNotEmpty) {
+    parts.add('标签「$label」');
+  }
+  final rawTime = snap['time'];
+  if (rawTime is Map) {
+    try {
+      final t = Q.fromJson(Map<String, dynamic>.from(rawTime));
+      parts.add('时间 ${formatRationalTimecode(t)}');
+    } catch (_) {}
+  }
+  final rawDur = snap['duration'];
+  if (rawDur is Map) {
+    try {
+      final d = Q.fromJson(Map<String, dynamic>.from(rawDur));
+      parts.add('时长 ${formatRationalTimecode(d)}');
+    } catch (_) {}
+  }
+  final colorLabel = _formatMarkerColorLabel(snap['colorRGBA']);
+  if (colorLabel != null) {
+    parts.add('颜色 $colorLabel');
+  }
+  final rawAnchor = snap['anchor'];
+  if (rawAnchor is Map) {
+    final kind = rawAnchor['kind'];
+    final clipId = rawAnchor['clipId'];
+    if (kind == 'clipLocal' && clipId is String && clipId.isNotEmpty) {
+      parts.add('锚点 clipLocal($clipId)');
+    } else if (kind is String && kind.isNotEmpty) {
+      parts.add('锚点 $kind');
+    }
+  } else if (snap['anchorKind'] is String) {
+    final kind = snap['anchorKind'] as String;
+    final clipId = snap['anchorClipId'] as String?;
+    if (kind == 'clipLocal' && clipId != null && clipId.isNotEmpty) {
+      parts.add('锚点 clipLocal($clipId)');
+    } else {
+      parts.add('锚点 $kind');
+    }
+  }
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+String? _formatMarkerDiffDetail(TimelineEntityDiff entity) {
+  final beforeText = _formatMarkerSnapshot(entity.before);
+  final afterText = _formatMarkerSnapshot(entity.after);
+  if (beforeText != null && afterText != null) {
+    return '之前：$beforeText → 之后：$afterText';
+  }
+  if (afterText != null) {
+    return '之后：$afterText';
+  }
+  if (beforeText != null) {
+    return '之前：$beforeText';
+  }
+  return null;
 }
 
 Map<String, Object?> _captionMapToCapabilityArg(Map raw) {

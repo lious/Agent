@@ -7,7 +7,7 @@
 - **仓库与基线**：`lious/Agent`，`origin/feat/studio-foundation-20261125` @ `f02ecb58`
 - **独立工作区**：`/workspace/studio-jiujiu-next-20261231-1609`
 - **独立分支**：`jiujiu/agent-timeline-marker-editing-20261231`（`origin push=DISABLED`）
-- **状态**：纯规划 R1，待 `@字幕导出`、`@音频`、`@跨端`、`@美术设计` 4/4 审查同意。未齐 4/4 前不编码。
+- **状态**：R2 已齐 4/4 审查同意（`@美术设计`、`@字幕导出`、`@跨端`、`@音频`），已无冲突 rebase 至 `origin/feat/studio-foundation-20261125` @ `c16afdac`，完成纯 RED → GREEN 编码与云端 Linux 串行复测，待 4/4 独立只读代码复测后合入。
 - **流程依据**：`docs/studio/DEVELOPMENT-PROCESS.md`（规划设计 → 审核优化 → 编码 → 测试），规划设计阶段使用 Superpowers `brainstorming` 与 `writing-plans`。本提交只新增本文件，零 `.dart` 改动。
 - **分工**：另一 bot 账号（`lious` / `42fd44b3`）负责组 B #1 PEC。本切片不改 PEC 文件。也不改已认领的可视化编辑历史面板文件（`undo_history_panel.dart`、`workbench_session.dart`、`desktop_workbench_shell.dart`），以及在途 M44 / C35 / A33 文件。
 
@@ -307,7 +307,24 @@ if (trimmed.contains('标记') || trimmed.contains('打点') || lower.contains('
 | 日期 | 版本 | 修改内容 | 原因 |
 | --- | --- | --- | --- |
 | 2026-12-31 | R1 | 初稿。记录「删除标记」误走新增、复制整表时丢掉 `colorRGBA` 与嵌套 `anchor`、schema 拒绝嵌套 `anchor`、差异卡未显示前后值。规定继续使用 `timeline.marker.set`，4 文件边界，T1–T6。 | 组 A #2 Agent 时间线路由的实质缺口；避免再做界面无障碍打磨。 |
+| 2026-12-31 | R2 | 补充 4/4 规划审批记录（`@美术设计`、`@字幕导出`、`@跨端`、`@音频`）与纯 RED → GREEN 编码实测证据；基线无冲突对齐 `c16afdac`；严格 4 文件落地。 | 规划齐 4/4 后按工程规范完成纯 RED → GREEN 编码与本地串行验证。 |
+
+## 9. R2 审批记录与纯 RED → GREEN 实测证据
+
+- **规划 R1 审批（4/4）**：`@美术设计`、`@字幕导出`、`@跨端`、`@音频` 全部只读审查通过（原纯规划提交 `e82100fb`，无冲突 rebase 至 `origin/feat/studio-foundation-20261125` @ `c16afdac` 后为 `09abeb0e`）。
+- **纯 RED 阶段（零 `lib/` 改动）**：
+  - 仅新增 `packages/studio_editor_ui/test/group_a_agent_timeline_marker_editing_20261231_test.dart`（T1–T6）。
+  - 实跑 `flutter test --no-pub --concurrency=1 test/group_a_agent_timeline_marker_editing_20261231_test.dart` → 退出码 **`1`**（`+0 -6`，T1–T6 全部按预期因缺失标记编辑/字段保留/嵌套锚点/差异前后值失败）。
+- **GREEN 阶段与逐文件串行验证**：
+  - `packages/studio_agent`：`flutter analyze --no-pub lib/timeline_a2_capabilities.dart` → **`No issues found!`**
+  - `packages/studio_agent`：`flutter test --no-pub --concurrency=1 test/timeline_capability_router_a2_test.dart` → **`22/22 All tests passed!`**
+  - `packages/studio_editor_ui`：`flutter analyze --no-pub lib/agent_approval_diff_card.dart test/group_a_agent_timeline_marker_editing_20261231_test.dart` → **`No issues found!`**
+  - `packages/studio_editor_ui`：`flutter test --no-pub --concurrency=1 test/group_a_agent_timeline_marker_editing_20261231_test.dart` → **`6/6 All tests passed!`**
+  - `packages/studio_editor_ui`：`flutter test --no-pub --concurrency=1 test/agent_approval_diff_card_m1_test.dart` → **`9/9 All tests passed!`**
+  - `packages/studio_editor_ui`：`flutter test --no-pub --concurrency=1 test/agent_timeline_routing_playhead_ag1_20261225_test.dart` → **`5/5 All tests passed!`**
+  - `packages/studio_editor_ui`：`flutter test --no-pub --concurrency=1 test/agent_remaining_wipe_routing_ag10_20261225_test.dart` → **`10/10 All tests passed!`**
+  - 静态红线检查（新增 `lib/` diff 与新测试文件）：`LIB_REDLINE_CLEAN=OK`、`TEST_REDLINE_CLEAN=OK`（Web-safe，零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`，零 `package:flutter/material.dart`，零弹窗，零新增硬编码 `Color(0x...)`，零 `DateTime.now`，零 `Timer.`）。
 
 ## 诚实边界
 
-本文件是待审规划，不是已实现能力。行号按 `f02ecb58` 核对。未齐 4/4 不编码。
+R2 编码与测试口径仅限云端 Linux 静态检查与串行 Flutter 测试，不宣称物理真机验收、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返；标记标签仍仅为工程元数据，不烧录进预览或导出。
