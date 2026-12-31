@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/shell_hwcodec_bezier_dip_4panels_i18n.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_hw_codec_ports/studio_hw_codec_ports.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
@@ -512,27 +513,28 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
   ({String label, Color tone}) _statusBadgeMeta(
     EditorHwCodecController controller,
     EditingBayPalette palette,
+    ShellHwcodecBezierDip4PanelsI18n i18n,
   ) {
     if (controller.lastErrorCode != null) {
       return (
-        label: '策略阻断 · ${controller.lastErrorCode!}',
+        label: i18n.hwStatusPolicyBlocked(controller.lastErrorCode!),
         tone: Color(palette.statusError),
       );
     }
     if (controller.devOnlyMode) {
       return (
-        label: '开发模式 · 非商用',
+        label: i18n.hwStatusDevNonCommercial,
         tone: Color(palette.statusWarn),
       );
     }
     if (controller.lastSelection != null) {
       return (
-        label: '已选 · ${controller.lastSelection!.encoder}',
+        label: i18n.hwStatusSelected(controller.lastSelection!.encoder),
         tone: Color(palette.statusOk),
       );
     }
     return (
-      label: 'LGPL 门禁生效',
+      label: i18n.hwStatusLgplActive,
       tone: Color(palette.statusInfo),
     );
   }
@@ -598,7 +600,8 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
         final diagnostic = controller.lastDiagnostic;
         final report =
             widget.portReport ?? controller.buildPortDiagnosticsReport();
-        final badge = _statusBadgeMeta(controller, palette);
+        final i18n = ShellHwcodecBezierDip4PanelsI18n.of(context);
+        final badge = _statusBadgeMeta(controller, palette, i18n);
         final cardShape = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         );
@@ -617,6 +620,17 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                Directionality(
+                  key: const Key('x53_hw_codec_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'LGPL · I-016..I-019',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(palette.textSecondary),
+                    ),
+                  ),
+                ),
                 Text(
                   'Hardware codec ports',
                   style: TextStyle(
@@ -735,13 +749,14 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '目标平台契约（仅代码层诊断，不代表真机验收）',
+                        i18n.hwTargetPlatformSectionTitle,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -789,7 +804,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        '目标编码器候选',
+                        i18n.hwTargetEncoderSectionTitle,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 12,
@@ -889,7 +904,7 @@ class _HwCodecDiagnosticsPanelState extends State<HwCodecDiagnosticsPanel> {
                           if (_copiedSummary)
                             _semanticPill(
                               key: const Key('hw-codec-copied-badge'),
-                              label: '已复制确定性诊断摘要',
+                              label: i18n.hwCopiedSummaryBadge,
                               tone: Color(palette.statusOk),
                             ),
                         ],
@@ -968,14 +983,6 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
     HwPortPlatform.linux => 'Linux · VAAPI/PipeWire (I-019)',
   };
 
-  String _maturityLabel(HwPortMaturity maturity) => switch (maturity) {
-    HwPortMaturity.planned => 'planned（仅契约，未实机验证）',
-    HwPortMaturity.contractVerifiedLinuxOnly =>
-      'contractVerifiedLinuxOnly（仅 Linux 契约验证）',
-    // Never claim real-device verification from this UI layer.
-    HwPortMaturity.realDeviceVerified => 'planned（未实机验收）',
-  };
-
   String _verdictLabel(HwLgplPolicyVerdict verdict) => switch (verdict) {
     HwLgplPolicyVerdict.lgplHardware => 'lgplHardware',
     HwLgplPolicyVerdict.lgplCpuFallback => 'lgplCpuFallback',
@@ -997,6 +1004,7 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = ShellHwcodecBezierDip4PanelsI18n.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Material(
@@ -1013,11 +1021,23 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '四平台硬件编解码端口只读诊断报告',
+                i18n.hwPortReportTitle,
                 style: TextStyle(
                   color: Color(palette.textPrimary),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Directionality(
+                key: const Key('x53_hw_codec_port_report_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'LGPL · I-016..I-019 · planned',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(palette.textSecondary),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -1099,7 +1119,7 @@ class _HwPortDiagnosticsReportCard extends StatelessWidget {
                               'hw-codec-port-maturity-${status.platform.name}',
                             ),
                             child: Text(
-                              '成熟度: ${_maturityLabel(status.maturity)}',
+                              i18n.hwMaturityLine(status.maturity.name),
                               style: TextStyle(
                                 color: Color(palette.textPrimary),
                                 fontSize: 12,

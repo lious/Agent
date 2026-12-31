@@ -2,6 +2,7 @@
 // Batch 3 Slice 2 / Slice M23: inline "纯色过渡转场" (G8 dipToColor) Inspector controls.
 // Web-safe pure Flutter/Dart UI: zero platform I/O, zero native FFI, zero modals.
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/shell_hwcodec_bezier_dip_4panels_i18n.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
@@ -33,6 +34,7 @@ class _InspectorDipToColorTransitionControlsState
   String? _boundLeftId;
   bool _bound = false;
   InspectorEditOutcome? _last;
+  bool _lastWasRemove = false;
 
   @override
   void dispose() {
@@ -97,9 +99,10 @@ class _InspectorDipToColorTransitionControlsState
     final leftId = _leftId;
     if (leftId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _lastWasRemove = false;
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+          ShellHwcodecBezierDip4PanelsI18n.zhHans.dipErrClipNotFound,
         );
       });
       return;
@@ -107,20 +110,21 @@ class _InspectorDipToColorTransitionControlsState
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     if (b == null || a == null) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = ShellHwcodecBezierDip4PanelsI18n.zhHans.dipErrTransitionRange;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+        _lastWasRemove = false;
+        _last = InspectorEditOutcome.refused('TRANSITION_RANGE', message);
       });
       return;
     }
     final rgb = _parsedRgb;
     if (rgb == null) {
-      const message =
-          '纯色过渡 RGB 三通道须为 0..255 整数：UNSUPPORTED_EDIT_TECHNIQUE；工程未改动';
+      final message = ShellHwcodecBezierDip4PanelsI18n.zhHans.dipErrInvalidRgb;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _lastWasRemove = false;
+        _last = InspectorEditOutcome.refused(
           'UNSUPPORTED_EDIT_TECHNIQUE',
           message,
         );
@@ -133,7 +137,10 @@ class _InspectorDipToColorTransitionControlsState
       beforeFrames: b,
       afterFrames: a,
     );
-    setState(() => _last = outcome);
+    setState(() {
+      _lastWasRemove = false;
+      _last = outcome;
+    });
   }
 
   void _remove() {
@@ -141,6 +148,7 @@ class _InspectorDipToColorTransitionControlsState
     if (leftId == null) return;
     final outcome = widget.controller.removeInspectorDipToColorTransition(leftId);
     setState(() {
+      _lastWasRemove = true;
       _last = outcome;
       if (outcome.ok) {
         _r.text = '${doc.dipToColorDefaultRgb[0]}';
@@ -219,10 +227,9 @@ class _InspectorDipToColorTransitionControlsState
         doc.dipToColorRgbEquals(appliedRgb, doc.dipToColorBlackRgb);
     final isWhiteApplied =
         doc.dipToColorRgbEquals(appliedRgb, doc.dipToColorWhiteRgb);
+    final i18n = ShellHwcodecBezierDip4PanelsI18n.of(context);
     final last = _last;
-    final badgeLabel = hasAppliedRgb
-        ? '已启用 · RGB(${appliedRgb[0]}, ${appliedRgb[1]}, ${appliedRgb[2]})'
-        : '未添加';
+    final badgeLabel = i18n.dipStatusBadge(hasAppliedRgb ? appliedRgb.cast<int>() : null);
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -252,11 +259,22 @@ class _InspectorDipToColorTransitionControlsState
                 runSpacing: 4,
                 children: [
                   Text(
-                    '纯色过渡转场（Dip to Color）studio.fx/dipToColorTransition@1.0.0',
+                    i18n.dipPanelTitle,
                     style: TextStyle(
                       color: Color(EditingBayPalette.of(context).textPrimary),
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('x53_dip_to_color_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      'RGB(${_r.text},${_g.text},${_b.text}) · ${_before.text}/${_after.text}f',
+                      style: TextStyle(
+                        color: Color(EditingBayPalette.of(context).textSecondary),
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                   Container(
@@ -297,9 +315,7 @@ class _InspectorDipToColorTransitionControlsState
               ),
               const SizedBox(height: 6),
               Text(
-                leftId == null
-                    ? '未选中片段'
-                    : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
+                i18n.dipSelectionSummary(leftId, rightId),
                 key: const Key('inspector-dip-pair'),
                 style: TextStyle(
                   color: Color(EditingBayPalette.of(context).textSecondary),
@@ -308,9 +324,7 @@ class _InspectorDipToColorTransitionControlsState
               ),
               const SizedBox(height: 2),
               Text(
-                hasAppliedRgb
-                    ? '当前切点：纯色过渡 · RGB(${appliedRgb[0]}, ${appliedRgb[1]}, ${appliedRgb[2]})'
-                    : '当前切点：无纯色过渡转场',
+                i18n.dipCurrentCutSummary(hasAppliedRgb ? appliedRgb.cast<int>() : null),
                 key: const Key('inspector-dip-state'),
                 style: TextStyle(
                   color: Color(EditingBayPalette.of(context).textPrimary),
@@ -327,13 +341,13 @@ class _InspectorDipToColorTransitionControlsState
                     key: const Key('inspector-dip-preset-black'),
                     onPressed: () => _setRgb(doc.dipToColorBlackRgb),
                     style: _presetStyle(selected: isBlackSelected),
-                    child: Text('黑场过渡${isBlackApplied ? ' ●' : ''}'),
+                    child: Text(i18n.dipBlackPresetLabel(isBlackApplied)),
                   ),
                   OutlinedButton(
                     key: const Key('inspector-dip-preset-white'),
                     onPressed: () => _setRgb(doc.dipToColorWhiteRgb),
                     style: _presetStyle(selected: isWhiteSelected),
-                    child: Text('白场过渡${isWhiteApplied ? ' ●' : ''}'),
+                    child: Text(i18n.dipWhitePresetLabel(isWhiteApplied)),
                   ),
                   Container(
                     key: const Key('inspector-dip-swatch'),
@@ -414,7 +428,7 @@ class _InspectorDipToColorTransitionControlsState
                         color: Color(EditingBayPalette.of(context).textPrimary),
                         fontSize: 13,
                       ),
-                      decoration: _fieldDecoration('切点前（工程帧）'),
+                      decoration: _fieldDecoration(i18n.dipBeforeFramesLabel),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -427,7 +441,7 @@ class _InspectorDipToColorTransitionControlsState
                         color: Color(EditingBayPalette.of(context).textPrimary),
                         fontSize: 13,
                       ),
-                      decoration: _fieldDecoration('切点后（工程帧）'),
+                      decoration: _fieldDecoration(i18n.dipAfterFramesLabel),
                     ),
                   ),
                 ],
@@ -450,7 +464,7 @@ class _InspectorDipToColorTransitionControlsState
                       ),
                     ),
                     onPressed: _apply,
-                    child: const Text('应用纯色过渡'),
+                    child: Text(i18n.dipApplyButton),
                   ),
                   OutlinedButton(
                     key: const Key('inspector-dip-remove'),
@@ -467,13 +481,13 @@ class _InspectorDipToColorTransitionControlsState
                       ),
                     ),
                     onPressed: existing == null ? null : _remove,
-                    child: const Text('移除 Dip'),
+                    child: Text(i18n.dipRemoveButton),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Text(
-                '支持黑场 / 白场预设与内联自定义 RGB（0..255），零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
+                i18n.dipFooterHonesty,
                 style: TextStyle(
                   color: Color(EditingBayPalette.of(context).textSecondary),
                   fontSize: 12,
@@ -504,7 +518,7 @@ class _InspectorDipToColorTransitionControlsState
                     ),
                   ),
                   child: Text(
-                    last.message,
+                    i18n.formatDipOutcome(ok: last.ok, isRemove: _lastWasRemove, errorCode: last.code, rawMessage: last.message),
                     key: Key(
                       last.ok ? 'inspector-dip-status' : 'inspector-dip-error',
                     ),
