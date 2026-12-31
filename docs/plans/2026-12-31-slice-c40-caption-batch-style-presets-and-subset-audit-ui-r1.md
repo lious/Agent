@@ -49,3 +49,13 @@
 - **修改文档与小节**：新建 `docs/plans/2026-12-31-slice-c40-caption-batch-style-presets-and-subset-audit-ui-r1.md` 全文。
 - **改前 / 改后**：改前无 Slice C40 规划；改后明确 3 文件边界、复用既有 `SetCaptionStyle`/`RemoveCaptionStyle`/`auditCaptionStyleSubsetCompatibility` 的样式预设批量应用与跨格式子集降级审计方案及 T1–T5 测试矩阵。
 - **对应审核轮次**：R1 初审，提请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查。
+
+### R2（2026-12-31，编码与验证实录）
+- **对应审批**：纯规划 R1（`1c7c7cf4`）获 `@跨端`、`@啾啾`、`@音频`、`@美术设计` **4/4 通过 ✅**。
+- **修改内容**：
+  - `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`：在旁挂导入卡片下方新增「字幕样式预设与跨格式兼容审计」卡片（零烧录、`styleEffectId` 恒为 `null`、不改正文与 `manualFields`），提供 3 套自然中文实用样式预设（标准高清白字黑边 / 醒目黄字高对比 / 顶部注释小字）及「应用到当前字幕」「批量应用到全部字幕」「清除全部样式」三枚操作按钮（单条走 `SetCaptionStyle`，批量/清除走单次 `CompoundEditOperation` 1 步 Undo/Redo）；空工程、无样式可清除（零净变化）与锁定字幕轨（`FIELD_LOCKED`）均以自然中文页内 fail-closed 不入撤销栈；页内实时只读调用 `doc.auditCaptionStyleSubsetCompatibility` 如实披露 SRT / WebVTT / ASS 保留、降级、丢弃项与 ASS 字体策略/回退告警。
+  - `packages/studio_editor_ui/test/caption_batch_style_presets_audit_c40_20261231_test.dart`：新增 T1–T5 单元测试。
+- **纯 RED → GREEN 实测证据**（云端 Linux 串行测试口径）：
+  - 纯 RED（零改 `lib/`）：`C40_PURE_RED_EXIT_CODE=1`；
+  - 静态检查：`flutter analyze --no-pub lib/caption_batch_diagnostics_panel.dart test/caption_batch_style_presets_audit_c40_20261231_test.dart` → **`No issues found!`**；
+  - 串行 8 文件回归（`--concurrency=1`）：C40 `5` + C39 `7` + C38 `6` + C37 `6` + C36 `6` + C2 `7` + C20 `5` + EditingBayTokens `3` → **`45/45 All tests passed!`**。
