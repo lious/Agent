@@ -55,7 +55,7 @@ class WorkbenchProgramMonitor extends StatelessWidget {
     final highContrast = EditingBayTokens.looksLikeHighContrast(theme);
     final canvas = highContrast
         ? theme.colorScheme.surface
-        : const Color(EditingBayTokens.canvas);
+        : Color(EditingBayPalette.of(context).canvas);
     return LiveTransitionPreviewTicker(
       controller: controller,
       child: Material(
@@ -111,7 +111,7 @@ class _Frame extends StatelessWidget {
     final theme = Theme.of(context);
     final fill = highContrast
         ? theme.colorScheme.surface
-        : const Color(EditingBayTokens.surface);
+        : Color(EditingBayPalette.of(context).surface);
     final frame = controller.evaluatedFrame;
     final showTransition = controller.showTransitionLayer;
     final alignment = Alignment(

@@ -110,7 +110,7 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
     if (_loading) {
       label = 'Loading';
       bg = Color(EditingBayPalette.of(context).surfaceRaised);
-      fg = const Color(EditingBayTokens.statusInfo);
+      fg = Color(EditingBayPalette.of(context).statusInfo);
     } else if (_document != null) {
       label = 'Loaded · rev ${_document!.revision}';
       bg = Color(EditingBayPalette.of(context).surfaceRaised);
@@ -177,7 +177,7 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
           decoration: BoxDecoration(
             color: Color(EditingBayPalette.of(context).surfaceRaised),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            border: Border.all(color: const Color(EditingBayTokens.statusInfo)),
+            border: Border.all(color: Color(EditingBayPalette.of(context).statusInfo)),
           ),
           child: Text(
             'Inspection only: 1 MiB JSON limit. Validates structure and current '
