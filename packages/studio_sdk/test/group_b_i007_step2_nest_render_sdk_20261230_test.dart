@@ -319,7 +319,7 @@ void main() {
       expect(multiOut.width, 320);
       expect(multiOut.height, 180);
 
-      // Rejection: recursive 3-level nest (pathClipIds.length > 2) still refuses.
+      // Success: recursive 3-level nest (pathClipIds.length == 3) is admitted under PEC 2-c1.
       final recJson = transparentInner();
       final recChildSeq = (recJson['sequences'] as List)[1] as Map;
       final recChildTrack = (recChildSeq['tracks'] as List).first as Map;
@@ -361,10 +361,54 @@ void main() {
           return _solidFrame(320, 180, 100, 150, 200, 255);
         },
       );
+      final recBefore = jsonEncode(recDoc.toJson());
+      final recOut = await recSource(
+        ProgramCompositorInput(
+          snapshot: gradeSnapshot('nest-1'),
+          deliveryFrameIndex: 10,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+      expect(recOut.width, 320);
+      expect(recOut.height, 180);
+      expect(recOut.rgba, orderedEquals(expected));
+      expect(previewCalls, 1);
+      final recExport = await recSource(
+        ProgramCompositorInput(
+          snapshot: NormalizedTimelineSnapshot(
+            mediaVersionsByClipId: const {},
+            captionEntries: const [],
+            captionFonts: const [],
+            clipGainsByClipId: const {},
+            includeEmbeddedAudioInProgramAudio: false,
+            clipColorGradesByClipId: const {
+              'nest-1': {'saturation': 1.25},
+            },
+            fixedProjectJson: recDoc.toJson(),
+          ),
+          deliveryFrameIndex: 10,
+          limiterChoice: const ProgramLimiterChoice(enabled: false),
+        ),
+      );
+      expect(recExport.rgba, orderedEquals(expected));
+
+      previewCalls = 0;
       await expectLater(
         recSource(
           ProgramCompositorInput(
-            snapshot: gradeSnapshot('nest-1'),
+            snapshot: NormalizedTimelineSnapshot(
+              mediaVersionsByClipId: const {},
+              captionEntries: const [],
+              captionFonts: const [],
+              clipGainsByClipId: const {},
+              includeEmbeddedAudioInProgramAudio: false,
+              clipColorGradesByClipId: const {
+                'nest-1': {'saturation': 1.25},
+              },
+              clipMotionMasksByClipId: const {
+                'nest-inner': {'mask': 'circle'},
+              },
+            ),
             deliveryFrameIndex: 10,
             limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
@@ -372,6 +416,81 @@ void main() {
         nestedReject,
       );
       expect(previewCalls, 0);
+
+      // Depth 9 remains refused before sampling.
+      final deepJson = jsonDecode(recBefore) as Map<String, dynamic>;
+      final deepSeqs = deepJson['sequences'] as List;
+      final lastSeq = deepSeqs.last as Map;
+      final chainTrack = (lastSeq['tracks'] as List).first as Map;
+      (chainTrack['items'] as List)[0] = <String, dynamic>{
+        ...recInnerClip,
+        'id': 'nest-deep-4',
+        'trackId': chainTrack['id'],
+        'source': <String, dynamic>{
+          'id': 'seq-deep-4',
+          'kind': 'sequence',
+          'streamId': null,
+          'version': '1',
+        },
+      };
+      for (var d = 4; d <= 9; d++) {
+        final seq = jsonDecode(jsonEncode(lastSeq)) as Map<String, dynamic>;
+        final track = (seq['tracks'] as List).first as Map;
+        seq['id'] = 'seq-deep-$d';
+        seq['name'] = 'seq-deep-$d';
+        track['id'] = 'vt-deep-$d';
+        track['sequenceId'] = seq['id'];
+        final originalGrand = deepSeqs.cast<Map>().singleWhere(
+          (s) => s['id'] == 'seq-grand',
+        );
+        track['items'] = d == 9
+            ? [
+                <String, dynamic>{
+                  ...leaf,
+                  'id': 'leaf-grand',
+                  'trackId': track['id'],
+                },
+              ]
+            : [
+                <String, dynamic>{
+                  ...Map<String, dynamic>.from(
+                    ((originalGrand['tracks'] as List).first as Map)['items'][0]
+                        as Map,
+                  ),
+                  'id': 'nest-deep-${d + 1}',
+                  'trackId': track['id'],
+                  'source': <String, dynamic>{
+                    'id': 'seq-deep-${d + 1}',
+                    'kind': 'sequence',
+                    'streamId': null,
+                    'version': '1',
+                  },
+                },
+              ];
+        deepSeqs.add(seq);
+      }
+      await expectLater(
+        recSource(
+          ProgramCompositorInput(
+            snapshot: NormalizedTimelineSnapshot(
+              mediaVersionsByClipId: const {},
+              captionEntries: const [],
+              captionFonts: const [],
+              clipGainsByClipId: const {},
+              includeEmbeddedAudioInProgramAudio: false,
+              clipColorGradesByClipId: const {
+                'nest-1': {'saturation': 1.25},
+              },
+              fixedProjectJson: deepJson,
+            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
+        ),
+        throwsA(isA<StudioException>().having((e) => e.code, 'code', 'NEST_DEPTH')),
+      );
+      expect(previewCalls, 0);
+      expect(jsonEncode(recDoc.toJson()), recBefore);
     });
 
     test('multi-track root with nested clip composes without DUPLICATE_ID and skips outer double-processing', () async {

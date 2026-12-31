@@ -85,6 +85,31 @@ final class _CompoundInnerAdjustmentStep extends _CompoundInnerStep {
   final ClipAdjustmentLayerSpec spec;
 }
 
+/// One container hop along a recursive compound path for single-leaf isolation.
+typedef _CompoundContainerHop = ({
+  String seqId,
+  String trackId,
+  String clipId,
+});
+
+final class _CompoundInnerNestedStep extends _CompoundInnerStep {
+  const _CompoundInnerNestedStep({
+    required this.clipId,
+    required this.trackId,
+    required this.childSeqId,
+    required this.opacityQ16,
+    required this.innerBackgroundRgba8,
+    required this.innerSteps,
+  });
+
+  final String clipId;
+  final String trackId;
+  final String childSeqId;
+  final int opacityQ16;
+  final List<int> innerBackgroundRgba8;
+  final List<_CompoundInnerStep> innerSteps;
+}
+
 /// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null when the
 /// offscreen inner compositor is used (multi-leaf, inner adjustment layer, or
 /// non-transparent inner bg).
@@ -2313,9 +2338,11 @@ final class S1NativeCpuFrameSource {
     NormalizedTimelineSnapshot snapshot,
   ) {
     for (final layer in nested) {
-      if (layer.isBackground || layer.pathClipIds.length != 2) continue;
-      final adj = _clipAdjustmentLayerSpec(layer.pathClipIds[1], snapshot);
-      if (adj != null && adj.enabled) return true;
+      if (layer.isBackground || layer.pathClipIds.length < 2) continue;
+      for (var i = 1; i < layer.pathClipIds.length; i++) {
+        final adj = _clipAdjustmentLayerSpec(layer.pathClipIds[i], snapshot);
+        if (adj != null && adj.enabled) return true;
+      }
     }
     return false;
   }
@@ -2398,12 +2425,26 @@ final class S1NativeCpuFrameSource {
     }
   }
 
+  static void _collectInnerAdjustmentIds(
+    List<_CompoundInnerStep> steps,
+    Set<String> out,
+  ) {
+    for (final step in steps) {
+      switch (step) {
+        case _CompoundInnerAdjustmentStep adj:
+          out.add(adj.clipId);
+        case _CompoundInnerNestedStep nested:
+          _collectInnerAdjustmentIds(nested.innerSteps, out);
+        case _CompoundInnerLeafStep _:
+          break;
+      }
+    }
+  }
+
   static Set<String> _admittedInnerAdjustmentIds(_CompoundGradePlan? plan) {
     if (plan == null || plan.innerSteps.isEmpty) return const <String>{};
     final out = <String>{};
-    for (final step in plan.innerSteps) {
-      if (step is _CompoundInnerAdjustmentStep) out.add(step.clipId);
-    }
+    _collectInnerAdjustmentIds(plan.innerSteps, out);
     return out;
   }
 
@@ -2540,12 +2581,32 @@ final class S1NativeCpuFrameSource {
     }
 
     final content = nested.where((l) => !l.isBackground).toList();
+    var hasRecursiveDepth = false;
+    final projectedContentByPath = <String, TimelineVideoPoint>{};
+    final projectedBgByPath = <String, TimelineVideoPoint>{};
     for (final layer in nested) {
-      if (layer.pathClipIds.length > 2) throw _nestSnapshotEffectUnsupported;
+      if (layer.pathClipIds.length > NestResolver.maxDepth) {
+        throw const StudioException('NEST_DEPTH', 'NEST_DEPTH');
+      }
       if (layer.isBackground) {
-        if (layer.pathClipIds.length != 1) throw _nestSnapshotEffectUnsupported;
-      } else if (layer.pathClipIds.length != 2) {
-        throw _nestSnapshotEffectUnsupported;
+        if (layer.pathClipIds.isEmpty) throw _nestSnapshotEffectUnsupported;
+        if (layer.pathClipIds.length >= NestResolver.maxDepth) {
+          throw const StudioException('NEST_DEPTH', 'NEST_DEPTH');
+        }
+        if (layer.pathClipIds.length > 1) hasRecursiveDepth = true;
+        final key = layer.pathClipIds.join('\u0000');
+        if (projectedBgByPath.containsKey(key)) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+        projectedBgByPath[key] = layer;
+      } else {
+        if (layer.pathClipIds.length < 2) throw _nestSnapshotEffectUnsupported;
+        if (layer.pathClipIds.length > 2) hasRecursiveDepth = true;
+        final key = layer.pathClipIds.join('\u0000');
+        if (projectedContentByPath.containsKey(key)) {
+          throw _nestSnapshotEffectUnsupported;
+        }
+        projectedContentByPath[key] = layer;
       }
     }
 
@@ -2558,6 +2619,8 @@ final class S1NativeCpuFrameSource {
 
     final rootSeq = _compoundRootSequence(docJson);
     if (rootSeq == null) throw _nestSnapshotEffectUnsupported;
+    final rootSeqId = rootSeq['id'];
+    if (rootSeqId is! String) throw _nestSnapshotEffectUnsupported;
     final compound = _compoundClipInSequence(rootSeq, compoundId);
     if (compound == null) throw _nestSnapshotEffectUnsupported;
     final source = compound['source'];
@@ -2572,6 +2635,7 @@ final class S1NativeCpuFrameSource {
 
     final hasInnerBackground = nested.any((l) => l.isBackground);
     final useInnerCompositor =
+        hasRecursiveDepth ||
         hasInnerAdjustment ||
         (pathGrade && (hasInnerBackground || content.length > 1));
 
@@ -2587,72 +2651,48 @@ final class S1NativeCpuFrameSource {
     }
 
     final u1 = _compoundRangeField(compound, 'sourceRange', 'start') + l0;
-    final trackOrderById = childSeq != null
-        ? _visibleChildVideoTrackOrder(childSeq)
-        : const <String, int>{};
+    final compoundIds = <String>{compoundId};
     final leafIds = <String>[];
-    final seenIds = <String>{};
     final innerSteps = <_CompoundInnerStep>[];
-    for (final layer in content) {
-      final id = layer.pathClipIds[1];
-      if (!seenIds.add(id)) throw _nestSnapshotEffectUnsupported;
-      final adj = _clipAdjustmentLayerSpec(id, snapshot);
-      final isInnerAdj = adj != null && adj.enabled;
-      if (!hasSnapshotDoc) {
-        if (childSeq == null) throw _nestSnapshotEffectUnsupported;
-        final located = _compoundClipAndTrackInSequence(childSeq, id);
-        if (located == null) throw _nestSnapshotEffectUnsupported;
-        final l1 =
-            u1 - _compoundRangeField(located.clip, 'timelineRange', 'start');
-        final l1Dur = _compoundRangeField(
-          located.clip,
-          'timelineRange',
-          'duration',
-        );
-        if (l1 < Q.of(0) || l1 >= l1Dur) throw _nestSnapshotEffectUnsupported;
-        if (layer.leafLocalTime == null || l1 != layer.leafLocalTime) {
-          throw _nestSnapshotEffectUnsupported;
-        }
-        final opQ16 = clipOpacityQ16(docJson, located.clip, l1);
-        if (isInnerAdj) {
-          final trackOrder = trackOrderById[located.trackId];
-          if (trackOrder == null || trackOrder == 0) {
-            throw _nestSnapshotEffectUnsupported;
+    if (!hasSnapshotDoc) {
+      if (childSeq == null) throw _nestSnapshotEffectUnsupported;
+      final matchedContentKeys = <String>{};
+      final visitingSeqIds = <String>{rootSeqId};
+      innerSteps.addAll(
+        _buildCompoundInnerSteps(
+          docJson: docJson,
+          seq: childSeq,
+          seqTime: u1,
+          depth: 2,
+          parentPath: <String>[compoundId],
+          visitingSeqIds: visitingSeqIds,
+          projectedContentByPath: projectedContentByPath,
+          projectedBgByPath: projectedBgByPath,
+          snapshot: snapshot,
+          outCompoundIds: compoundIds,
+          outLeafIds: leafIds,
+          outMatchedContentKeys: matchedContentKeys,
+        ),
+      );
+      if (matchedContentKeys.length != projectedContentByPath.length) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    } else {
+      for (final layer in content) {
+        for (var i = 1; i < layer.pathClipIds.length; i++) {
+          final id = layer.pathClipIds[i];
+          final adj = _clipAdjustmentLayerSpec(id, snapshot);
+          if (adj != null && adj.enabled) throw _nestSnapshotEffectUnsupported;
+          if (i == layer.pathClipIds.length - 1) {
+            leafIds.add(id);
+          } else {
+            compoundIds.add(id);
           }
-          _validateCompoundInnerAdjustmentClip(
-            docJson: docJson,
-            clip: located.clip,
-            clipId: id,
-            localTime: l1,
-            adjSpec: adj,
-            snapshot: snapshot,
-          );
-          innerSteps.add(
-            _CompoundInnerAdjustmentStep(
-              clipId: id,
-              trackId: located.trackId,
-              opacityQ16: opQ16,
-              localTime: l1,
-              spec: adj,
-            ),
-          );
-        } else {
-          leafIds.add(id);
-          innerSteps.add(
-            _CompoundInnerLeafStep(
-              leafId: id,
-              trackId: located.trackId,
-              opacityQ16: opQ16,
-            ),
-          );
         }
-      } else {
-        if (isInnerAdj) throw _nestSnapshotEffectUnsupported;
-        leafIds.add(id);
       }
     }
 
-    final pathIds = <String>{compoundId, ...leafIds};
+    final pathIds = <String>{...compoundIds, ...leafIds};
     _refuseCompoundPathUnsupportedEffects(docJson, pathIds, snapshot);
 
     for (final id in pathIds) {
@@ -2671,8 +2711,8 @@ final class S1NativeCpuFrameSource {
       );
     }
 
-    // Unified offscreen inner compositor path (multi-leaf, inner adjustment
-    // layer, or non-transparent inner background).
+    // Unified offscreen inner compositor path (recursive depth >= 3,
+    // multi-leaf, inner adjustment layer, or non-transparent inner background).
     if (childSeq == null || hasSnapshotDoc) {
       throw _nestSnapshotEffectUnsupported;
     }
@@ -2680,12 +2720,11 @@ final class S1NativeCpuFrameSource {
     if (childSeqId is! String) throw _nestSnapshotEffectUnsupported;
 
     final List<int> innerBackgroundRgba8;
-    if (hasInnerBackground) {
-      final backgrounds = nested.where((l) => l.isBackground).toList();
-      if (backgrounds.length != 1) throw _nestSnapshotEffectUnsupported;
+    final rootBgLayer = projectedBgByPath[compoundId];
+    if (rootBgLayer != null) {
       innerBackgroundRgba8 = _quantizeOpaqueInnerBackground(
         childSeq['backgroundRGBA'],
-        backgrounds.single.backgroundRGBA,
+        rootBgLayer.backgroundRGBA,
       );
     } else {
       innerBackgroundRgba8 = const [0, 0, 0, 0];
@@ -2703,6 +2742,192 @@ final class S1NativeCpuFrameSource {
       outerOpacityQ16: outerOpacityQ16,
       childSeqId: childSeqId,
     );
+  }
+
+  /// Recursively builds the ordered [_CompoundInnerStep] tree for child
+  /// sequence [seq] at [seqTime] (depth 2..[NestResolver.maxDepth]).
+  static List<_CompoundInnerStep> _buildCompoundInnerSteps({
+    required Map<String, dynamic> docJson,
+    required Map<String, dynamic> seq,
+    required Q seqTime,
+    required int depth,
+    required List<String> parentPath,
+    required Set<String> visitingSeqIds,
+    required Map<String, TimelineVideoPoint> projectedContentByPath,
+    required Map<String, TimelineVideoPoint> projectedBgByPath,
+    required NormalizedTimelineSnapshot snapshot,
+    required Set<String> outCompoundIds,
+    required List<String> outLeafIds,
+    required Set<String> outMatchedContentKeys,
+  }) {
+    final seqId = seq['id'];
+    if (seqId is! String) throw _nestSnapshotEffectUnsupported;
+    if (depth > NestResolver.maxDepth) {
+      throw StudioException('NEST_DEPTH', seqId);
+    }
+    if (!visitingSeqIds.add(seqId)) {
+      throw StudioException('NEST_CYCLE', seqId);
+    }
+    try {
+      final rawDur = seq['duration'];
+      if (rawDur is! Map) throw _nestSnapshotEffectUnsupported;
+      final seqDur = Q.fromJson(Map<String, dynamic>.from(rawDur));
+      if (seqTime < Q.of(0) || seqTime >= seqDur) {
+        return const <_CompoundInnerStep>[];
+      }
+
+      final tracks = seq['tracks'];
+      if (tracks is! List) return const <_CompoundInnerStep>[];
+      final trackOrderById = _visibleChildVideoTrackOrder(seq);
+      final visibleTracks = <({String id, int order, Map<String, dynamic> track})>[];
+      for (final raw in tracks) {
+        if (raw is! Map) continue;
+        if (raw['kind'] != 'video' || raw['muted'] == true) continue;
+        final id = raw['id'];
+        final order = raw['order'];
+        if (id is! String || order is! num) continue;
+        visibleTracks.add((
+          id: id,
+          order: trackOrderById[id]!,
+          track: Map<String, dynamic>.from(raw),
+        ));
+      }
+      visibleTracks.sort((a, b) => a.order.compareTo(b.order));
+
+      final steps = <_CompoundInnerStep>[];
+      for (var trackOrder = 0; trackOrder < visibleTracks.length; trackOrder++) {
+        final vt = visibleTracks[trackOrder];
+        final items = vt.track['items'];
+        if (items is! List) continue;
+        for (final rawItem in items) {
+          if (rawItem is! Map) continue;
+          if (rawItem['source'] == null) continue;
+          final clip = Map<String, dynamic>.from(rawItem);
+          final cStart = _compoundRangeField(clip, 'timelineRange', 'start');
+          final cDur = _compoundRangeField(clip, 'timelineRange', 'duration');
+          final localTime = seqTime - cStart;
+          if (localTime < Q.of(0) || localTime >= cDur) continue;
+          if (clip['enabled'] == false) break;
+
+          final clipId = clip['id'];
+          final src = clip['source'];
+          if (clipId is! String || src is! Map) {
+            throw _nestSnapshotEffectUnsupported;
+          }
+          final childPath = <String>[...parentPath, clipId];
+          final pathKey = childPath.join('\u0000');
+
+          if (src['kind'] == 'sequence') {
+            if (src['sourceDocumentJson'] != null) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+            if (depth + 1 > NestResolver.maxDepth) {
+              throw StudioException('NEST_DEPTH', clipId);
+            }
+            final adjOnContainer = _clipAdjustmentLayerSpec(clipId, snapshot);
+            if (adjOnContainer != null && adjOnContainer.enabled) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+            final tm = clip['timeMap'];
+            if (tm is Map) {
+              if (tm['kind'] != 'linear') throw _nestSnapshotEffectUnsupported;
+              final rate = tm['rate'];
+              if (rate is Map &&
+                  Q.fromJson(Map<String, dynamic>.from(rate)) != Q.of(1)) {
+                throw _nestSnapshotEffectUnsupported;
+              }
+            }
+            if (speedCurveMapForClip(docJson, clip) != null) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+            _refuseOpaqueInnerOuterTransform(docJson, clip, localTime);
+            final grandSeqId = src['id'];
+            if (grandSeqId is! String) throw _nestSnapshotEffectUnsupported;
+            final grandSeq = _compoundSequenceById(docJson, grandSeqId);
+            if (grandSeq == null) throw _nestSnapshotEffectUnsupported;
+
+            outCompoundIds.add(clipId);
+            final childSeqTime =
+                _compoundRangeField(clip, 'sourceRange', 'start') + localTime;
+            final bgLayer = projectedBgByPath[pathKey];
+            final grandBg = bgLayer != null
+                ? _quantizeOpaqueInnerBackground(
+                    grandSeq['backgroundRGBA'],
+                    bgLayer.backgroundRGBA,
+                  )
+                : const [0, 0, 0, 0];
+            final grandSteps = _buildCompoundInnerSteps(
+              docJson: docJson,
+              seq: grandSeq,
+              seqTime: childSeqTime,
+              depth: depth + 1,
+              parentPath: childPath,
+              visitingSeqIds: visitingSeqIds,
+              projectedContentByPath: projectedContentByPath,
+              projectedBgByPath: projectedBgByPath,
+              snapshot: snapshot,
+              outCompoundIds: outCompoundIds,
+              outLeafIds: outLeafIds,
+              outMatchedContentKeys: outMatchedContentKeys,
+            );
+            final opQ16 = _outerCompoundOpacityQ16(docJson, clip, localTime);
+            steps.add(
+              _CompoundInnerNestedStep(
+                clipId: clipId,
+                trackId: vt.id,
+                childSeqId: grandSeqId,
+                opacityQ16: opQ16,
+                innerBackgroundRgba8: grandBg,
+                innerSteps: grandSteps,
+              ),
+            );
+          } else {
+            final layer = projectedContentByPath[pathKey];
+            if (layer == null) throw _nestSnapshotEffectUnsupported;
+            outMatchedContentKeys.add(pathKey);
+            if (layer.leafLocalTime == null ||
+                localTime != layer.leafLocalTime) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+            final opQ16 = clipOpacityQ16(docJson, clip, localTime);
+            final adj = _clipAdjustmentLayerSpec(clipId, snapshot);
+            if (adj != null && adj.enabled) {
+              if (trackOrder == 0) throw _nestSnapshotEffectUnsupported;
+              _validateCompoundInnerAdjustmentClip(
+                docJson: docJson,
+                clip: clip,
+                clipId: clipId,
+                localTime: localTime,
+                adjSpec: adj,
+                snapshot: snapshot,
+              );
+              steps.add(
+                _CompoundInnerAdjustmentStep(
+                  clipId: clipId,
+                  trackId: vt.id,
+                  opacityQ16: opQ16,
+                  localTime: localTime,
+                  spec: adj,
+                ),
+              );
+            } else {
+              outLeafIds.add(clipId);
+              steps.add(
+                _CompoundInnerLeafStep(
+                  leafId: clipId,
+                  trackId: vt.id,
+                  opacityQ16: opQ16,
+                ),
+              );
+            }
+          }
+          break;
+        }
+      }
+      return steps;
+    } finally {
+      visitingSeqIds.remove(seqId);
+    }
   }
 
   /// Validates the child sequence background (4 finite numbers in [0,1]) and
@@ -2795,8 +3020,150 @@ final class S1NativeCpuFrameSource {
   /// leaf bottom-to-top with single-application leaf opacity and straight-alpha
   /// over, then applies the outer compound grade once. Outer offscreen group
   /// opacity is applied once by the root stack.
-  Future<Uint8List> _renderInnerCompositedCompound({
-    required _CompoundGradePlan plan,
+  /// Isolates a read-only single-leaf copy of [sampleDoc] along the full
+  /// container hop chain [hops], clearing each hop sequence background to
+  /// transparent and stripping opacity effects on path clips so group/leaf
+  /// opacity is applied exactly once by the offscreen compositor.
+  static ProjectDocument _isolateRecursiveLeafDoc({
+    required ProjectDocument sampleDoc,
+    required String rootCompoundId,
+    required List<_CompoundContainerHop> hops,
+  }) {
+    final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
+    final removedTrackIds = <String>{};
+    final removedClipIds = <String>{};
+    final pathClipIds = <String>{rootCompoundId, for (final h in hops) h.clipId};
+    final seqs = copyJson['sequences'];
+    if (seqs is! List) throw _nestSnapshotEffectUnsupported;
+
+    for (final hop in hops) {
+      var isolated = false;
+      for (final rawSeq in seqs) {
+        if (rawSeq is Map && rawSeq['id'] == hop.seqId) {
+          rawSeq['backgroundRGBA'] = <num>[0, 0, 0, 0];
+          final tracks = rawSeq['tracks'];
+          if (tracks is! List) throw _nestSnapshotEffectUnsupported;
+          Map<String, dynamic>? targetTrack;
+          for (final rawTrack in tracks) {
+            if (rawTrack is! Map) continue;
+            final tid = rawTrack['id'];
+            final items = rawTrack['items'];
+            if (tid == hop.trackId) {
+              targetTrack = Map<String, dynamic>.from(rawTrack);
+            } else {
+              if (tid is String) removedTrackIds.add(tid);
+              if (items is List) {
+                for (final item in items) {
+                  if (item is Map && item['id'] is String) {
+                    removedClipIds.add(item['id'] as String);
+                  }
+                }
+              }
+            }
+          }
+          if (targetTrack == null) throw _nestSnapshotEffectUnsupported;
+          final items = targetTrack['items'];
+          if (items is! List) throw _nestSnapshotEffectUnsupported;
+          final hasTarget = items.any(
+            (item) => item is Map && item['id'] == hop.clipId,
+          );
+          if (!hasTarget) throw _nestSnapshotEffectUnsupported;
+          rawSeq['tracks'] = <Object?>[targetTrack];
+          isolated = true;
+          break;
+        }
+      }
+      if (!isolated) throw _nestSnapshotEffectUnsupported;
+    }
+
+    // Strip opacity effects on path clips so previewLayerDocumentAt returns
+    // unscaled leaf pixels.
+    final strippedOpacityEffectIds = <Object?>{};
+    final effects = copyJson['effects'];
+    if (effects is List) {
+      effects.removeWhere((raw) {
+        if (raw is! Map) return false;
+        final owner = raw['owner'];
+        if (owner is! Map) return false;
+        final kind = owner['kind'];
+        final id = owner['id'];
+        if (kind == 'clip' && removedClipIds.contains(id)) return true;
+        if (kind == 'track' && removedTrackIds.contains(id)) return true;
+        if (kind == 'clip' &&
+            pathClipIds.contains(id) &&
+            raw['type'] == 'opacity') {
+          strippedOpacityEffectIds.add(raw['id']);
+          return true;
+        }
+        return false;
+      });
+    }
+    if (strippedOpacityEffectIds.isNotEmpty) {
+      for (final rawSeq in seqs) {
+        if (rawSeq is! Map) continue;
+        final tracks = rawSeq['tracks'];
+        if (tracks is! List) continue;
+        for (final rawTrack in tracks) {
+          if (rawTrack is! Map) continue;
+          final items = rawTrack['items'];
+          if (items is! List) continue;
+          for (final item in items) {
+            if (item is Map &&
+                pathClipIds.contains(item['id']) &&
+                item['effectIds'] is List) {
+              (item['effectIds'] as List).removeWhere(
+                strippedOpacityEffectIds.contains,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    if (removedTrackIds.isNotEmpty || removedClipIds.isNotEmpty) {
+      final transitions = copyJson['transitions'];
+      if (transitions is List) {
+        transitions.removeWhere((raw) {
+          if (raw is! Map) return false;
+          return removedTrackIds.contains(raw['trackId']) ||
+              removedClipIds.contains(raw['incomingClipId']) ||
+              removedClipIds.contains(raw['outgoingClipId']);
+        });
+      }
+      for (final key in const ['linkGroups', 'selectionGroups']) {
+        final groups = copyJson[key];
+        if (groups is List) {
+          groups.removeWhere((raw) {
+            if (raw is! Map) return false;
+            final ids = raw['clipIds'];
+            if (ids is List) {
+              ids.removeWhere(removedClipIds.contains);
+              if (ids.isEmpty) return true;
+            }
+            return false;
+          });
+        }
+      }
+      final markers = copyJson['markers'];
+      if (markers is List) {
+        markers.removeWhere((raw) {
+          if (raw is! Map) return false;
+          return removedTrackIds.contains(raw['trackId']) ||
+              removedClipIds.contains(raw['clipId']);
+        });
+      }
+    }
+    return ProjectDocument.fromJson(copyJson);
+  }
+
+  /// Post-order recursive offscreen compound node renderer (PEC 2-c1).
+  Future<Uint8List> _renderCompoundNodeRgba({
+    required String rootCompoundId,
+    required String clipId,
+    required String childSeqId,
+    required List<int> innerBackgroundRgba8,
+    required List<_CompoundInnerStep> innerSteps,
+    required List<_CompoundContainerHop> ancestorHops,
     required ProjectDocument sampleDoc,
     required Q time,
     required int outputWidth,
@@ -2804,175 +3171,132 @@ final class S1NativeCpuFrameSource {
     required NormalizedTimelineSnapshot snapshot,
   }) async {
     final expectedBytes = outputWidth * outputHeight * 4;
-    final background = plan.innerBackgroundRgba8!;
     var inner = Uint8List(expectedBytes);
-    if (background[0] != 0 ||
-        background[1] != 0 ||
-        background[2] != 0 ||
-        background[3] != 0) {
+    if (innerBackgroundRgba8[0] != 0 ||
+        innerBackgroundRgba8[1] != 0 ||
+        innerBackgroundRgba8[2] != 0 ||
+        innerBackgroundRgba8[3] != 0) {
       for (var i = 0; i < expectedBytes; i += 4) {
-        inner[i] = background[0];
-        inner[i + 1] = background[1];
-        inner[i + 2] = background[2];
-        inner[i + 3] = background[3];
+        inner[i] = innerBackgroundRgba8[0];
+        inner[i + 1] = innerBackgroundRgba8[1];
+        inner[i + 2] = innerBackgroundRgba8[2];
+        inner[i + 3] = innerBackgroundRgba8[3];
       }
     }
 
-    for (final step in plan.innerSteps) {
-      if (step is _CompoundInnerAdjustmentStep) {
-        inner = _applyInnerAdjustmentStepRgba(
-          innerRgba: inner,
-          width: outputWidth,
-          height: outputHeight,
-          step: step,
-          snapshot: snapshot,
-        );
-        continue;
-      }
-      final leaf = step as _CompoundInnerLeafStep;
-      // Step 1: isolate a single-track, single-clip copy of the child sequence
-      // with transparent inner background.
-      final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
-      var isolated = false;
-      final removedTrackIds = <String>{};
-      final removedClipIds = <String>{};
-      final seqs = copyJson['sequences'];
-      if (seqs is List) {
-        for (final rawSeq in seqs) {
-          if (rawSeq is Map && rawSeq['id'] == plan.childSeqId) {
-            rawSeq['backgroundRGBA'] = <num>[0, 0, 0, 0];
-            final tracks = rawSeq['tracks'];
-            if (tracks is! List) throw _nestSnapshotEffectUnsupported;
-            Map<String, dynamic>? targetTrack;
-            for (final rawTrack in tracks) {
-              if (rawTrack is! Map) continue;
-              final tid = rawTrack['id'];
-              final items = rawTrack['items'];
-              if (tid == leaf.trackId) {
-                targetTrack = Map<String, dynamic>.from(rawTrack);
-              } else {
-                if (tid is String) removedTrackIds.add(tid);
-                if (items is List) {
-                  for (final item in items) {
-                    if (item is Map && item['id'] is String) {
-                      removedClipIds.add(item['id'] as String);
-                    }
-                  }
-                }
+    for (final step in innerSteps) {
+      switch (step) {
+        case _CompoundInnerAdjustmentStep adj:
+          inner = _applyInnerAdjustmentStepRgba(
+            innerRgba: inner,
+            width: outputWidth,
+            height: outputHeight,
+            step: adj,
+            snapshot: snapshot,
+          );
+        case _CompoundInnerNestedStep nested:
+          var childRgba = await _renderCompoundNodeRgba(
+            rootCompoundId: rootCompoundId,
+            clipId: nested.clipId,
+            childSeqId: nested.childSeqId,
+            innerBackgroundRgba8: nested.innerBackgroundRgba8,
+            innerSteps: nested.innerSteps,
+            ancestorHops: <_CompoundContainerHop>[
+              ...ancestorHops,
+              (seqId: childSeqId, trackId: nested.trackId, clipId: nested.clipId),
+            ],
+            sampleDoc: sampleDoc,
+            time: time,
+            outputWidth: outputWidth,
+            outputHeight: outputHeight,
+            snapshot: snapshot,
+          );
+          final oC = nested.opacityQ16;
+          if (oC != 65536) {
+            childRgba = Uint8List.fromList(childRgba);
+            for (var i = 3; i < childRgba.length; i += 4) {
+              childRgba[i] = ((childRgba[i] * oC) + 32768) >> 16;
+            }
+          }
+          _composeStraightAlphaOverRgba(inner, childRgba);
+        case _CompoundInnerLeafStep leaf:
+          final isolatedDoc = _isolateRecursiveLeafDoc(
+            sampleDoc: sampleDoc,
+            rootCompoundId: rootCompoundId,
+            hops: <_CompoundContainerHop>[
+              ...ancestorHops,
+              (seqId: childSeqId, trackId: leaf.trackId, clipId: leaf.leafId),
+            ],
+          );
+          final layer = await previewLayerDocumentAt!(isolatedDoc, time);
+          var lw = layer.width;
+          var lh = layer.height;
+          var x = _gradeCompoundPathClipRgba(
+            Uint8List.fromList(layer.rgba),
+            leaf.leafId,
+            snapshot,
+          );
+          if (x.length != lw * lh * 4) {
+            throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+          }
+          if (lw != outputWidth || lh != outputHeight) {
+            final fitted = fitProgramRgbaIntoOutput(
+              sourceWidth: lw,
+              sourceHeight: lh,
+              sourceRgba: x,
+              outputWidth: outputWidth,
+              outputHeight: outputHeight,
+              padAlpha: 0,
+            );
+            lw = fitted.width;
+            lh = fitted.height;
+            x = Uint8List.fromList(fitted.rgba);
+            for (var i = 3; i < x.length; i += 4) {
+              if (x[i] == 0) {
+                x[i - 3] = 0;
+                x[i - 2] = 0;
+                x[i - 1] = 0;
               }
             }
-            if (targetTrack == null) throw _nestSnapshotEffectUnsupported;
-            final items = targetTrack['items'];
-            if (items is! List) throw _nestSnapshotEffectUnsupported;
-            final hasLeaf = items.any(
-              (item) => item is Map && item['id'] == leaf.leafId,
-            );
-            if (!hasLeaf) throw _nestSnapshotEffectUnsupported;
-            rawSeq['tracks'] = <Object?>[targetTrack];
-            isolated = true;
-            break;
           }
-        }
-      }
-      if (!isolated) throw _nestSnapshotEffectUnsupported;
-      if (removedTrackIds.isNotEmpty || removedClipIds.isNotEmpty) {
-        final effects = copyJson['effects'];
-        if (effects is List) {
-          effects.removeWhere((raw) {
-            if (raw is! Map) return false;
-            final owner = raw['owner'];
-            if (owner is! Map) return false;
-            final kind = owner['kind'];
-            final id = owner['id'];
-            if (kind == 'clip' && removedClipIds.contains(id)) return true;
-            if (kind == 'track' && removedTrackIds.contains(id)) return true;
-            return false;
-          });
-        }
-        final transitions = copyJson['transitions'];
-        if (transitions is List) {
-          transitions.removeWhere((raw) {
-            if (raw is! Map) return false;
-            return removedTrackIds.contains(raw['trackId']) ||
-                removedClipIds.contains(raw['incomingClipId']) ||
-                removedClipIds.contains(raw['outgoingClipId']);
-          });
-        }
-        for (final key in const ['linkGroups', 'selectionGroups']) {
-          final groups = copyJson[key];
-          if (groups is List) {
-            groups.removeWhere((raw) {
-              if (raw is! Map) return false;
-              final ids = raw['clipIds'];
-              if (ids is List) {
-                ids.removeWhere(removedClipIds.contains);
-                if (ids.isEmpty) return true;
-              }
-              return false;
-            });
+          if (lw != outputWidth ||
+              lh != outputHeight ||
+              x.length != expectedBytes) {
+            throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
           }
-        }
-        final markers = copyJson['markers'];
-        if (markers is List) {
-          markers.removeWhere((raw) {
-            if (raw is! Map) return false;
-            return removedTrackIds.contains(raw['trackId']) ||
-                removedClipIds.contains(raw['clipId']);
-          });
-        }
-      }
-
-      final layer = await previewLayerDocumentAt!(
-        ProjectDocument.fromJson(copyJson),
-        time,
-      );
-      var lw = layer.width;
-      var lh = layer.height;
-      // Step 2: per-leaf grade (preserving alpha == 0 pixels).
-      var x = _gradeCompoundPathClipRgba(
-        Uint8List.fromList(layer.rgba),
-        leaf.leafId,
-        snapshot,
-      );
-      if (x.length != lw * lh * 4) {
-        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-      }
-      if (lw != outputWidth || lh != outputHeight) {
-        final fitted = fitProgramRgbaIntoOutput(
-          sourceWidth: lw,
-          sourceHeight: lh,
-          sourceRgba: x,
-          outputWidth: outputWidth,
-          outputHeight: outputHeight,
-          padAlpha: 0,
-        );
-        lw = fitted.width;
-        lh = fitted.height;
-        x = Uint8List.fromList(fitted.rgba);
-        for (var i = 3; i < x.length; i += 4) {
-          if (x[i] == 0) {
-            x[i - 3] = 0;
-            x[i - 2] = 0;
-            x[i - 1] = 0;
+          final oL = leaf.opacityQ16;
+          if (oL != 65536) {
+            for (var i = 3; i < x.length; i += 4) {
+              x[i] = ((x[i] * oL) + 32768) >> 16;
+            }
           }
-        }
+          _composeStraightAlphaOverRgba(inner, x);
       }
-      if (lw != outputWidth || lh != outputHeight || x.length != expectedBytes) {
-        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-      }
-      // Step 3: apply leaf opacity once, then straight-alpha over inner canvas.
-      final oL = leaf.opacityQ16;
-      if (oL != 65536) {
-        for (var i = 3; i < x.length; i += 4) {
-          x[i] = ((x[i] * oL) + 32768) >> 16;
-        }
-      }
-      _composeStraightAlphaOverRgba(inner, x);
     }
 
-    // Step 4: unified outer grade on the composited inner picture.
-    return _gradeCompoundPathClipRgba(inner, plan.compoundId, snapshot);
+    return _gradeCompoundPathClipRgba(inner, clipId, snapshot);
   }
+
+  Future<Uint8List> _renderInnerCompositedCompound({
+    required _CompoundGradePlan plan,
+    required ProjectDocument sampleDoc,
+    required Q time,
+    required int outputWidth,
+    required int outputHeight,
+    required NormalizedTimelineSnapshot snapshot,
+  }) => _renderCompoundNodeRgba(
+    rootCompoundId: plan.compoundId,
+    clipId: plan.compoundId,
+    childSeqId: plan.childSeqId!,
+    innerBackgroundRgba8: plan.innerBackgroundRgba8!,
+    innerSteps: plan.innerSteps,
+    ancestorHops: const <_CompoundContainerHop>[],
+    sampleDoc: sampleDoc,
+    time: time,
+    outputWidth: outputWidth,
+    outputHeight: outputHeight,
+    snapshot: snapshot,
+  );
 
   /// Builds the same single-track sampling copy used by the multi-track loop.
   static Map<String, dynamic> _compoundSingleTrackJson(

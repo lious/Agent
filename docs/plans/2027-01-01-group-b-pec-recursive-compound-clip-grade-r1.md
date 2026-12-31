@@ -246,3 +246,19 @@ final class _CompoundInnerNestedStep extends _CompoundInnerStep {
   - 定义 `sealed class _CompoundInnerStep` 递归扩展 `_CompoundInnerNestedStep`、深度 `3..NestResolver.maxDepth`（8）后序离屏合成顺序、逐层时间映射、各层背景/调色/上轨纯调色调节层/组透明度、循环与超深度拒绝、采样前 Fail-Closed（0 samples）与预览/导出 0-LSB 一致性契约；
   - 明确对齐剪映与 Adobe 的多层进入复合片段、逐层面包屑返回、启用/停用与 Undo/Redo 交互，并将工作拆分为首个可编码切片 **②-c1**（严格 6 文件、纯 `studio_sdk`、零冲突）与后续切片 **②-c2**（UI 多层可编辑面包屑）/**②-c3**（容器变换/蒙版/转场/snapshot pin）；
   - 列出 3 份需同步旧断言的既有测试文件与精确行号、T1–T6 纯 RED → GREEN 测试矩阵、8 文件串行回归清单、完整 Studio 全局总清单及诚实口径声明。
+
+- **R2（2027-01-01，②-c1 实施与实测记录）**：R1 `4fa90a79` 获字幕导出、音频、跨端、美术设计 4/4 独立只读审查通过后，按纯 RED → GREEN 完成首个可编码切片 **②-c1**；后续 **②-c2** / **②-c3** 未在本切片实施。
+  - **纯 RED**：仅新增递归测试、未修改 `lib/` 时，串行运行新增测试，退出码为 **1**（**+0 -6**，6 项运行期失败，非编译错误）。T1、T2、T3、T4、T6 在原 `_admitCompoundGradeTrack`（原行 2544 / 2546）抛出 `UNSUPPORTED_EDIT_TECHNIQUE at NEST_SNAPSHOT_EFFECT_UNSUPPORTED`；T5 中深层蒙版调节层未被拒绝，渲染返回了帧。该轮之前修正了新测试的编译错误与夹具时长、循环错误码预期。
+  - **GREEN 实现**：新增 `_CompoundContainerHop` 与 `_CompoundInnerNestedStep`，支持深度 `3..NestResolver.maxDepth`（8）的递归后序离屏合成、无变速逐层时间映射、各层背景/调色/内部上轨纯调色调节层、组透明度单次应用、`NEST_CYCLE`/`NEST_DEPTH` 与采样前 Fail-Closed。3 份既有测试已同步为 3 层正向断言，并保留超深度或非法效果的 0 采样拒绝断言。GREEN 阶段继续修正了新测试中的调节层、变速、转场与历史快照夹具。
+  - **拒绝路径说明**：深度 9 抛出 `NEST_DEPTH`；测试中的循环文档由文档解析层以 `REFERENCE_CYCLE` 拒绝；深层转场夹具由时间线准入以 `TRANSITION_PROFILE_UNSUPPORTED` 拒绝；历史快照夹具继续拒绝。上述场景均断言 0 采样。
+  - **静态分析**：全部 5 份修改/新增 Dart 文件执行 `dart analyze` → `No issues found!`。
+  - **串行回归**：以下 8 份文件逐个独立执行 `timeout 120 dart test --concurrency=1 --timeout=30s <file>`，退出码均为 0，合计 **165/165 通过**：
+    1. `test/preview_export_consistency/group_b_pec_recursive_compound_clip_grade_20270101_test.dart` → **6/6 All tests passed!**
+    2. `test/preview_export_consistency/group_b_pec_compound_clip_inner_adjustment_20270101_test.dart` → **19/19 All tests passed!**
+    3. `test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart` → **22/22 All tests passed!**
+    4. `test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart` → **40/40 All tests passed!**
+    5. `test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart` → **67/67 All tests passed!**
+    6. `test/group_b_i007_step2_nest_render_sdk_20261230_test.dart` → **3/3 All tests passed!**
+    7. `test/preview_export_consistency/clip_adjustment_layer_compositor_pec_20261231_test.dart` → **3/3 All tests passed!**
+    8. `test/preview_export_consistency/group_b_pec_adjustment_layer_full_grade_20261231_test.dart` → **5/5 All tests passed!**
+  - **诚实口径**：仅限云端 Linux 编码前 RGBA 静态分析与串行 Dart 单元测试；不宣称物理真机验收、桌面 `libstudio_media.so` / 真实 `studio_media.wasm` 最终链接产物像素 0-LSB、付费接口、模型权重下载、商店发行、六端全量可视化交互测试通过、I-023 关闭、默认导出启用 limiter、直接 RTC 可用、任意 ASS 无损往返，或 PEC 整体达成。

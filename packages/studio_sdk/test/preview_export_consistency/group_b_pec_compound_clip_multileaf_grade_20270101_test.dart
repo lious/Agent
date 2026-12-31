@@ -1264,7 +1264,7 @@ void main() {
   });
 
   group('T5: Fail-Closed pre-sampling guards (0 samples)', () {
-    test('T5: recursive 3-level nest rejected with 0 samples', () async {
+    test('T5: recursive 3-level nest renders 0-LSB; depth 9 rejected with 0 samples', () async {
       final doc = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1306,15 +1306,161 @@ void main() {
           ),
         ],
       );
-      final sampler = _MultiLeafSampler(leafMap);
-      await expectLater(
-        _render(
-          sampler.source(() => doc),
-          _snapshot(grades: {'nest-1': _outerGrade}),
-        ),
-        _nestReject,
-      );
-      expect(sampler.totalCalls, 0);
+      Map<String, dynamic> depthNine() {
+        final j = jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>;
+        final seqs = j['sequences'] as List;
+        final grand = seqs.cast<Map>().singleWhere((s) => s['id'] == 'seq-grand');
+        final grandTrack = (grand['tracks'] as List).first as Map;
+        final originalLeaf = Map<String, dynamic>.from((grandTrack['items'] as List).first as Map);
+        var track = grandTrack;
+        for (var d = 4; d <= 9; d++) {
+          final seqId = 'seq-deep-$d';
+          final trackId = 'vt-deep-$d';
+          track['items'] = [
+            <String, dynamic>{
+              ...originalLeaf,
+              'id': 'nest-deep-$d',
+              'trackId': track['id'],
+              'source': <String, dynamic>{
+                'id': seqId,
+                'kind': 'sequence',
+                'streamId': null,
+                'version': '1',
+              },
+            },
+          ];
+          final nextTrack = <String, dynamic>{
+            ...Map<String, dynamic>.from(grandTrack),
+            'id': trackId,
+            'sequenceId': seqId,
+            'items': [
+              <String, dynamic>{...originalLeaf, 'trackId': trackId},
+            ],
+          };
+          seqs.add(<String, dynamic>{
+            ...Map<String, dynamic>.from(grand),
+            'id': seqId,
+            'name': seqId,
+            'tracks': [nextTrack],
+          });
+          track = nextTrack;
+        }
+        return j;
+      }
+
+      final grades = <String, Map<String, dynamic>>{
+        'leaf-grand': _leaf1Grade,
+        'nest-inner': {'saturation': 1.25},
+        'leaf-v2': _leaf3Grade,
+        'nest-1': _outerGrade,
+      };
+      final inner = _gPrime(_gPrime(leaf1Rgba, _leaf1Grade), {'saturation': 1.25});
+      _over(inner, _gPrime(leaf2Rgba, _leaf3Grade));
+      final expected = _rootStack(8, 8, const [0, 0, 0, 1], [
+        (rgba: _gPrime(inner, _outerGrade), opacityQ16: 65536),
+      ]);
+      final before = jsonEncode(doc.toJson());
+      for (final multi in [false, true]) {
+        final d = multi ? _asMulti(doc) : doc;
+        var previewCalls = 0;
+        var layerCalls = 0;
+        final sampled = <String>[];
+        final source = S1NativeCpuFrameSource(
+          liveDocument: () => d,
+          previewDocumentAt: (_, _) async {
+            previewCalls++;
+            return _frame(8, 8, _solid(8, 8, 0, 0, 0, 0));
+          },
+          previewLayerDocumentAt: (sample, _) async {
+            layerCalls++;
+            final j = sample.toJson();
+            final seqs = (j['sequences'] as List).cast<Map>();
+            var seqId = 'seq-child';
+            for (var depth = 0; depth < 9; depth++) {
+              final seq = seqs.singleWhere((s) => s['id'] == seqId);
+              final tracks = (seq['tracks'] as List).cast<Map>();
+              expect(tracks, hasLength(1));
+              expect(seq['backgroundRGBA'], [0, 0, 0, 0]);
+              final clip = (tracks.single['items'] as List).single as Map;
+              final srcRef = clip['source'] as Map;
+              if (srcRef['kind'] == 'sequence') {
+                seqId = srcRef['id'] as String;
+                continue;
+              }
+              final id = clip['id'] as String;
+              sampled.add(id);
+              if (id == 'leaf-grand') {
+                return _frame(8, 8, Uint8List.fromList(leaf1Rgba));
+              }
+              if (id == 'leaf-v2') {
+                return _frame(8, 8, Uint8List.fromList(leaf2Rgba));
+              }
+              break;
+            }
+            throw StateError('Unexpected isolated sample');
+          },
+        );
+        // The multi-track fixture has a zero-opacity upper plain track.
+        final multiOrSingle = multi
+            ? S1NativeCpuFrameSource(
+                liveDocument: () => d,
+                previewDocumentAt: (_, _) async {
+                  previewCalls++;
+                  return _frame(8, 8, _solid(8, 8, 0, 0, 0, 0));
+                },
+                previewLayerDocumentAt: (sample, t) async {
+                  final j = sample.toJson();
+                  final root = (j['sequences'] as List).cast<Map>().singleWhere(
+                    (s) => s['id'] == j['rootSequenceId'],
+                  );
+                  final isPlain = (root['tracks'] as List).cast<Map>().every(
+                    (tr) => (tr['items'] as List).cast<Map>().any((c) => c['id'] == 'plain-top'),
+                  );
+                  if (isPlain) {
+                    layerCalls++;
+                    return _frame(8, 8, _solid(8, 8, 0, 0, 0, 0));
+                  }
+                  return source.previewLayerDocumentAt!(sample, t);
+                },
+              )
+            : source;
+        final preview = await _render(multiOrSingle, _snapshot(grades: grades));
+        expect(preview.rgba, orderedEquals(expected), reason: 'multi=$multi');
+        expect(previewCalls, 0);
+        expect(sampled, orderedEquals(['leaf-grand', 'leaf-v2']));
+        sampled.clear();
+        final exported = await _render(
+          multiOrSingle,
+          _snapshot(grades: grades, fixedProjectJson: d.toJson()),
+        );
+        expect(exported.width, preview.width);
+        expect(exported.height, preview.height);
+        expect(exported.rgba, orderedEquals(expected));
+        expect(sampled, orderedEquals(['leaf-grand', 'leaf-v2']));
+
+        final deep = depthNine();
+        deep['sequences'][0] = jsonDecode(jsonEncode(d.toJson()['sequences'][0]));
+        previewCalls = 0;
+        layerCalls = 0;
+        await expectLater(
+          _render(multiOrSingle, _snapshot(grades: grades, fixedProjectJson: deep)),
+          throwsA(isA<StudioException>().having((e) => e.code, 'code', 'NEST_DEPTH')),
+        );
+        expect(previewCalls + layerCalls, 0);
+
+        await expectLater(
+          _render(
+            multiOrSingle,
+            _snapshot(
+              grades: grades,
+              masks: {'leaf-grand': {'mask': 'circle'}},
+            ),
+          ),
+          _nestReject,
+        );
+        expect(previewCalls + layerCalls, 0);
+      }
+      expect(jsonEncode(doc.toJson()), before);
     });
 
     test('T5: masked inner adjustment layer rejected with 0 samples (PEC 2-b boundary)', () async {
