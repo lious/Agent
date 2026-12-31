@@ -46,6 +46,110 @@ const hubPrefabLanes = <PrefabCatalogLane>[
   PrefabCatalogLane.app,
 ];
 
+/// Single-process in-memory shared store for prefab favorites & recent history
+/// across [CreationHubTemplateGallery] and [WorkbenchPrefabMediaPane].
+/// Pure Flutter/Dart Web-safe (Web-safe, zero clocks); includes
+/// deterministic JSON codec for optional host persistence.
+class PrefabLibraryPreferencesStore extends ChangeNotifier {
+  PrefabLibraryPreferencesStore({
+    Set<String> initialFavoriteIds = const <String>{},
+    List<String> initialRecentIds = const <String>[],
+    int maxRecentCount = 8,
+  }) : maxRecentCount = maxRecentCount < 1 ? 1 : maxRecentCount {
+    _favoriteIds = _cleanFavorites(initialFavoriteIds);
+    _recentIds = _cleanRecents(initialRecentIds);
+  }
+
+  /// App-session shared default store used when callers omit [preferences].
+  static final PrefabLibraryPreferencesStore shared =
+      PrefabLibraryPreferencesStore();
+
+  final int maxRecentCount;
+  late Set<String> _favoriteIds;
+  late List<String> _recentIds;
+
+  Set<String> get favoriteIds => Set<String>.unmodifiable(_favoriteIds);
+  List<String> get recentIds => List<String>.unmodifiable(_recentIds);
+
+  Set<String> _cleanFavorites(Iterable<String> raw) {
+    final out = <String>{};
+    for (final id in raw) {
+      if (id.isNotEmpty) out.add(id);
+    }
+    return out;
+  }
+
+  List<String> _cleanRecents(Iterable<String> raw) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final id in raw) {
+      if (id.isEmpty || !seen.add(id)) continue;
+      out.add(id);
+      if (out.length >= maxRecentCount) break;
+    }
+    return out;
+  }
+
+  bool _setsEqual(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  bool _listsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  void updateFavorites(Set<String> next) {
+    final cleaned = _cleanFavorites(next);
+    if (_setsEqual(_favoriteIds, cleaned)) return;
+    _favoriteIds = cleaned;
+    notifyListeners();
+  }
+
+  void updateRecents(List<String> next) {
+    final cleaned = _cleanRecents(next);
+    if (_listsEqual(_recentIds, cleaned)) return;
+    _recentIds = cleaned;
+    notifyListeners();
+  }
+
+  void clear() {
+    if (_favoriteIds.isEmpty && _recentIds.isEmpty) return;
+    _favoriteIds = <String>{};
+    _recentIds = <String>[];
+    notifyListeners();
+  }
+
+  Map<String, Object?> toJson() {
+    final sortedFavs = _favoriteIds.toList()..sort();
+    return <String, Object?>{
+      'schemaVersion': 1,
+      'favoriteIds': sortedFavs,
+      'recentIds': List<String>.from(_recentIds),
+    };
+  }
+
+  void applyJson(Map<String, Object?> raw) {
+    final rawFavs = raw['favoriteIds'];
+    final rawRecents = raw['recentIds'];
+    final nextFavs = rawFavs is Iterable
+        ? _cleanFavorites(rawFavs.whereType<String>())
+        : <String>{};
+    final nextRecents = rawRecents is Iterable
+        ? _cleanRecents(rawRecents.whereType<String>())
+        : <String>[];
+    if (_setsEqual(_favoriteIds, nextFavs) &&
+        _listsEqual(_recentIds, nextRecents)) {
+      return;
+    }
+    _favoriteIds = nextFavs;
+    _recentIds = nextRecents;
+    notifyListeners();
+  }
+}
+
 /// Creation-hub 「模板玩法」 gallery: 16:9 play covers plus other prefab lanes.
 class CreationHubTemplateGallery extends StatelessWidget {
   const CreationHubTemplateGallery({
@@ -54,12 +158,14 @@ class CreationHubTemplateGallery extends StatelessWidget {
     this.loader,
     this.registry,
     this.compact = false,
+    this.preferences,
   });
 
   final void Function(PrefabAsset asset) onUseTemplate;
   final PrefabAssetLoader? loader;
   final PrefabRegistry? registry;
   final bool compact;
+  final PrefabLibraryPreferencesStore? preferences;
 
   @override
   Widget build(BuildContext context) {
@@ -97,18 +203,30 @@ class CreationHubTemplateGallery extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: PrefabAssetBrowser(
-                key: const Key('creation-hub-templates-gallery'),
-                loader: loader,
-                registry: registry,
-                initialFilter: PrefabCatalogLane.covers.type,
-                visibleLanes: hubPrefabLanes,
-                laneLabels: shellPrefabLaneLabels,
-                allLaneLabel: '全部',
-                searchHint: '搜索玩法模板、标签或分类',
-                applyLabel: '使用模板创作',
-                onApply: (asset) {
-                  onUseTemplate(asset);
+              child: ListenableBuilder(
+                listenable: preferences ?? PrefabLibraryPreferencesStore.shared,
+                builder: (context, _) {
+                  final store =
+                      preferences ?? PrefabLibraryPreferencesStore.shared;
+                  return PrefabAssetBrowser(
+                    key: const Key('creation-hub-templates-gallery'),
+                    loader: loader,
+                    registry: registry,
+                    initialFilter: PrefabCatalogLane.covers.type,
+                    visibleLanes: hubPrefabLanes,
+                    laneLabels: shellPrefabLaneLabels,
+                    allLaneLabel: '全部',
+                    searchHint: '搜索玩法模板、标签或分类',
+                    applyLabel: '使用模板创作',
+                    initialFavoriteIds: store.favoriteIds,
+                    onFavoritesChanged: store.updateFavorites,
+                    initialRecentIds: store.recentIds,
+                    onRecentChanged: store.updateRecents,
+                    maxRecentCount: store.maxRecentCount,
+                    onApply: (asset) {
+                      onUseTemplate(asset);
+                    },
+                  );
                 },
               ),
             ),
@@ -126,11 +244,13 @@ class WorkbenchPrefabMediaPane extends StatefulWidget {
     required this.onApply,
     this.loader,
     this.registry,
+    this.preferences,
   });
 
   final void Function(PrefabAsset asset) onApply;
   final PrefabAssetLoader? loader;
   final PrefabRegistry? registry;
+  final PrefabLibraryPreferencesStore? preferences;
 
   @override
   State<WorkbenchPrefabMediaPane> createState() =>
@@ -280,16 +400,31 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                   ),
                 ),
               Expanded(
-                child: PrefabAssetBrowser(
-                  loader: widget.loader,
-                  registry: widget.registry,
-                  initialFilter: _filter,
-                  visibleLanes: workbenchPrefabLanes,
-                  laneLabels: shellPrefabLaneLabels,
-                  allLaneLabel: '全部',
-                  searchHint: '搜索滤镜、贴纸、花字、转场或模板',
-                  applyLabel: '应用到工程',
-                  onApply: widget.onApply,
+                child: ListenableBuilder(
+                  listenable:
+                      widget.preferences ??
+                      PrefabLibraryPreferencesStore.shared,
+                  builder: (context, _) {
+                    final store =
+                        widget.preferences ??
+                        PrefabLibraryPreferencesStore.shared;
+                    return PrefabAssetBrowser(
+                      loader: widget.loader,
+                      registry: widget.registry,
+                      initialFilter: _filter,
+                      visibleLanes: workbenchPrefabLanes,
+                      laneLabels: shellPrefabLaneLabels,
+                      allLaneLabel: '全部',
+                      searchHint: '搜索滤镜、贴纸、花字、转场或模板',
+                      applyLabel: '应用到工程',
+                      initialFavoriteIds: store.favoriteIds,
+                      onFavoritesChanged: store.updateFavorites,
+                      initialRecentIds: store.recentIds,
+                      onRecentChanged: store.updateRecents,
+                      maxRecentCount: store.maxRecentCount,
+                      onApply: widget.onApply,
+                    );
+                  },
                 ),
               ),
             ],
