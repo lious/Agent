@@ -23,7 +23,23 @@ class AudioI023MultiRunSoakStrip extends StatefulWidget {
     this.minRequiredRuns = i023MinimumSoakRunsFloor,
     this.onReportUpdated,
     this.onEvaluationError,
+    this.onSummaryCopied,
   });
+
+  static const Key stripKey = Key('audio_i023_multi_run_soak_strip');
+  static const Key honestyBannerKey = Key('i023_soak_honesty_banner');
+  static const Key statusBadgeKey = Key('a19-i023-soak-status-badge');
+  static const Key rerunButtonKey = Key('i023_soak_rerun_btn');
+  static const Key copySummaryButtonKey = Key('a19-i023-soak-copy-summary');
+  static const Key copiedBadgeKey = Key('a19-i023-soak-copied-badge');
+  static const Key failClosedCardKey = Key('i023_soak_fail_closed_error_card');
+  static const Key filterAllKey = Key('a19-i023-soak-filter-all');
+  static const Key filterIssuesKey = Key('a19-i023-soak-filter-issues');
+  static const Key filterCleanKey = Key('a19-i023-soak-filter-clean');
+  static const Key filterEmptyKey = Key('a19-i023-soak-filter-empty');
+
+  static Key phaseItemKey(I023PulseLifecyclePhase phase) =>
+      Key('i023_soak_phase_${phase.name}');
 
   /// Five permanent non-dismissible I-023 honesty locks.
   static const List<String> permanentHonestyLocks = <String>[
@@ -75,6 +91,7 @@ class AudioI023MultiRunSoakStrip extends StatefulWidget {
   final int minRequiredRuns;
   final ValueChanged<I023PulseMultiRunSoakReport>? onReportUpdated;
   final ValueChanged<String>? onEvaluationError;
+  final VoidCallback? onSummaryCopied;
 
   @override
   State<AudioI023MultiRunSoakStrip> createState() =>
@@ -173,6 +190,7 @@ class _AudioI023MultiRunSoakStripState
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   bool _phaseHasIssue(
@@ -198,8 +216,13 @@ class _AudioI023MultiRunSoakStripState
     }
   }
 
-  Widget _buildBadge(String text, Color color, {Key? key}) {
-    return Container(
+  Widget _buildBadge(
+    String text,
+    Color color, {
+    Key? key,
+    bool liveRegion = false,
+  }) {
+    final badge = Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -216,6 +239,10 @@ class _AudioI023MultiRunSoakStripState
         ),
       ),
     );
+    if (liveRegion) {
+      return Semantics(liveRegion: true, child: badge);
+    }
+    return badge;
   }
 
   Widget _buildFilterChip({
@@ -224,10 +251,12 @@ class _AudioI023MultiRunSoakStripState
     required _I023SoakPhaseFilter filter,
   }) {
     final selected = _phaseFilter == filter;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ConstrainedBox(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: EditingBayTokens.minTouch,
           minHeight: EditingBayTokens.minTouch,
@@ -256,6 +285,7 @@ class _AudioI023MultiRunSoakStripState
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -323,20 +353,26 @@ class _AudioI023MultiRunSoakStripState
             }
           }).toList();
 
-    return Container(
-      key: const Key('audio_i023_multi_run_soak_strip'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            key: const Key('i023_soak_honesty_banner'),
+    return Material(
+      color: _bgSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        key: AudioI023MultiRunSoakStrip.stripKey,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioI023MultiRunSoakStrip.honestyBannerKey,
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -366,7 +402,8 @@ class _AudioI023MultiRunSoakStripState
                 ),
               ],
             ),
-          ),
+              ),
+            ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -384,7 +421,8 @@ class _AudioI023MultiRunSoakStripState
               _buildBadge(
                 statusLabel,
                 statusColor,
-                key: const Key('a19-i023-soak-status-badge'),
+                key: AudioI023MultiRunSoakStrip.statusBadgeKey,
+                liveRegion: true,
               ),
             ],
           ),
@@ -394,13 +432,17 @@ class _AudioI023MultiRunSoakStripState
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: EditingBayTokens.minTouch,
-                  minHeight: EditingBayTokens.minTouch,
-                ),
-                child: ElevatedButton(
-                  key: const Key('i023_soak_rerun_btn'),
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: ElevatedButton(
+                      key: AudioI023MultiRunSoakStrip.rerunButtonKey,
                   onPressed: _rerunEvaluation,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(
@@ -415,17 +457,23 @@ class _AudioI023MultiRunSoakStripState
                       vertical: 12,
                     ),
                   ),
-                  child: const Text('重新评估多轮 Soak'),
+                      child: const Text('重新评估多轮 Soak'),
+                    ),
+                  ),
                 ),
               ),
               if (error == null && report != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton(
-                    key: const Key('a19-i023-soak-copy-summary'),
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: OutlinedButton(
+                        key: AudioI023MultiRunSoakStrip.copySummaryButtonKey,
                     onPressed: () => _copySummary(report),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(
@@ -440,21 +488,26 @@ class _AudioI023MultiRunSoakStripState
                         vertical: 12,
                       ),
                     ),
-                    child: const Text('复制 Soak 证据摘要'),
+                        child: const Text('复制 Soak 证据摘要'),
+                      ),
+                    ),
                   ),
                 ),
               if (error == null && report != null && _copiedSummary)
                 _buildBadge(
                   '已复制证据摘要',
                   _accentPass,
-                  key: const Key('a19-i023-soak-copied-badge'),
+                  key: AudioI023MultiRunSoakStrip.copiedBadgeKey,
+                  liveRegion: true,
                 ),
             ],
           ),
           const SizedBox(height: 12),
           if (error != null)
-            Container(
-              key: const Key('i023_soak_fail_closed_error_card'),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioI023MultiRunSoakStrip.failClosedCardKey,
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -481,6 +534,7 @@ class _AudioI023MultiRunSoakStripState
                     style: const TextStyle(color: _textPrimary, fontSize: 12),
                   ),
                 ],
+              ),
               ),
             )
           else if (report != null) ...[
@@ -584,17 +638,17 @@ class _AudioI023MultiRunSoakStripState
                     runSpacing: 8,
                     children: [
                       _buildFilterChip(
-                        key: const Key('a19-i023-soak-filter-all'),
+                        key: AudioI023MultiRunSoakStrip.filterAllKey,
                         label: '全部阶段 (${allPhases.length})',
                         filter: _I023SoakPhaseFilter.all,
                       ),
                       _buildFilterChip(
-                        key: const Key('a19-i023-soak-filter-issues'),
+                        key: AudioI023MultiRunSoakStrip.filterIssuesKey,
                         label: '仅告警阶段 ($issueCount)',
                         filter: _I023SoakPhaseFilter.issues,
                       ),
                       _buildFilterChip(
-                        key: const Key('a19-i023-soak-filter-clean'),
+                        key: AudioI023MultiRunSoakStrip.filterCleanKey,
                         label: '仅无欠载 ($cleanCount)',
                         filter: _I023SoakPhaseFilter.clean,
                       ),
@@ -602,8 +656,10 @@ class _AudioI023MultiRunSoakStripState
                   ),
                   const SizedBox(height: 6),
                   if (visiblePhases.isEmpty)
-                    Container(
-                      key: const Key('a19-i023-soak-filter-empty'),
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        key: AudioI023MultiRunSoakStrip.filterEmptyKey,
                       width: double.infinity,
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.all(10),
@@ -616,6 +672,7 @@ class _AudioI023MultiRunSoakStripState
                         '当前筛选条件下无匹配生命周期阶段。',
                         style: TextStyle(color: _textMuted, fontSize: 12),
                       ),
+                      ),
                     )
                   else
                     for (final phase in visiblePhases)
@@ -626,7 +683,7 @@ class _AudioI023MultiRunSoakStripState
                               summary.affectedRunCount > 0 ||
                               summary.totalUnderruns > 0;
                           return Container(
-                            key: Key('i023_soak_phase_${phase.name}'),
+                            key: AudioI023MultiRunSoakStrip.phaseItemKey(phase),
                             width: double.infinity,
                             margin: const EdgeInsets.only(top: 4),
                             padding: const EdgeInsets.symmetric(
@@ -683,6 +740,7 @@ class _AudioI023MultiRunSoakStripState
             ),
           ],
         ],
+      ),
       ),
     );
   }
