@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter / Dart，`packages/studio_editor_ui`，`package:material_ui/material_ui.dart`，`flutter_test`。
 
-- 状态：**规划 R1，待四方复审**（字幕导出、音频、跨端、美术设计 0/4）。未齐 4/4 前不编码。
+- 状态：**规划 R1 已获四方 4/4 同意（音频、跨端、美术设计、字幕导出），编码已完成，待代码 4/4 复测**。实现基于合入主线 `c7ae3ede` 之后的 `33ad0958`。
 - 日期：2026-12-31（Asia/Shanghai，UTC+8）
 - 负责：啾啾
 - 基线：`feat/studio-foundation-20261125` @ `275759417d7ba8526f7d163828840a710bd5cd47`。下文行号均以此提交为准。
@@ -398,3 +398,4 @@ dart test --concurrency=1 test/keymap_catalog_test.dart
 | 日期 | 版本 | 章节 | 改前 | 改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | 全文 | 无此文档；四个快捷键动作已在预设中列出但没有执行器 | 基于 `27575941` 新增 R1：规划复制、粘贴、上一个标记、下一个标记四个快捷键；保留各预设现有键位；明确 `insertEdit`、`overwriteEdit` 不在本切片范围；写明文件边界、零冲突检查、RED → GREEN 测试和串行回归 | 用户要求持续推进真实功能缺口，并在规划细节上对齐剪映与 Adobe 交互 |
+| 2026-12-31 | R2 | 状态、第 7–8 节实施记录 | 规划 R1，待四方复审 0/4；尚未编码 | 记录四方 4/4 规划同意。纯 RED：仅新增测试、零 lib 改动，T1–T6 均为行为断言失败，退出码 1。GREEN：接通复制、粘贴、上一个标记、下一个标记；四套预设保留各自键位；默认路由裸 M 仍切换标记，Alt+M / Shift+M 分别跳到上一个 / 下一个标记。insertEdit 与 overwriteEdit 仍未接入。T5 曾失败：测试用 toggleSnapping 后 undo，而 toggleSnapping 不入撤销栈，撤销把预设选择撤掉，Premiere / Resolve 因此落到默认路由；空标记且播放中时，pump 会让播放头继续前进，断言把播放推进误判为跳转。修正测试后 T1–T6 为 6/6。analyze 无 error、无 warning，3 条 info 与基线相同。按规划在 packages/studio_editor_ui 串行回归：新测试 6/6，professional_keymaps_custom 20 通过 / 1 失败（T8 从包目录读仓库相对路径，基线同样失败；从仓库根目录 21/21），OS 剪贴板工作台 12/12，os_clipboard 9/9，commercial_platform_shortcuts 7 通过 / 1 失败（基线同样失败），pro_timeline 17/17，studio_platform_ux 11/11，U9 5 通过 / 1 失败（基线同样失败），marker_edit_ui 0 通过 / 1 失败（基线同样失败），U3 12/12；studio_interchange keymap_catalog 7/7。双总清单原文保留。 | 规划 4/4 通过后按纯 RED → GREEN 编码，并保留组 A / 组 B 双总清单 |

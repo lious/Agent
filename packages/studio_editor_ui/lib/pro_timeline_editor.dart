@@ -221,7 +221,17 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   int _visibleEndUs = 0;
 
   @override
+  void initState() {
+    super.initState();
+    widget.session.registerTimelineGestureProbe(
+      this,
+      () => mounted && _isTimelineGestureActive,
+    );
+  }
+
+  @override
   void dispose() {
+    widget.session.unregisterTimelineGestureProbe(this);
     _partialTimer?.cancel();
     super.dispose();
   }
@@ -234,6 +244,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
   @override
   void didUpdateWidget(covariant ProTimelineEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.session, widget.session)) {
+      oldWidget.session.unregisterTimelineGestureProbe(this);
+      widget.session.registerTimelineGestureProbe(
+        this,
+        () => mounted && _isTimelineGestureActive,
+      );
+    }
     if (oldWidget.filmstripCache != widget.filmstripCache ||
         oldWidget.waveformCache != widget.waveformCache) {
       _loads.clear();

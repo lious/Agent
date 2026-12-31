@@ -11,7 +11,7 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'workbench_motion_language.dart';
 
-import 'dart:async' show scheduleMicrotask;
+import 'dart:async' show scheduleMicrotask, unawaited;
 import 'dart:convert';
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
@@ -1150,9 +1150,24 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
   }
 
+  final Map<Object, bool Function()> _timelineGestureProbes =
+      <Object, bool Function()>{};
+
+  void registerTimelineGestureProbe(Object owner, bool Function() probe) {
+    _timelineGestureProbes[owner] = probe;
+  }
+
+  void unregisterTimelineGestureProbe(Object owner) {
+    _timelineGestureProbes.remove(owner);
+  }
+
+  bool get isTimelineGestureActive =>
+      _timelineGestureProbes.values.any((probe) => probe());
+
   @override
   void dispose() {
     _disposed = true;
+    _timelineGestureProbes.clear();
     final activeScan = _activeOfflineScan;
     if (activeScan != null) {
       _cancelOfflineScanRecord(activeScan);
@@ -5002,8 +5017,67 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         scrollOffset = 0;
       case DesktopShortcutId.toggleCheatsheet:
         cheatsheetOpen = !cheatsheetOpen;
+      case DesktopShortcutId.copy:
+        unawaited(
+          copySelectedClipsToOsClipboard(gestureActive: isTimelineGestureActive),
+        );
+        return;
+      case DesktopShortcutId.paste:
+        unawaited(
+          pasteClipsFromOsClipboard(
+            mode: 'reject',
+            gestureActive: isTimelineGestureActive,
+            isGestureActive: () => isTimelineGestureActive,
+          ),
+        );
+        return;
+      case DesktopShortcutId.gotoPrevMarker:
+        gotoPreviousMarker();
+        return;
+      case DesktopShortcutId.gotoNextMarker:
+        gotoNextMarker();
+        return;
     }
     notifyListeners();
+  }
+
+  bool gotoPreviousMarker() => _gotoMarker(forward: false);
+  bool gotoNextMarker() => _gotoMarker(forward: true);
+
+  bool _gotoMarker({required bool forward}) {
+    if (isTimelineGestureActive) {
+      professionalStatus('时间线手势进行中，无法跳转标记（GESTURE_IN_PROGRESS）');
+      return false;
+    }
+    final sorted = List<int>.of(markers)..sort();
+    int? target;
+    if (forward) {
+      for (final m in sorted) {
+        if (m > playheadUs) {
+          target = m;
+          break;
+        }
+      }
+    } else {
+      for (final m in sorted.reversed) {
+        if (m < playheadUs) {
+          target = m;
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      final base = forward ? '没有下一个标记' : '没有上一个标记';
+      professionalStatus(markers.isEmpty ? '$base：当前时间线没有标记' : base);
+      return false;
+    }
+    if (target < 0 || target > timelineDurationUs) {
+      professionalStatus('标记位于当前时间线范围之外，未跳转');
+      return false;
+    }
+    scrubTo(target);
+    professionalStatus(forward ? '已跳转到下一个标记' : '已跳转到上一个标记');
+    return true;
   }
 
   void zoomTimeline(double next) {
