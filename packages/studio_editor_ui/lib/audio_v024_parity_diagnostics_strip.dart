@@ -20,7 +20,20 @@ class AudioV024ParityDiagnosticsStrip extends StatefulWidget {
     this.sampleRate = 48000,
     this.durationSeconds = 1.5,
     this.runDiagnostics,
+    this.onSummaryCopied,
   });
+
+  static const Key stripKey = Key('audio-v024-parity-diagnostics-strip');
+  static const Key honestyBannerKey = Key('v024-parity-honesty-banner');
+  static const Key runButtonKey = Key('v024-parity-run-button');
+  static const Key copySummaryButtonKey = Key('a22-v024-parity-copy-summary');
+  static const Key copiedBadgeKey = Key('a22-v024-parity-copied-badge');
+  static const Key statusBadgeKey = Key('a22-v024-parity-status-badge');
+  static const Key errorBannerKey = Key('a22-v024-parity-error-banner');
+  static const Key filterAllKey = Key('a22-v024-parity-filter-all');
+  static const Key filterFailedKey = Key('a22-v024-parity-filter-failed');
+  static const Key filterPassedKey = Key('a22-v024-parity-filter-passed');
+  static const Key filterEmptyKey = Key('a22-v024-parity-filter-empty');
 
   /// Fixed read-only honesty invariants locked into both the UI banner and the
   /// deterministic clipboard summary. Local Linux CPU parity evidence never
@@ -77,6 +90,7 @@ class AudioV024ParityDiagnosticsStrip extends StatefulWidget {
   final int sampleRate;
   final double durationSeconds;
   final dsp.V024AutomationManualGainParityReport Function()? runDiagnostics;
+  final VoidCallback? onSummaryCopied;
 
   @override
   State<AudioV024ParityDiagnosticsStrip> createState() =>
@@ -162,6 +176,7 @@ class _AudioV024ParityDiagnosticsStripState
     setState(() {
       _copiedSummary = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   Widget _buildHonestyChip(String text) {
@@ -189,35 +204,38 @@ class _AudioV024ParityDiagnosticsStripState
     required _V024ParityFilter value,
   }) {
     final bool selected = _filter == value;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => _selectFilter(value),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: EditingBayTokens.minTouch,
-            minHeight: EditingBayTokens.minTouch,
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? _accent.withValues(alpha: 0.18) : _bgRaised,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected ? _accent : _borderColor,
-              ),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _selectFilter(value),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? _accent : _textPrimary,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? _accent.withValues(alpha: 0.18) : _bgRaised,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? _accent : _borderColor,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _accent : _textPrimary,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -334,223 +352,265 @@ class _AudioV024ParityDiagnosticsStripState
                 }
               }).toList(growable: false);
 
-    return Container(
-      key: const Key('audio-v024-parity-diagnostics-strip'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            '音频 V-024 自动化与手动增益一致度只读诊断',
-            style: TextStyle(
-              color: _textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            key: const Key('v024-parity-honesty-banner'),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _accentWarn.withValues(alpha: 0.6)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '固定诚实口径（只读，不提供 Limiter 门禁或 syncLock 开关）',
-                  style: TextStyle(
-                    color: _accentWarn,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _buildHonestyChip(
-                      'defaultExportUsesLimiter: $defaultExportUsesLimiter',
-                    ),
-                    _buildHonestyChip(
-                      'v024OfficialGateFlipped: $v024OfficialGateFlipped',
-                    ),
-                    _buildHonestyChip(
-                      'verifiedOnLinuxCpuOnly: $verifiedOnLinuxCpuOnly',
-                    ),
-                    _buildHonestyChip('I-023 仍开放'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: EditingBayTokens.minTouch,
-                  minHeight: EditingBayTokens.minTouch,
-                ),
-                child: FilledButton(
-                  key: const Key('v024-parity-run-button'),
-                  onPressed: _runHarness,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _accent,
-                    foregroundColor: _onAccent,
-                    minimumSize: const Size(
-                      EditingBayTokens.minTouch,
-                      EditingBayTokens.minTouch,
-                    ),
-                  ),
-                  child: const Text('运行本地纯 Dart 诊断'),
-                ),
+    return Material(
+      color: _bgSurface,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        key: AudioV024ParityDiagnosticsStrip.stripKey,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _bgSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '音频 V-024 自动化与手动增益一致度只读诊断',
+              style: TextStyle(
+                color: _textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
               ),
-              if (canCopySummary)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: EditingBayTokens.minTouch,
-                    minHeight: EditingBayTokens.minTouch,
-                  ),
-                  child: OutlinedButton(
-                    key: const Key('a22-v024-parity-copy-summary'),
-                    onPressed: () => _copySummary(report),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
-                      minimumSize: const Size(
-                        EditingBayTokens.minTouch,
-                        EditingBayTokens.minTouch,
-                      ),
-                    ),
-                    child: const Text('复制只读摘要'),
-                  ),
-                ),
-              if (canCopySummary && _copiedSummary)
-                Container(
-                  key: const Key('a22-v024-parity-copied-badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _accentPass.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: _accentPass.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: const Text(
-                    '已复制只读摘要',
-                    style: TextStyle(
-                      color: _accentPass,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _error!,
-              style: const TextStyle(color: _accentFail, fontSize: 12),
             ),
-          ],
-          if (report != null) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  key: const Key('a22-v024-parity-status-badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (report.allPassed ? _accentPass : _accentFail)
-                        .withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    report.allPassed ? '本地纯 Dart 场景全部通过' : '存在未通过场景',
-                    style: TextStyle(
-                      color: report.allPassed ? _accentPass : _accentFail,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${report.sampleRate} Hz · ${report.durationSeconds.toStringAsFixed(2)}s · 共 ${report.scenarios.length} 组场景',
-                  style: const TextStyle(color: _textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildFilterChip(
-                  key: const Key('a22-v024-parity-filter-all'),
-                  label: '全部场景 ($totalCount)',
-                  value: _V024ParityFilter.all,
-                ),
-                _buildFilterChip(
-                  key: const Key('a22-v024-parity-filter-failed'),
-                  label: '仅未通过 ($failedCount)',
-                  value: _V024ParityFilter.failed,
-                ),
-                _buildFilterChip(
-                  key: const Key('a22-v024-parity-filter-passed'),
-                  label: '仅通过 ($passedCount)',
-                  value: _V024ParityFilter.passed,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (visibleScenarios.isEmpty)
-              Container(
-                key: const Key('a22-v024-parity-filter-empty'),
-                padding: const EdgeInsets.all(12),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioV024ParityDiagnosticsStrip.honestyBannerKey,
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: _bgCard,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _borderColor),
+                  border: Border.all(color: _accentWarn.withValues(alpha: 0.6)),
                 ),
-                child: const Text(
-                  '当前筛选条件下无匹配场景。',
-                  style: TextStyle(color: _textMuted, fontSize: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '固定诚实口径（只读，不提供 Limiter 门禁或 syncLock 开关）',
+                      style: TextStyle(
+                        color: _accentWarn,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _buildHonestyChip(
+                          'defaultExportUsesLimiter: $defaultExportUsesLimiter',
+                        ),
+                        _buildHonestyChip(
+                          'v024OfficialGateFlipped: $v024OfficialGateFlipped',
+                        ),
+                        _buildHonestyChip(
+                          'verifiedOnLinuxCpuOnly: $verifiedOnLinuxCpuOnly',
+                        ),
+                        _buildHonestyChip('I-023 仍开放'),
+                      ],
+                    ),
+                  ],
                 ),
-              )
-            else
-              Column(
-                key: const Key('v024-parity-scenario-list'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
+                      ),
+                      child: FilledButton(
+                        key: AudioV024ParityDiagnosticsStrip.runButtonKey,
+                        onPressed: _runHarness,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: _onAccent,
+                          minimumSize: const Size(
+                            EditingBayTokens.minTouch,
+                            EditingBayTokens.minTouch,
+                          ),
+                        ),
+                        child: const Text('运行本地纯 Dart 诊断'),
+                      ),
+                    ),
+                  ),
+                ),
+                if (canCopySummary)
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        child: OutlinedButton(
+                          key: AudioV024ParityDiagnosticsStrip
+                              .copySummaryButtonKey,
+                          onPressed: () => _copySummary(report),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _textPrimary,
+                            side: const BorderSide(color: _borderColor),
+                            minimumSize: const Size(
+                              EditingBayTokens.minTouch,
+                              EditingBayTokens.minTouch,
+                            ),
+                          ),
+                          child: const Text('复制只读摘要'),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (canCopySummary && _copiedSummary)
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: AudioV024ParityDiagnosticsStrip.copiedBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accentPass.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: _accentPass.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: const Text(
+                        '已复制只读摘要',
+                        style: TextStyle(
+                          color: _accentPass,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: AudioV024ParityDiagnosticsStrip.errorBannerKey,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _bgCard,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _accentFail),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: _accentFail, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+            if (report != null) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final scenario in visibleScenarios)
-                    _buildScenarioCard(scenario),
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: AudioV024ParityDiagnosticsStrip.statusBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (report.allPassed ? _accentPass : _accentFail)
+                            .withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        report.allPassed ? '本地纯 Dart 场景全部通过' : '存在未通过场景',
+                        style: TextStyle(
+                          color: report.allPassed ? _accentPass : _accentFail,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${report.sampleRate} Hz · ${report.durationSeconds.toStringAsFixed(2)}s · 共 ${report.scenarios.length} 组场景',
+                    style: const TextStyle(color: _textMuted, fontSize: 12),
+                  ),
                 ],
               ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildFilterChip(
+                    key: AudioV024ParityDiagnosticsStrip.filterAllKey,
+                    label: '全部场景 ($totalCount)',
+                    value: _V024ParityFilter.all,
+                  ),
+                  _buildFilterChip(
+                    key: AudioV024ParityDiagnosticsStrip.filterFailedKey,
+                    label: '仅未通过 ($failedCount)',
+                    value: _V024ParityFilter.failed,
+                  ),
+                  _buildFilterChip(
+                    key: AudioV024ParityDiagnosticsStrip.filterPassedKey,
+                    label: '仅通过 ($passedCount)',
+                    value: _V024ParityFilter.passed,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (visibleScenarios.isEmpty)
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: AudioV024ParityDiagnosticsStrip.filterEmptyKey,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _bgCard,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: const Text(
+                      '当前筛选条件下无匹配场景。',
+                      style: TextStyle(color: _textMuted, fontSize: 12),
+                    ),
+                  ),
+                )
+              else
+                Column(
+                  key: const Key('v024-parity-scenario-list'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final scenario in visibleScenarios)
+                      _buildScenarioCard(scenario),
+                  ],
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
