@@ -24,15 +24,16 @@ final class WorkbenchSkeletonBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return FractionallySizedBox(
       alignment: Alignment.centerLeft,
       widthFactor: widthFactor.clamp(0.1, 1.0),
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          border: Border.all(color: Color(palette.hairline)),
         ),
       ),
     );
@@ -95,10 +96,10 @@ final class WorkbenchStateView extends StatelessWidget {
     WorkbenchStateKind.error => '错误',
   };
 
-  Color get _statusColor => switch (kind) {
-    WorkbenchStateKind.loading => const Color(EditingBayTokens.statusInfo),
-    WorkbenchStateKind.empty => const Color(EditingBayTokens.statusWarn),
-    WorkbenchStateKind.error => const Color(EditingBayTokens.statusError),
+  Color _statusColor(EditingBayPalette palette) => switch (kind) {
+    WorkbenchStateKind.loading => Color(palette.statusInfo),
+    WorkbenchStateKind.empty => Color(palette.statusWarn),
+    WorkbenchStateKind.error => Color(palette.statusError),
   };
 
   IconData get _statusIcon => switch (kind) {
@@ -109,6 +110,7 @@ final class WorkbenchStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final padding = compact
         ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
         : const EdgeInsets.symmetric(horizontal: 20, vertical: 18);
@@ -121,9 +123,9 @@ final class WorkbenchStateView extends StatelessWidget {
           width: double.infinity,
           padding: padding,
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            border: Border.all(color: Color(palette.hairline)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -141,27 +143,27 @@ final class WorkbenchStateView extends StatelessWidget {
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
                         value: progress,
-                        color: _statusColor,
+                        color: _statusColor(palette),
                       ),
                     )
                   else
-                    Icon(_statusIcon, size: 18, color: _statusColor),
+                    Icon(_statusIcon, size: 18, color: _statusColor(palette)),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius / 2,
                       ),
-                      border: Border.all(color: _statusColor),
+                      border: Border.all(color: _statusColor(palette)),
                     ),
                     child: Text(
                       _statusBadgeLabel,
                       style: TextStyle(
-                        color: _statusColor,
+                        color: _statusColor(palette),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -177,18 +179,17 @@ final class WorkbenchStateView extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
+                        color: Color(palette.surfaceRaised),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius / 2,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(palette.hairline),
                         ),
                       ),
                       child: Text(
                         errorCode!,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(color: Color(palette.textPrimary),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -200,7 +201,7 @@ final class WorkbenchStateView extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  color: const Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: compact ? 13 : 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -209,8 +210,7 @@ final class WorkbenchStateView extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   detail!,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -251,15 +251,14 @@ final class WorkbenchStateView extends StatelessWidget {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.accent),
+                        color: Color(palette.accent),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                       ),
                       child: Text(
                         actionLabel!,
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.onAccent),
+                        style: TextStyle(color: Color(palette.onAccent),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),

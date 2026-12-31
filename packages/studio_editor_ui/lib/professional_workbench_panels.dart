@@ -49,17 +49,18 @@ class ProfessionalEditingToolbar extends StatelessWidget {
   const ProfessionalEditingToolbar({super.key, required this.controller});
   final ProfessionalWorkbenchController controller;
 
-  Widget _toolbarDivider(String keyName) => Padding(
+  Widget _toolbarDivider(EditingBayPalette palette, String keyName) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 6),
     child: SizedBox(
       key: Key(keyName),
       width: 1,
       height: 24,
-      child: const ColoredBox(color: Color(EditingBayTokens.hairline)),
+      child: ColoredBox(color: Color(palette.hairline)),
     ),
   );
 
   Widget _actionButton({
+    required EditingBayPalette palette,
     required String keyName,
     required String label,
     required VoidCallback onPressed,
@@ -71,7 +72,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
         EditingBayTokens.minTouch,
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
+      foregroundColor: Color(palette.textPrimary),
       padding: const EdgeInsets.symmetric(horizontal: 10),
     ),
     onPressed: onPressed,
@@ -79,13 +80,15 @@ class ProfessionalEditingToolbar extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return DecoratedBox(
     key: const Key('pro-editing-toolbar'),
-    decoration: const BoxDecoration(
-      color: Color(EditingBayTokens.surface),
+    decoration: BoxDecoration(
+      color: Color(palette.surface),
       border: Border(
-        top: BorderSide(color: Color(EditingBayTokens.hairline)),
-        bottom: BorderSide(color: Color(EditingBayTokens.hairline)),
+        top: BorderSide(color: Color(palette.hairline)),
+        bottom: BorderSide(color: Color(palette.hairline)),
       ),
     ),
     child: ConstrainedBox(
@@ -107,16 +110,15 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                     child: ChoiceChip(
                       key: Key('pro-mode-${mode.name}'),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
-                      selectedColor: const Color(EditingBayTokens.accent),
+                      selectedColor: Color(palette.accent),
                       backgroundColor:
-                          const Color(EditingBayTokens.surfaceRaised),
-                      side: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                          Color(palette.surfaceRaised),
+                      side: BorderSide(color: Color(palette.hairline),
                       ),
                       labelStyle: TextStyle(
                         color: controller.mode == mode
-                            ? const Color(EditingBayTokens.onAccent)
-                            : const Color(EditingBayTokens.textPrimary),
+                            ? Color(palette.onAccent)
+                            : Color(palette.textPrimary),
                       ),
                       label: Text(switch (mode) {
                         ProfessionalEditMode.select => '选择',
@@ -130,13 +132,15 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                     ),
                   ),
                 ),
-              _toolbarDivider('pro-toolbar-divider-modes'),
+              _toolbarDivider(palette, 'pro-toolbar-divider-modes'),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-step-back',
                 label: '−1帧',
                 onPressed: () => controller.stepProfessional(-1),
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-step',
                 label: '+1帧',
                 onPressed: () => controller.stepProfessional(1),
@@ -146,6 +150,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 key: const Key('pro-step-edge'),
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-edge-in',
                 label: '入点',
                 onPressed: () {
@@ -154,6 +159,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 },
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-edge-out',
                 label: '出点',
                 onPressed: () {
@@ -171,16 +177,15 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                   child: FilterChip(
                     key: const Key('pro-allow-desync-toggle'),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
-                    selectedColor: const Color(EditingBayTokens.accent),
+                    selectedColor: Color(palette.accent),
                     backgroundColor:
-                        const Color(EditingBayTokens.surfaceRaised),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.hairline),
+                        Color(palette.surfaceRaised),
+                    side: BorderSide(color: Color(palette.hairline),
                     ),
                     labelStyle: TextStyle(
                       color: controller.allowDesyncForTrim
-                          ? const Color(EditingBayTokens.onAccent)
-                          : const Color(EditingBayTokens.textPrimary),
+                          ? Color(palette.onAccent)
+                          : Color(palette.textPrimary),
                     ),
                     label: const Text('允许不同步'),
                     selected: controller.allowDesyncForTrim,
@@ -188,23 +193,27 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                   ),
                 ),
               ),
-              _toolbarDivider('pro-toolbar-divider-steps'),
+              _toolbarDivider(palette, 'pro-toolbar-divider-steps'),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-detach',
                 label: '音画分离',
                 onPressed: controller.detach,
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-relink',
                 label: '音画重连',
                 onPressed: () => controller.linkOrCut(),
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-jcut',
                 label: 'J-cut',
                 onPressed: () => controller.linkOrCut(cut: true),
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-lcut',
                 label: 'L-cut',
                 onPressed: () => controller.linkOrCut(cut: true, out: true),
@@ -221,16 +230,19 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 ),
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-compound',
                 label: '创建复合片段',
                 onPressed: controller.compound,
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-decompose-compound',
                 label: '分解复合片段',
                 onPressed: controller.decomposeSelectedCompound,
               ),
               _actionButton(
+                palette: palette,
                 keyName: 'pro-sync',
                 label: '多机位音频对齐',
                 onPressed: controller.syncAudio,
@@ -241,6 +253,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
       ),
     ),
   );
+  }
 }
 
 /// Scrollable inspector selected independently of the pre-existing capabilities.
@@ -1065,8 +1078,9 @@ class ProfessionalInspector extends StatelessWidget {
         child: const Text('时间线离线混音求值'),
       ),
     );
-    if (c.timelineMixNote != null)
+    if (c.timelineMixNote != null) {
       widgets.add(Text(c.timelineMixNote!, key: const Key('d5-timeline-mix-note')));
+    }
     final selectedAudioTracks = <String>{
       for (final clip in c.session.selected)
         if (c.isAudioTrack(clip.trackId)) clip.trackId,
@@ -1084,8 +1098,7 @@ class ProfessionalInspector extends StatelessWidget {
         Text(
           rows.isEmpty
               ? '${track.id} 音量自动化：无文档增益关键帧'
-              : '${track.id} 音量自动化：' +
-                  rows.map((r) => '${r['clipId']} @${r['localTime']} ${r['value']}dB ${r['interpolation']}').join('；'),
+              : '${track.id} 音量自动化：${rows.map((r) => '${r['clipId']} @${r['localTime']} ${r['value']}dB ${r['interpolation']}').join('；')}',
           key: Key('d5-automation-${track.id}'),
         ),
       );
@@ -1138,13 +1151,14 @@ class ProfessionalInspector extends StatelessWidget {
         child: const Text('节拍检测 → 页内候选'),
       ),
     );
-    if (c.pcmLoader == null)
+    if (c.pcmLoader == null) {
       widgets.add(
         const Text(
           '未生成 PCM，未创建任何节拍候选',
           key: Key('d5-beat-disabled'),
         ),
       );
+    }
     for (var i = 0; i < c.beatCandidates.length; i++) {
       final row = c.beatCandidates[i];
       widgets.add(
@@ -1391,13 +1405,16 @@ class ProfessionalInspector extends StatelessWidget {
           child: const Text('同步动态文字与词级时间到时间线字幕'),
         ),
       ),
-      Container(
+      Builder(
+        builder: (context) {
+          final palette = EditingBayPalette.of(context);
+          return Container(
         key: const Key('pro-caption-style-source'),
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          color: Color(palette.surfaceRaised),
+          border: Border.all(color: Color(palette.hairline)),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Column(
@@ -1424,6 +1441,8 @@ class ProfessionalInspector extends StatelessWidget {
             ),
           ],
         ),
+          );
+        },
       ),
       Text(
         '字级状态：$displayActiveWordIndex',
@@ -1610,6 +1629,7 @@ class _CaptionExportInlineSection extends StatefulWidget {
 
 class _CaptionExportInlineSectionState
     extends State<_CaptionExportInlineSection> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   doc.CaptionFormat? _activeFormat;
 
   @override
@@ -1643,9 +1663,9 @@ class _CaptionExportInlineSectionState
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(_palette.surfaceRaised),
               border: Border.all(
-                color: const Color(EditingBayTokens.hairline),
+                color: Color(_palette.hairline),
               ),
               borderRadius: BorderRadius.circular(8),
             ),
@@ -1679,7 +1699,7 @@ class _CaptionExportInlineSectionState
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -2219,6 +2239,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final entries = controller.captionWordEntries();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2235,9 +2256,9 @@ class _CaptionWordTimingEditor extends StatelessWidget {
             margin: const EdgeInsets.only(top: 6, bottom: 6),
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(palette.surfaceRaised),
               border: Border.all(
-                color: const Color(EditingBayTokens.hairline),
+                color: Color(palette.hairline),
               ),
               borderRadius: BorderRadius.circular(6),
             ),
@@ -2523,18 +2544,19 @@ class U5PanelEditSessionControls extends StatelessWidget {
     );
   }
 
-  Widget _pill() => Container(
+  Widget _pill(EditingBayPalette palette) => Container(
     key: const Key('u5-panel-session-indicator-pill'),
     width: 8,
     height: 8,
-    decoration: const BoxDecoration(
-      color: Color(EditingBayTokens.statusInfo),
+    decoration: BoxDecoration(
+      color: Color(palette.statusInfo),
       shape: BoxShape.circle,
     ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final c = controller;
     if (!active) {
       return Padding(
@@ -2545,9 +2567,9 @@ class U5PanelEditSessionControls extends StatelessWidget {
             buttonKey: const Key('u5-panel-session-open-btn'),
             text: '面板编辑',
             semanticLabel: '开始面板编辑：修改后可 ✕ 取消 或 ✓ 应用',
-            foreground: const Color(EditingBayTokens.textPrimary),
-            background: const Color(EditingBayTokens.surfaceRaised),
-            borderColor: const Color(EditingBayTokens.hairline),
+            foreground: Color(palette.textPrimary),
+            background: Color(palette.surfaceRaised),
+            borderColor: Color(palette.hairline),
             onPressed: () => c.openPanelSession(tab),
           ),
         ),
@@ -2575,9 +2597,9 @@ class U5PanelEditSessionControls extends StatelessWidget {
       buttonKey: const Key('panel-session-cancel-btn'),
       text: isPendingLeave ? '取消并离开' : '✕ 取消',
       semanticLabel: isPendingLeave ? '取消并离开$displayLabel' : '取消$displayLabel修改',
-      foreground: const Color(EditingBayTokens.textPrimary),
-      background: const Color(EditingBayTokens.surfaceRaised),
-      borderColor: const Color(EditingBayTokens.hairline),
+      foreground: Color(palette.textPrimary),
+      background: Color(palette.surfaceRaised),
+      borderColor: Color(palette.hairline),
       onPressed: () {
         c.cancelPanelSessionAndContinue();
         if (context.mounted) {
@@ -2589,9 +2611,9 @@ class U5PanelEditSessionControls extends StatelessWidget {
       buttonKey: const Key('panel-session-apply-btn'),
       text: isPendingLeave ? '应用并离开' : '✓ 应用',
       semanticLabel: isPendingLeave ? '应用并离开$displayLabel' : '应用$displayLabel修改',
-      foreground: const Color(EditingBayTokens.onAccent),
-      background: const Color(EditingBayTokens.accent),
-      borderColor: const Color(EditingBayTokens.accent),
+      foreground: Color(palette.onAccent),
+      background: Color(palette.accent),
+      borderColor: Color(palette.accent),
       onPressed: () {
         c.applyPanelSessionAndContinue();
         if (context.mounted) {
@@ -2604,11 +2626,11 @@ class U5PanelEditSessionControls extends StatelessWidget {
     if (compact) {
       bar = Material(
         key: const Key('panel-session-mobile-bar'),
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: Color(EditingBayTokens.hairline)),
+              top: BorderSide(color: Color(palette.hairline)),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -2616,7 +2638,7 @@ class U5PanelEditSessionControls extends StatelessWidget {
             children: [
               cancelBtn,
               const SizedBox(width: 8),
-              _pill(),
+              _pill(palette),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -2624,9 +2646,9 @@ class U5PanelEditSessionControls extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 ),
               ),
@@ -2642,11 +2664,11 @@ class U5PanelEditSessionControls extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           border: Border.all(
-            color: const Color(
-              EditingBayTokens.statusInfo,
+            color: Color(
+              palette.statusInfo,
             ).withValues(alpha: 0.65),
           ),
         ),
@@ -2656,17 +2678,17 @@ class U5PanelEditSessionControls extends StatelessWidget {
           children: [
             Row(
               children: [
-                _pill(),
+                _pill(palette),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     statusText,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                     ),
                   ),
                 ),
@@ -2718,6 +2740,7 @@ class InspectorClipMaskControls extends StatefulWidget {
 }
 
 class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   InspectorEditOutcome? _lastOutcome;
 
   /// Local placeholder mask resource metadata registered atomically by
@@ -2816,13 +2839,13 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
       EditingBayTokens.minTouch,
       EditingBayTokens.minTouch,
     ),
-    backgroundColor: primary ? const Color(EditingBayTokens.accent) : null,
+    backgroundColor: primary ? Color(_palette.accent) : null,
     foregroundColor: Color(
-      primary ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+      primary ? _palette.onAccent : _palette.textPrimary,
     ),
     side: BorderSide(
       color: Color(
-        primary ? EditingBayTokens.accent : EditingBayTokens.hairline,
+        primary ? _palette.accent : _palette.hairline,
       ),
     ),
   );
@@ -2842,9 +2865,9 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2856,8 +2879,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
           Text(
             mask == null ? '片段蒙版 · 未添加' : '片段蒙版 · 已添加',
             key: const Key('u5-clip-mask-status'),
-            style: const TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+            style: TextStyle(color: Color(_palette.textPrimary),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -2908,8 +2930,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
               child: Text(
                 outcome.message,
                 key: const Key('u5-clip-mask-refusal'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusError),
+                style: TextStyle(color: Color(_palette.statusError),
                   fontSize: 12,
                 ),
               ),
@@ -2943,6 +2964,7 @@ class _CollapsibleMountedPanelSection extends StatefulWidget {
 
 class _CollapsibleMountedPanelSectionState
     extends State<_CollapsibleMountedPanelSection> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   bool _expanded = false;
 
   @override
@@ -2951,9 +2973,9 @@ class _CollapsibleMountedPanelSectionState
       padding: const EdgeInsets.only(top: 8),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(_palette.surfaceRaised),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          border: Border.all(color: Color(_palette.hairline)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2985,18 +3007,18 @@ class _CollapsibleMountedPanelSectionState
                             children: [
                               Text(
                                 widget.title,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(EditingBayTokens.textPrimary),
+                                  color: Color(_palette.textPrimary),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 widget.subtitle,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(EditingBayTokens.textSecondary),
+                                  color: Color(_palette.textSecondary),
                                 ),
                               ),
                             ],
@@ -3005,7 +3027,7 @@ class _CollapsibleMountedPanelSectionState
                         Icon(
                           _expanded ? Icons.expand_less : Icons.expand_more,
                           size: 18,
-                          color: const Color(EditingBayTokens.textSecondary),
+                          color: Color(_palette.textSecondary),
                         ),
                       ],
                     ),
@@ -3184,6 +3206,7 @@ class _ColorWheelPadState extends State<_ColorWheelPad> {
             dotX: dot.x,
             dotY: dot.y,
             padding: _padding,
+            hairlineColor: Color(EditingBayPalette.of(context).hairline),
           ),
         ),
       ),
@@ -3196,11 +3219,13 @@ class _ColorWheelPainter extends CustomPainter {
     required this.dotX,
     required this.dotY,
     required this.padding,
+    required this.hairlineColor,
   });
 
   final double dotX;
   final double dotY;
   final double padding;
+  final Color hairlineColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3224,7 +3249,7 @@ class _ColorWheelPainter extends CustomPainter {
     canvas.drawCircle(center, radius, baseFill);
 
     final ringPaint = Paint()
-      ..color = const Color(EditingBayTokens.hairline)
+      ..color = hairlineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     canvas.drawCircle(center, radius, ringPaint);

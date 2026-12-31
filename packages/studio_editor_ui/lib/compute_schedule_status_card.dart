@@ -72,22 +72,28 @@ class ComputeScheduleStatusCard extends StatefulWidget {
 
   static ({String label, int colorToken}) _overviewStatus(
     ComputeSessionScheduleSnapshot snapshot,
-    ComputeLiveDiagnosticsState? liveDiagnostics,
-  ) {
+    ComputeLiveDiagnosticsState? liveDiagnostics, {
+    EditingBayPalette? palette,
+  }) {
+    final p = palette ??
+        EditingBayPalette.resolve(
+          skinMode: EditingBaySkinMode.darkPro,
+          accentPreset: EditingBayAccentPreset.iceBlue,
+        );
     if (liveDiagnostics?.hasActiveAlert == true) {
-      return (label: '调度状态：实时告警', colorToken: EditingBayTokens.statusError);
+      return (label: '调度状态：实时告警', colorToken: p.statusError);
     }
     if (snapshot.isPeerOffload && snapshot.runningJobs > 0) {
-      return (label: '调度状态：跨端计算中', colorToken: EditingBayTokens.statusOk);
+      return (label: '调度状态：跨端计算中', colorToken: p.statusOk);
     }
     if (snapshot.isPeerOffload) {
-      return (label: '调度状态：协同就绪', colorToken: EditingBayTokens.statusOk);
+      return (label: '调度状态：协同就绪', colorToken: p.statusOk);
     }
     if (snapshot.localRole != ComputeSessionRole.standalone &&
         snapshot.fallbackReason != null) {
-      return (label: '调度状态：本机回退', colorToken: EditingBayTokens.statusWarn);
+      return (label: '调度状态：本机回退', colorToken: p.statusWarn);
     }
-    return (label: '调度状态：单机待命', colorToken: EditingBayTokens.textSecondary);
+    return (label: '调度状态：单机待命', colorToken: p.textSecondary);
   }
 
   static String buildDeterministicSummaryText(
@@ -119,6 +125,7 @@ class ComputeScheduleStatusCard extends StatefulWidget {
 }
 
 class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   bool _copied = false;
 
   @override
@@ -165,13 +172,13 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
     final enabled = onPressed != null;
     final fg = Color(
       enabled
-          ? (selected ? EditingBayTokens.accent : EditingBayTokens.textPrimary)
-          : EditingBayTokens.textSecondary,
+          ? (selected ? _palette.accent : _palette.textPrimary)
+          : _palette.textSecondary,
     );
     final borderColor = Color(
       selected && enabled
-          ? EditingBayTokens.accent
-          : EditingBayTokens.hairline,
+          ? _palette.accent
+          : _palette.hairline,
     );
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     return MergeSemantics(
@@ -181,7 +188,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
         selected: selected,
         label: label,
         child: Material(
-          color: const Color(EditingBayTokens.surface),
+          color: Color(_palette.surface),
           borderRadius: radius,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -231,7 +238,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
     final liveDiagnostics = widget.liveDiagnostics;
     final isOffload = snapshot.isPeerOffload;
     final modeColor = Color(
-      isOffload ? EditingBayTokens.statusOk : EditingBayTokens.statusWarn,
+      isOffload ? _palette.statusOk : _palette.statusWarn,
     );
     final overview = ComputeScheduleStatusCard._overviewStatus(
       snapshot,
@@ -248,10 +255,10 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Material(
         key: ComputeScheduleStatusCard.cardKey,
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         shape: RoundedRectangleBorder(
           borderRadius: cardRadius,
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: Color(_palette.hairline)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -270,13 +277,13 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                     children: [
                       Icon(Icons.hub_outlined, size: 18, color: modeColor),
                       const SizedBox(width: 8),
-                      const Flexible(
+                      Flexible(
                         child: Text(
                           'XD10 跨设备算力调度（只读）',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(_palette.textPrimary),
                           ),
                         ),
                       ),
@@ -296,7 +303,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surface),
+                            color: Color(_palette.surface),
                             borderRadius: cardRadius,
                             border: Border.all(color: overviewColor),
                           ),
@@ -319,7 +326,7 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surface),
+                            color: Color(_palette.surface),
                             borderRadius: cardRadius,
                             border: Border.all(color: modeColor),
                           ),
@@ -343,9 +350,9 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
               Text(
                 '会话: ${snapshot.sessionId} · 角色: ${ComputeScheduleStatusCard._roleLabel(snapshot.localRole)} · '
                 '已连节点: ${snapshot.connectedPeerCount} · 可用远端工作节点: ${snapshot.availableRemoteWorkerCount}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(_palette.textSecondary),
                 ),
               ),
               const SizedBox(height: 8),
@@ -356,10 +363,10 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
+                  color: Color(_palette.surface),
                   borderRadius: cardRadius,
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(_palette.hairline),
                   ),
                 ),
                 child: Wrap(
@@ -368,38 +375,38 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   children: [
                     Text(
                       '排队: ${snapshot.queuedJobs}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
                       '运行中: ${snapshot.runningJobs}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
                       '已完成: ${snapshot.completedJobs}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
                       '已取消: ${snapshot.cancelledJobs}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                     Text(
                       '总计: ${snapshot.totalJobs}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                     ),
                   ],
@@ -443,17 +450,17 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(EditingBayTokens.surface),
+                          color: Color(_palette.surface),
                           borderRadius: cardRadius,
                           border: Border.all(
-                            color: const Color(EditingBayTokens.statusOk),
+                            color: Color(_palette.statusOk),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           '已复制摘要',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Color(EditingBayTokens.statusOk),
+                            color: Color(_palette.statusOk),
                           ),
                         ),
                       ),
@@ -466,17 +473,17 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   key: const Key('compute-schedule-fallback-reason'),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: cardRadius,
                     border: Border.all(
-                      color: const Color(EditingBayTokens.statusWarn),
+                      color: Color(_palette.statusWarn),
                     ),
                   ),
                   child: Text(
                     '回退原因: ${snapshot.fallbackReason!}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Color(EditingBayTokens.statusWarn),
+                      color: Color(_palette.statusWarn),
                     ),
                   ),
                 ),
@@ -491,10 +498,10 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                     key: ComputeScheduleStatusCard.alertBannerKey,
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(_palette.surface),
                       borderRadius: cardRadius,
                       border: Border.all(
-                        color: const Color(EditingBayTokens.statusError),
+                        color: Color(_palette.statusError),
                       ),
                     ),
                     child: Column(
@@ -506,9 +513,9 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                                     '${liveDiagnostics.lastErrorCode}'
                                     '${liveDiagnostics.lastErrorMessage != null && liveDiagnostics.lastErrorMessage!.isNotEmpty ? ' · ${liveDiagnostics.lastErrorMessage}' : ''}'
                               : '累计已隔离非法/越权实时事件 ${liveDiagnostics.rejectedEventCount} 次（上次有效调度快照已受保护，直连 RTC 仍按策略关闭）。',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Color(EditingBayTokens.statusError),
+                            color: Color(_palette.statusError),
                           ),
                         ),
                         if (widget.onClearLiveError != null) ...[
@@ -543,27 +550,27 @@ class _ComputeScheduleStatusCardState extends State<ComputeScheduleStatusCard> {
                   key: ComputeScheduleStatusCard.rtcPolicyKey,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: cardRadius,
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline,
                         size: 16,
-                        color: Color(EditingBayTokens.textSecondary),
+                        color: Color(_palette.textSecondary),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'directRtcAvailable: false · 托管网络策略下直连 RTC 不可用，不提供直连重试或绕过。(${snapshot.directRtcPolicyReason})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Color(EditingBayTokens.textSecondary),
+                            color: Color(_palette.textSecondary),
                           ),
                         ),
                       ),
