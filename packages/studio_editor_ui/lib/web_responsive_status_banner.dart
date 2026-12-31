@@ -6,6 +6,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import 'studio_platform_ux.dart';
+import 'multidevice_4panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 /// Compact inline banner for Web desktop and Web narrow/compact viewports.
@@ -30,16 +31,12 @@ final class _WebResponsiveStatusBannerState
     extends State<WebResponsiveStatusBanner> {
   bool _expanded = false;
 
-  String _breakpointLabel(WorkbenchLayoutWidth layout) => switch (layout) {
-    WorkbenchLayoutWidth.wide => '宽屏视口 (>=1280)',
-    WorkbenchLayoutWidth.medium => '中等视口 (960-1279)',
-    WorkbenchLayoutWidth.narrow => '窄屏视口 (720-959)',
-    WorkbenchLayoutWidth.compact => '紧凑视口 (<720)',
-  };
+
 
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final i18n = Multidevice4PanelsI18n.of(context);
     if (!widget.profile.showWebBrowserDraftBanner) {
       return const SizedBox.shrink();
     }
@@ -78,7 +75,7 @@ final class _WebResponsiveStatusBannerState
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      widget.profile.platformDisplayLabel,
+                      i18n.webPlatformLabel(widget.profile),
                       style: TextStyle(
                         color: Color(palette.textPrimary),
                         fontSize: 12,
@@ -86,18 +83,35 @@ final class _WebResponsiveStatusBannerState
                       ),
                     ),
                     Text(
-                      '存储：${widget.profile.draftStorageLabel}',
+                      i18n.webDraftStorageText(widget.profile),
                       style: TextStyle(
                         color: Color(palette.accent),
                         fontSize: 12,
                       ),
                     ),
-                    Text(
-                      _breakpointLabel(layout),
-                      style: TextStyle(
-                        color: Color(palette.textSecondary),
-                        fontSize: 11,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          i18n.webBreakpointName(layout),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
+                            fontSize: 11,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Directionality(
+                          key: const Key('x52_web_banner_technical_ltr'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            i18n.webBreakpointRangeToken(layout),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -119,7 +133,7 @@ final class _WebResponsiveStatusBannerState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _expanded ? '收起说明' : '展开说明',
+                          i18n.webToggleDetails(_expanded),
                           style: TextStyle(
                             color: Color(palette.textPrimary),
                             fontSize: 12,
@@ -147,13 +161,9 @@ final class _WebResponsiveStatusBannerState
               child: Wrap(
                 spacing: 8,
                 runSpacing: 6,
-                children: const [
-                  _HonestyChip(label: '直接 RTC 不可用（托管网络策略）'),
-                  _HonestyChip(label: '仅限云端 Linux 本机验证'),
-                  _HonestyChip(label: '未完成六端真机验收'),
-                  _HonestyChip(
-                    label: 'Web 端仅使用浏览器 IndexedDB 草稿，不含本机目录与硬件编解码',
-                  ),
+                children: [
+                  for (final label in i18n.webHonestyChips)
+                    _HonestyChip(label: label),
                 ],
               ),
             ),
