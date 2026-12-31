@@ -1245,15 +1245,19 @@ void main() {
       final mode = multi ? 'multi-track' : 'single-track';
       ProjectDocument m(ProjectDocument d) => multi ? _asMulti(d) : d;
 
-      test('T5: multi-leaf rejected ($mode)', () async {
-        final doc = _compoundDoc(
-          extraChildTracks: [
-            _videoTrackJson('vt-child-2', 1, 'seq-child', [
-              _clipJson('leaf-v2', 'vt-child-2', dur: Q.of(4)),
-            ]),
-          ],
+      test('T5: multi-leaf admitted under PEC 2-a ($mode)', () async {
+        final doc = m(
+          _compoundDoc(
+            extraChildTracks: [
+              _videoTrackJson('vt-child-2', 1, 'seq-child', [
+                _clipJson('leaf-v2', 'vt-child-2', dur: Q.of(4)),
+              ]),
+            ],
+          ),
         );
-        await reject(m(doc), gradeOuter);
+        final out = await _render(_Sampler(leafHalf).source(() => doc), gradeOuter);
+        expect(out.width, 8);
+        expect(out.height, 8);
       });
 
       test('T5: inner adjustment layer rejected ($mode)', () async {
@@ -1354,13 +1358,7 @@ void main() {
     test(
       'T5: unsupported compound on second track prevents sampling first track',
       () async {
-        final base = _compoundDoc(
-          extraChildTracks: [
-            _videoTrackJson('vt-child-2', 1, 'seq-child', [
-              _clipJson('leaf-v2', 'vt-child-2', dur: Q.of(4)),
-            ]),
-          ],
-        );
+        final base = _transform(_compoundDoc(), 'nest-1', translateX: 2.0);
         final json = base.toJson();
         final tracks = json['sequences'][0]['tracks'] as List;
         final compoundTrack = tracks.removeAt(0) as Map;
@@ -1372,7 +1370,7 @@ void main() {
         compoundTrack['order'] = 1;
         tracks.add(compoundTrack);
         final doc = ProjectDocument.fromJson(json);
-        await reject(doc, gradeOuter, reason: 'second track multi-leaf');
+        await reject(doc, gradeOuter, reason: 'second track outer transform');
       },
     );
   });

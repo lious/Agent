@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task after 4/4 review approval. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-- **状态**：R1 纯规划（待 `@字幕导出`、`@音频`、`@跨端`、`@美术设计` 4/4 独立只读审查通过后方可编码；获 4/4 前零生产代码改动）
+- **状态**：R2 实现与自测完成（已获 4/4 纯规划审查通过并完成纯 RED → GREEN TDD 编码、静态检查与 6 文件串行回归，待 4/4 独立只读复测）
 - **目标分支**：`feat/studio-foundation-20261125`（**不合入 `main`**）
 - **规划工作区 / 分支 / 基线**：`/workspace/studio-jiujiu-pec-compound-multileaf-20270101` · `jiujiu/pec-compound-multileaf-20270101` · 基线 `1cedcb002174e5116b32d69ea65511b986624cd3`
 - **简称**：`FS` = `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart`；错误 `N` = `StudioException('UNSUPPORTED_EDIT_TECHNIQUE', 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED')`；错误 `T` = `StudioException('UNSUPPORTED_EDIT_TECHNIQUE', 'NEST_TRANSITION_UNSUPPORTED')`。
@@ -187,8 +187,8 @@ if (content.length > 1) throw _nestSnapshotEffectUnsupported;
   - **T5（Fail-Closed 采样前守卫，0 次采样）**：递归 3 层 `pathClipIds.length > 2` 抛 `N`；子序列启用内部调节层抛 `N`；任一活跃叶子含非法 LUT（含 `opacity == 0` 叶子）抛 `CLIP_COLOR_GRADE_LUT_INVALID`；任一活跃叶子含 non-identity motion/mask 或 retime 抛 `N`；复合片段上方调节层转场抛 `T`；多轨中第二条轨含非法多叶复合片段时第一条轨亦 0 次采样。
   - **T6（预览 vs 离线导出 0-LSB RGBA 逐字节一致）**：对多叶子透明/不透明/半透明内部背景 + 离屏组透明度 + 根上轨调节层，对比 live 预览与 `fixedProjectJson` 离线导出路径输出的 RGBA 逐字节完全相等。
 
-- [ ] **Step 1: 创建测试文件 `group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`**（实现 T1–T6 与本地像素参考函数 `_referenceMultiLeafCompound`）。
-- [ ] **Step 2: 运行纯 RED 验证**
+- [x] **Step 1: 创建测试文件 `group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`**（实现 T1–T6 与本地像素参考函数 `_referenceMultiLeafCompound`）。
+- [x] **Step 2: 运行纯 RED 验证**
   Run: `dart test --concurrency=1 test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`
   Expected: FAIL（T1–T4、T6 因 `FS:2362` 抛出 `NEST_SNAPSHOT_EFFECT_UNSUPPORTED` 失败，T5 部分通过，进程退出码非 0）。
 
@@ -199,18 +199,18 @@ if (content.length > 1) throw _nestSnapshotEffectUnsupported;
 - Modify: `packages/studio_sdk/test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`（`:1248-1257` 与 `:1365-1376` 原多叶拒绝断言更新为多叶成功 / 第二轨递归拒绝守卫断言）
 - Modify: `packages/studio_sdk/test/group_b_i007_step2_nest_render_sdk_20261230_test.dart`（`:178, :286-320` 原多叶拒绝夹具改为递归深度 `pathClipIds.length > 2` 拒绝验证）
 
-- [ ] **Step 1: 在 `s1_native_cpu_frame_source.dart` 扩展 `_CompoundLeafPlan` / `_CompoundGradePlan` 并更新 `_admitCompoundGradeTrack`**（取消 `content.length > 1` 拒绝，逐叶做时间与路径/特效/LUT 预检，多叶或非透明内部背景统一生成 `innerBackgroundRgba8 != null` 的内层合成计划）。
-- [ ] **Step 2: 将 `_renderOpaqueInnerBackgroundCompound` 泛化为 `_renderInnerCompositedCompound`**（支持 `0..N` 叶子隔离采样、逐叶 `G'`、透明留白适配、单次叶子透明度、straight-alpha over 累加与外层统一 `G'`）。
-- [ ] **Step 3: 同步更新 3 份既有测试中的 4 处旧多叶拒绝断言**。
-- [ ] **Step 4: 运行新测试至全绿**
+- [x] **Step 1: 在 `s1_native_cpu_frame_source.dart` 扩展 `_CompoundLeafPlan` / `_CompoundGradePlan` 并更新 `_admitCompoundGradeTrack`**（取消 `content.length > 1` 拒绝，逐叶做时间与路径/特效/LUT 预检，多叶或非透明内部背景统一生成 `innerBackgroundRgba8 != null` 的内层合成计划）。
+- [x] **Step 2: 将 `_renderOpaqueInnerBackgroundCompound` 泛化为 `_renderInnerCompositedCompound`**（支持 `0..N` 叶子隔离采样、逐叶 `G'`、透明留白适配、单次叶子透明度、straight-alpha over 累加与外层统一 `G'`）。
+- [x] **Step 3: 同步更新 3 份既有测试中的 4 处旧多叶拒绝断言**。
+- [x] **Step 4: 运行新测试至全绿**
   Run: `dart test --concurrency=1 test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`
   Expected: PASS（0 failures）。
 
 ### Task 3: 全量回归与静态检查（Verification Before Completion）
-- [ ] **Step 1: 静态分析**
+- [x] **Step 1: 静态分析**
   Run: `dart analyze lib/s1_native_cpu_frame_source.dart test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart test/group_b_i007_step2_nest_render_sdk_20261230_test.dart`
   Expected: `No issues found!`
-- [ ] **Step 2: 复合片段与 PEC 专项串行回归**
+- [x] **Step 2: 复合片段与 PEC 专项串行回归**
   Run:
   ```bash
   dart test --concurrency=1 \
@@ -222,7 +222,7 @@ if (content.length > 1) throw _nestSnapshotEffectUnsupported;
     test/preview_export_consistency/group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart
   ```
   Expected: All tests passed!
-- [ ] **Step 3: 核验 diff 边界与红线**
+- [x] **Step 3: 核验 diff 边界与红线**
   确认仅改上述 5 个代码/测试文件 + 本规划文档，零 `pubspec.yaml`、零 `dart:io`、零 UI 改动、零禁用后缀文案残留，作者为 `Grok Bot <grok-bot@example.invalid>`，提交后提请 4/4 独立只读复测。
 
 ---
@@ -232,3 +232,22 @@ if (content.length > 1) throw _nestSnapshotEffectUnsupported;
 | 日期 | 文档 | 节次 | 改前 | 改后 |
 | --- | --- | --- | --- | --- |
 | 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-compound-clip-multileaf-grade-r1.md` | 全文（R1 初稿） | 无（`FS:2362` 拒绝全部 `content.length > 1` 的多叶子复合片段调色） | 新建组 B #1 PEC ②-a 纯规划 R1：选定单层多叶子复合片段调色与离屏组透明度对齐作为独立可落地切片，明确剪映与 Adobe 交互/渲染顺序对齐、可扩展架构（衔接 ②-b 内部调节层与 ②-c 递归复合片段）、精确 5 文件边界、像素合成数学、Fail-Closed 表、纯 RED→GREEN TDD 矩阵与完整总清单保留 |
+| 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-compound-clip-multileaf-grade-r1.md` | 状态、Task 1–3 与第七节（R2 实测闭环） | R1 纯规划（待 4/4 审查） | 获 4/4 审查后完成纯 RED → GREEN TDD 实现：泛化 `_renderInnerCompositedCompound`（含单轨隔离及关联 `effects`/`transitions`/`linkGroups`/`selectionGroups`/`markers` 悬空引用裁剪，保留目标轨完整 `items` 避免 `IMPLICIT_GAP`）、同步 3 份既有测试旧多叶拒绝断言、`dart analyze` 0 issues、6 份 PEC 专项测试串行 141/141 全绿 |
+
+---
+
+## 七、纯 RED / GREEN 实测证据（2027-01-01，云端 Linux 编码前 RGBA 口径）
+
+- **纯 RED（未改 `lib/` 前）**：
+  - 命令：`dart test --concurrency=1 --timeout=30s test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`
+  - 结果：`exitCode=1`，`+5 -17: Some tests failed.`（T1–T4、T6 及 T5 零透明叶子非法 LUT 用例均在 `packages/studio_sdk/lib/s1_native_cpu_frame_source.dart:2362:29` 抛出 `UNSUPPORTED_EDIT_TECHNIQUE at NEST_SNAPSHOT_EFFECT_UNSUPPORTED`）。
+- **静态分析（GREEN）**：
+  - 命令：`dart analyze lib/s1_native_cpu_frame_source.dart test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart test/group_b_i007_step2_nest_render_sdk_20261230_test.dart`
+  - 结果：`exitCode=0`，`No issues found!`
+- **串行回归（`--concurrency=1 --timeout=30s`，合计 141/141 全绿）**：
+  1. `test/preview_export_consistency/group_b_pec_compound_clip_multileaf_grade_20270101_test.dart`：**22/22 All tests passed!**
+  2. `test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart`：**40/40 All tests passed!**
+  3. `test/preview_export_consistency/group_b_pec_compound_clip_opaque_inner_bg_grade_20261231_test.dart`：**67/67 All tests passed!**
+  4. `test/group_b_i007_step2_nest_render_sdk_20261230_test.dart`：**3/3 All tests passed!**
+  5. `test/preview_export_consistency/clip_adjustment_layer_compositor_pec_20261231_test.dart`：**3/3 All tests passed!**
+  6. `test/preview_export_consistency/group_b_pec_upper_adjustment_geometric_transitions_20270101_test.dart`：**6/6 All tests passed!**

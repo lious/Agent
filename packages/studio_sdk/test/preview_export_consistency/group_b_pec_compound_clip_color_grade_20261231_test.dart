@@ -1113,7 +1113,7 @@ void main() {
 
     final gradeNest = _snapshot(grades: {'nest-1': _outerGrade});
 
-    test('T5: multi-leaf compound rejected (single + multi track)', () async {
+    test('T5: multi-leaf compound admitted under PEC 2-a (single + multi track)', () async {
       final doc = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1129,8 +1129,23 @@ void main() {
           ]),
         ],
       );
-      await expectReject(doc: doc, snapshot: gradeNest, matcher: _nestReject, reason: 'multi-leaf single');
-      await expectReject(doc: asMulti(doc), snapshot: gradeNest, matcher: _nestReject, reason: 'multi-leaf multi');
+      final singleSource = S1NativeCpuFrameSource(
+        liveDocument: () => doc,
+        previewDocumentAt: (d, t) async => _frame(8, 8, _solidRgba(8, 8, 100, 120, 140)),
+        previewLayerDocumentAt: (d, t) async => _frame(8, 8, _solidRgba(8, 8, 100, 120, 140)),
+      );
+      final singleOut = await _render(singleSource, gradeNest);
+      expect(singleOut.width, 8);
+      expect(singleOut.height, 8);
+      final multiDoc = asMulti(doc);
+      final multiSource = S1NativeCpuFrameSource(
+        liveDocument: () => multiDoc,
+        previewDocumentAt: (d, t) async => _frame(8, 8, _solidRgba(8, 8, 100, 120, 140)),
+        previewLayerDocumentAt: (d, t) async => _frame(8, 8, _solidRgba(8, 8, 100, 120, 140)),
+      );
+      final multiOut = await _render(multiSource, gradeNest);
+      expect(multiOut.width, 8);
+      expect(multiOut.height, 8);
     });
 
     test('T5: recursive nest pathClipIds.length > 2 rejected', () async {
