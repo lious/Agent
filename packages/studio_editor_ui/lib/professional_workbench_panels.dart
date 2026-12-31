@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -1033,16 +1034,18 @@ class ProfessionalInspector extends StatelessWidget {
     widgets.add(
       OutlinedButton(
         key: const Key('d5-timeline-mix'),
-        onPressed: () {
-          try {
-            c.evaluateTimelineMix();
-          } catch (e) {
-            c.timelineMixBuffer = null;
-            c.timelineMixAudibleTracks = [];
-            c.timelineMixNote = '时间线离线混音失败：$e';
-            c.status(c.timelineMixNote!);
-          }
-        },
+        onPressed: c.mixerTwoPassScheduledBusy
+            ? null
+            : () {
+                try {
+                  c.evaluateTimelineMix();
+                } catch (e) {
+                  c.timelineMixBuffer = null;
+                  c.timelineMixAudibleTracks = [];
+                  c.timelineMixNote = '时间线离线混音失败：$e';
+                  c.status(c.timelineMixNote!);
+                }
+              },
         child: const Text('时间线离线混音求值'),
       ),
     );
@@ -1177,26 +1180,57 @@ class ProfessionalInspector extends StatelessWidget {
     widgets.add(
       OutlinedButton(
         key: const Key('d5-two-pass-run'),
-        onPressed: () {
-          try {
-            c.runMixerTwoPassLufs();
-          } catch (e) {
-            c.mixerTwoPassBuffer = null;
-            c.mixerTwoPassNote = '混音页两遍 LUFS 失败：$e';
-            c.status(c.mixerTwoPassNote!);
-          }
-        },
+        onPressed: c.mixerTwoPassScheduledBusy
+            ? null
+            : () {
+                unawaited(c.runMixerTwoPassLufsScheduled());
+              },
         child: const Text('分析离线混音两遍 LUFS'),
       ),
     );
+    if (c.mixerTwoPassScheduledBusy) {
+      widgets.add(
+        TextButton(
+          key: const Key('d5-two-pass-cancel'),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+          ),
+          onPressed: c.cancelMixerTwoPassLufsScheduled,
+          child: const Text('取消两遍 LUFS 分析'),
+        ),
+      );
+    }
     widgets.add(
       const Text(
         '两遍 LUFS 配置已接入桌面监视器与桌面离线导出（默认关闭，保留手工增益）；页内分析按钮不连接设备播放，不宣称 V-024/I-060 或响度资格验收完成。',
         key: Key('d5-two-pass-scope'),
       ),
     );
-    if (c.mixerTwoPassNote != null)
-      widgets.add(Text(c.mixerTwoPassNote!, key: const Key('d5-two-pass-note')));
+    if (c.mixerTwoPassNote != null) {
+      widgets.add(
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            c.mixerTwoPassNote!,
+            key: const Key('d5-two-pass-note'),
+          ),
+        ),
+      );
+    }
+    if (c.mixerTwoPassResultStale) {
+      widgets.add(
+        Semantics(
+          liveRegion: true,
+          child: const Text(
+            '上次两遍 LUFS 分析结果已过期，请重新分析',
+            key: Key('d5-two-pass-stale'),
+          ),
+        ),
+      );
+    }
     return widgets;
   }
 

@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_nle_ops/studio_nle_ops.dart' as nle;
@@ -407,6 +409,7 @@ class ProfessionalWorkbenchController {
       backgroundCoordinator.reconcileWithScheduler,
     );
     session.addHistoryRestoreListener(_onSessionHistoryRestored);
+    session.addListener(_handleMixerLufsProjectOrHistoryChange);
     backgroundCoordinator.addCompletionListener(_onBackgroundJobCompleted);
     queue.addListener(_onRenderQueueChanged);
   }
@@ -464,6 +467,7 @@ class ProfessionalWorkbenchController {
         session.staleExportJobIds.add(export.id);
       }
     }
+    _handleMixerLufsProjectOrHistoryChange();
   }
 
   final DesktopWorkbenchSession session;
@@ -472,6 +476,7 @@ class ProfessionalWorkbenchController {
 
   void _onSessionProjectChanged(ProjectChangeInput change) {
     invalidationBridge.propagateChange(change);
+    _handleMixerLufsProjectOrHistoryChange();
   }
 
   /// Register real production [BackgroundTaskRunner]s on [backgroundCoordinator]
@@ -3073,6 +3078,34 @@ class ProfessionalWorkbenchController {
   }
   String? mixerTwoPassNote;
   audio.AudioBuffer? mixerTwoPassBuffer;
+  _ActiveMixerLufsRun? _activeMixerLufsRun;
+  _PublishedMixerLufsRecord? _lastPublishedMixerLufs;
+  int _mixerLufsSeq = 0;
+
+  @visibleForTesting
+  Future<void> Function(String stage)? debugMixerLufsYieldHook;
+
+  @visibleForTesting
+  Future<void> Function()? debugMixerLufsOnPreemptExitHook;
+
+  @visibleForTesting
+  int debugMixerLufsStage1Count = 0;
+
+  @visibleForTesting
+  int debugMixerLufsStage2Count = 0;
+
+  bool get mixerTwoPassScheduledBusy => _activeMixerLufsRun != null;
+
+  bool get mixerTwoPassResultStale {
+    final pub = _lastPublishedMixerLufs;
+    if (pub == null) return false;
+    if (session.boundDraftId != pub.draftId ||
+        session.projectGeneration != pub.generation) {
+      _lastPublishedMixerLufs = null;
+      return false;
+    }
+    return pub.stale;
+  }
 
   Map<String, dynamic>? _storedNleJson() {
     final stored = data['nleDocument'];
@@ -3177,13 +3210,35 @@ class ProfessionalWorkbenchController {
   }
 
   audio.AudioBuffer? evaluateTimelineMix() {
-    timelineMixBuffer = null;
-    timelineMixAudibleTracks = [];
-    mixerTwoPassBuffer = null;
-    mixerTwoPassNote = null;
+    _invalidateActiveMixerLufsRun(suppressedNote: true);
+    _lastPublishedMixerLufs = null;
+    return _evaluateTimelineMixCore();
+  }
+
+  audio.AudioBuffer? _evaluateTimelineMixCore({_TimelineMixScratch? scratch}) {
+    void writeFailure(String note) {
+      if (scratch != null) {
+        scratch.buffer = null;
+        scratch.audibleTracks = const [];
+        scratch.note = note;
+      } else {
+        timelineMixNote = note;
+        status(timelineMixNote!);
+      }
+    }
+
+    if (scratch != null) {
+      scratch.buffer = null;
+      scratch.audibleTracks = const [];
+      scratch.note = null;
+    } else {
+      timelineMixBuffer = null;
+      timelineMixAudibleTracks = [];
+      mixerTwoPassBuffer = null;
+      mixerTwoPassNote = null;
+    }
     if (pcmLoader == null) {
-      timelineMixNote = '当前平台未注入 PCM 解码加载器，无法执行离线混音';
-      status(timelineMixNote!);
+      writeFailure('当前平台未注入 PCM 解码加载器，无法执行离线混音');
       return null;
     }
     final audioTracks = session.tracks.where((t) => isAudioTrack(t.id)).toList();
@@ -3194,8 +3249,7 @@ class ProfessionalWorkbenchController {
       }
     }
     if (loaded.isEmpty) {
-      timelineMixNote = '无 PCM 解码委托；峰值缓存不能还原真实 PCM';
-      status(timelineMixNote!);
+      writeFailure('无 PCM 解码委托；峰值缓存不能还原真实 PCM');
       return null;
     }
     final document = _storedNleJson();
@@ -3210,8 +3264,7 @@ class ProfessionalWorkbenchController {
     }
     final sampleRate = pcm[loaded.first.id]!.sampleRate;
     if (loaded.any((c) => pcm[c.id]!.sampleRate != sampleRate)) {
-      timelineMixNote = 'PCM 采样率不同，需显式重采样后再混音';
-      status(timelineMixNote!);
+      writeFailure('PCM 采样率不同，需显式重采样后再混音');
       return null;
     }
     final mixerSpec = buildProgramAudioMixerSpec();
@@ -3450,8 +3503,6 @@ class ProfessionalWorkbenchController {
       }
     }
     final mixed = audio.AudioBuffer(sampleRate: sampleRate, planes: planes);
-    timelineMixBuffer = mixed;
-    timelineMixAudibleTracks = audible;
     final reading = audio.LoudnessMeter().analyze(mixed);
     var peak = 0.0;
     var sumSq = 0.0;
@@ -3465,17 +3516,26 @@ class ProfessionalWorkbenchController {
       }
     }
     final rms = count == 0 ? 0.0 : math.sqrt(sumSq / count);
-    timelineMixNote =
+    var note =
         '时间线离线混音：时长=${(frames / sampleRate).toStringAsFixed(3)}s · '
         '峰值=${peak.toStringAsFixed(4)} · RMS=${rms.toStringAsFixed(4)} · '
         '积分响度=${reading.integratedLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
         '可听轨=${audible.join(',')} · '
         '仅混音页离线求值，未连接设备播放，未进入节目预览与导出';
     if (missingPcm.isNotEmpty) {
-      timelineMixNote = '$timelineMixNote · 未加载 PCM 的片段：'
+      note = '$note · 未加载 PCM 的片段：'
           '${missingPcm.join(',')}；无 PCM 解码委托；峰值缓存不能还原真实 PCM';
     }
-    status(timelineMixNote!);
+    if (scratch != null) {
+      scratch.buffer = mixed;
+      scratch.audibleTracks = audible;
+      scratch.note = note;
+    } else {
+      timelineMixBuffer = mixed;
+      timelineMixAudibleTracks = audible;
+      timelineMixNote = note;
+      status(timelineMixNote!);
+    }
     return mixed;
   }
 
@@ -3532,6 +3592,10 @@ class ProfessionalWorkbenchController {
   }
 
   void setMixerTwoPassEnabled(bool enabled) {
+    _invalidateActiveMixerLufsRun(suppressedNote: true);
+    if (!enabled) {
+      _lastPublishedMixerLufs = null;
+    }
     final next = Map<String, dynamic>.from(data);
     next['mixerTwoPass'] = {
       'enabled': enabled,
@@ -3549,6 +3613,7 @@ class ProfessionalWorkbenchController {
   }
 
   void setMixerTwoPassTarget(double target) {
+    _invalidateActiveMixerLufsRun(suppressedNote: true);
     final clamped = target.clamp(-36.0, -5.0).toDouble();
     final next = Map<String, dynamic>.from(data);
     next['mixerTwoPass'] = {
@@ -3562,19 +3627,10 @@ class ProfessionalWorkbenchController {
     );
   }
 
-  void runMixerTwoPassLufs() {
-    if (!mixerTwoPassEnabled) {
-      mixerTwoPassNote = '混音页两遍 LUFS 默认关闭，未处理离线混音 PCM';
-      status(mixerTwoPassNote!);
-      return;
-    }
-    // Always analyze the current timeline mix, not an earlier cached result.
-    final mixed = evaluateTimelineMix();
-    if (mixed == null) {
-      mixerTwoPassNote = timelineMixNote;
-      return;
-    }
-    final spec = buildProgramAudioMixerSpec().twoPassLufs;
+  _MixerTwoPassComputation _computeTwoPassLufs(
+    audio.AudioBuffer mixed,
+    audio.ProgramAudioTwoPassLufsSpec spec,
+  ) {
     final frames = mixed.frames;
     final interleaved = Float32List(frames * 2);
     final p0 = mixed.planes[0];
@@ -3589,10 +3645,10 @@ class ProfessionalWorkbenchController {
       sampleRate: mixed.sampleRate,
     );
     if (result.isSilence || !result.appliedTwoPassLufs) {
-      mixerTwoPassBuffer = null;
-      mixerTwoPassNote = '离线混音积分响度不可测，未施加标准化';
-      status(mixerTwoPassNote!);
-      return;
+      return const _MixerTwoPassComputation(
+        buffer: null,
+        note: '离线混音积分响度不可测，未施加标准化',
+      );
     }
     final outLeft = List<double>.filled(frames, 0.0);
     final outRight = List<double>.filled(frames, 0.0);
@@ -3600,19 +3656,467 @@ class ProfessionalWorkbenchController {
       outLeft[i] = result.interleavedStereo[i * 2];
       outRight[i] = result.interleavedStereo[i * 2 + 1];
     }
-    mixerTwoPassBuffer = audio.AudioBuffer.stereo(
+    final outBuffer = audio.AudioBuffer.stereo(
       outLeft,
       outRight,
       sampleRate: mixed.sampleRate,
     );
-    mixerTwoPassNote =
+    final note =
         '混音页两遍 LUFS：第一遍=${result.measuredLufs!.toStringAsFixed(2)} LUFS · '
         '目标=${spec.targetLufs.toStringAsFixed(1)} · '
         '施加增益=${result.appliedLufsGainDb!.toStringAsFixed(2)} dB · '
         '第二遍=${result.outputLufs?.toStringAsFixed(2) ?? '无'} LUFS · '
         'true-peak=${result.truePeakDbTp?.toStringAsFixed(2) ?? '无'} dBTP · '
         '上限=${spec.ceilingDbTp} dBTP · 已接入桌面监视器与桌面导出（页内分析不连接设备播放）';
+    return _MixerTwoPassComputation(buffer: outBuffer, note: note);
+  }
+
+  void runMixerTwoPassLufs() {
+    if (!mixerTwoPassEnabled) {
+      mixerTwoPassNote = '混音页两遍 LUFS 默认关闭，未处理离线混音 PCM';
+      status(mixerTwoPassNote!);
+      return;
+    }
+    _invalidateActiveMixerLufsRun(suppressedNote: true);
+    _lastPublishedMixerLufs = null;
+    // Always analyze the current timeline mix, not an earlier cached result.
+    final mixed = _evaluateTimelineMixCore();
+    if (mixed == null) {
+      mixerTwoPassNote = timelineMixNote;
+      return;
+    }
+    final spec = buildProgramAudioMixerSpec().twoPassLufs;
+    final computed = _computeTwoPassLufs(mixed, spec);
+    mixerTwoPassBuffer = computed.buffer;
+    mixerTwoPassNote = computed.note;
     status(mixerTwoPassNote!);
+  }
+
+  void _safeCancelBackgroundJob(String? jobId) {
+    if (jobId == null || jobId.isEmpty) return;
+    final job = session.backgroundScheduler.job(jobId);
+    if (job != null && job.status.isActive) {
+      backgroundCoordinator.cancel(jobId);
+    }
+  }
+
+  String _captureMixerLufsProjectBaselineJson() {
+    final preview = session.professionalPanelPreview;
+    return jsonEncode({
+      'mixerTwoPassEnabled': mixerTwoPassEnabled,
+      'mixerTwoPassTargetLufs': mixerTwoPassTargetLufs,
+      'mixerTwoPassCeilingDbTp': mixerTwoPassCeilingDbTp,
+      'audioAndExportFingerprint': session.audioAndExportFingerprint(),
+      'programAudioMixerSpec': buildProgramAudioMixerSpec().toJson(),
+      'nleDocument': nleDocument.toJson(),
+      'previewClips': preview['clips'],
+      'previewTrackKinds': preview['trackKinds'],
+      'tracks': [
+        for (final t in session.tracks)
+          {
+            'id': t.id,
+            'isAudioTrack': isAudioTrack(t.id),
+            'trackAudible': session.trackAudible(t.id),
+            'gainDb': t.gainDb,
+            'busId': isAudioTrack(t.id) ? trackBusId(t.id) : null,
+          },
+      ],
+      'clips': [
+        for (final c in session.clips)
+          {
+            'id': c.id,
+            'trackId': c.trackId,
+            'startUs': c.startUs,
+            'endUs': c.endUs,
+            'durationUs': c.durationUs,
+            'sourceInUs': c.sourceInUs,
+            'rate': c.rate,
+            'muted': c.muted,
+            'gainDb': c.gainDb,
+          },
+      ],
+      'masterAudioBusId': masterAudioBusId,
+    });
+  }
+
+  _MixerLufsInputBaseline _captureMixerLufsInputBaseline() {
+    final pcmSnapshot = <String, _PcmBaselineEntry>{};
+    for (final entry in pcm.entries) {
+      final orig = entry.value;
+      pcmSnapshot[entry.key] = _PcmBaselineEntry(
+        original: orig,
+        copy: audio.AudioBuffer(sampleRate: orig.sampleRate, planes: orig.planes),
+      );
+    }
+    return _MixerLufsInputBaseline(
+      projectBaselineJson: _captureMixerLufsProjectBaselineJson(),
+      hasPcmLoader: pcmLoader != null,
+      pcmSnapshot: pcmSnapshot,
+    );
+  }
+
+  bool _isPcmBaselineUnchanged(_MixerLufsInputBaseline baseline) {
+    if ((pcmLoader != null) != baseline.hasPcmLoader) return false;
+    if (pcm.length != baseline.pcmSnapshot.length) return false;
+    for (final entry in baseline.pcmSnapshot.entries) {
+      final current = pcm[entry.key];
+      if (current == null || !identical(current, entry.value.original)) {
+        return false;
+      }
+      final copy = entry.value.copy;
+      if (current.sampleRate != copy.sampleRate ||
+          current.planes.length != copy.planes.length) {
+        return false;
+      }
+      for (var p = 0; p < current.planes.length; p++) {
+        final curPlane = current.planes[p];
+        final copyPlane = copy.planes[p];
+        if (curPlane.length != copyPlane.length) return false;
+        for (var i = 0; i < curPlane.length; i++) {
+          if (curPlane[i] != copyPlane[i]) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool _isMixerLufsRunSameProject(_ActiveMixerLufsRun run) =>
+      !session.isDisposed &&
+      session.boundDraftId == run.draftId &&
+      session.projectGeneration == run.generation;
+
+  bool _isMixerLufsRunBaselineValid(_ActiveMixerLufsRun run) {
+    final baseline = run.baseline;
+    if (baseline == null) return false;
+    return _captureMixerLufsProjectBaselineJson() ==
+            baseline.projectBaselineJson &&
+        _isPcmBaselineUnchanged(baseline);
+  }
+
+  void _invalidateActiveMixerLufsRun({required bool suppressedNote}) {
+    final run = _activeMixerLufsRun;
+    if (run == null || run.published) return;
+    run.staleInvalidated = true;
+    if (suppressedNote) {
+      run.suppressedNote = true;
+    }
+    run.ended = true;
+    _safeCancelBackgroundJob(run.jobId);
+  }
+
+  void _handleMixerLufsProjectOrHistoryChange() {
+    final run = _activeMixerLufsRun;
+    if (run != null && !run.published) {
+      if (!_isMixerLufsRunSameProject(run)) {
+        run.ended = true;
+        _safeCancelBackgroundJob(run.jobId);
+      } else if (run.baseline != null && !_isMixerLufsRunBaselineValid(run)) {
+        run.staleInvalidated = true;
+        run.ended = true;
+        _safeCancelBackgroundJob(run.jobId);
+      }
+    }
+    final pub = _lastPublishedMixerLufs;
+    if (pub != null) {
+      if (session.boundDraftId != pub.draftId ||
+          session.projectGeneration != pub.generation) {
+        _lastPublishedMixerLufs = null;
+      } else if (!pub.stale &&
+          _captureMixerLufsProjectBaselineJson() != pub.projectBaselineJson) {
+        pub.stale = true;
+        final jobId = pub.jobId;
+        if (jobId != null) {
+          final job = session.backgroundScheduler.job(jobId);
+          if (job != null &&
+              !job.stale &&
+              job.status != BackgroundMediaJobStatus.canceled) {
+            session.backgroundScheduler.markStale(
+              jobId,
+              reason: 'MIXER_TWO_PASS_INPUT_CHANGED',
+            );
+          }
+        }
+      }
+    }
+  }
+
+  void cancelMixerTwoPassLufsScheduled() {
+    final run = _activeMixerLufsRun;
+    if (run == null || run.published) return;
+    run.userCanceled = true;
+    run.ended = true;
+    _safeCancelBackgroundJob(run.jobId);
+  }
+
+  Future<void> _runMixerLufsLoop(
+    _ActiveMixerLufsRun run,
+    Future<void> Function() selfGetter,
+  ) async {
+    try {
+      bool shouldAbortTerminally() {
+        final latestToken = run.latestContext?.cancellationToken;
+        if (run.ended ||
+            run.userCanceled ||
+            run.staleInvalidated ||
+            isTrueBackgroundTaskCancelReason(latestToken?.reason) ||
+            !_isMixerLufsRunSameProject(run) ||
+            !_isMixerLufsRunBaselineValid(run)) {
+          if (!run.userCanceled &&
+              !run.staleInvalidated &&
+              isTrueBackgroundTaskCancelReason(latestToken?.reason)) {
+            run.userCanceled = true;
+          } else if (!run.userCanceled &&
+              !run.staleInvalidated &&
+              _isMixerLufsRunSameProject(run) &&
+              !_isMixerLufsRunBaselineValid(run)) {
+            run.staleInvalidated = true;
+          }
+          run.ended = true;
+          return true;
+        }
+        return false;
+      }
+
+      bool isPreempted() {
+        final latestToken = run.latestContext?.cancellationToken;
+        return latestToken != null &&
+            latestToken.isCanceled &&
+            !isTrueBackgroundTaskCancelReason(latestToken.reason);
+      }
+
+      if (!run.mixCompleted) {
+        await Future<void>.microtask(() {});
+        if (debugMixerLufsYieldHook != null) {
+          await debugMixerLufsYieldHook!('mixing_timeline_audio');
+        }
+        if (shouldAbortTerminally()) return;
+        if (isPreempted()) {
+          if (debugMixerLufsOnPreemptExitHook != null) {
+            await debugMixerLufsOnPreemptExitHook!();
+          }
+          return;
+        }
+        run.latestContext?.reportProgress(0.0, stage: 'mixing_timeline_audio');
+        final scratch = _TimelineMixScratch();
+        debugMixerLufsStage1Count++;
+        _evaluateTimelineMixCore(scratch: scratch);
+        run.mixScratch = scratch;
+        run.mixCompleted = true;
+      }
+
+      final mixed = run.mixScratch?.buffer;
+      if (mixed != null && run.twoPassResult == null) {
+        await Future<void>.microtask(() {});
+        if (debugMixerLufsYieldHook != null) {
+          await debugMixerLufsYieldHook!('analyzing_two_pass_lufs');
+        }
+        if (shouldAbortTerminally()) return;
+        if (isPreempted()) {
+          if (debugMixerLufsOnPreemptExitHook != null) {
+            await debugMixerLufsOnPreemptExitHook!();
+          }
+          return;
+        }
+        run.latestContext?.reportProgress(0.5, stage: 'analyzing_two_pass_lufs');
+        final spec = buildProgramAudioMixerSpec().twoPassLufs;
+        debugMixerLufsStage2Count++;
+        run.twoPassResult = _computeTwoPassLufs(mixed, spec);
+      }
+
+      // No yield between stage 2 and final publish.
+      if (shouldAbortTerminally()) return;
+      if (isPreempted()) {
+        if (debugMixerLufsOnPreemptExitHook != null) {
+          await debugMixerLufsOnPreemptExitHook!();
+        }
+        return;
+      }
+
+      final scratch = run.mixScratch!;
+      final twoPass = run.twoPassResult;
+      final finalTwoPassBuffer = mixed == null ? null : twoPass?.buffer;
+      final finalTwoPassNote = mixed == null ? scratch.note : twoPass?.note;
+
+      timelineMixBuffer = scratch.buffer;
+      timelineMixAudibleTracks = List<String>.from(scratch.audibleTracks);
+      timelineMixNote = scratch.note;
+      mixerTwoPassBuffer = finalTwoPassBuffer;
+      mixerTwoPassNote = finalTwoPassNote;
+      run.finalResult = _MixerLufsResult(
+        timelineMixBuffer: timelineMixBuffer,
+        timelineMixAudibleTracks: timelineMixAudibleTracks,
+        timelineMixNote: timelineMixNote,
+        mixerTwoPassBuffer: mixerTwoPassBuffer,
+        mixerTwoPassNote: mixerTwoPassNote,
+      );
+      run.published = true;
+      _lastPublishedMixerLufs = _PublishedMixerLufsRecord(
+        jobId: run.jobId ?? run.latestContext?.job.jobId,
+        draftId: run.draftId,
+        generation: run.generation,
+        projectBaselineJson: run.baseline!.projectBaselineJson,
+      );
+      if (mixerTwoPassNote != null) {
+        status(mixerTwoPassNote!);
+      } else {
+        session.refreshUi();
+      }
+      run.latestContext?.reportProgress(1.0, stage: 'completed');
+    } finally {
+      if (identical(run.inFlightLoopFuture, selfGetter())) {
+        run.inFlightLoopFuture = null;
+      }
+    }
+  }
+
+  Future<void> runMixerTwoPassLufsScheduled() async {
+    if (session.isDisposed) return;
+    if (!mixerTwoPassEnabled) {
+      mixerTwoPassNote = '混音页两遍 LUFS 默认关闭，未处理离线混音 PCM';
+      status(mixerTwoPassNote!);
+      return;
+    }
+    if (_activeMixerLufsRun != null) return;
+    final seq = ++_mixerLufsSeq;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    final run = _ActiveMixerLufsRun(
+      seq: seq,
+      draftId: startDraftId,
+      generation: startGeneration,
+    );
+    _activeMixerLufsRun = run;
+    try {
+      _lastPublishedMixerLufs = null;
+      run.baseline = _captureMixerLufsInputBaseline();
+      session.ensureBackgroundSchedulerReady();
+      if (run.ended ||
+          run.userCanceled ||
+          run.staleInvalidated ||
+          !_isMixerLufsRunSameProject(run) ||
+          !_isMixerLufsRunBaselineValid(run)) {
+        if (!run.userCanceled &&
+            !run.staleInvalidated &&
+            _isMixerLufsRunSameProject(run) &&
+            !_isMixerLufsRunBaselineValid(run)) {
+          run.staleInvalidated = true;
+        }
+        run.ended = true;
+        throw ScheduledTaskCanceledException(
+          run.jobId ?? 'mixer-two-pass-lufs-$seq',
+          run.userCanceled ? 'CANCELED' : 'MIXER_LUFS_STALE',
+        );
+      }
+      if (_isMixerLufsRunSameProject(run)) {
+        mixerTwoPassNote = '两遍 LUFS 分析已加入后台任务中心';
+        session.refreshUi();
+      }
+      final createdAt = session.backgroundSchedulerClock().toUtc();
+      final request = BackgroundMediaJobRequest(
+        fingerprint:
+            'mixer-two-pass-lufs:${createdAt.microsecondsSinceEpoch}:$seq',
+        kind: BackgroundTaskKind.highResProxy,
+        priority: MediaJobPriority.selectedHighResProxy,
+        requiredResources: const {TaskResourceSlot.cpuDecodeEncode},
+        writeLocks: const {'mixer:two-pass-lufs'},
+        estimatedBytes: 0,
+        projectId: (startDraftId != null && startDraftId.isNotEmpty)
+            ? startDraftId
+            : null,
+        generation: startGeneration,
+        createdAt: createdAt,
+        userInitiated: true,
+        progressIndeterminate: true,
+        metadata: const {
+          'operation': 'mixer_two_pass_lufs',
+          'scope': 'mixer_audio',
+          'titleZh': '混音页两遍 LUFS 分析',
+        },
+      );
+      await backgroundCoordinator.runScheduled<_MixerLufsResult>(
+        request,
+        (context) async {
+          run.jobId ??= context.job.jobId;
+          run.latestContext = context;
+          while (true) {
+            if (run.inFlightLoopFuture != null) {
+              await run.inFlightLoopFuture;
+            }
+            if (run.published) {
+              return run.finalResult!;
+            }
+            final token = context.cancellationToken;
+            if (run.ended ||
+                run.userCanceled ||
+                run.staleInvalidated ||
+                isTrueBackgroundTaskCancelReason(token.reason) ||
+                !_isMixerLufsRunSameProject(run) ||
+                !_isMixerLufsRunBaselineValid(run)) {
+              if (!run.userCanceled &&
+                  !run.staleInvalidated &&
+                  isTrueBackgroundTaskCancelReason(token.reason)) {
+                run.userCanceled = true;
+              } else if (!run.userCanceled &&
+                  !run.staleInvalidated &&
+                  _isMixerLufsRunSameProject(run) &&
+                  !_isMixerLufsRunBaselineValid(run)) {
+                run.staleInvalidated = true;
+              }
+              run.ended = true;
+              _safeCancelBackgroundJob(run.jobId ?? context.job.jobId);
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                token.reason ??
+                    (run.userCanceled
+                        ? 'CANCELED'
+                        : run.staleInvalidated
+                            ? 'MIXER_LUFS_STALE'
+                            : 'PROJECT_SWITCHED'),
+              );
+            }
+            if (token.isCanceled) {
+              throw ScheduledTaskCanceledException(
+                context.job.jobId,
+                token.reason ?? 'STOPPED',
+              );
+            }
+            late final Future<void> loopFuture;
+            loopFuture = _runMixerLufsLoop(run, () => loopFuture);
+            run.inFlightLoopFuture = loopFuture;
+          }
+        },
+        supportsCooperativePause: false,
+        retryOnFailure: false,
+        onJobEnqueued: (id) {
+          run.jobId = id;
+        },
+      );
+    } on ScheduledTaskCanceledException {
+      if (_isMixerLufsRunSameProject(run) &&
+          !run.published &&
+          !run.suppressedNote) {
+        mixerTwoPassNote = run.staleInvalidated
+            ? '混音或素材已变化，两遍 LUFS 分析未发布，请重新分析'
+            : '两遍 LUFS 分析已取消';
+      }
+    } catch (error) {
+      if (_isMixerLufsRunSameProject(run) &&
+          identical(_activeMixerLufsRun, run) &&
+          !run.published) {
+        mixerTwoPassBuffer = null;
+        mixerTwoPassNote = '混音页两遍 LUFS 失败：$error';
+        status(mixerTwoPassNote!);
+      }
+    } finally {
+      run.ended = true;
+      run.baseline?.clearPcmCopies();
+      if (identical(_activeMixerLufsRun, run)) {
+        _activeMixerLufsRun = null;
+      }
+      if (!session.isDisposed) {
+        session.refreshUi();
+      }
+    }
   }
 
   // --- Audio Bus Routing Commands (via doc.SetAudioBusRoutes, undoable) ---
@@ -14406,3 +14910,101 @@ drm
   }
 }
 
+
+class _TimelineMixScratch {
+  audio.AudioBuffer? buffer;
+  List<String> audibleTracks = const [];
+  String? note;
+}
+
+class _MixerTwoPassComputation {
+  const _MixerTwoPassComputation({
+    required this.buffer,
+    required this.note,
+  });
+
+  final audio.AudioBuffer? buffer;
+  final String note;
+}
+
+class _PcmBaselineEntry {
+  const _PcmBaselineEntry({
+    required this.original,
+    required this.copy,
+  });
+
+  final audio.AudioBuffer original;
+  final audio.AudioBuffer copy;
+}
+
+class _MixerLufsInputBaseline {
+  _MixerLufsInputBaseline({
+    required this.projectBaselineJson,
+    required this.hasPcmLoader,
+    required this.pcmSnapshot,
+  });
+
+  final String projectBaselineJson;
+  final bool hasPcmLoader;
+  final Map<String, _PcmBaselineEntry> pcmSnapshot;
+
+  void clearPcmCopies() {
+    pcmSnapshot.clear();
+  }
+}
+
+class _MixerLufsResult {
+  const _MixerLufsResult({
+    required this.timelineMixBuffer,
+    required this.timelineMixAudibleTracks,
+    required this.timelineMixNote,
+    required this.mixerTwoPassBuffer,
+    required this.mixerTwoPassNote,
+  });
+
+  final audio.AudioBuffer? timelineMixBuffer;
+  final List<String> timelineMixAudibleTracks;
+  final String? timelineMixNote;
+  final audio.AudioBuffer? mixerTwoPassBuffer;
+  final String? mixerTwoPassNote;
+}
+
+class _ActiveMixerLufsRun {
+  _ActiveMixerLufsRun({
+    required this.seq,
+    required this.draftId,
+    required this.generation,
+  });
+
+  final int seq;
+  final String? draftId;
+  final int generation;
+  _MixerLufsInputBaseline? baseline;
+  String? jobId;
+  BackgroundTaskContext? latestContext;
+  Future<void>? inFlightLoopFuture;
+  bool mixCompleted = false;
+  _TimelineMixScratch? mixScratch;
+  _MixerTwoPassComputation? twoPassResult;
+  bool published = false;
+  _MixerLufsResult? finalResult;
+  bool userCanceled = false;
+  bool staleInvalidated = false;
+  bool suppressedNote = false;
+  bool ended = false;
+}
+
+class _PublishedMixerLufsRecord {
+  _PublishedMixerLufsRecord({
+    required this.jobId,
+    required this.draftId,
+    required this.generation,
+    required this.projectBaselineJson,
+  });
+
+  final String? jobId;
+  final String? draftId;
+  final int generation;
+  final String projectBaselineJson;
+  bool stale = false;
+}
