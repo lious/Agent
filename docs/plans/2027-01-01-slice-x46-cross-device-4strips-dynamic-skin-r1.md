@@ -62,3 +62,7 @@
 
 ## 五、文档修改记录
 - **R1（2027-01-01，基线 `dfb045ce`）**：完成 4 块跨端调度诊断条（隔离 / 租约看门狗 / 任务分片 / 会话审计包）共 45 处静态色 M47 动态皮肤清零纯规划与自我审核，完整保留组 A/B 与两项商业化总清单，零文件冲突，提请 4/4 独立只读审查。
+- **R2（2027-01-01，编码与云端 Linux 串行实测实证）**：
+  - **纯 RED**：未修改 `lib/` 前实跑 `cross_device_4strips_dynamic_skin_x46_20270101_test.dart` → `X46_PURE_RED_EXIT_CODE=1`（`+1 -4`，T1/T2/T3/T5 真实断言失败）；
+  - **GREEN 实现**：4 份跨端调度诊断条（`cross_device_peer_quarantine_strip.dart` 11 处、`cross_device_lease_watchdog_strip.dart` 11 处、`cross_device_workload_partition_strip.dart` 12 处含 `statusInfo` 直映 `_palette.statusInfo`、`cross_device_session_audit_bundle_strip.dart` 11 处）全部升级为 `EditingBayPalette.of(context)` 动态读取，清零 45/45 静态色引用，零改动任何既有测试或共享 barrel；
+  - **独立实测**：`flutter analyze --no-pub` 5 文件 → **`No issues found!`**；6 份测试文件严格串行回归（`--concurrency=1`：`x46` `5/5` + `x24` `5/5` + `x23` `5/5` + `x22` `5/5` + `x27` `5/5` + `EditingBayTokens` `3/3`）→ **`28/28 All tests passed!`**。
