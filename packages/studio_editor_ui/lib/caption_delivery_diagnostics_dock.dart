@@ -26,6 +26,7 @@ import 'package:studio_editor_ui/caption_sidecar_delivery_package_strip.dart';
 import 'package:studio_editor_ui/caption_sidecar_import_diagnostics_strip.dart';
 import 'package:studio_editor_ui/caption_sidecar_import_merge_strip.dart';
 import 'package:studio_editor_ui/caption_sidecar_roundtrip_audit_strip.dart';
+import 'package:studio_editor_ui/caption_inspector_delivery_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 /// Optional real caption delivery / audit artifacts injected by the host or
@@ -130,6 +131,9 @@ class CaptionDeliveryDiagnosticsDock extends StatefulWidget {
   );
   static const Key copiedNoticeKey = Key(
     'caption-delivery-diagnostics-dock-copied-notice',
+  );
+  static const Key evidenceJsonLtrKey = Key(
+    'caption-delivery-dock-evidence-json-ltr',
   );
   static const Key statusBadgeKey = Key(
     'caption-delivery-diagnostics-dock-status-badge',
@@ -278,24 +282,30 @@ class _CaptionDeliveryDiagnosticsDockState
   Widget _buildStatusBadge({
     required int activeCount,
     required int importActiveCount,
+    required EditingBayPalette palette,
+    required CaptionInspectorDeliveryStrings strings,
   }) {
     final String label;
     final int tone;
     if (activeCount == 0) {
-      label = '状态：暂无证据';
-      tone = EditingBayTokens.textSecondary;
+      label = strings.dockStatusEmpty;
+      tone = palette.textSecondary;
     } else if (activeCount ==
         CaptionDeliveryDiagnosticsDock.supportedStripCount) {
-      label = '状态：9/9 全就绪';
-      tone = EditingBayTokens.statusOk;
+      label = strings.dockStatusAllReady;
+      tone = palette.statusOk;
     } else if (importActiveCount > 0) {
-      label =
-          '状态：含导入/ASR（$activeCount/${CaptionDeliveryDiagnosticsDock.supportedStripCount}）';
-      tone = EditingBayTokens.statusInfo;
+      label = strings.dockStatusWithImport(
+        activeCount,
+        CaptionDeliveryDiagnosticsDock.supportedStripCount,
+      );
+      tone = palette.statusInfo;
     } else {
-      label =
-          '状态：部分就绪（$activeCount/${CaptionDeliveryDiagnosticsDock.supportedStripCount}）';
-      tone = EditingBayTokens.accent;
+      label = strings.dockStatusPartial(
+        activeCount,
+        CaptionDeliveryDiagnosticsDock.supportedStripCount,
+      );
+      tone = palette.accent;
     }
     return Semantics(
       liveRegion: true,
@@ -304,7 +314,7 @@ class _CaptionDeliveryDiagnosticsDockState
         key: CaptionDeliveryDiagnosticsDock.statusBadgeKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           border: Border.all(color: Color(tone)),
         ),
@@ -324,6 +334,7 @@ class _CaptionDeliveryDiagnosticsDockState
     required Key key,
     required String label,
     required _CaptionDockPartition value,
+    required EditingBayPalette palette,
   }) {
     final selected = _partition == value;
     return MergeSemantics(
@@ -348,21 +359,13 @@ class _CaptionDeliveryDiagnosticsDockState
                 EditingBayTokens.minTouch,
               ),
               backgroundColor: Color(
-                selected
-                    ? EditingBayTokens.accent
-                    : EditingBayTokens.surfaceRaised,
+                selected ? palette.accent : palette.surfaceRaised,
               ),
               foregroundColor: Color(
-                selected
-                    ? EditingBayTokens.onAccent
-                    : EditingBayTokens.textPrimary,
+                selected ? palette.onAccent : palette.textPrimary,
               ),
               side: BorderSide(
-                color: Color(
-                  selected
-                      ? EditingBayTokens.accent
-                      : EditingBayTokens.hairline,
-                ),
+                color: Color(selected ? palette.accent : palette.hairline),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -378,6 +381,8 @@ class _CaptionDeliveryDiagnosticsDockState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final strings = CaptionInspectorDeliveryStrings.of(context);
     final d = widget.data;
     final hasAny = d != null && d.hasAnyArtifact;
     final evidenceMap =
@@ -415,9 +420,9 @@ class _CaptionDeliveryDiagnosticsDockState
       key: CaptionDeliveryDiagnosticsDock.dockKey,
       margin: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.canvas),
+        color: Color(palette.canvas),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -447,10 +452,10 @@ class _CaptionDeliveryDiagnosticsDockState
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.subtitles_outlined,
                           size: 18,
-                          color: Color(EditingBayTokens.textPrimary),
+                          color: Color(palette.textPrimary),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -462,28 +467,28 @@ class _CaptionDeliveryDiagnosticsDockState
                                 runSpacing: 6,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  const Text(
-                                    '外挂字幕交付与审计（9 项）',
+                                  Text(
+                                    strings.dockTitle,
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(
-                                        EditingBayTokens.textPrimary,
-                                      ),
+                                      color: Color(palette.textPrimary),
                                     ),
                                   ),
                                   _buildStatusBadge(
                                     activeCount: activeCount,
                                     importActiveCount: importActiveCount,
+                                    palette: palette,
+                                    strings: strings,
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              const Text(
-                                '外挂字幕零烧录（不烧录进 MP4/预览）· 仅限云端 Linux 本机验证',
+                              Text(
+                                strings.dockZeroBurnInSubtitle,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Color(EditingBayTokens.textSecondary),
+                                  color: Color(palette.textSecondary),
                                 ),
                               ),
                             ],
@@ -491,7 +496,7 @@ class _CaptionDeliveryDiagnosticsDockState
                         ),
                         Icon(
                           _expanded ? Icons.expand_less : Icons.expand_more,
-                          color: const Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ],
                     ),
@@ -515,7 +520,7 @@ class _CaptionDeliveryDiagnosticsDockState
                       if (_copiedNoticeVisible)
                         Semantics(
                           liveRegion: true,
-                          label: '已复制 JSON 摘要',
+                          label: strings.copiedJsonNotice,
                           child: Container(
                             key: CaptionDeliveryDiagnosticsDock.copiedNoticeKey,
                             padding: const EdgeInsets.symmetric(
@@ -523,22 +528,20 @@ class _CaptionDeliveryDiagnosticsDockState
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(
-                                EditingBayTokens.surfaceRaised,
-                              ),
+                              color: Color(palette.surfaceRaised),
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
                               ),
                               border: Border.all(
-                                color: const Color(EditingBayTokens.statusOk),
+                                color: Color(palette.statusOk),
                               ),
                             ),
-                            child: const Text(
-                              '已复制 JSON 摘要',
+                            child: Text(
+                              strings.copiedJsonNotice,
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(EditingBayTokens.statusOk),
+                                color: Color(palette.statusOk),
                               ),
                             ),
                           ),
@@ -551,22 +554,16 @@ class _CaptionDeliveryDiagnosticsDockState
                             EditingBayTokens.minTouch,
                             EditingBayTokens.minTouch,
                           ),
-                          backgroundColor: const Color(
-                            EditingBayTokens.surface,
-                          ),
-                          foregroundColor: const Color(
-                            EditingBayTokens.textPrimary,
-                          ),
-                          side: const BorderSide(
-                            color: Color(EditingBayTokens.hairline),
-                          ),
+                          backgroundColor: Color(palette.surface),
+                          foregroundColor: Color(palette.textPrimary),
+                          side: BorderSide(color: Color(palette.hairline)),
                         ),
                         onPressed: () => setState(() {
                           _showEvidenceJson = !_showEvidenceJson;
                           _copiedNoticeVisible = false;
                         }),
                         child: Text(
-                          _showEvidenceJson ? '收起 JSON 摘要' : '查看 JSON 摘要',
+                          _showEvidenceJson ? strings.hideJsonButton : strings.showJsonButton,
                         ),
                       ),
                       OutlinedButton(
@@ -576,16 +573,12 @@ class _CaptionDeliveryDiagnosticsDockState
                             EditingBayTokens.minTouch,
                             EditingBayTokens.minTouch,
                           ),
-                          backgroundColor: const Color(
-                            EditingBayTokens.surface,
-                          ),
-                          foregroundColor: const Color(EditingBayTokens.accent),
-                          side: const BorderSide(
-                            color: Color(EditingBayTokens.accent),
-                          ),
+                          backgroundColor: Color(palette.surface),
+                          foregroundColor: Color(palette.accent),
+                          side: BorderSide(color: Color(palette.accent)),
                         ),
                         onPressed: () => _copyEvidenceJson(evidenceJson),
-                        child: const Text('复制 JSON 摘要'),
+                        child: Text(strings.copyJsonButton),
                       ),
                     ],
                   ),
@@ -596,18 +589,20 @@ class _CaptionDeliveryDiagnosticsDockState
                           CaptionDeliveryDiagnosticsDock.evidenceJsonPreviewKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(palette.surface),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
-                        ),
+                        border: Border.all(color: Color(palette.hairline)),
                       ),
-                      child: SelectableText(
-                        evidenceJson,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'monospace',
-                          color: Color(EditingBayTokens.textPrimary),
+                      child: Directionality(
+                        key: CaptionDeliveryDiagnosticsDock.evidenceJsonLtrKey,
+                        textDirection: TextDirection.ltr,
+                        child: SelectableText(
+                          evidenceJson,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            color: Color(palette.textPrimary),
+                          ),
                         ),
                       ),
                     ),
@@ -618,17 +613,15 @@ class _CaptionDeliveryDiagnosticsDockState
                       key: CaptionDeliveryDiagnosticsDock.emptyStateKey,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(palette.surface),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
-                        ),
+                        border: Border.all(color: Color(palette.hairline)),
                       ),
-                      child: const Text(
-                        '当前会话尚未生成外挂字幕交付或导入审计产物；外挂字幕零烧录，不伪造通过样例。',
+                      child: Text(
+                        strings.dockEmptyState,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ),
                     )
@@ -639,23 +632,27 @@ class _CaptionDeliveryDiagnosticsDockState
                       children: [
                         _buildFilterChip(
                           key: CaptionDeliveryDiagnosticsDock.filterAllKey,
-                          label: '全部（$activeCount/9）',
+                          label: strings.filterAll(activeCount),
                           value: _CaptionDockPartition.all,
+                          palette: palette,
                         ),
                         _buildFilterChip(
                           key: CaptionDeliveryDiagnosticsDock.filterDeliveryKey,
-                          label: '导出与交付（$deliveryActiveCount/4）',
+                          label: strings.filterDelivery(deliveryActiveCount),
                           value: _CaptionDockPartition.delivery,
+                          palette: palette,
                         ),
                         _buildFilterChip(
                           key: CaptionDeliveryDiagnosticsDock.filterAuditKey,
-                          label: '往返与双语（$auditActiveCount/2）',
+                          label: strings.filterAudit(auditActiveCount),
                           value: _CaptionDockPartition.audit,
+                          palette: palette,
                         ),
                         _buildFilterChip(
                           key: CaptionDeliveryDiagnosticsDock.filterImportKey,
-                          label: '导入与 ASR（$importActiveCount/3）',
+                          label: strings.filterImport(importActiveCount),
                           value: _CaptionDockPartition.importAsr,
+                          palette: palette,
                         ),
                       ],
                     ),
@@ -665,19 +662,17 @@ class _CaptionDeliveryDiagnosticsDockState
                         key: CaptionDeliveryDiagnosticsDock.filterEmptyKey,
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(EditingBayTokens.surfaceRaised),
+                          color: Color(palette.surfaceRaised),
                           borderRadius: BorderRadius.circular(
                             EditingBayTokens.cardRadius,
                           ),
-                          border: Border.all(
-                            color: const Color(EditingBayTokens.hairline),
-                          ),
+                          border: Border.all(color: Color(palette.hairline)),
                         ),
-                        child: const Text(
-                          '当前筛选分区暂无真实外挂字幕产物；严守诚实边界，不伪造通过样例。',
+                        child: Text(
+                          strings.filterEmptyState,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(EditingBayTokens.textSecondary),
+                            color: Color(palette.textSecondary),
                           ),
                         ),
                       )

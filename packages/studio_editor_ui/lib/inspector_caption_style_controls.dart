@@ -13,6 +13,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_inspector_delivery_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
@@ -102,6 +103,7 @@ class InspectorCaptionStyleControls extends StatefulWidget {
   static const Key statusBadgeKey = Key('inspector-caption-style-status-badge');
   static const Key copySummaryKey = Key('inspector-caption-style-copy-summary');
   static const Key copiedNoticeKey = Key('inspector-caption-style-copied-notice');
+  static const Key fontSizeLtrKey = Key('inspector-caption-style-fontsize-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'burnInToMp4OrPreview=false',
@@ -264,18 +266,19 @@ class _InspectorCaptionStyleControlsState
     );
   }
 
-  ButtonStyle get _buttonStyle => OutlinedButton.styleFrom(
+  ButtonStyle _buttonStyle(EditingBayPalette palette) => OutlinedButton.styleFrom(
     minimumSize: const Size(_kMinTouch, _kMinTouch),
-    foregroundColor: const Color(EditingBayTokens.textPrimary),
-    side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    foregroundColor: Color(palette.textPrimary),
+    side: BorderSide(color: Color(palette.hairline)),
   );
 
-  ButtonStyle get _selectedButtonStyle => OutlinedButton.styleFrom(
-    minimumSize: const Size(_kMinTouch, _kMinTouch),
-    backgroundColor: const Color(EditingBayTokens.accent),
-    foregroundColor: const Color(EditingBayTokens.onAccent),
-    side: const BorderSide(color: Color(EditingBayTokens.accent)),
-  );
+  ButtonStyle _selectedButtonStyle(EditingBayPalette palette) =>
+      OutlinedButton.styleFrom(
+        minimumSize: const Size(_kMinTouch, _kMinTouch),
+        backgroundColor: Color(palette.accent),
+        foregroundColor: Color(palette.onAccent),
+        side: BorderSide(color: Color(palette.accent)),
+      );
 
   void _commit(
     doc.EditOperation op, {
@@ -308,7 +311,7 @@ class _InspectorCaptionStyleControlsState
         parameters: nextParams,
         enabled: true,
       ),
-      okMessage: '已应用字幕样式「${preset.label}」',
+      okMessage: CaptionInspectorDeliveryStrings.of(context).okAppliedPreset(preset.id),
     );
   }
 
@@ -333,7 +336,7 @@ class _InspectorCaptionStyleControlsState
         parameters: existingParams,
         enabled: enabled,
       ),
-      okMessage: '已调整字幕字号至 ${nextSize}px',
+      okMessage: CaptionInspectorDeliveryStrings.of(context).okFontSizeAdjusted(nextSize),
     );
   }
 
@@ -359,7 +362,7 @@ class _InspectorCaptionStyleControlsState
         parameters: existingParams,
         enabled: enabled,
       ),
-      okMessage: fontRefId == null ? '已恢复字幕默认字体' : '已切换字幕字体 $fontRefId',
+      okMessage: CaptionInspectorDeliveryStrings.of(context).okFontSwitched(fontRefId),
     );
   }
 
@@ -380,14 +383,14 @@ class _InspectorCaptionStyleControlsState
         parameters: existingParams,
         enabled: nextEnabled,
       ),
-      okMessage: nextEnabled ? '已启用字幕样式' : '已停用字幕样式',
+      okMessage: nextEnabled ? CaptionInspectorDeliveryStrings.of(context).okStyleEnabled : CaptionInspectorDeliveryStrings.of(context).okStyleDisabled,
     );
   }
 
   void _removeStyle(String captionId) {
     _commit(
       doc.RemoveCaptionStyle(captionId: captionId),
-      okMessage: '已恢复字幕默认样式',
+      okMessage: CaptionInspectorDeliveryStrings.of(context).okStyleDefaultRestored,
     );
   }
 
@@ -412,9 +415,7 @@ class _InspectorCaptionStyleControlsState
         parameters: existingParams,
         enabled: enabled,
       ),
-      okMessage: outlineWidth == 0
-          ? '已关闭字幕描边'
-          : '已调整字幕描边宽度至 ${outlineWidth}px',
+      okMessage: CaptionInspectorDeliveryStrings.of(context).okOutlineAdjusted(outlineWidth),
     );
   }
 
@@ -442,7 +443,7 @@ class _InspectorCaptionStyleControlsState
         parameters: existingParams,
         enabled: enabled,
       ),
-      okMessage: enableBg ? '已开启字幕半透明底色' : '已关闭字幕底色',
+      okMessage: enableBg ? CaptionInspectorDeliveryStrings.of(context).okBgEnabled : CaptionInspectorDeliveryStrings.of(context).okBgDisabled,
     );
   }
 
@@ -478,11 +479,10 @@ class _InspectorCaptionStyleControlsState
           enabled: enabled,
         ),
     ];
-    final skippedNote =
-        skippedLocked > 0 ? '（跳过 $skippedLocked 条锁定轨字幕）' : '';
     _commit(
       doc.CompoundEditOperation(ops),
-      okMessage: '已应用样式到 ${unlockedIds.length} 条字幕$skippedNote',
+      okMessage: CaptionInspectorDeliveryStrings.of(context)
+          .okApplyAll(unlockedIds.length, skippedLocked),
     );
   }
 
@@ -509,11 +509,10 @@ class _InspectorCaptionStyleControlsState
     final ops = <doc.EditOperation>[
       for (final id in targetIds) doc.RemoveCaptionStyle(captionId: id),
     ];
-    final skippedNote =
-        skippedLocked > 0 ? '（跳过 $skippedLocked 条锁定轨字幕）' : '';
     _commit(
       doc.CompoundEditOperation(ops),
-      okMessage: '已重置 ${targetIds.length} 条字幕为默认样式$skippedNote',
+      okMessage: CaptionInspectorDeliveryStrings.of(context)
+          .okResetAll(targetIds.length, skippedLocked),
     );
   }
 
@@ -594,22 +593,26 @@ class _InspectorCaptionStyleControlsState
           }
         }
 
+        final palette = EditingBayPalette.of(context);
+        final strings = CaptionInspectorDeliveryStrings.of(context);
+        final btnStyle = _buttonStyle(palette);
+        final selBtnStyle = _selectedButtonStyle(palette);
         final last = _lastOutcome;
         final isEmpty = captions.isEmpty || activeId == null;
         final (String badgeText, int badgeColor) = isEmpty
-            ? ('无文档字幕', EditingBayTokens.textSecondary)
+            ? (strings.badgeNoCaptions, palette.textSecondary)
             : isTrackLocked
-                ? ('字幕轨已锁定（FIELD_LOCKED）', EditingBayTokens.statusWarn)
+                ? (strings.badgeTrackLocked, palette.statusWarn)
                 : currentStyle == null
-                    ? ('默认样式 · 未写入', EditingBayTokens.textSecondary)
+                    ? (strings.badgeDefaultUnwritten, palette.textSecondary)
                     : !styleEnabled
                         ? (
-                            '样式已停用 · ${activeFontSize}px',
-                            EditingBayTokens.statusWarn,
+                            strings.badgeDisabled(activeFontSize),
+                            palette.statusWarn,
                           )
                         : (
-                            '样式已启用 · ${activePresetId ?? 'custom'} · ${activeFontSize}px',
-                            EditingBayTokens.statusOk,
+                            strings.badgeEnabled(activePresetId, activeFontSize),
+                            palette.statusOk,
                           );
 
         return Container(
@@ -617,9 +620,9 @@ class _InspectorCaptionStyleControlsState
           margin: const EdgeInsets.symmetric(vertical: 6),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            border: Border.all(color: Color(palette.hairline)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -630,11 +633,11 @@ class _InspectorCaptionStyleControlsState
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    '文档字幕样式（文本 → 样式）',
+                  Text(
+                    strings.inspectorTitle,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                     ),
                   ),
                   Semantics(
@@ -647,7 +650,7 @@ class _InspectorCaptionStyleControlsState
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
+                        color: Color(palette.surfaceRaised),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
@@ -666,9 +669,9 @@ class _InspectorCaptionStyleControlsState
                   if (!isEmpty)
                     _semanticButton(
                       key: InspectorCaptionStyleControls.copySummaryKey,
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: () => _copySummary(projectJson, activeId!),
-                      child: const Text('复制样式摘要'),
+                      child: Text(strings.copySummaryButton),
                     ),
                 ],
               ),
@@ -676,32 +679,32 @@ class _InspectorCaptionStyleControlsState
                 const SizedBox(height: 6),
                 Semantics(
                   liveRegion: true,
-                  child: const Text(
-                    '已复制确定性字幕样式摘要',
+                  child: Text(
+                    strings.copiedSummaryNotice,
                     key: InspectorCaptionStyleControls.copiedNoticeKey,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(EditingBayTokens.statusOk),
+                      color: Color(palette.statusOk),
                     ),
                   ),
                 ),
               ],
               const SizedBox(height: 4),
-              const Text(
-                '仅写入独立字幕样式元数据（studio.caption_style.v1），不烧录进 MP4 或预览帧；手改字幕受保护不被 ASR 覆盖。',
-                key: Key('inspector-caption-style-redline-note'),
+              Text(
+                strings.redlineNote,
+                key: const Key('inspector-caption-style-redline-note'),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                 ),
               ),
               const SizedBox(height: 8),
               if (isEmpty)
-                const Text(
-                  '当前工程暂无文档字幕，请先添加或导入字幕后再设置样式。',
-                  key: Key('inspector-caption-style-empty'),
+                Text(
+                  strings.emptyCaptionsNotice,
+                  key: const Key('inspector-caption-style-empty'),
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 )
               else ...[
@@ -714,8 +717,8 @@ class _InspectorCaptionStyleControlsState
                         key: Key('inspector-caption-style-select-${cap['id']}'),
                         selected: cap['id'] == activeId,
                         style: cap['id'] == activeId
-                            ? _selectedButtonStyle
-                            : _buttonStyle,
+                            ? selBtnStyle
+                            : btnStyle,
                         onPressed: () {
                           setState(() {
                             _selectedCaptionId = cap['id'] as String?;
@@ -732,33 +735,36 @@ class _InspectorCaptionStyleControlsState
                 const SizedBox(height: 8),
                 Text(
                   currentStyle == null
-                      ? '样式状态：默认样式（未写入 studio.caption_style.v1）'
-                      : '样式状态：${styleEnabled ? '已启用' : '已停用'} · 字号 ${activeFontSize}px'
-                            '${activeFontRef == null ? '' : ' · 字体 $activeFontRef'}',
+                      ? strings.summaryDefault
+                      : strings.summaryLine(
+                          enabled: styleEnabled,
+                          fontSize: activeFontSize,
+                          fontRef: activeFontRef,
+                        ),
                   key: const Key('inspector-caption-style-summary'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                   ),
                 ),
                 if (isTrackLocked) ...[
                   const SizedBox(height: 6),
                   Semantics(
                     liveRegion: true,
-                    child: const Text(
-                      '字幕轨已锁定：样式修改将被内联拒绝（FIELD_LOCKED），工程未改动',
-                      key: Key('inspector-caption-style-locked-banner'),
+                    child: Text(
+                      strings.lockedBanner,
+                      key: const Key('inspector-caption-style-locked-banner'),
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusWarn),
+                        color: Color(palette.statusWarn),
                       ),
                     ),
                   ),
                 ],
                 const SizedBox(height: 8),
-                const Text(
-                  '样式预设（单步提交，可撤销）',
+                Text(
+                  strings.presetsSectionTitle,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -771,11 +777,11 @@ class _InspectorCaptionStyleControlsState
                         key: Key('inspector-caption-style-preset-${preset.id}'),
                         selected: activePresetId == preset.id && styleEnabled,
                         style: activePresetId == preset.id && styleEnabled
-                            ? _selectedButtonStyle
-                            : _buttonStyle,
+                            ? selBtnStyle
+                            : btnStyle,
                         onPressed: () =>
                             _applyPreset(activeId!, preset, currentStyle),
-                        child: Text(preset.label),
+                        child: Text(strings.presetLabel(preset.id)),
                       ),
                   ],
                 ),
@@ -787,52 +793,56 @@ class _InspectorCaptionStyleControlsState
                   children: [
                     _semanticButton(
                       key: const Key('inspector-caption-style-fontsize-dec'),
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: () => _stepFontSize(
                         activeId!,
                         -_kFontSizeStep,
                         currentStyle,
                       ),
-                      child: const Text('字号 −'),
+                      child: Text(strings.fontSizeDecButton),
                     ),
-                    Text(
-                      '${activeFontSize}px',
-                      key: const Key('inspector-caption-style-fontsize-value'),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                    Directionality(
+                      key: InspectorCaptionStyleControls.fontSizeLtrKey,
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${activeFontSize}px',
+                        key: const Key('inspector-caption-style-fontsize-value'),
+                        style: TextStyle(
+                          color: Color(palette.textPrimary),
+                        ),
                       ),
                     ),
                     _semanticButton(
                       key: const Key('inspector-caption-style-fontsize-inc'),
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: () => _stepFontSize(
                         activeId!,
                         _kFontSizeStep,
                         currentStyle,
                       ),
-                      child: const Text('字号 +'),
+                      child: Text(strings.fontSizeIncButton),
                     ),
                     _semanticButton(
                       key: const Key('inspector-caption-style-toggle-enabled'),
                       selected: styleEnabled,
-                      style: styleEnabled ? _selectedButtonStyle : _buttonStyle,
+                      style: styleEnabled ? selBtnStyle : btnStyle,
                       onPressed: () => _toggleEnabled(activeId!, currentStyle),
-                      child: Text(styleEnabled ? '停用样式' : '启用样式'),
+                      child: Text(styleEnabled ? strings.disableStyleButton : strings.enableStyleButton),
                     ),
                     _semanticButton(
                       key: const Key('inspector-caption-style-remove'),
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: () => _removeStyle(activeId!),
-                      child: const Text('恢复默认样式'),
+                      child: Text(strings.resetDefaultStyleButton),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  '描边与底色',
+                Text(
+                  strings.outlineAndBgSectionTitle,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -850,24 +860,24 @@ class _InspectorCaptionStyleControlsState
                         selected:
                             activeOutlineWidth == entry.$1 && styleEnabled,
                         style: activeOutlineWidth == entry.$1 && styleEnabled
-                            ? _selectedButtonStyle
-                            : _buttonStyle,
+                            ? selBtnStyle
+                            : btnStyle,
                         onPressed: () => _setOutlineWidth(
                           activeId!,
                           entry.$1,
                           currentStyle,
                         ),
-                        child: Text(entry.$2),
+                        child: Text(strings.outlineLabel(entry.$1)),
                       ),
                     _semanticButton(
                       key: const Key('inspector-caption-style-bg-toggle'),
                       selected: hasBackground && styleEnabled,
                       style: hasBackground && styleEnabled
-                          ? _selectedButtonStyle
-                          : _buttonStyle,
+                          ? selBtnStyle
+                          : btnStyle,
                       onPressed: () =>
                           _toggleBackground(activeId!, currentStyle),
-                      child: Text(hasBackground ? '底色：开' : '底色：关'),
+                      child: Text(hasBackground ? strings.bgOnButton : strings.bgOffButton),
                     ),
                   ],
                 ),
@@ -878,7 +888,7 @@ class _InspectorCaptionStyleControlsState
                   children: [
                     _semanticButton(
                       key: const Key('inspector-caption-style-apply-all'),
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: unlockedCaptionCount > 0
                           ? () => _applyStyleToAll(
                                 captions,
@@ -886,11 +896,11 @@ class _InspectorCaptionStyleControlsState
                                 currentStyle,
                               )
                           : null,
-                      child: const Text('应用到全部字幕'),
+                      child: Text(strings.applyAllButton),
                     ),
                     _semanticButton(
                       key: const Key('inspector-caption-style-remove-all'),
-                      style: _buttonStyle,
+                      style: btnStyle,
                       onPressed: styledUnlockedCount > 0
                           ? () => _removeStyleFromAll(
                                 captions,
@@ -898,17 +908,17 @@ class _InspectorCaptionStyleControlsState
                                 projectJson,
                               )
                           : null,
-                      child: const Text('重置全部样式'),
+                      child: Text(strings.resetAllButton),
                     ),
                   ],
                 ),
                 if (fontRefs.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  const Text(
-                    '已注册文档字体（fontRefs）',
+                  Text(
+                    strings.fontRefsSectionTitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -920,11 +930,11 @@ class _InspectorCaptionStyleControlsState
                         key: const Key('inspector-caption-style-font-default'),
                         selected: activeFontRef == null,
                         style: activeFontRef == null
-                            ? _selectedButtonStyle
-                            : _buttonStyle,
+                            ? selBtnStyle
+                            : btnStyle,
                         onPressed: () =>
                             _selectFontRef(activeId!, null, currentStyle),
-                        child: const Text('默认字体'),
+                        child: Text(strings.defaultFontButton),
                       ),
                       for (final ref in fontRefs)
                         if (ref['id'] is String)
@@ -934,15 +944,18 @@ class _InspectorCaptionStyleControlsState
                             ),
                             selected: activeFontRef == ref['id'],
                             style: activeFontRef == ref['id']
-                                ? _selectedButtonStyle
-                                : _buttonStyle,
+                                ? selBtnStyle
+                                : btnStyle,
                             onPressed: () => _selectFontRef(
                               activeId!,
                               ref['id'] as String,
                               currentStyle,
                             ),
-                            child: Text(
-                              '${ref['family'] ?? ref['name'] ?? ref['id']}',
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                '${ref['family'] ?? ref['name'] ?? ref['id']}',
+                              ),
                             ),
                           ),
                     ],
@@ -958,9 +971,7 @@ class _InspectorCaptionStyleControlsState
                     key: const Key('inspector-caption-style-outcome'),
                     style: TextStyle(
                       color: Color(
-                        last.ok
-                            ? EditingBayTokens.statusOk
-                            : EditingBayTokens.statusError,
+                        last.ok ? palette.statusOk : palette.statusError,
                       ),
                     ),
                   ),
