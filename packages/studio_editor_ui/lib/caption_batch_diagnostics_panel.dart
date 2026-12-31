@@ -87,6 +87,11 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
   static const Key mergeNextCueButtonKey = Key(
     'caption-batch-merge-next-cue-button',
   );
+  static const Key insertCueButtonKey = Key('caption-batch-insert-cue-button');
+  static const Key deleteCueButtonKey = Key('caption-batch-delete-cue-button');
+  static const Key resolveOverlapsButtonKey = Key(
+    'caption-batch-resolve-overlaps-button',
+  );
 
   /// Pure batch find & replace planner. Matched cues are updated via
   /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
@@ -431,6 +436,203 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       return '$left$right';
     }
     return '$left $right';
+  }
+
+  /// Pure planner that inserts a new caption cue at [playhead] (clamped to
+  /// `>= 0`) with a deterministic non-colliding ID, sorted by `range.start`,
+  /// and marked with `'text'` and `'timing'` in `manualFields` to protect
+  /// against future ASR overwrites.
+  static ({
+    List<doc.CaptionCue> cues,
+    String? insertedCueId,
+    doc.Q? startAt,
+    String? errorMessage,
+  }) planInsertCueAtPlayhead(
+    List<doc.CaptionCue> cues, {
+    required doc.Q playhead,
+    doc.Q? defaultDuration,
+    String defaultText = '新字幕',
+  }) {
+    final zero = doc.Q.of(0);
+    final start = playhead < zero ? zero : playhead;
+    final desiredDuration = (defaultDuration != null && defaultDuration > zero)
+        ? defaultDuration
+        : doc.Q.of(2);
+    for (final existing in cues) {
+      if (start >= existing.range.start && start < existing.range.end) {
+        return (
+          cues: cues,
+          insertedCueId: null,
+          startAt: null,
+          errorMessage:
+              '播放头位于已有字幕（${existing.id}）区间内，请先移动播放头或使用拆分',
+        );
+      }
+    }
+    var duration = desiredDuration;
+    for (final existing in cues) {
+      if (existing.range.start > start) {
+        final gap = existing.range.start - start;
+        if (gap < duration) {
+          duration = gap;
+        }
+      }
+    }
+    if (duration <= zero) {
+      return (
+        cues: cues,
+        insertedCueId: null,
+        startAt: null,
+        errorMessage: '播放头位置无可用时间间隙，无法新增字幕',
+      );
+    }
+    final existingIds = <String>{for (final c in cues) c.id};
+    var seq = 1;
+    var nextId = 'cap-$seq';
+    while (existingIds.contains(nextId)) {
+      seq += 1;
+      nextId = 'cap-$seq';
+    }
+    final inserted = doc.CaptionCue(
+      nextId,
+      doc.TimeRange(start, duration),
+      defaultText,
+      manualFields: const {'text', 'timing'},
+    );
+    final updated = <doc.CaptionCue>[...cues, inserted]
+      ..sort((a, b) {
+        final cmp = a.range.start.compareTo(b.range.start);
+        if (cmp != 0) return cmp;
+        return a.id.compareTo(b.id);
+      });
+    return (
+      cues: updated,
+      insertedCueId: nextId,
+      startAt: start,
+      errorMessage: null,
+    );
+  }
+
+  /// Pure planner that removes [targetId] and returns the adjacent cue ID to
+  /// focus next, or `null` when the list becomes empty. Fails closed when
+  /// [targetId] is not found.
+  static ({
+    List<doc.CaptionCue> cues,
+    String? nextSelectedCueId,
+    String? errorMessage,
+  }) planDeleteSelectedCue(
+    List<doc.CaptionCue> cues, {
+    required String targetId,
+  }) {
+    final idx = cues.indexWhere((c) => c.id == targetId);
+    if (idx < 0) {
+      return (
+        cues: cues,
+        nextSelectedCueId: null,
+        errorMessage: '未找到待删除字幕条目（$targetId）',
+      );
+    }
+    final updated = <doc.CaptionCue>[
+      ...cues.sublist(0, idx),
+      ...cues.sublist(idx + 1),
+    ];
+    final String? nextSelected;
+    if (updated.isEmpty) {
+      nextSelected = null;
+    } else if (idx < updated.length) {
+      nextSelected = updated[idx].id;
+    } else {
+      nextSelected = updated.last.id;
+    }
+    return (
+      cues: updated,
+      nextSelectedCueId: nextSelected,
+      errorMessage: null,
+    );
+  }
+
+  /// Pure exact-rational overlap resolver.
+  ///
+  /// Trims each earlier overlapping cue's `end` to the next cue's `start`
+  /// using exact `doc.Q` arithmetic, marks `'timing'` in `manualFields`, and
+  /// proportionally trims valid clip/source `anchorRange` (falling back to
+  /// `'absolute'` if anchor duration cannot remain positive).
+  ///
+  /// Fails closed without dropping any cue when two cues share the same start
+  /// time (`next.range.start <= prev.range.start`), returning both IDs in
+  /// `errorMessage`.
+  static ({
+    List<doc.CaptionCue> cues,
+    int fixedCount,
+    String? errorMessage,
+  }) planResolveCaptionOverlaps(List<doc.CaptionCue> cues) {
+    if (cues.length < 2) {
+      return (cues: cues, fixedCount: 0, errorMessage: null);
+    }
+    final sorted = List<doc.CaptionCue>.of(cues)
+      ..sort((a, b) {
+        final cmp = a.range.start.compareTo(b.range.start);
+        if (cmp != 0) return cmp;
+        return a.id.compareTo(b.id);
+      });
+    final zero = doc.Q.of(0);
+    var fixedCount = 0;
+    final resolved = <doc.CaptionCue>[];
+    for (var i = 0; i < sorted.length; i++) {
+      final current = sorted[i];
+      if (i + 1 >= sorted.length) {
+        resolved.add(current);
+        continue;
+      }
+      final next = sorted[i + 1];
+      if (current.range.end <= next.range.start) {
+        resolved.add(current);
+        continue;
+      }
+      final trimmedDuration = next.range.start - current.range.start;
+      if (trimmedDuration <= zero) {
+        return (
+          cues: cues,
+          fixedCount: 0,
+          errorMessage:
+              '无法自动消除重叠：条目 ${current.id} 与 ${next.id} 起点相同，请先手动调整时码',
+        );
+      }
+      var nextAnchorKind = current.anchorKind;
+      var nextAnchorClipId = current.anchorClipId;
+      var nextAnchorRange = current.anchorRange;
+      if ((current.anchorKind == 'clipLocal' ||
+              current.anchorKind == 'source') &&
+          current.anchorRange != null &&
+          current.range.duration > zero) {
+        final ratio = trimmedDuration / current.range.duration;
+        final nextAnchorDuration = current.anchorRange!.duration * ratio;
+        if (nextAnchorDuration > zero) {
+          nextAnchorRange = doc.TimeRange(
+            current.anchorRange!.start,
+            nextAnchorDuration,
+          );
+        } else {
+          nextAnchorKind = 'absolute';
+          nextAnchorClipId = null;
+          nextAnchorRange = null;
+        }
+      }
+      fixedCount += 1;
+      resolved.add(
+        doc.CaptionCue(
+          current.id,
+          doc.TimeRange(current.range.start, trimmedDuration),
+          current.text,
+          language: current.language,
+          manualFields: {...current.manualFields, 'timing'},
+          anchorKind: nextAnchorKind,
+          anchorClipId: nextAnchorClipId,
+          anchorRange: nextAnchorRange,
+        ),
+      );
+    }
+    return (cues: resolved, fixedCount: fixedCount, errorMessage: null);
   }
 
   /// Permanent anti-whitewash honesty locks included in every deterministic
@@ -834,6 +1036,116 @@ class _CaptionBatchDiagnosticsPanelState
     });
   }
 
+  void _applyInsertCueAtPlayhead(List<doc.CaptionCue> cues) {
+    final playhead = doc.Q.of(widget.controller.session.playheadUs, 1000000);
+    final plan = CaptionBatchDiagnosticsPanel.planInsertCueAtPlayhead(
+      cues,
+      playhead: playhead,
+    );
+    if (plan.errorMessage != null ||
+        plan.insertedCueId == null ||
+        plan.startAt == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = plan.errorMessage ?? '无法在当前播放头新增字幕';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage:
+          '已在 ${_formatRationalTime(plan.startAt!)} 新增字幕 ${plan.insertedCueId}（已保护手改）',
+      idPrefix: 'caption_batch_insert',
+    );
+    setState(() {
+      _copiedSummary = false;
+      if (outcome.ok) {
+        _selectedCueId = plan.insertedCueId;
+        _textController.text = '新字幕';
+      } else {
+        _syncSelectionFromDocument();
+      }
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applyDeleteSelectedCue(List<doc.CaptionCue> cues) {
+    final targetId = _selectedCueId;
+    if (targetId == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '请先选中要删除的字幕条目';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final plan = CaptionBatchDiagnosticsPanel.planDeleteSelectedCue(
+      cues,
+      targetId: targetId,
+    );
+    if (plan.errorMessage != null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = plan.errorMessage;
+        _statusIsError = true;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage: '已删除字幕条目 $targetId',
+      idPrefix: 'caption_batch_delete',
+    );
+    setState(() {
+      _copiedSummary = false;
+      if (outcome.ok) {
+        _selectedCueId = plan.nextSelectedCueId;
+      }
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applyResolveOverlaps(List<doc.CaptionCue> cues) {
+    final plan = CaptionBatchDiagnosticsPanel.planResolveCaptionOverlaps(cues);
+    if (plan.errorMessage != null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = plan.errorMessage;
+        _statusIsError = true;
+      });
+      return;
+    }
+    if (plan.fixedCount == 0) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '当前字幕无时间重叠，无需修复';
+        _statusIsError = false;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage: '已自动消除 ${plan.fixedCount} 处字幕时间重叠（已保护手改）',
+      idPrefix: 'caption_batch_resolve_overlaps',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
   ({int num, int den}) _readSequenceFrameRate(Map<String, dynamic> docJson) {
     final sequences = (docJson['sequences'] as List?) ?? const <Object?>[];
     if (sequences.isEmpty || sequences.first is! Map) {
@@ -1121,9 +1433,25 @@ class _CaptionBatchDiagnosticsPanelState
                   color: const Color(EditingBayTokens.hairline),
                 ),
               ),
-              child: const Text(
-                '当前工程暂无字幕条目。',
-                style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '当前工程暂无字幕条目。',
+                    style: TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                    ),
+                  ),
+                  _buildActionButton(
+                    key: CaptionBatchDiagnosticsPanel.insertCueButtonKey,
+                    label: '在播放头新增',
+                    primary: true,
+                    onPressed: () => _applyInsertCueAtPlayhead(cues),
+                  ),
+                ],
               ),
             )
           else ...[
@@ -1681,6 +2009,38 @@ class _CaptionBatchDiagnosticsPanelState
                         key: CaptionBatchDiagnosticsPanel.mergeNextCueButtonKey,
                         label: '合并下一条',
                         onPressed: () => _applyMergeWithNextCue(cues),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        '字幕条目与重叠修复：',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                        ),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.insertCueButtonKey,
+                        label: '在播放头新增',
+                        onPressed: () => _applyInsertCueAtPlayhead(cues),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.deleteCueButtonKey,
+                        label: '删除当前',
+                        onPressed: () => _applyDeleteSelectedCue(cues),
+                      ),
+                      _buildActionButton(
+                        key:
+                            CaptionBatchDiagnosticsPanel.resolveOverlapsButtonKey,
+                        label: '消除重叠',
+                        primary: overlaps.isNotEmpty,
+                        onPressed: () => _applyResolveOverlaps(widget.diagnosticCuesOverride ?? cues),
                       ),
                     ],
                   ),

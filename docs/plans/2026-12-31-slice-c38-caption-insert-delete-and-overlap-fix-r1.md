@@ -49,3 +49,4 @@
 | 日期 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 |---|---|---|---|---|---|
 | 2026-12-31 | R1 | 本文档全文 | 无（新建） | 基于 `99cb5ff2` 核对 `HANDOFF.md` 新建 Slice C38 纯规划 R1（播放头新增字幕、删除当前字幕、一键无损消除时间重叠，完整保留组 A/B 及两项商业化总清单） | 初版送审（待 4/4 独立只读审查） |
+| 2026-12-31 | R2 | 本文档第 2/4 节 + 3 文件实现 | 纯规划 R1（`305b49bf`，零 `.dart` 改动） | 经 4/4 放行后完成纯 RED → GREEN 编码：新增 `planInsertCueAtPlayhead`（补齐播放头落入已有字幕区间的 fail-closed 页内拦截及紧邻后续字幕的间隙时长自动钳制以契合 `CaptionStore` 零重叠准入）、`planDeleteSelectedCue`、`planResolveCaptionOverlaps`（支持 `diagnosticCuesOverride ?? cues` 重叠修复写入 `CaptionStore`），以及空态/非空态按钮与 T1–T6 测试；云端 Linux 实证：`C38_PURE_RED_EXIT_CODE=1`，`flutter analyze --no-pub` 2 文件 `No issues found!`，串行 6 文件回归（C38 `6` + C37 `6` + C36 `6` + C2 `7` + C20 `5` + EditingBayTokens `3`）`33/33 All tests passed!` | 4/4 规划放行后完成实现，提交 R2 代码待 4/4 独立只读复测 |
