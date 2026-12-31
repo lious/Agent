@@ -8,7 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 
-ButtonStyle _barTextButtonStyle({bool emphasize = false}) {
+ButtonStyle _barTextButtonStyle({
+  required EditingBayPalette palette,
+  bool emphasize = false,
+}) {
   return TextButton.styleFrom(
     minimumSize: const Size(
       EditingBayTokens.minTouch,
@@ -17,9 +20,9 @@ ButtonStyle _barTextButtonStyle({bool emphasize = false}) {
     tapTargetSize: MaterialTapTargetSize.padded,
     padding: const EdgeInsets.symmetric(horizontal: 12),
     foregroundColor: Color(
-      emphasize ? EditingBayTokens.accent : EditingBayTokens.textPrimary,
+      emphasize ? palette.accent : palette.textPrimary,
     ),
-    disabledForegroundColor: const Color(EditingBayTokens.disabled),
+    disabledForegroundColor: Color(palette.disabled),
     textStyle: const TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w600,
@@ -28,6 +31,7 @@ ButtonStyle _barTextButtonStyle({bool emphasize = false}) {
 }
 
 Widget _barActionButton({
+  required EditingBayPalette palette,
   required Key buttonKey,
   required String label,
   required VoidCallback? onPressed,
@@ -39,7 +43,7 @@ Widget _barActionButton({
       enabled: onPressed != null,
       child: TextButton(
         key: buttonKey,
-        style: _barTextButtonStyle(emphasize: emphasize),
+        style: _barTextButtonStyle(palette: palette, emphasize: emphasize),
         onPressed: onPressed,
         child: Text(label),
       ),
@@ -48,6 +52,7 @@ Widget _barActionButton({
 }
 
 Widget _editingBayFilterChip({
+  required EditingBayPalette palette,
   required Key chipKey,
   required String label,
   required bool selected,
@@ -72,8 +77,8 @@ Widget _editingBayFilterChip({
               style: TextStyle(
                 color: Color(
                   selected
-                      ? EditingBayTokens.onAccent
-                      : EditingBayTokens.textPrimary,
+                      ? palette.onAccent
+                      : palette.textPrimary,
                 ),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -82,11 +87,11 @@ Widget _editingBayFilterChip({
             selected: selected,
             onSelected: onSelected,
             showCheckmark: false,
-            selectedColor: const Color(EditingBayTokens.accent),
-            backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+            selectedColor: Color(palette.accent),
+            backgroundColor: Color(palette.surfaceRaised),
             side: BorderSide(
               color: Color(
-                selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                selected ? palette.accent : palette.hairline,
               ),
             ),
             materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -111,6 +116,7 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final decision = session.currentPlaybackDecision();
     final sourceLabel = decision.usingProxy ? '代理' : '母版';
     final width = MediaQuery.sizeOf(context).width;
@@ -121,6 +127,7 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _editingBayFilterChip(
+      palette: palette,
           chipKey: const Key('prefer-proxy-preview-toggle'),
           label: compact
               ? (session.preferProxyForEdit ? '代理' : '母版')
@@ -136,8 +143,8 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
             child: Text(
               key: const Key('prefer-proxy-playback-source'),
               '编辑回放：$sourceLabel · 导出始终高分母版',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(palette.textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -146,6 +153,7 @@ class PreferProxyPreviewSwitch extends StatelessWidget {
         if (!tight) ...[
           const SizedBox(width: 8),
           _barActionButton(
+      palette: palette,
             buttonKey: const Key('high-res-proxy-generate'),
             label: session.proxyBusy ? '代理生成中…' : '生成高分代理',
             emphasize: true,
@@ -194,6 +202,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final valid = session.preRenderValidCount;
     final stale = session.preRenderStaleCount;
     final isEmptySegments = session.preRenderSegments.isEmpty;
@@ -203,44 +212,44 @@ class SmartPreRenderStatusBar extends StatelessWidget {
             : '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区');
 
     final counters = isEmptySegments
-        ? const Text(
+        ? Text(
             '当前无预渲染区段',
             key: Key('smart-prerender-empty-state'),
             style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(palette.textSecondary),
               fontSize: 12,
             ),
           )
         : Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
+        Icon(
           Icons.bolt,
           size: 18,
-          color: Color(EditingBayTokens.statusOk),
+          color: Color(palette.statusOk),
         ),
         const SizedBox(width: 6),
         Text(
           key: const Key('smart-prerender-valid-count'),
           '绿 $valid',
-          style: const TextStyle(
-            color: Color(EditingBayTokens.statusOk),
+          style: TextStyle(
+            color: Color(palette.statusOk),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(width: 12),
-        const Icon(
+        Icon(
           Icons.warning_amber,
           size: 18,
-          color: Color(EditingBayTokens.statusError),
+          color: Color(palette.statusError),
         ),
         const SizedBox(width: 6),
         Text(
           key: const Key('smart-prerender-stale-count'),
           '红 $stale',
-          style: const TextStyle(
-            color: Color(EditingBayTokens.statusError),
+          style: TextStyle(
+            color: Color(palette.statusError),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -253,8 +262,8 @@ class SmartPreRenderStatusBar extends StatelessWidget {
       note,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: Color(EditingBayTokens.textSecondary),
+      style: TextStyle(
+        color: Color(palette.textSecondary),
         fontSize: 12,
       ),
     );
@@ -265,6 +274,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _barActionButton(
+      palette: palette,
           buttonKey: const Key('smart-prerender-run-dirty'),
           label: session.prerenderBusy ? '预渲染中…' : '一键预渲染脏区',
           emphasize: true,
@@ -273,6 +283,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
               : () => session.runDirtyPreRenders(),
         ),
         _barActionButton(
+      palette: palette,
           buttonKey: const Key('smart-prerender-seed-demo'),
           label: '示例区段',
           onPressed: session.seedDemoPreRenderSegments,
@@ -282,12 +293,12 @@ class SmartPreRenderStatusBar extends StatelessWidget {
 
     return Material(
       key: const Key('smart-prerender-status-bar'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: Color(EditingBayTokens.hairline)),
+            top: BorderSide(color: Color(palette.hairline)),
           ),
         ),
         child: Padding(
@@ -355,6 +366,7 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final note =
         session.backgroundSchedulerNote ?? '后台空闲调度：待初始化 · 播放中自动暂停 / 空闲自动恢复';
 
@@ -363,10 +375,10 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
       liveRegion: true,
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.schedule,
             size: 18,
-            color: Color(EditingBayTokens.statusInfo),
+            color: Color(palette.statusInfo),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -375,8 +387,8 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
               note,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontSize: 12,
               ),
             ),
@@ -391,17 +403,20 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _editingBayFilterChip(
+      palette: palette,
           chipKey: const Key('p10-bg-scheduler-playing-toggle'),
           label: session.backgroundSchedulerSimPlaying ? '模拟播放中' : '模拟空闲',
           selected: session.backgroundSchedulerSimPlaying,
           onSelected: session.setBackgroundSchedulerSimPlaying,
         ),
         _barActionButton(
+      palette: palette,
           buttonKey: const Key('p10-bg-scheduler-seed'),
           label: '示例作业',
           onPressed: session.seedDemoBackgroundSchedulerJobs,
         ),
         _barActionButton(
+      palette: palette,
           buttonKey: const Key('p10-bg-scheduler-refresh'),
           label: '刷新调度',
           emphasize: true,
@@ -412,12 +427,12 @@ class BackgroundIdleSchedulerStatusBar extends StatelessWidget {
 
     return Material(
       key: const Key('p10-bg-scheduler-status-bar'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           border: Border(
-            top: BorderSide(color: Color(EditingBayTokens.hairline)),
+            top: BorderSide(color: Color(palette.hairline)),
           ),
         ),
         child: Padding(
