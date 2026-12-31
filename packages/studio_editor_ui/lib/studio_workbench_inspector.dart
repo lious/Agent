@@ -1108,11 +1108,12 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
   }
 
   Widget _buildTransactional(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final value = widget.value;
     final display = widget.step < 1
         ? value.toStringAsFixed(1)
         : value.round().toString();
-    final primary = TextStyle(color: Color(EditingBayTokens.textPrimary));
+    final primary = TextStyle(color: Color(palette.textPrimary));
     final labelStyle =
         Theme.of(context).textTheme.labelLarge?.merge(primary) ?? primary;
     final current = value.clamp(widget.min, widget.max).toDouble();
@@ -1128,8 +1129,8 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
       min: widget.min,
       max: widget.max,
       focusNode: _focusNode,
-      activeColor: Color(EditingBayTokens.accent),
-      inactiveColor: Color(EditingBayTokens.hairline),
+      activeColor: Color(palette.accent),
+      inactiveColor: Color(palette.hairline),
       onChangeStart: _onChangeStart,
       onChanged: _onSliderChanged,
       onChangeEnd: _onChangeEnd,
@@ -1137,7 +1138,7 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
 
     final sliderTheme = SliderTheme(
       data: SliderTheme.of(context).copyWith(
-        overlayColor: Color(EditingBayTokens.focusRing).withValues(alpha: 0.16),
+        overlayColor: Color(palette.focusRing).withValues(alpha: 0.16),
       ),
       child: slider,
     );
@@ -1195,7 +1196,7 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
               _feedback ?? _idleHint,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+              style: TextStyle(color: Color(palette.textSecondary)),
             ),
           ),
         ],

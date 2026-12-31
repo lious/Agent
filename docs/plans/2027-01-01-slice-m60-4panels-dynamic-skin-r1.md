@@ -38,3 +38,17 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初版纯规划：锁定 4 份工作台检视器/面板宿主/曲线小图/动效语言文件 16 处静态色动态皮肤清零范围与 T1–T5 纯 RED → GREEN 方案 |
+
+## 七、R2 实施与实测记录（云端 Linux 口径）
+- **日期**：2027-01-01（`art/m60-4panels-dynamic-skin-20270101`）
+- **纯 RED 实证**：未改 `lib/` 前实跑 `workbench_inspector_host_curve_motion_skin_m60_20270101_test.dart` → `M60_PURE_RED_EXIT_CODE=1`（`+1 -4`，T4 检出 4 份源码残留静态 `EditingBayTokens.*` 颜色）。
+- **GREEN 实证**：
+  - 4 份文件（`studio_workbench_inspector.dart` 5 含 `focusRing`、`shell_panel_host.dart` 4、`keyframe_curve_mini_graph.dart` 4、`workbench_motion_language.dart` 4）合计 **17/17 处静态色清零**，统一接入 `EditingBayPalette.of(context)`（`KeyframeCurvePainter` 与 `MotionLanguageLegend.colorForChannel/colorForTransition` 均支持可选 `EditingBayPalette? palette` 动态传入，默认回退 `darkPro`）。
+  - `flutter analyze --no-pub` 5 项 → **`No issues found!`**。
+  - 严格串行回归（`--concurrency=1`）：`m60` `5/5` + 3 份既有曲线/动效测试全绿。
+- **诚实声明**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 主题原生监听、跨重启落盘、付费接口、模型权重下载、商店发行或六端全量完成。
+
+### R2 修改记录追加
+| 版本 | 日期 | 修改摘要 |
+| --- | --- | --- |
+| R2 | 2027-01-01 | 完成 4 份工作台文件 17/17 静态色 M47 动态皮肤清零与纯 RED → GREEN 串行回归验证 |
