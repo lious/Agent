@@ -86,18 +86,19 @@ class CrossDeviceWorkloadPartitionStrip extends StatefulWidget {
 
 class _CrossDeviceWorkloadPartitionStripState
     extends State<CrossDeviceWorkloadPartitionStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _borderColor = Color(EditingBayTokens.hairline);
-  static const Color _accentSelected = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
-  static const Color _accentPeer = Color(EditingBayTokens.statusOk);
-  static const Color _accentWarn = Color(EditingBayTokens.statusWarn);
-  static const Color _accentBlocked = Color(EditingBayTokens.statusError);
-  static const Color _accentInfo = Color(EditingBayTokens.statusInfo);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textMuted = Color(EditingBayTokens.textSecondary);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _borderColor => Color(_palette.hairline);
+  Color get _accentSelected => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
+  Color get _accentPeer => Color(_palette.statusOk);
+  Color get _accentWarn => Color(_palette.statusWarn);
+  Color get _accentBlocked => Color(_palette.statusError);
+  Color get _accentInfo => Color(_palette.statusInfo);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textMuted => Color(_palette.textSecondary);
 
   late ComputeWorkloadKind _selectedKind;
   late ComputeSessionRole _selectedRole;
@@ -279,7 +280,7 @@ class _CrossDeviceWorkloadPartitionStripState
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                const Text(
+                Text(
                   'XD10 同会话跨设备算力分片与槽位路由规划',
                   style: TextStyle(
                     color: _textPrimary,
@@ -291,7 +292,7 @@ class _CrossDeviceWorkloadPartitionStripState
               ],
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'studio.computeWorkloadPartition.v1 · 纯 Dart 无间隙微秒分片与 LGPL 安全路由',
               style: TextStyle(color: _textMuted, fontSize: 12),
             ),
@@ -328,7 +329,7 @@ class _CrossDeviceWorkloadPartitionStripState
                         ),
                         border: Border.all(color: _borderColor),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
@@ -360,7 +361,7 @@ class _CrossDeviceWorkloadPartitionStripState
                   ),
                   border: Border.all(color: _accentPeer),
                 ),
-                child: const Text(
+                child: Text(
                   '已复制分片摘要',
                   style: TextStyle(
                     color: _accentPeer,
@@ -394,7 +395,7 @@ class _CrossDeviceWorkloadPartitionStripState
                       ),
                       border: Border.all(color: _accentSelected),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
@@ -473,7 +474,7 @@ class _CrossDeviceWorkloadPartitionStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             '诚实口径硬锁（不可关闭 · 托管网络策略下直接 RTC 不可用，绝不提供重试或绕过开关）',
             style: TextStyle(
               color: _accentWarn,
@@ -506,7 +507,7 @@ class _CrossDeviceWorkloadPartitionStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             '工作负载类型（ComputeWorkloadKind）',
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
@@ -525,7 +526,7 @@ class _CrossDeviceWorkloadPartitionStripState
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             '本地会话角色（ComputeSessionRole）',
             style: TextStyle(color: _textMuted, fontSize: 12),
           ),
@@ -608,7 +609,7 @@ class _CrossDeviceWorkloadPartitionStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             'Fail-Closed 拦截：XD10 分片规划参数非法',
             style: TextStyle(
               color: _accentBlocked,
@@ -619,7 +620,7 @@ class _CrossDeviceWorkloadPartitionStripState
           const SizedBox(height: 4),
           Text(
             error,
-            style: const TextStyle(color: _textPrimary, fontSize: 12),
+            style: TextStyle(color: _textPrimary, fontSize: 12),
           ),
         ],
       ),
@@ -700,7 +701,7 @@ class _CrossDeviceWorkloadPartitionStripState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
+          Text(
             '有序微秒分片与槽位路由明细',
             style: TextStyle(
               color: _textPrimary,
@@ -746,7 +747,7 @@ class _CrossDeviceWorkloadPartitionStripState
                 ),
                 border: Border.all(color: _borderColor),
               ),
-              child: const Text(
+              child: Text(
                 '当前筛选条件下暂无匹配分片，可切换回「全部」查看完整槽位路由明细。',
                 style: TextStyle(color: _textMuted, fontSize: 12),
               ),
@@ -776,7 +777,7 @@ class _CrossDeviceWorkloadPartitionStripState
         children: <Widget>[
           Text(
             '#${chunk.chunkIndex}',
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -784,7 +785,7 @@ class _CrossDeviceWorkloadPartitionStripState
           ),
           Text(
             '[${chunk.startUs}, ${chunk.endUs}) us',
-            style: const TextStyle(color: _textMuted, fontSize: 12),
+            style: TextStyle(color: _textMuted, fontSize: 12),
           ),
           _pill(target, tone),
         ],
@@ -796,7 +797,7 @@ class _CrossDeviceWorkloadPartitionStripState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label, style: const TextStyle(color: _textMuted, fontSize: 11)),
+        Text(label, style: TextStyle(color: _textMuted, fontSize: 11)),
         const SizedBox(height: 2),
         Text(
           value,

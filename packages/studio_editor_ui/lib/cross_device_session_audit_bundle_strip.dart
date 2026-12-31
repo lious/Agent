@@ -128,17 +128,18 @@ class CrossDeviceSessionAuditBundleStrip extends StatefulWidget {
 
 class _CrossDeviceSessionAuditBundleStripState
     extends State<CrossDeviceSessionAuditBundleStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _border = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _green = Color(EditingBayTokens.statusOk);
-  static const Color _amber = Color(EditingBayTokens.statusWarn);
-  static const Color _red = Color(EditingBayTokens.statusError);
-  static const Color _sky = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _border => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _green => Color(_palette.statusOk);
+  Color get _amber => Color(_palette.statusWarn);
+  Color get _red => Color(_palette.statusError);
+  Color get _sky => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
 
   late _ResolvedAuditState _resolved;
   _AuditWorkloadFilter _filter = _AuditWorkloadFilter.all;
@@ -267,7 +268,7 @@ class _CrossDeviceSessionAuditBundleStripState
                 ),
                 border: Border.all(color: _border),
               ),
-              child: const Text(
+              child: Text(
                 '当前筛选条件下暂无工作负载记录。',
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
@@ -331,7 +332,7 @@ class _CrossDeviceSessionAuditBundleStripState
             children: <Widget>[
               _buildStatusBadge('状态：校验阻断', _red),
               _buildPill('审计证据包校验阻断', _red),
-              const Text(
+              Text(
                 'Fail-Closed 保护已触发',
                 style: TextStyle(
                   color: _textPrimary,
@@ -351,7 +352,7 @@ class _CrossDeviceSessionAuditBundleStripState
             ),
             child: Text(
               message,
-              style: const TextStyle(color: _textPrimary, fontSize: 13),
+              style: TextStyle(color: _textPrimary, fontSize: 13),
             ),
           ),
           const SizedBox(height: 12),
@@ -377,7 +378,7 @@ class _CrossDeviceSessionAuditBundleStripState
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        const Text(
+        Text(
           '同会话跨端计算审计证据包',
           style: TextStyle(
             color: _textPrimary,
@@ -419,7 +420,7 @@ class _CrossDeviceSessionAuditBundleStripState
                     ),
                     border: Border.all(color: _sky.withValues(alpha: 0.7)),
                   ),
-                  child: const Text(
+                  child: Text(
                     '复制审计摘要',
                     style: TextStyle(
                       color: _textPrimary,
@@ -445,7 +446,7 @@ class _CrossDeviceSessionAuditBundleStripState
                 ),
                 border: Border.all(color: _green.withValues(alpha: 0.65)),
               ),
-              child: const Text(
+              child: Text(
                 '已复制摘要',
                 style: TextStyle(
                   color: _green,
@@ -512,7 +513,7 @@ class _CrossDeviceSessionAuditBundleStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
@@ -526,7 +527,7 @@ class _CrossDeviceSessionAuditBundleStripState
           const SizedBox(height: 2),
           Text(
             sub,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],
       ),
@@ -573,7 +574,7 @@ class _CrossDeviceSessionAuditBundleStripState
                     children: <Widget>[
                       Text(
                         _showHashChain ? '收起跨批次哈希证据链' : '展开跨批次哈希证据链',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -581,7 +582,7 @@ class _CrossDeviceSessionAuditBundleStripState
                       ),
                       Text(
                         '调度 ${bundle.scheduleSha256 == null ? 0 : 1} · 排空 ${bundle.drainPlanSha256List.length} · 快照 ${bundle.checkpointSha256List.length} · 恢复 ${bundle.resumePlanSha256List.length}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
                         ),
@@ -640,12 +641,12 @@ class _CrossDeviceSessionAuditBundleStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
             digest,
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontFamily: 'monospace',
@@ -780,7 +781,7 @@ class _CrossDeviceSessionAuditBundleStripState
                     children: <Widget>[
                       Text(
                         summary.workloadId,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -798,14 +799,14 @@ class _CrossDeviceSessionAuditBundleStripState
                     children: <Widget>[
                       Text(
                         '分片 ${summary.completedChunkCount}/${summary.totalChunkCount}（远端 ${summary.remoteCompletedChunkCount} · 本地回退 ${summary.localFallbackCompletedChunkCount}）',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
                         ),
                       ),
                       Text(
                         '清单 $shortManifest',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _textSecondary,
                           fontSize: 12,
                         ),
@@ -885,7 +886,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static Color _auditStatusColor(ComputeSessionAuditStatus status) {
+  Color _auditStatusColor(ComputeSessionAuditStatus status) {
     return switch (status) {
       ComputeSessionAuditStatus.allReadyToCommit => _green,
       ComputeSessionAuditStatus.inProgressOrRetryable => _amber,
@@ -893,7 +894,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static String _auditStatusLabel(ComputeSessionAuditStatus status) {
+  String _auditStatusLabel(ComputeSessionAuditStatus status) {
     return switch (status) {
       ComputeSessionAuditStatus.allReadyToCommit => '全部可提交',
       ComputeSessionAuditStatus.inProgressOrRetryable => '进行中/可重试',
@@ -901,7 +902,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static String _liveStatusLabel(ComputeSessionAuditStatus status) {
+  String _liveStatusLabel(ComputeSessionAuditStatus status) {
     return switch (status) {
       ComputeSessionAuditStatus.allReadyToCommit => '状态：全部可提交',
       ComputeSessionAuditStatus.inProgressOrRetryable => '状态：进行中/可重试',
@@ -909,7 +910,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static Color _workloadStatusColor(ComputeWorkloadFinalizationStatus status) {
+  Color _workloadStatusColor(ComputeWorkloadFinalizationStatus status) {
     return switch (status) {
       ComputeWorkloadFinalizationStatus.readyToCommit => _green,
       ComputeWorkloadFinalizationStatus.blockedRequiresIntervention => _red,
@@ -917,7 +918,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static String _workloadStatusLabel(ComputeWorkloadFinalizationStatus status) {
+  String _workloadStatusLabel(ComputeWorkloadFinalizationStatus status) {
     return switch (status) {
       ComputeWorkloadFinalizationStatus.readyToCommit => '可提交',
       ComputeWorkloadFinalizationStatus.blockedRequiresIntervention => '已阻断',
@@ -925,7 +926,7 @@ class _CrossDeviceSessionAuditBundleStripState
     };
   }
 
-  static String _kindLabel(ComputeWorkloadKind kind) {
+  String _kindLabel(ComputeWorkloadKind kind) {
     return switch (kind) {
       ComputeWorkloadKind.renderSegment => '分段渲染',
       ComputeWorkloadKind.proxyTranscode => '代理转码',

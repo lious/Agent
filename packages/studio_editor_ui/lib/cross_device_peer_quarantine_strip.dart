@@ -98,17 +98,18 @@ class CrossDevicePeerQuarantineStrip extends StatefulWidget {
 
 class _CrossDevicePeerQuarantineStripState
     extends State<CrossDevicePeerQuarantineStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _border = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _green = Color(EditingBayTokens.statusOk);
-  static const Color _amber = Color(EditingBayTokens.statusWarn);
-  static const Color _red = Color(EditingBayTokens.statusError);
-  static const Color _sky = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _border => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _green => Color(_palette.statusOk);
+  Color get _amber => Color(_palette.statusWarn);
+  Color get _red => Color(_palette.statusError);
+  Color get _sky => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
 
   late _ResolvedQuarantineState _resolved;
   _QuarantineFilter _filter = _QuarantineFilter.all;
@@ -218,7 +219,7 @@ class _CrossDevicePeerQuarantineStripState
                 borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(color: _border),
               ),
-              child: const Text(
+              child: Text(
                 '当前准入筛选下暂无节点记录。',
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
@@ -284,7 +285,7 @@ class _CrossDevicePeerQuarantineStripState
             children: <Widget>[
               _buildStatusBadge(null),
               _buildPill('节点隔离准入校验阻断', _red),
-              const Text(
+              Text(
                 'Fail-Closed 保护已触发',
                 style: TextStyle(
                   color: _textPrimary,
@@ -304,7 +305,7 @@ class _CrossDevicePeerQuarantineStripState
             ),
             child: Text(
               message,
-              style: const TextStyle(color: _textPrimary, fontSize: 13),
+              style: TextStyle(color: _textPrimary, fontSize: 13),
             ),
           ),
           const SizedBox(height: 12),
@@ -321,7 +322,7 @@ class _CrossDevicePeerQuarantineStripState
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        const Text(
+        Text(
           '同会话节点隔离与准入',
           style: TextStyle(
             color: _textPrimary,
@@ -361,7 +362,7 @@ class _CrossDevicePeerQuarantineStripState
                   ),
                   border: Border.all(color: _sky),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
@@ -387,7 +388,7 @@ class _CrossDevicePeerQuarantineStripState
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(color: _green),
             ),
-            child: const Text(
+            child: Text(
               '已复制隔离准入摘要',
               style: TextStyle(
                 color: _green,
@@ -440,7 +441,7 @@ class _CrossDevicePeerQuarantineStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
@@ -504,7 +505,7 @@ class _CrossDevicePeerQuarantineStripState
                       _showDigests
                           ? '收起隔离准入与看门狗 SHA-256'
                           : '展开隔离准入与看门狗 SHA-256',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -512,7 +513,7 @@ class _CrossDevicePeerQuarantineStripState
                     ),
                     Text(
                       'Q $shortQ…',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 12,
                       ),
@@ -556,12 +557,12 @@ class _CrossDevicePeerQuarantineStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
             digest,
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontFamily: 'monospace',
@@ -715,7 +716,7 @@ class _CrossDevicePeerQuarantineStripState
               children: <Widget>[
                 Text(
                   d.peerId,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -725,11 +726,11 @@ class _CrossDevicePeerQuarantineStripState
                 _buildPill('有效并发上限 ${d.effectiveMaxConcurrentJobs}', _sky),
                 Text(
                   '连续撤离 ${d.consecutiveEvacuations} · 连续健康 ${d.consecutiveHealthyHeartbeats}',
-                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
                 Text(
                   untilLabel,
-                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
               ],
             ),

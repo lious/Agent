@@ -114,17 +114,18 @@ class CrossDeviceLeaseWatchdogStrip extends StatefulWidget {
 
 class _CrossDeviceLeaseWatchdogStripState
     extends State<CrossDeviceLeaseWatchdogStrip> {
-  static const Color _bgSurface = Color(EditingBayTokens.canvas);
-  static const Color _bgCard = Color(EditingBayTokens.surface);
-  static const Color _bgRaised = Color(EditingBayTokens.surfaceRaised);
-  static const Color _border = Color(EditingBayTokens.hairline);
-  static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
-  static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
-  static const Color _green = Color(EditingBayTokens.statusOk);
-  static const Color _amber = Color(EditingBayTokens.statusWarn);
-  static const Color _red = Color(EditingBayTokens.statusError);
-  static const Color _sky = Color(EditingBayTokens.accent);
-  static const Color _onAccent = Color(EditingBayTokens.onAccent);
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  Color get _bgSurface => Color(_palette.canvas);
+  Color get _bgCard => Color(_palette.surface);
+  Color get _bgRaised => Color(_palette.surfaceRaised);
+  Color get _border => Color(_palette.hairline);
+  Color get _textPrimary => Color(_palette.textPrimary);
+  Color get _textSecondary => Color(_palette.textSecondary);
+  Color get _green => Color(_palette.statusOk);
+  Color get _amber => Color(_palette.statusWarn);
+  Color get _red => Color(_palette.statusError);
+  Color get _sky => Color(_palette.accent);
+  Color get _onAccent => Color(_palette.onAccent);
 
   late ComputeSessionRole _effectiveRole;
   late _ResolvedWatchdogState _resolved;
@@ -250,7 +251,7 @@ class _CrossDeviceLeaseWatchdogStripState
                 ),
                 border: Border.all(color: _border),
               ),
-              child: const Text(
+              child: Text(
                 '当前筛选条件下暂无节点判定记录。',
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
@@ -314,7 +315,7 @@ class _CrossDeviceLeaseWatchdogStripState
             children: <Widget>[
               _buildStatusBadge('校验阻断', _red),
               _buildPill('租约看门狗校验阻断', _red),
-              const Text(
+              Text(
                 'Fail-Closed 保护已触发',
                 style: TextStyle(
                   color: _textPrimary,
@@ -334,7 +335,7 @@ class _CrossDeviceLeaseWatchdogStripState
             ),
             child: Text(
               message,
-              style: const TextStyle(color: _textPrimary, fontSize: 13),
+              style: TextStyle(color: _textPrimary, fontSize: 13),
             ),
           ),
           const SizedBox(height: 12),
@@ -364,7 +365,7 @@ class _CrossDeviceLeaseWatchdogStripState
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        const Text(
+        Text(
           '同会话租约看门狗',
           style: TextStyle(
             color: _textPrimary,
@@ -407,7 +408,7 @@ class _CrossDeviceLeaseWatchdogStripState
                   children: <Widget>[
                     Text(
                       '当前角色：$roleLabel（点击切换）',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _onAccent,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -442,7 +443,7 @@ class _CrossDeviceLeaseWatchdogStripState
                   ),
                   border: Border.all(color: _border),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
@@ -472,7 +473,7 @@ class _CrossDeviceLeaseWatchdogStripState
                 ),
                 border: Border.all(color: _green),
               ),
-              child: const Text(
+              child: Text(
                 '已复制看门狗摘要',
                 style: TextStyle(
                   color: _green,
@@ -530,7 +531,7 @@ class _CrossDeviceLeaseWatchdogStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
@@ -590,7 +591,7 @@ class _CrossDeviceLeaseWatchdogStripState
                       _showDigests
                           ? '收起看门狗与撤离计划 SHA-256'
                           : '展开看门狗与撤离计划 SHA-256',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textPrimary,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -598,7 +599,7 @@ class _CrossDeviceLeaseWatchdogStripState
                     ),
                     Text(
                       'WD $shortWd…',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: _textSecondary,
                         fontSize: 12,
                       ),
@@ -642,12 +643,12 @@ class _CrossDeviceLeaseWatchdogStripState
         children: <Widget>[
           Text(
             label,
-            style: const TextStyle(color: _textSecondary, fontSize: 11),
+            style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
           const SizedBox(height: 2),
           Text(
             digest,
-            style: const TextStyle(
+            style: TextStyle(
               color: _textPrimary,
               fontSize: 12,
               fontFamily: 'monospace',
@@ -825,7 +826,7 @@ class _CrossDeviceLeaseWatchdogStripState
               children: <Widget>[
                 Text(
                   v.peerId,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -835,7 +836,7 @@ class _CrossDeviceLeaseWatchdogStripState
                 if (v.shouldEvacuate) _buildPill('触发撤离', _red),
                 Text(
                   ageLabel,
-                  style: const TextStyle(color: _textSecondary, fontSize: 12),
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
                 if (v.expiredJobIds.isNotEmpty)
                   _buildPill('过期分片 ${v.expiredJobIds.length}', _amber),
