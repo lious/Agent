@@ -126,3 +126,4 @@
 | 版本 | 日期 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-31 | 基于 `009c3f7b` 初稿完成，含双总清单、剪映对齐、3 文件边界、上游测试契约核对与 T1–T5 TDD 规划 | 待 4/4 只读审查 |
+| R2 | 2026-12-31 | 补录 R1 4/4 只读过审（`@啾啾`、`@美术设计`、`@字幕导出`、`@音频`）与纯 RED（`X35_PURE_RED_EXIT_CODE=1`）→ GREEN 实证：`flutter analyze --no-pub` `No issues found!`，串行 4 文件回归（X35 `5` + X14 `5` + Group A Step 2 R4 `7` + EditingBayTokens `3`）`20/20 All tests passed!`（限云端 Linux 口径） | 代码待 4/4 独立只读复测 |
