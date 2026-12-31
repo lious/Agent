@@ -418,7 +418,7 @@ Map<String, dynamic>? findProgramAudioLeafAsset({
 
 
 /// Resolve nested program-audio contributions, validate `_clipRetimeByClipId`,
-/// enforce nested-path and native-transition fail-closed guards (§4.1 & §5),
+/// enforce nested-path fail-closed guards (§4.1),
 /// and return each contribution paired with its `pecAudioRetime` mode
 /// (`'silence'`, `'reverse'`, or `null`).
 ///
@@ -471,12 +471,6 @@ List<
     _refuseNestedProgramAudioClipRetime(
       projectDocument: projectDocument,
       sequence: sequence,
-      contributions: contributions,
-      resolveEffectiveClipRetime: resolveEffectiveClipRetime,
-      resolveEffectivePreservePitch: resolveEffectivePreservePitch,
-    );
-    _refuseTransitionProgramAudioClipRetime(
-      projectDocument: projectDocument,
       contributions: contributions,
       resolveEffectiveClipRetime: resolveEffectiveClipRetime,
       resolveEffectivePreservePitch: resolveEffectivePreservePitch,
@@ -721,46 +715,3 @@ void _refuseNestedProgramAudioClipRetime({
   }
 }
 
-void _refuseTransitionProgramAudioClipRetime({
-  required Map<String, dynamic> projectDocument,
-  required List<ResolvedNestedAudioContribution> contributions,
-  required ClipRetimeSpec Function(String clipId) resolveEffectiveClipRetime,
-  required bool Function(String clipId) resolveEffectivePreservePitch,
-}) {
-  bool endpointRefused(Object? id) {
-    if (id is! String) return false;
-    if (!resolveEffectiveClipRetime(id).isIdentity) return true;
-    if (resolveEffectivePreservePitch(id) &&
-        _clipHasNonUnitRate(
-          projectDocument,
-          id,
-          contributions: contributions,
-        )) {
-      return true;
-    }
-    return false;
-  }
-
-  final transitions = projectDocument['transitions'];
-  if (transitions is List) {
-    for (final rawTr in transitions) {
-      if (rawTr is! Map || rawTr['enabled'] != true) continue;
-      if (endpointRefused(rawTr['leftClipId']) ||
-          endpointRefused(rawTr['rightClipId'])) {
-        throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
-      }
-    }
-  }
-  final effects = projectDocument['effects'];
-  if (effects is List) {
-    for (final rawEff in effects) {
-      if (rawEff is! Map || rawEff['enabled'] != true) continue;
-      final params = rawEff['parameters'];
-      if (params is! Map) continue;
-      if (endpointRefused(params['leftClipId']) ||
-          endpointRefused(params['rightClipId'])) {
-        throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
-      }
-    }
-  }
-}

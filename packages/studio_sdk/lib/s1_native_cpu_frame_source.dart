@@ -314,9 +314,6 @@ final class S1NativeCpuFrameSource {
     _refuseNestedSnapshotEffects(pointLayers, input.snapshot);
     _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
-    if (!point.isGap && point.secondary != null) {
-      _refuseNativeTransitionIfRetimed(point, input.snapshot);
-    }
     final singleRetimeOverrides =
         (!point.isGap && !point.isNestedResolved && point.secondary == null)
         ? _computeClipRetimeSourceOverride(
@@ -347,8 +344,14 @@ final class S1NativeCpuFrameSource {
     final singleHasAdjustmentLayer =
         singleTransitionActive &&
         _transitionHasNonIdentityAdjustmentLayer(point, input.snapshot);
+    final singleHasRetime =
+        singleTransitionActive &&
+        _transitionHasNonIdentityRetime(point, input.snapshot);
     final singleTransitionGradedOrMasked =
-        singleHasColorGrade || singleHasMotionMask || singleHasAdjustmentLayer;
+        singleHasColorGrade ||
+        singleHasMotionMask ||
+        singleHasAdjustmentLayer ||
+        singleHasRetime;
     final singleMotionNonIdentity =
         !point.isGap &&
         !point.isNestedResolved &&
@@ -368,6 +371,7 @@ final class S1NativeCpuFrameSource {
         singleTrackJson: docJson,
         outerDocJson: docJson,
         point: point,
+        fps: fps,
         time: time,
         width: cw,
         height: ch,
@@ -765,6 +769,7 @@ final class S1NativeCpuFrameSource {
     required Map<String, dynamic> singleTrackJson,
     required Map<String, dynamic> outerDocJson,
     required TimelineVideoPoint point,
+    required FrameRate fps,
     required Q time,
     required int width,
     required int height,
@@ -789,8 +794,28 @@ final class S1NativeCpuFrameSource {
     );
     final leftDoc = ProjectDocument.fromJson(leftDocJson);
     final rightDoc = ProjectDocument.fromJson(rightDocJson);
-    final leftPreview = await coverageSampler(leftDoc, time);
-    final rightPreview = await coverageSampler(rightDoc, time);
+    final leftRetimeOverrides = _computeClipRetimeSourceOverride(
+      docJson: singleTrackJson,
+      clipId: point.clipId,
+      fps: fps,
+      time: time,
+      snapshot: snapshot,
+    );
+    final rightRetimeOverrides = _computeClipRetimeSourceOverride(
+      docJson: singleTrackJson,
+      clipId: rightPoint.clipId,
+      fps: fps,
+      time: time,
+      snapshot: snapshot,
+    );
+    final leftPreview = await runWithClipRetimeSourceOverride(
+      leftRetimeOverrides,
+      () => coverageSampler(leftDoc, time),
+    );
+    final rightPreview = await runWithClipRetimeSourceOverride(
+      rightRetimeOverrides,
+      () => coverageSampler(rightDoc, time),
+    );
     if (leftPreview.width != rightPreview.width ||
         leftPreview.height != rightPreview.height) {
       throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
@@ -1058,6 +1083,9 @@ final class S1NativeCpuFrameSource {
         'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
       );
     }
+    if (_transitionHasNonIdentityRetime(point, snapshot)) {
+      throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
+    }
     throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
   }
 
@@ -1072,6 +1100,7 @@ final class S1NativeCpuFrameSource {
       List<({Uint8List rgba, int opacityQ16})> currentLayers,
     )
     composeCurrentStack,
+    required FrameRate fps,
     required Q time,
     required int width,
     required int height,
@@ -1106,7 +1135,17 @@ final class S1NativeCpuFrameSource {
         time: time,
       );
       final legDoc = ProjectDocument.fromJson(legDocJson);
-      final legPreview = await coverageSampler(legDoc, time);
+      final legRetimeOverrides = _computeClipRetimeSourceOverride(
+        docJson: singleTrackJson,
+        clipId: leg.clipId,
+        fps: fps,
+        time: time,
+        snapshot: snapshot,
+      );
+      final legPreview = await runWithClipRetimeSourceOverride(
+        legRetimeOverrides,
+        () => coverageSampler(legDoc, time),
+      );
       var rw = legPreview.width;
       var rh = legPreview.height;
       var regRgba = _gradeClipRgba(
@@ -1299,16 +1338,15 @@ final class S1NativeCpuFrameSource {
     return spec != null && !spec.isIdentity;
   }
 
-  static void _refuseNativeTransitionIfRetimed(
+  static bool _transitionHasNonIdentityRetime(
     TimelineVideoPoint point,
     NormalizedTimelineSnapshot snapshot,
   ) {
     final secondary = point.secondary;
-    if (secondary == null) return;
-    if (_hasNonIdentityClipRetime(point.clipId, snapshot) ||
-        _hasNonIdentityClipRetime(secondary.clipId, snapshot)) {
-      throw const StudioException('CLIP_RETIME_TRANSITION_UNSUPPORTED');
-    }
+    if (secondary == null) return false;
+    final left = _hasNonIdentityClipRetime(point.clipId, snapshot);
+    final right = _hasNonIdentityClipRetime(secondary.clipId, snapshot);
+    return left || right;
   }
 
   static void _refuseRootNestedSequenceClipIfRetimed(
@@ -1371,7 +1409,7 @@ final class S1NativeCpuFrameSource {
   /// - `tLast = fps.quantize(T0 + D, Rounding.floor)` (minus `delta` if `== T0 + D`)
   /// - `F(tq) = sourceRange.start + clipSourceOffsetAt(clip, tq - T0, project)`
   /// - Freeze wins when both freeze and reverse are true: `F(tFirst)`
-  /// - Reverse: `F(tFirst + tLast - tq)`
+  /// - Reverse: `F(tFirst + tLast - clamp(tq, tFirst, tLast))`
   static Q computeClipRetimeSourceTime({
     required Map<String, dynamic> docJson,
     required Map<String, dynamic> clip,
@@ -1401,7 +1439,10 @@ final class S1NativeCpuFrameSource {
     if (spec.freeze) {
       targetTimelineTime = tFirst;
     } else if (spec.reverse) {
-      targetTimelineTime = tFirst + tLast - tq;
+      var tqClamped = tq;
+      if (tqClamped < tFirst) tqClamped = tFirst;
+      if (tqClamped > tLast) tqClamped = tLast;
+      targetTimelineTime = tFirst + tLast - tqClamped;
     } else {
       targetTimelineTime = tq;
     }
@@ -1733,7 +1774,7 @@ final class S1NativeCpuFrameSource {
         isZoomTransition: isZoomTransitionPoint(point),
       );
       if (point.secondary != null) {
-        _refuseNativeTransitionIfRetimed(point, input.snapshot);
+        _transitionHasNonIdentityRetime(point, input.snapshot);
       }
       final upperTransitionAdmitted =
           upperTrackDissolveAdmitted(
@@ -1812,6 +1853,7 @@ final class S1NativeCpuFrameSource {
               rightAdj: rightAdj,
               belowRgba: belowRgba,
               composeCurrentStack: composeCurrentStack,
+              fps: fps,
               time: time,
               width: width,
               height: height,
@@ -1827,6 +1869,7 @@ final class S1NativeCpuFrameSource {
           singleTrackJson: singleJson,
           outerDocJson: docJson,
           point: point,
+          fps: fps,
           time: time,
           width: width,
           height: height,
@@ -1837,7 +1880,6 @@ final class S1NativeCpuFrameSource {
         continue;
       }
       if (point.secondary != null) {
-        _refuseNativeTransitionIfRetimed(point, input.snapshot);
         if (!point.isNestedResolved && !point.secondary!.isNestedResolved) {
           final hasColorGrade = _transitionHasNonIdentityColorGrade(
             point,
@@ -1851,11 +1893,19 @@ final class S1NativeCpuFrameSource {
             point,
             input.snapshot,
           );
-          if (hasColorGrade || hasMotionMask || hasAdjustmentLayer) {
+          final hasRetime = _transitionHasNonIdentityRetime(
+            point,
+            input.snapshot,
+          );
+          if (hasColorGrade ||
+              hasMotionMask ||
+              hasAdjustmentLayer ||
+              hasRetime) {
             final composed = await _composeIsolatedTransitionCoverageLayer(
               singleTrackJson: singleJson,
               outerDocJson: docJson,
               point: point,
+              fps: fps,
               time: time,
               width: width,
               height: height,

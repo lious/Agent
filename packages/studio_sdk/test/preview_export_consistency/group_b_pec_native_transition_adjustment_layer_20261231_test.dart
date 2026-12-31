@@ -1375,7 +1375,7 @@ void main() {
           ),
         );
 
-        // 6c. Retime on adjustment transition still throws CLIP_RETIME_TRANSITION_UNSUPPORTED
+        // 6c. Retime on upper mixed adjustment transition is admitted, and malformed retime throws CLIP_RETIME_INVALID
         final dissolveDoc = applyEdit(
           upperBaseDoc,
           SetDissolve('clip-up-a', 'clip-up-b', Q.of(1, 5), Q.of(1, 5)),
@@ -1391,6 +1391,21 @@ void main() {
             previewLayerDocumentAt: (_, _) async => _frame(8, 8, src),
           ).call,
         );
+        final mixedRetimeOut = await dissolveComp.composePixels(
+          ProgramCompositorInput(
+            snapshot: _snapshot(
+              adjustments: const {
+                'clip-up-a': {'adjustment': true, 'lift': 0.5},
+              },
+              retimes: const {
+                'clip-up-b': {'pecReverse': true},
+              },
+            ),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
+          ),
+        );
+        expect(mixedRetimeOut.rgba.length, 8 * 8 * 4);
         await expectLater(
           dissolveComp.composePixels(
             ProgramCompositorInput(
@@ -1399,7 +1414,7 @@ void main() {
                   'clip-up-a': {'adjustment': true, 'lift': 0.5},
                 },
                 retimes: const {
-                  'clip-up-b': {'pecReverse': true},
+                  'clip-up-b': {'pecReverse': 'bad'},
                 },
               ),
               deliveryFrameIndex: 10,
@@ -1410,7 +1425,7 @@ void main() {
             isA<StudioException>().having(
               (e) => e.code,
               'code',
-              'CLIP_RETIME_TRANSITION_UNSUPPORTED',
+              'CLIP_RETIME_INVALID',
             ),
           ),
         );
