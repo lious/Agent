@@ -22,15 +22,47 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
     required String this.baseFileName,
     required CaptionSidecarDeliveryManifest this.manifest,
     required CaptionSidecarBundleResult this.bundle,
+    this.onSummaryCopied,
   }) : preassembledPackage = null;
 
   const CaptionSidecarDeliveryPackageStrip.verifyOnly({
     super.key,
     required CaptionSidecarDeliveryPackage package,
+    this.onSummaryCopied,
   }) : baseFileName = null,
        manifest = null,
        bundle = null,
        preassembledPackage = package;
+
+  static const Key stripKey = Key('caption_sidecar_delivery_package_strip');
+  static const Key honestyBannerKey = Key('caption_package_honesty_banner');
+  static const Key errorCardKey = Key('caption_package_error_card');
+  static const Key verificationBadgeKey = Key(
+    'caption_package_verification_badge',
+  );
+  static const Key copySummaryButtonKey = Key(
+    'caption_package_copy_summary_btn',
+  );
+  static const Key copiedBadgeKey = Key('caption_package_copied_badge');
+  static const Key integrityAlertCardKey = Key(
+    'caption_package_integrity_alert_card',
+  );
+  static const Key filterAllKey = Key('caption_package_filter_all');
+  static const Key filterIncludedKey = Key('caption_package_filter_included');
+  static const Key filterExcludedKey = Key('caption_package_filter_excluded');
+  static const Key filterEmptyKey = Key('caption_package_filter_empty');
+
+  static Key includedCardKey(CaptionFormat format) =>
+      Key('caption_package_included_${format.name}');
+
+  static Key previewToggleKey(CaptionFormat format) =>
+      Key('caption_package_preview_toggle_${format.name}');
+
+  static Key previewContentKey(CaptionFormat format) =>
+      Key('caption_package_preview_content_${format.name}');
+
+  static Key excludedCardKey(CaptionFormat format) =>
+      Key('caption_package_excluded_${format.name}');
 
   static const List<String> permanentHonestyLocks = <String>[
     'burnedIntoMp4OrPreview=false',
@@ -83,6 +115,7 @@ class CaptionSidecarDeliveryPackageStrip extends StatefulWidget {
   final CaptionSidecarDeliveryManifest? manifest;
   final CaptionSidecarBundleResult? bundle;
   final CaptionSidecarDeliveryPackage? preassembledPackage;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<CaptionSidecarDeliveryPackageStrip> createState() =>
@@ -179,15 +212,21 @@ class _CaptionSidecarDeliveryPackageStripState
   }
 
   Widget _buildFourHonestyBadges() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _buildHonestyBadge('永不烧录字幕进 MP4 或预览'),
-        _buildHonestyBadge('不宣称任意 ASS 无损往返'),
-        _buildHonestyBadge('ASR 永不覆盖人工字幕修改'),
-        _buildHonestyBadge('仅云端 Linux 验证，不宣称六端真机验收'),
-      ],
+    return Semantics(
+      liveRegion: true,
+      child: KeyedSubtree(
+        key: CaptionSidecarDeliveryPackageStrip.honestyBannerKey,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildHonestyBadge('永不烧录字幕进 MP4 或预览'),
+            _buildHonestyBadge('不宣称任意 ASS 无损往返'),
+            _buildHonestyBadge('ASR 永不覆盖人工字幕修改'),
+            _buildHonestyBadge('仅云端 Linux 验证，不宣称六端真机验收'),
+          ],
+        ),
+      ),
     );
   }
 
@@ -227,12 +266,17 @@ class _CaptionSidecarDeliveryPackageStripState
     required _PackageViewFilter value,
   }) {
     final selected = _filter == value;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: InkWell(
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: EditingBayTokens.minTouch,
+            minHeight: EditingBayTokens.minTouch,
+          ),
+          child: InkWell(
           key: key,
           borderRadius: BorderRadius.circular(8),
           onTap: () {
@@ -262,6 +306,7 @@ class _CaptionSidecarDeliveryPackageStripState
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -270,7 +315,7 @@ class _CaptionSidecarDeliveryPackageStripState
     final expanded = _expandedPreviews.contains(file.format);
 
     return Container(
-      key: Key('caption_package_included_${file.format.name}'),
+      key: CaptionSidecarDeliveryPackageStrip.includedCardKey(file.format),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -356,37 +401,49 @@ class _CaptionSidecarDeliveryPackageStripState
             ),
           ],
           const SizedBox(height: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: InkWell(
-              key: Key('caption_package_preview_toggle_${file.format.name}'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: () {
-                setState(() {
-                  if (expanded) {
-                    _expandedPreviews.remove(file.format);
-                  } else {
-                    _expandedPreviews.add(file.format);
-                  }
-                  _copiedSummary = false;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              enabled: true,
+              selected: expanded,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
                 ),
-                decoration: BoxDecoration(
-                  color: _surfaceColor,
+                child: InkWell(
+                  key: CaptionSidecarDeliveryPackageStrip.previewToggleKey(
+                    file.format,
+                  ),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _borderColor),
-                ),
-                child: Text(
-                  expanded ? '收起只读预览' : '展开只读预览',
-                  style: const TextStyle(
-                    color: _textPrimary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                  onTap: () {
+                    setState(() {
+                      if (expanded) {
+                        _expandedPreviews.remove(file.format);
+                      } else {
+                        _expandedPreviews.add(file.format);
+                      }
+                      _copiedSummary = false;
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _surfaceColor,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Text(
+                      expanded ? '收起只读预览' : '展开只读预览',
+                      style: const TextStyle(
+                        color: _textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -395,7 +452,7 @@ class _CaptionSidecarDeliveryPackageStripState
           if (expanded) ...[
             const SizedBox(height: 8),
             Container(
-              key: Key('caption_package_preview_content_${file.format.name}'),
+              key: CaptionSidecarDeliveryPackageStrip.previewContentKey(file.format),
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -420,7 +477,7 @@ class _CaptionSidecarDeliveryPackageStripState
 
   Widget _buildExcludedFormatCard(CaptionSidecarExcludedFormat excluded) {
     return Container(
-      key: Key('caption_package_excluded_${excluded.format.name}'),
+      key: CaptionSidecarDeliveryPackageStrip.excludedCardKey(excluded.format),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -500,14 +557,20 @@ class _CaptionSidecarDeliveryPackageStripState
         : (showIncluded ? pkg.includedFiles.length : 0) +
               (showExcluded ? pkg.excludedFormats.length : 0);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _surfaceColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
+    return KeyedSubtree(
+      key: CaptionSidecarDeliveryPackageStrip.stripKey,
+      child: Material(
+        type: MaterialType.transparency,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _surfaceColor,
+            borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+            border: Border.all(color: _borderColor),
+          ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -527,8 +590,10 @@ class _CaptionSidecarDeliveryPackageStripState
           ),
           const SizedBox(height: 12),
           if (errorMessage != null || pkg == null || verification == null) ...[
-            Container(
-              key: const Key('caption_package_error_card'),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: CaptionSidecarDeliveryPackageStrip.errorCardKey,
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -558,6 +623,7 @@ class _CaptionSidecarDeliveryPackageStripState
                   ),
                 ],
               ),
+              ),
             ),
             const SizedBox(height: 12),
             _buildFourHonestyBadges(),
@@ -575,8 +641,10 @@ class _CaptionSidecarDeliveryPackageStripState
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Container(
-                  key: const Key('caption_package_verification_badge'),
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: CaptionSidecarDeliveryPackageStrip.verificationBadgeKey,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 5,
@@ -597,66 +665,79 @@ class _CaptionSidecarDeliveryPackageStripState
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
                   ),
-                  child: InkWell(
-                    key: const Key('caption_package_copy_summary_btn'),
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      final summary =
-                          CaptionSidecarDeliveryPackageStrip.buildDeterministicPackageSummaryText(
-                            pkg,
-                            verification,
-                          );
-                      Clipboard.setData(ClipboardData(text: summary));
-                      setState(() {
-                        _copiedSummary = true;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
+                ),
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    selected: _copiedSummary,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: EditingBayTokens.minTouch,
+                        minHeight: EditingBayTokens.minTouch,
                       ),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _cardColor,
+                      child: InkWell(
+                        key: CaptionSidecarDeliveryPackageStrip
+                            .copySummaryButtonKey,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _borderColor),
-                      ),
-                      child: const Text(
-                        '复制校验摘要',
-                        style: TextStyle(
-                          color: _textPrimary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        onTap: () {
+                          final summary =
+                              CaptionSidecarDeliveryPackageStrip.buildDeterministicPackageSummaryText(
+                                pkg,
+                                verification,
+                              );
+                          Clipboard.setData(ClipboardData(text: summary));
+                          widget.onSummaryCopied?.call(summary);
+                          setState(() {
+                            _copiedSummary = true;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _cardColor,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: const Text(
+                            '复制校验摘要',
+                            style: TextStyle(
+                              color: _textPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
                 if (_copiedSummary)
-                  Container(
-                    key: const Key('caption_package_copied_badge'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _accentReady.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: _accentReady),
-                    ),
-                    child: const Text(
-                      '已复制校验摘要',
-                      style: TextStyle(
-                        color: _accentReady,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: CaptionSidecarDeliveryPackageStrip.copiedBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accentReady.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: _accentReady),
+                      ),
+                      child: const Text(
+                        '已复制校验摘要',
+                        style: TextStyle(
+                          color: _accentReady,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -728,8 +809,10 @@ class _CaptionSidecarDeliveryPackageStripState
             ),
             if (!verification.valid) ...[
               const SizedBox(height: 10),
-              Container(
-                key: const Key('caption_package_integrity_alert_card'),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: CaptionSidecarDeliveryPackageStrip.integrityAlertCardKey,
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -781,6 +864,7 @@ class _CaptionSidecarDeliveryPackageStripState
                     ),
                   ],
                 ),
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -789,18 +873,18 @@ class _CaptionSidecarDeliveryPackageStripState
               runSpacing: 8,
               children: [
                 _buildFilterChip(
-                  key: const Key('caption_package_filter_all'),
+                  key: CaptionSidecarDeliveryPackageStrip.filterAllKey,
                   label:
                       '全部 (${pkg.includedFiles.length + pkg.excludedFormats.length})',
                   value: _PackageViewFilter.all,
                 ),
                 _buildFilterChip(
-                  key: const Key('caption_package_filter_included'),
+                  key: CaptionSidecarDeliveryPackageStrip.filterIncludedKey,
                   label: '已打包文件 (${pkg.includedFiles.length})',
                   value: _PackageViewFilter.included,
                 ),
                 _buildFilterChip(
-                  key: const Key('caption_package_filter_excluded'),
+                  key: CaptionSidecarDeliveryPackageStrip.filterExcludedKey,
                   label: '已排除格式 (${pkg.excludedFormats.length})',
                   value: _PackageViewFilter.excluded,
                 ),
@@ -808,18 +892,21 @@ class _CaptionSidecarDeliveryPackageStripState
             ),
             const SizedBox(height: 12),
             if (visibleCount == 0)
-              Container(
-                key: const Key('caption_package_filter_empty'),
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _cardColor,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _borderColor),
-                ),
-                child: const Text(
-                  '当前筛选条件下无匹配文件或格式',
-                  style: TextStyle(color: _textSecondary, fontSize: 12),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: CaptionSidecarDeliveryPackageStrip.filterEmptyKey,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _cardColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: const Text(
+                    '当前筛选条件下无匹配文件或格式',
+                    style: TextStyle(color: _textSecondary, fontSize: 12),
+                  ),
                 ),
               )
             else ...[
@@ -834,6 +921,8 @@ class _CaptionSidecarDeliveryPackageStripState
             _buildFourHonestyBadges(),
           ],
         ],
+      ),
+        ),
       ),
     );
   }
