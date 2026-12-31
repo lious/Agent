@@ -65,18 +65,18 @@ class _BackgroundTaskPipelinePanelState
     extends State<BackgroundTaskPipelinePanel> {
   TaskCenterFilter _filter = TaskCenterFilter.all;
 
-  Color _stateColor(TaskCenterRowState state) {
+  Color _stateColor(TaskCenterRowState state, EditingBayPalette palette) {
     return switch (state) {
-      TaskCenterRowState.running => const Color(EditingBayTokens.statusInfo),
-      TaskCenterRowState.queued => const Color(EditingBayTokens.textSecondary),
+      TaskCenterRowState.running => Color(palette.statusInfo),
+      TaskCenterRowState.queued => Color(palette.textSecondary),
       TaskCenterRowState.playbackPaused ||
       TaskCenterRowState.manuallyPaused ||
       TaskCenterRowState.throttledPaused ||
-      TaskCenterRowState.stale => const Color(EditingBayTokens.statusWarn),
+      TaskCenterRowState.stale => Color(palette.statusWarn),
       TaskCenterRowState.failed || TaskCenterRowState.blockedByDependency =>
-        const Color(EditingBayTokens.statusError),
-      TaskCenterRowState.completed => const Color(EditingBayTokens.statusOk),
-      TaskCenterRowState.canceled => const Color(EditingBayTokens.disabled),
+        Color(palette.statusError),
+      TaskCenterRowState.completed => Color(palette.statusOk),
+      TaskCenterRowState.canceled => Color(palette.disabled),
     };
   }
 
@@ -90,13 +90,13 @@ class _BackgroundTaskPipelinePanelState
     };
   }
 
-  Widget _badge({Key? key, required String text, required int colorHex}) {
+  Widget _badge({required EditingBayPalette palette, Key? key, required String text, required int colorHex}) {
     final c = Color(colorHex);
     return Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: c),
       ),
@@ -108,6 +108,7 @@ class _BackgroundTaskPipelinePanelState
   }
 
   Widget _actionButton({
+    required EditingBayPalette palette,
     required Key key,
     required String label,
     required String tooltip,
@@ -117,11 +118,11 @@ class _BackgroundTaskPipelinePanelState
   }) {
     final fg = Color(
       primary
-          ? EditingBayTokens.onAccent
-          : (foregroundHex ?? EditingBayTokens.textPrimary),
+          ? palette.onAccent
+          : (foregroundHex ?? palette.textPrimary),
     );
     final bg = Color(
-      primary ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+      primary ? palette.accent : palette.surfaceRaised,
     );
     return MergeSemantics(
       child: Semantics(
@@ -152,8 +153,8 @@ class _BackgroundTaskPipelinePanelState
                   side: BorderSide(
                     color: Color(
                       primary
-                          ? EditingBayTokens.accent
-                          : EditingBayTokens.hairline,
+                          ? palette.accent
+                          : palette.hairline,
                     ),
                   ),
                 ),
@@ -168,6 +169,7 @@ class _BackgroundTaskPipelinePanelState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final c = widget.controller;
     return ListenableBuilder(
       listenable: c.session,
@@ -181,10 +183,10 @@ class _BackgroundTaskPipelinePanelState
 
         return Material(
           key: const Key('m3-task-pipeline-panel'),
-          color: const Color(EditingBayTokens.surface),
+          color: Color(palette.surface),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            side: BorderSide(color: Color(palette.hairline)),
           ),
           clipBehavior: Clip.antiAlias,
           child: Padding(
@@ -220,6 +222,7 @@ class _BackgroundTaskPipelinePanelState
     ProfessionalWorkbenchController c,
     TaskCenterSummary summary,
   ) {
+    final palette = EditingBayPalette.of(context);
     final isPaused = summary.isManuallyPaused;
     return Wrap(
       spacing: 8,
@@ -231,10 +234,10 @@ class _BackgroundTaskPipelinePanelState
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               '后台任务中心与队列管线',
               style: TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+                color: Color(palette.textPrimary),
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
@@ -246,8 +249,8 @@ class _BackgroundTaskPipelinePanelState
               child: Text(
                 formatTaskBarPillSummary(summary),
                 key: const Key('m3-task-pipeline-pill-summary'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -259,13 +262,14 @@ class _BackgroundTaskPipelinePanelState
           runSpacing: 8,
           children: [
             _actionButton(
+                palette: palette,
               key: const Key('m3-task-pipeline-pause-toggle'),
               label: isPaused ? '恢复队列' : '暂停队列',
               tooltip: isPaused ? '恢复全部后台任务队列' : '暂停全部后台任务队列',
               primary: isPaused,
               foregroundHex: isPaused
-                  ? EditingBayTokens.onAccent
-                  : EditingBayTokens.statusWarn,
+                  ? palette.onAccent
+                  : palette.statusWarn,
               onPressed: () {
                 if (isPaused) {
                   c.backgroundCoordinator.resumeAll();
@@ -276,6 +280,7 @@ class _BackgroundTaskPipelinePanelState
               },
             ),
             _actionButton(
+                palette: palette,
               key: const Key('m3-task-pipeline-clear-finished'),
               label: '清理已完成',
               tooltip: '清理已完成或已取消的任务记录',
@@ -288,6 +293,7 @@ class _BackgroundTaskPipelinePanelState
             ),
             if (widget.onClose != null)
               _actionButton(
+                palette: palette,
                 key: const Key('m3-task-pipeline-close'),
                 label: '收起',
                 tooltip: '收起后台任务中心',
@@ -300,12 +306,13 @@ class _BackgroundTaskPipelinePanelState
   }
 
   Widget _buildSummaryMetrics(TaskCenterSummary summary) {
+    final palette = EditingBayPalette.of(context);
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -315,47 +322,54 @@ class _BackgroundTaskPipelinePanelState
             runSpacing: 6,
             children: [
               _badge(
+                palette: palette,
                 text: '进行中 ${summary.runningCount}',
-                colorHex: EditingBayTokens.statusInfo,
+                colorHex: palette.statusInfo,
               ),
               _badge(
+                palette: palette,
                 text: '排队 ${summary.queuedCount}',
-                colorHex: EditingBayTokens.textSecondary,
+                colorHex: palette.textSecondary,
               ),
               if (summary.isPlaybackPaused)
                 _badge(
+                palette: palette,
                   key: const Key('m3-task-pipeline-playback-paused-badge'),
                   text: '播放中已自动让路暂停',
-                  colorHex: EditingBayTokens.statusWarn,
+                  colorHex: palette.statusWarn,
                 ),
               if (summary.isManuallyPaused)
                 _badge(
+                palette: palette,
                   key: const Key('m3-task-pipeline-manual-paused-badge'),
                   text: '已手动暂停',
-                  colorHex: EditingBayTokens.statusWarn,
+                  colorHex: palette.statusWarn,
                 ),
               if (summary.staleCount > 0 || summary.staleExportCount > 0)
                 _badge(
+                palette: palette,
                   text: '待重算 ${summary.staleCount + summary.staleExportCount}',
-                  colorHex: EditingBayTokens.statusWarn,
+                  colorHex: palette.statusWarn,
                 ),
               if (summary.failedCount > 0)
                 _badge(
+                palette: palette,
                   text: '失败 ${summary.failedCount}',
-                  colorHex: EditingBayTokens.statusError,
+                  colorHex: palette.statusError,
                 ),
               _badge(
+                palette: palette,
                 key: const Key('m3-task-pipeline-zero-burnin-badge'),
                 text: '零烧录守卫：字幕改动不失效视频缓存',
-                colorHex: EditingBayTokens.statusOk,
+                colorHex: palette.statusOk,
               ),
             ],
           ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
             value: summary.overallProgress.clamp(0.0, 1.0),
-            backgroundColor: const Color(EditingBayTokens.surface),
-            color: const Color(EditingBayTokens.accent),
+            backgroundColor: Color(palette.surface),
+            color: Color(palette.accent),
             minHeight: 4,
           ),
         ],
@@ -364,6 +378,7 @@ class _BackgroundTaskPipelinePanelState
   }
 
   Widget _buildFilterRow(TaskCenterSummary summary) {
+    final palette = EditingBayPalette.of(context);
     return Wrap(
       key: const Key('m3-task-pipeline-filters'),
       spacing: 6,
@@ -371,6 +386,7 @@ class _BackgroundTaskPipelinePanelState
       children: [
         for (final filter in TaskCenterFilter.values)
           _actionButton(
+                palette: palette,
             key: Key('m3-task-filter-${filter.name}'),
             label: '${filter.labelZh}(${summary.filteredItems(filter).length})',
             tooltip: '筛选：${filter.labelZh}',
@@ -382,20 +398,21 @@ class _BackgroundTaskPipelinePanelState
   }
 
   Widget _buildEmptyState() {
+    final palette = EditingBayPalette.of(context);
     return Semantics(
       liveRegion: true,
       child: Container(
         key: const Key('m3-task-pipeline-empty'),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(palette.surfaceRaised),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          border: Border.all(color: Color(palette.hairline)),
         ),
-        child: const Text(
+        child: Text(
           '当前筛选下暂无后台任务。所有重任务均在后台排队执行，不阻塞当前剪辑。',
           style: TextStyle(
-            color: Color(EditingBayTokens.textSecondary),
+            color: Color(palette.textSecondary),
             fontSize: 12,
           ),
         ),
@@ -409,7 +426,8 @@ class _BackgroundTaskPipelinePanelState
     BackgroundMediaJob? job,
     Map<String, BackgroundMediaJob> jobsById,
   ) {
-    final stateColor = _stateColor(item.state);
+    final palette = EditingBayPalette.of(context);
+    final stateColor = _stateColor(item.state, palette);
     final dependsOn = job?.dependsOn ?? const <String>[];
     final writeLocks = job?.writeLocks ?? const <String>{};
     final resources = job?.requiredResources ?? const <TaskResourceSlot>{};
@@ -422,9 +440,9 @@ class _BackgroundTaskPipelinePanelState
       key: Key('m3-task-card-${item.id}'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -441,8 +459,8 @@ class _BackgroundTaskPipelinePanelState
                   Flexible(
                     child: Text(
                       '${item.titleZh} · ${item.id}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -456,14 +474,16 @@ class _BackgroundTaskPipelinePanelState
                 runSpacing: 4,
                 children: [
                   _badge(
+                palette: palette,
                     key: Key('m3-task-state-${item.id}'),
                     text: item.state.labelZh,
                     colorHex: stateColor.toARGB32(),
                   ),
                   if (job != null && job.attempt > 1)
                     _badge(
+                palette: palette,
                       text: '第 ${job.attempt} 次尝试',
-                      colorHex: EditingBayTokens.textSecondary,
+                      colorHex: palette.textSecondary,
                     ),
                 ],
               ),
@@ -482,32 +502,36 @@ class _BackgroundTaskPipelinePanelState
                 if (job?.metadata['cascadeUpstreamLabel'] != null &&
                     job!.metadata['cascadeUpstreamLabel']!.isNotEmpty)
                   _badge(
+                palette: palette,
                     key: Key('m3-task-cascade-topo-${item.id}'),
                     text:
                         '拓扑序 #${(int.tryParse(job.metadata['cascadeTopoIndex'] ?? '') ?? 0) + 1} · 上游：${job.metadata['cascadeUpstreamLabel']}',
-                    colorHex: EditingBayTokens.statusInfo,
+                    colorHex: palette.statusInfo,
                   ),
                 if (dependsOn.isNotEmpty)
                   _badge(
+                palette: palette,
                     key: Key('m3-task-deps-${item.id}'),
                     text:
                         '依赖顺序：${dependsOn.map((d) => jobsById[d] != null ? '$d(${jobsById[d]!.status.name})' : d).join(' → ')}',
                     colorHex:
                         item.state == TaskCenterRowState.blockedByDependency
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusInfo,
+                        ? palette.statusError
+                        : palette.statusInfo,
                   ),
                 if (writeLocks.isNotEmpty)
                   _badge(
+                palette: palette,
                     key: Key('m3-task-mutex-${item.id}'),
                     text: '互斥写锁：${writeLocks.join(', ')}',
-                    colorHex: EditingBayTokens.statusWarn,
+                    colorHex: palette.statusWarn,
                   ),
                 if (resources.isNotEmpty)
                   _badge(
+                palette: palette,
                     key: Key('m3-task-resources-${item.id}'),
                     text: '资源槽：${resources.map(_resourceLabel).join(' / ')}',
-                    colorHex: EditingBayTokens.textSecondary,
+                    colorHex: palette.textSecondary,
                   ),
               ],
             ),
@@ -517,8 +541,8 @@ class _BackgroundTaskPipelinePanelState
             Text(
               '排队原因：$waitReason',
               key: Key('m3-task-wait-${item.id}'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.statusWarn),
+              style: TextStyle(
+                color: Color(palette.statusWarn),
                 fontSize: 12,
               ),
             ),
@@ -531,16 +555,16 @@ class _BackgroundTaskPipelinePanelState
                 key: Key('m3-task-stale-banner-${item.id}'),
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
+                  color: Color(palette.surface),
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.statusWarn),
+                    color: Color(palette.statusWarn),
                   ),
                 ),
                 child: Text(
                   '前序参数已变动，结果已失效：${staleReason ?? item.reasonZh ?? '需重新计算以保持一致'}',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.statusWarn),
+                  style: TextStyle(
+                    color: Color(palette.statusWarn),
                     fontSize: 12,
                   ),
                 ),
@@ -554,8 +578,8 @@ class _BackgroundTaskPipelinePanelState
                 color:
                     item.state == TaskCenterRowState.failed ||
                         item.state == TaskCenterRowState.blockedByDependency
-                    ? const Color(EditingBayTokens.statusError)
-                    : const Color(EditingBayTokens.textSecondary),
+                    ? Color(palette.statusError)
+                    : Color(palette.textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -566,7 +590,7 @@ class _BackgroundTaskPipelinePanelState
               Expanded(
                 child: LinearProgressIndicator(
                   value: item.progress.clamp(0.0, 1.0),
-                  backgroundColor: const Color(EditingBayTokens.surface),
+                  backgroundColor: Color(palette.surface),
                   color: stateColor,
                   minHeight: 4,
                 ),
@@ -574,8 +598,8 @@ class _BackgroundTaskPipelinePanelState
               const SizedBox(width: 8),
               Text(
                 '${item.progressPercent}%',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
@@ -588,6 +612,7 @@ class _BackgroundTaskPipelinePanelState
             children: [
               if (item.canRerunStaleBackground)
                 _actionButton(
+                palette: palette,
                   key: Key('m3-task-rerun-${item.id}'),
                   label: '一键重算',
                   tooltip: '重新计算已失效任务 ${item.titleZh}',
@@ -599,6 +624,7 @@ class _BackgroundTaskPipelinePanelState
                 ),
               if (item.canReenqueueStale)
                 _actionButton(
+                palette: palette,
                   key: Key('m3-task-reenqueue-${item.id}'),
                   label: '重排导出',
                   tooltip: '重新入队过期导出任务 ${item.targetLabel}',
@@ -609,10 +635,11 @@ class _BackgroundTaskPipelinePanelState
                 ),
               if (item.canRetry)
                 _actionButton(
+                palette: palette,
                   key: Key('m3-task-retry-${item.id}'),
                   label: '重试',
                   tooltip: '重试失败任务 ${item.titleZh}',
-                  foregroundHex: EditingBayTokens.accent,
+                  foregroundHex: palette.accent,
                   onPressed: () {
                     if (item.isExportJob) {
                       c.queue.retry(item.id);
@@ -624,10 +651,11 @@ class _BackgroundTaskPipelinePanelState
                 ),
               if (item.canCancel)
                 _actionButton(
+                palette: palette,
                   key: Key('m3-task-cancel-${item.id}'),
                   label: '取消',
                   tooltip: '取消任务 ${item.titleZh}',
-                  foregroundHex: EditingBayTokens.statusError,
+                  foregroundHex: palette.statusError,
                   onPressed: () async {
                     if (item.isExportJob) {
                       await c.cancelRender(item.id);
