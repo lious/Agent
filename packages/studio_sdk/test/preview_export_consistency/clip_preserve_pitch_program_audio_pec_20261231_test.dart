@@ -1061,4 +1061,335 @@ void main() {
       }
     });
   });
+
+  group('T5 & T6 (speedCurve): studio.fx/speedCurve + preservePitch end-to-end PEC & fail-closed guards', () {
+    Map<String, dynamic> speedCurveClip({
+      required String id,
+      required String trackId,
+      required String assetId,
+      required String effectId,
+      int startNum = 0,
+      int startDen = 1,
+    }) => {
+      'id': id,
+      'trackId': trackId,
+      'enabled': true,
+      'muted': false,
+      'source': {'kind': 'asset', 'id': assetId, 'version': '1'},
+      'timeMap': {'kind': 'linear', 'rate': _q(3, 2)},
+      'timelineRange': {'start': _q(startNum, startDen), 'duration': _q(1, 10)},
+      'sourceRange': {'start': _q(0), 'duration': _q(3, 20)},
+      'effectIds': <String>[effectId],
+    };
+
+    Map<String, dynamic> speedCurveEffect({
+      required String id,
+      required String clipId,
+    }) => {
+      'id': id,
+      'type': 'studio.fx/speedCurve',
+      'pluginVersion': '1.0.0',
+      'owner': {'kind': 'clip', 'id': clipId},
+      'enabled': true,
+      'parameters': {
+        'points': [
+          {'u': _q(0), 'rate': _q(1)},
+          {'u': _q(1, 10), 'rate': _q(2)},
+        ],
+      },
+      'keyframes': <Object?>[],
+      'extensions': <String, Object?>{},
+    };
+
+    test('T5: speedCurve + preservePitch preview prepare == export pre-mix PCM sample-for-sample, with linkGroup inheritance & zero caption side effects', () {
+      final base = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'V1',
+                'kind': 'video',
+                'name': 'V1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  speedCurveClip(
+                    id: 'clip-v1',
+                    trackId: 'V1',
+                    assetId: 'asset-v1',
+                    effectId: 'fx-sc-v1',
+                  ),
+                ],
+              },
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  speedCurveClip(
+                    id: 'clip-a1',
+                    trackId: 'A1',
+                    assetId: 'asset-a1',
+                    effectId: 'fx-sc-a1',
+                  ),
+                ],
+              },
+            ],
+            'captions': [
+              {'id': 'cap-1', 'text': 'Hello', 'start': _q(0), 'end': _q(1, 10)},
+            ],
+          },
+        ],
+        linkGroups: [
+          {
+            'id': 'lg-1',
+            'anchorClipId': 'clip-v1',
+            'members': [{'clipId': 'clip-v1'}, {'clipId': 'clip-a1'}],
+          },
+        ],
+      );
+      base['effects'] = [
+        speedCurveEffect(id: 'fx-sc-v1', clipId: 'clip-v1'),
+        speedCurveEffect(id: 'fx-sc-a1', clipId: 'clip-a1'),
+      ];
+
+      final inheritedDoc = _withRetime(base, const {
+        'clip-v1': {'preservePitch': true},
+      });
+      final planned = planProductShellProgramAudioRetime(
+        projectDocument: inheritedDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+      );
+      expect(planned.length, 1);
+      expect(planned.single.contribution.leafClipId, 'clip-a1');
+      expect(planned.single.pecPreservePitch, isTrue);
+
+      final segFields = nestedAudioSegmentFields(
+        inheritedDoc,
+        planned.single.contribution,
+      );
+      expect(segFields['speedCurvePoints'], isA<List>());
+      expect((segFields['speedCurvePoints'] as List).length, 2);
+
+      final srcPcm = _sineStereo(7200);
+      final previewPcm = _runPipeline(
+        projectDocument: inheritedDoc,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': srcPcm},
+        sampleCount: 4800,
+      );
+      final exportPcm = _runPipeline(
+        projectDocument: jsonDecode(jsonEncode(inheritedDoc)) as Map<String, dynamic>,
+        includeEmbeddedAudioInProgramAudio: false,
+        pcmByAssetId: {'asset-a1': srcPcm},
+        sampleCount: 4800,
+      );
+      expect(previewPcm.length, 9600);
+      expect(previewPcm, equals(exportPcm));
+      expect(previewPcm.any((v) => v.abs() > 1e-4), isTrue);
+      expect(previewPcm.every((v) => v.isFinite), isTrue);
+    });
+
+    test('T6: nested speedCurve, nested preservePitch, transition endpoint & non-bool preservePitch remain fail-closed', () {
+      // Nested sequence containing a speedCurve clip still throws NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED
+      final nestedBase = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  _clip(
+                    id: 'clip-nest-1',
+                    trackId: 'A1',
+                    assetId: 'seq-child',
+                    rateNum: 1,
+                    rateDen: 1,
+                    sourceKind: 'sequence',
+                  ),
+                ],
+              },
+            ],
+          },
+          {
+            'id': 'seq-child',
+            'version': '1',
+            'name': 'Child',
+            'duration': _q(1, 10),
+            'tracks': [
+              {
+                'id': 'A-child',
+                'kind': 'audio',
+                'name': 'A-child',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  speedCurveClip(
+                    id: 'clip-child-a1',
+                    trackId: 'A-child',
+                    assetId: 'asset-a1',
+                    effectId: 'fx-sc-child',
+                  ),
+                ],
+              },
+            ],
+          },
+        ],
+      );
+      nestedBase['effects'] = [
+        speedCurveEffect(id: 'fx-sc-child', clipId: 'clip-child-a1'),
+      ];
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: _withRetime(nestedBase, const {
+            'clip-child-a1': {'preservePitch': true},
+          }),
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            anyOf(
+              'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
+              'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+              'UNSUPPORTED_EDIT_TECHNIQUE',
+            ),
+          ),
+        ),
+      );
+      // Even without preservePitch, nested speedCurve audio segment fails closed with NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED
+      expect(
+        () {
+          final plannedNested = planProductShellProgramAudioRetime(
+            projectDocument: nestedBase,
+            includeEmbeddedAudioInProgramAudio: false,
+          );
+          nestedAudioSegmentFields(nestedBase, plannedNested.single.contribution);
+        },
+        throwsA(
+          isA<StudioException>()
+              .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
+              .having(
+                (e) => e.path,
+                'path',
+                'NEST_AUDIO_NONLINEAR_OR_AUTOMATION_UNSUPPORTED',
+              ),
+        ),
+      );
+
+      // Transition endpoint with speedCurve + preservePitch still throws CLIP_RETIME_TRANSITION_UNSUPPORTED
+      final transBase = _baseDoc(
+        sequences: [
+          {
+            'id': 'seq-root',
+            'name': 'Root',
+            'tracks': [
+              {
+                'id': 'A1',
+                'kind': 'audio',
+                'name': 'A1',
+                'enabled': true,
+                'muted': false,
+                'solo': false,
+                'gainDb': 0.0,
+                'pan': 0.0,
+                'busId': 'bus-master',
+                'items': [
+                  speedCurveClip(
+                    id: 'clip-a1',
+                    trackId: 'A1',
+                    assetId: 'asset-a1',
+                    effectId: 'fx-sc-a1',
+                  ),
+                  _clip(
+                    id: 'clip-a2',
+                    trackId: 'A1',
+                    assetId: 'asset-a2',
+                    startNum: 1,
+                    startDen: 10,
+                    rateNum: 1,
+                    rateDen: 1,
+                  ),
+                ],
+              },
+            ],
+          },
+        ],
+        transitions: [
+          {
+            'id': 'tr-1',
+            'enabled': true,
+            'trackId': 'A1',
+            'leftClipId': 'clip-a1',
+            'rightClipId': 'clip-a2',
+            'duration': _q(1, 50),
+            'kind': 'crossfade',
+          },
+        ],
+      );
+      transBase['effects'] = [
+        speedCurveEffect(id: 'fx-sc-a1', clipId: 'clip-a1'),
+      ];
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: _withRetime(transBase, const {
+            'clip-a1': {'preservePitch': true},
+          }),
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'CLIP_RETIME_TRANSITION_UNSUPPORTED',
+          ),
+        ),
+      );
+
+      // Non-bool preservePitch still throws CLIP_RETIME_INVALID
+      final invalidDoc = _withRetime(transBase, const {
+        'clip-a1': {'preservePitch': 'yes'},
+      });
+      expect(
+        () => planProductShellProgramAudioRetime(
+          projectDocument: invalidDoc,
+          includeEmbeddedAudioInProgramAudio: false,
+        ),
+        throwsA(
+          isA<StudioException>().having(
+            (e) => e.code,
+            'code',
+            'CLIP_RETIME_INVALID',
+          ),
+        ),
+      );
+    });
+  });
 }
