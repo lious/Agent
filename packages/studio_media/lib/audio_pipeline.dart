@@ -34,6 +34,124 @@ Float32List applyPecAudioRetimeStereoPcm(
   );
 }
 
+/// Map one decoded interleaved stereo 48 kHz PCM segment according to its
+/// `speedCurvePoints` / `timeMap` / `rate`, optional `pecPreservePitch`
+/// (pure-Dart WSOLA for constant-rate segments), and `pecAudioRetime`
+/// (`'silence'` or `'reverse'`).
+///
+/// Exposed for deterministic unit tests without requiring native FFmpeg decode.
+Float32List mapProgramAudioSegmentStereoPcm({
+  required Float32List source,
+  required int decodeFrames,
+  required int destFrames,
+  required Map<String, dynamic> segment,
+  int sampleRate = 48000,
+}) {
+  final pecPreservePitchRaw = segment['pecPreservePitch'];
+  if (pecPreservePitchRaw != null && pecPreservePitchRaw is! bool) {
+    throw const StudioException(
+      'CLIP_RETIME_INVALID',
+      'pecPreservePitch must be a bool',
+    );
+  }
+  final pecPreservePitch = pecPreservePitchRaw == true;
+
+  final pecAudioRetimeRaw = segment['pecAudioRetime'];
+  if (pecAudioRetimeRaw != null && pecAudioRetimeRaw is! String) {
+    throw const StudioException(
+      'CLIP_RETIME_INVALID',
+      'pecAudioRetime must be a String',
+    );
+  }
+  final pecAudioRetime = pecAudioRetimeRaw as String?;
+  final wantPreservePitch = pecPreservePitch && pecAudioRetime != 'silence';
+
+  var pcm = source;
+  final speedPointsRaw = segment['speedCurvePoints'];
+  final timeMapRaw = segment['timeMap'];
+  final rateRaw = segment['rate'];
+  if (speedPointsRaw is List && speedPointsRaw.isNotEmpty) {
+    if (wantPreservePitch) {
+      throw const StudioException('CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED');
+    }
+    final curve = SpeedCurveMap.fromPoints([
+      for (final p in speedPointsRaw)
+        SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
+    ]);
+    pcm = mapSpeedCurveStereoPcm(
+      source: pcm,
+      destFrames: destFrames,
+      map: curve,
+    );
+  } else if (timeMapRaw is Map) {
+    final clipLike = {
+      'timeMap': Map<String, dynamic>.from(timeMapRaw),
+      'timelineRange': {
+        'start': {'n': '0', 'd': 1},
+        'duration': Q.of(destFrames, sampleRate).toJson(),
+      },
+    };
+    final retime = RetimeMap.fromClipTimeMap(clipLike);
+    if (retime.kind != 'linear') {
+      if (wantPreservePitch) {
+        throw const StudioException(
+          'CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED',
+        );
+      }
+      pcm = mapRetimeStereoPcm(
+        source: pcm,
+        destFrames: destFrames,
+        map: retime,
+      );
+    } else if (wantPreservePitch) {
+      final rateDouble = retime.rate.n.toDouble() / retime.rate.d.toDouble();
+      if (!(decodeFrames == destFrames && (rateDouble - 1.0).abs() <= 1e-6)) {
+        pcm = wsolaTimeScaleStereoPcm(
+          source: pcm,
+          destFrames: destFrames,
+          sampleRate: sampleRate,
+        );
+      }
+    } else if (retime.rate != Q.of(1) || decodeFrames != destFrames) {
+      pcm = mapRetimeStereoPcm(
+        source: pcm,
+        destFrames: destFrames,
+        map: retime,
+      );
+    }
+  } else {
+    final rate = rateRaw is Map
+        ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
+        : Q.of(1);
+    if (wantPreservePitch) {
+      final rateDouble = rate.n.toDouble() / rate.d.toDouble();
+      if (!(decodeFrames == destFrames && (rateDouble - 1.0).abs() <= 1e-6)) {
+        pcm = wsolaTimeScaleStereoPcm(
+          source: pcm,
+          destFrames: destFrames,
+          sampleRate: sampleRate,
+        );
+      }
+    } else if (rate != Q.of(1) || decodeFrames != destFrames) {
+      pcm = mapConstantRateStereoPcm(
+        source: pcm,
+        destFrames: destFrames,
+        rate: rate,
+      );
+    }
+  }
+
+  if (pecAudioRetime != null) {
+    pcm = applyPecAudioRetimeStereoPcm(
+      pcm,
+      destFrames: destFrames,
+      mode: pecAudioRetime,
+    );
+  }
+  return pcm;
+}
+
+
 /// Parse one optional `audioGainCurve` on a prepareAudio segment, mapping
 /// [ClipMotionMaskException] to [StudioException] (`CLIP_MOTION_CURVE_INVALID`).
 KeyframeTrack? _parseSegmentAudioGainCurve(Object? rawCurve) {
@@ -383,66 +501,14 @@ Map<String, dynamic> _prepareAudio(
         if (bytes.length != decodeN * 8) {
           throw const StudioException('PCM_READ_FAILED');
         }
-        var pcm = Float32List.fromList(
-          bytes.buffer.asFloat32List(bytes.offsetInBytes, decodeN * 2),
+        final pcm = mapProgramAudioSegmentStereoPcm(
+          source: Float32List.fromList(
+            bytes.buffer.asFloat32List(bytes.offsetInBytes, decodeN * 2),
+          ),
+          decodeFrames: decodeN,
+          destFrames: destN,
+          segment: segment,
         );
-        final speedPointsRaw = segment['speedCurvePoints'];
-        final timeMapRaw = segment['timeMap'];
-        final rateRaw = segment['rate'];
-        if (speedPointsRaw is List && speedPointsRaw.isNotEmpty) {
-          final curve = SpeedCurveMap.fromPoints([
-            for (final p in speedPointsRaw)
-              SpeedCurvePoint.fromJson(Map<String, dynamic>.from(p as Map)),
-          ]);
-          pcm = mapSpeedCurveStereoPcm(
-            source: pcm,
-            destFrames: destN,
-            map: curve,
-          );
-        } else if (timeMapRaw is Map) {
-          final clipLike = {
-            'timeMap': Map<String, dynamic>.from(timeMapRaw),
-            'timelineRange': {
-              'start': {'n': '0', 'd': 1},
-              'duration': Q.of(destN, 48000).toJson(),
-            },
-          };
-          final retime = RetimeMap.fromClipTimeMap(clipLike);
-          if (retime.kind != 'linear' ||
-              retime.rate != Q.of(1) ||
-              decodeN != destN) {
-            pcm = mapRetimeStereoPcm(
-              source: pcm,
-              destFrames: destN,
-              map: retime,
-            );
-          }
-        } else {
-          final rate = rateRaw is Map
-              ? Q.fromJson(Map<String, dynamic>.from(rateRaw))
-              : Q.of(1);
-          if (rate != Q.of(1) || decodeN != destN) {
-            pcm = mapConstantRateStereoPcm(
-              source: pcm,
-              destFrames: destN,
-              rate: rate,
-            );
-          }
-        }
-        final pecAudioRetime = segment['pecAudioRetime'];
-        if (pecAudioRetime != null) {
-          if (pecAudioRetime is! String) {
-            throw const StudioException(
-              'CLIP_RETIME_INVALID',
-              'pecAudioRetime must be a String',
-            );
-          }
-          pcm = applyPecAudioRetimeStereoPcm(
-            pcm,
-            destFrames: destN,
-            mode: pecAudioRetime,
-          );
-        }
         pcmByIndex.add(pcm);
       } finally {
         source?.closeSync();
