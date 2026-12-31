@@ -139,6 +139,28 @@ void main() {
         expect(error.code, isNot('CLIP_RETIME_WEB_EXPORT_UNSUPPORTED'));
         expect(error.code, isNot('CLIP_RETIME_INVALID'));
       }
+
+      // T9 (preservePitch R2): preservePitch-only entry must NOT be refused by
+      // CLIP_RETIME_WEB_EXPORT_UNSUPPORTED or CLIP_RETIME_INVALID (Web export
+      // produces video only and does not mix or encode program audio).
+      try {
+        await encodeS1ProgramFrameSequence(
+          compositor: compositor,
+          snapshot: _snapshot(
+            fixedProjectJson: doc.toJson(),
+            retime: {
+              'clip-a': {'preservePitch': true},
+            },
+          ),
+          frameCount: 1,
+          outputPath: 'web-export:/out.mp4',
+          fpsNum: 30,
+          fpsDen: 1,
+        );
+      } on StudioException catch (error) {
+        expect(error.code, isNot('CLIP_RETIME_WEB_EXPORT_UNSUPPORTED'));
+        expect(error.code, isNot('CLIP_RETIME_INVALID'));
+      }
     },
   );
 }
