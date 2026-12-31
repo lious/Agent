@@ -50,3 +50,12 @@
 - 调整文档与章节：新建本文档全部章节（一～三）。
 - 改前：无（C41 `d8ff8483` 已齐 4/4 合入 `9fc9f7f1` 并完成工作区清理）。
 - 改后：提交严格 1 文件纯规划 R1（零 `.dart` 改动），明确 4 文件零冲突边界、5 语种 + RTL + 技术字段 LTR 守卫方案与 T1–T5 纯 RED → GREEN 验证计划，提请 `Studio开发` 群 4/4 独立只读审查。
+
+### R2 编码与测试实证（2026-12-31，4/4 放行后按纯 RED → GREEN 实施）
+- 调整文档与章节：本文档「二、严格 4 文件边界与零冲突核验」「三、修改记录」
+- 改前：纯规划 R1（`810b203f`），零 `.dart` 改动。
+- 改后：
+  1. 新建 `packages/studio_editor_ui/lib/caption_batch_i18n.dart`：复用 `workbench_locale.dart` 中的 `WorkbenchLocaleScope.maybeOf(context)` 与 `StudioUiLocale`（`zh-CN`/`en`/`ja`/`es`/`ar`），不触碰共享 barrel，默认 `zh-CN` 与既有文案逐字一致。
+  2. 修改 `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`：接入 `CaptionBatchStrings.of(context)` 实现 5 语种实时热切换（不丢失未保存字幕草稿与 Emoji/RTL/换行正文）；阿拉伯语 RTL 下对非整数帧率（`fpsBadgeLtrKey`）、字幕时码/ID（`cueTimecodeLtrKey`）、旁挂源码输入框（`importInputLtrKey`）与旁挂导出预览区（`sidecarPreviewLtrKey`）加 `Directionality(textDirection: TextDirection.ltr)` 守卫；严守 M47 动态皮肤、`styleEffectId == null`、零烧录与 Web-safe 红线。
+  3. 新建 `packages/studio_editor_ui/test/caption_batch_i18n_rtl_c42_20261231_test.dart`：纯 RED（`C42_PURE_RED_EXIT_CODE=1`）→ GREEN，T1–T5 全绿。
+  4. 实测：`flutter analyze --no-pub` 3 文件 `No issues found!`；10 文件串行回归（C42 `5` + C41 `4` + C40 `5` + C39 `7` + C38 `6` + C37 `6` + C36 `6` + C2 `7` + C20 `5` + EditingBayTokens `3`）→ **`54/54 All tests passed!`**。
