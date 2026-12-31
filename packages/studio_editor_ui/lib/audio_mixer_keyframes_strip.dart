@@ -45,6 +45,7 @@ class _AudioClipEntry {
     required this.id,
     required this.trackName,
     required this.label,
+    required this.start,
     required this.duration,
     required this.staticGainDb,
     required this.keyframes,
@@ -53,6 +54,7 @@ class _AudioClipEntry {
   final String id;
   final String trackName;
   final String label;
+  final doc.Q start;
   final doc.Q duration;
   final double staticGainDb;
   final List<_GainKeyframeEntry> keyframes;
@@ -123,6 +125,12 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
       ValueKey<String>('audio-mixer-kf-interp-linear');
   static const Key interpHoldKey =
       ValueKey<String>('audio-mixer-kf-interp-hold');
+  static const Key prevKeyframeKey = ValueKey<String>('a34-kf-prev');
+  static const Key nextKeyframeKey = ValueKey<String>('a34-kf-next');
+  static const Key snapToPlayheadKey = ValueKey<String>('a34-kf-snap-playhead');
+  static const Key resetGain0DbKey = ValueKey<String>('a34-kf-gain-reset-0db');
+  static const Key keyframeMatchBadgeKey = ValueKey<String>('a34-kf-match-badge');
+  static Key keyframeRowKey(int index) => ValueKey<String>('a34-kf-row-$index');
 
   static const List<String> permanentHonestyLocks = <String>[
     'defaultExportUsesLimiter == false',
@@ -267,6 +275,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         if (clip['source'] == null) continue;
         final clipId = clip['id'] as String? ?? '';
         final timelineRange = clip['timelineRange'] as Map?;
+        final startJson = timelineRange?['start'] as Map?;
+        final start = startJson != null
+            ? doc.Q.fromJson(Map<String, dynamic>.from(startJson))
+            : doc.Q.of(0);
         final durationJson = timelineRange?['duration'] as Map?;
         final duration = durationJson != null
             ? doc.Q.fromJson(Map<String, dynamic>.from(durationJson))
@@ -305,6 +317,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             trackName: trackName,
             label: clip['name'] as String? ??
                 (clipId.length > 8 ? clipId.substring(0, 8) : clipId),
+            start: start,
             duration: duration,
             staticGainDb: staticGainDb,
             keyframes: keyframes,
@@ -456,6 +469,111 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     });
   }
 
+  void _resetGainToZeroDb() {
+    setState(() {
+      _keyframeGainDb = 0.0;
+      _copiedSummary = false;
+    });
+  }
+
+  _GainKeyframeEntry? _findPrevKeyframe(_AudioClipEntry clip) {
+    _GainKeyframeEntry? candidate;
+    for (final kf in clip.keyframes) {
+      if (kf.localTime < _keyframeTime) {
+        candidate = kf;
+      } else {
+        break;
+      }
+    }
+    return candidate;
+  }
+
+  _GainKeyframeEntry? _findNextKeyframe(_AudioClipEntry clip) {
+    for (final kf in clip.keyframes) {
+      if (kf.localTime > _keyframeTime) {
+        return kf;
+      }
+    }
+    return null;
+  }
+
+  _GainKeyframeEntry? _findMatchedKeyframe(_AudioClipEntry clip) {
+    for (final kf in clip.keyframes) {
+      if (kf.localTime == _keyframeTime) {
+        return kf;
+      }
+    }
+    return null;
+  }
+
+  void _jumpToKeyframe(_ResolvedMixerTarget target, _GainKeyframeEntry? kf) {
+    if (target.ambiguousSelection || target.clip == null) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选目标片段。',
+        isError: true,
+      );
+      return;
+    }
+    if (kf == null) return;
+    setState(() {
+      _keyframeTime = kf.localTime;
+      _keyframeGainDb = kf.valueDb;
+      _interpolation = kf.interpolation;
+      _copiedSummary = false;
+      _feedbackMessage =
+          '已跳转至关键帧 @ ${_formatQSeconds(kf.localTime)} (${kf.valueDb.toStringAsFixed(1)} dB, ${kf.interpolation})';
+      _feedbackIsError = false;
+    });
+  }
+
+  void _snapToPlayhead(_ResolvedMixerTarget target) {
+    if (target.ambiguousSelection || target.clip == null) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，无法对齐播放头。',
+        isError: true,
+      );
+      return;
+    }
+    final clip = target.clip!;
+    final playheadQ = doc.Q(
+      BigInt.from(widget.controller.session.playheadUs),
+      BigInt.from(1000000),
+    );
+    final rawLocal = playheadQ - clip.start;
+    final bool clampedStart = rawLocal < doc.Q.of(0);
+    final bool clampedEnd = rawLocal > clip.duration;
+    final quantized = _clampedQuantizedTime(rawLocal, clip.duration);
+
+    _GainKeyframeEntry? matched;
+    for (final kf in clip.keyframes) {
+      if (kf.localTime == quantized) {
+        matched = kf;
+        break;
+      }
+    }
+
+    setState(() {
+      _keyframeTime = quantized;
+      if (matched != null) {
+        _keyframeGainDb = matched.valueDb;
+        _interpolation = matched.interpolation;
+      }
+      _copiedSummary = false;
+      if (clampedStart) {
+        _feedbackMessage = '播放头早于片段起点，已安全夹紧至 0.00s';
+      } else if (clampedEnd) {
+        _feedbackMessage =
+            '播放头晚于片段终点，已安全夹紧至 ${_formatQSeconds(quantized)}';
+      } else if (matched != null) {
+        _feedbackMessage =
+            '已对齐播放头并载入既有关键帧 @ ${_formatQSeconds(quantized)} (${matched.valueDb.toStringAsFixed(1)} dB)';
+      } else {
+        _feedbackMessage = '已对齐当前播放头 @ ${_formatQSeconds(quantized)}';
+      }
+      _feedbackIsError = false;
+    });
+  }
+
   void _addOrUpdateKeyframe(_ResolvedMixerTarget target) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
@@ -553,22 +671,24 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   Widget _touchButton({
     required Key key,
     required String label,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
     required Color background,
     required Color foreground,
     Color? borderColor,
     bool active = false,
   }) {
-    final isSelected = active ||
-        background == const Color(EditingBayTokens.accent) ||
-        background == const Color(EditingBayTokens.statusError) ||
-        background == const Color(EditingBayTokens.statusWarn) ||
-        borderColor == const Color(EditingBayTokens.accent);
+    final isEnabled = onPressed != null;
+    final isSelected = isEnabled &&
+        (active ||
+            background == const Color(EditingBayTokens.accent) ||
+            background == const Color(EditingBayTokens.statusError) ||
+            background == const Color(EditingBayTokens.statusWarn) ||
+            borderColor == const Color(EditingBayTokens.accent));
     return MergeSemantics(
       child: Semantics(
         button: true,
         selected: isSelected,
-        enabled: true,
+        enabled: isEnabled,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: EditingBayTokens.minTouch,
@@ -964,12 +1084,90 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              '关键帧编辑：时间 ${_formatQSeconds(_keyframeTime)} · 增益 ${_keyframeGainDb.toStringAsFixed(1)} dB · 插值 $_interpolation',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
-                fontSize: 12,
-              ),
+            Builder(
+              builder: (context) {
+                final matchedKf = target.ambiguousSelection
+                    ? null
+                    : _findMatchedKeyframe(selectedClip);
+                final prevKf = target.ambiguousSelection
+                    ? null
+                    : _findPrevKeyframe(selectedClip);
+                final nextKf = target.ambiguousSelection
+                    ? null
+                    : _findNextKeyframe(selectedClip);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '关键帧编辑：时间 ${_formatQSeconds(_keyframeTime)} · 增益 ${_keyframeGainDb.toStringAsFixed(1)} dB · 插值 $_interpolation',
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 12,
+                          ),
+                        ),
+                        _badge(
+                          key: AudioMixerKeyframesStrip.keyframeMatchBadgeKey,
+                          label: matchedKf != null
+                              ? '已命中既有关键帧（保存将更新）'
+                              : '新关键帧位置',
+                          colorToken: matchedKf != null
+                              ? EditingBayTokens.statusOk
+                              : EditingBayTokens.statusInfo,
+                          liveRegion: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _touchButton(
+                          key: AudioMixerKeyframesStrip.prevKeyframeKey,
+                          label: '‹ 上一个关键帧',
+                          onPressed: prevKf == null
+                              ? null
+                              : () => _jumpToKeyframe(target, prevKf),
+                          background: const Color(EditingBayTokens.surfaceRaised),
+                          foreground: prevKf == null
+                              ? const Color(EditingBayTokens.textSecondary)
+                              : const Color(EditingBayTokens.textPrimary),
+                        ),
+                        _touchButton(
+                          key: AudioMixerKeyframesStrip.nextKeyframeKey,
+                          label: '下一个关键帧 ›',
+                          onPressed: nextKf == null
+                              ? null
+                              : () => _jumpToKeyframe(target, nextKf),
+                          background: const Color(EditingBayTokens.surfaceRaised),
+                          foreground: nextKf == null
+                              ? const Color(EditingBayTokens.textSecondary)
+                              : const Color(EditingBayTokens.textPrimary),
+                        ),
+                        _touchButton(
+                          key: AudioMixerKeyframesStrip.snapToPlayheadKey,
+                          label: '对齐播放头',
+                          onPressed: () => _snapToPlayhead(target),
+                          background: const Color(EditingBayTokens.surfaceRaised),
+                          foreground: const Color(EditingBayTokens.textPrimary),
+                        ),
+                        _touchButton(
+                          key: AudioMixerKeyframesStrip.resetGain0DbKey,
+                          label: '0 dB 复位',
+                          onPressed: _resetGainToZeroDb,
+                          background: const Color(EditingBayTokens.surfaceRaised),
+                          foreground: const Color(EditingBayTokens.textPrimary),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 6),
             Wrap(
@@ -1075,7 +1273,9 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       builder: (context) {
                         final kf = selectedClip.keyframes[i];
                         final isSelected = kf.localTime == _keyframeTime;
-                        return _touchButton(
+                        return KeyedSubtree(
+                          key: AudioMixerKeyframesStrip.keyframeRowKey(i),
+                          child: _touchButton(
                           key: AudioMixerKeyframesStrip.keyframeChipKey(i),
                           label:
                               '◆ ${_formatQSeconds(kf.localTime)} · ${kf.valueDb.toStringAsFixed(1)} dB (${kf.interpolation})',
@@ -1093,6 +1293,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                           foreground: isSelected
                               ? const Color(EditingBayTokens.onAccent)
                               : const Color(EditingBayTokens.textPrimary),
+                        ),
                         );
                       },
                     ),
