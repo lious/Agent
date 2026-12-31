@@ -92,7 +92,35 @@ Float32List mapProgramAudioSegmentStereoPcm({
       },
     };
     final retime = RetimeMap.fromClipTimeMap(clipLike);
-    if (retime.kind != 'linear') {
+    if (retime.kind == 'piecewise') {
+      if (wantPreservePitch) {
+        final frameSegments = retime.toFrameSegments(
+          srcFrames: pcm.length ~/ 2,
+          destFrames: destFrames,
+          sampleRate: sampleRate,
+        );
+        pcm = wsolaTimeScalePiecewiseStereoPcm(
+          source: pcm,
+          destFrames: destFrames,
+          sampleRate: sampleRate,
+          segments: [
+            for (final s in frameSegments)
+              WsolaPiecewiseSegment(
+                srcStartFrame: s.srcStartFrame,
+                srcEndFrame: s.srcEndFrame,
+                destStartFrame: s.destStartFrame,
+                destEndFrame: s.destEndFrame,
+              ),
+          ],
+        );
+      } else {
+        pcm = mapRetimeStereoPcm(
+          source: pcm,
+          destFrames: destFrames,
+          map: retime,
+        );
+      }
+    } else if (retime.kind != 'linear') {
       if (wantPreservePitch) {
         throw const StudioException(
           'CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED',

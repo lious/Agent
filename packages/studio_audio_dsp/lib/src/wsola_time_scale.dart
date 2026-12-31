@@ -165,3 +165,217 @@ Float32List wsolaTimeScaleStereoPcm({
   }
   return out;
 }
+
+/// One contiguous stereo-frame segment of a piecewise-linear timeMap for
+/// [wsolaTimeScalePiecewiseStereoPcm].
+final class WsolaPiecewiseSegment {
+  const WsolaPiecewiseSegment({
+    required this.srcStartFrame,
+    required this.srcEndFrame,
+    required this.destStartFrame,
+    required this.destEndFrame,
+  });
+
+  final int srcStartFrame;
+  final int srcEndFrame;
+  final int destStartFrame;
+  final int destEndFrame;
+}
+
+/// Deterministic pure-Dart piecewise WSOLA time-scale modification for
+/// interleaved stereo PCM (`source.length == srcFrames * 2`), scaling each
+/// locally constant-rate segment with [wsolaTimeScaleStereoPcm] (or exact 1x
+/// passthrough) and joining segment boundaries with a symmetric complementary
+/// raised-cosine crossfade (`w_out + w_in == 1.0`).
+///
+/// Web-safe: zero `dart:io`, zero randomness.
+Float32List wsolaTimeScalePiecewiseStereoPcm({
+  required Float32List source,
+  required int destFrames,
+  required int sampleRate,
+  required List<WsolaPiecewiseSegment> segments,
+  int? crossfadeFrames,
+}) {
+  if (destFrames <= 0) return Float32List(0);
+  final srcFrames = source.length ~/ 2;
+  if (source.length < 2 || segments.isEmpty) {
+    return Float32List(destFrames * 2);
+  }
+
+  // Validate bounds and contiguous coverage of [0, destFrames).
+  if (segments.first.destStartFrame != 0 ||
+      segments.last.destEndFrame != destFrames) {
+    throw ArgumentError(
+      'segments must contiguously cover [0, $destFrames): '
+      'got [${segments.first.destStartFrame}, ${segments.last.destEndFrame})',
+    );
+  }
+  for (var i = 0; i < segments.length; i++) {
+    final s = segments[i];
+    if (s.srcStartFrame < 0 ||
+        s.srcStartFrame > s.srcEndFrame ||
+        s.srcEndFrame > srcFrames) {
+      throw ArgumentError(
+        'segment $i source range [${s.srcStartFrame}, ${s.srcEndFrame}) '
+        'out of bounds [0, $srcFrames]',
+      );
+    }
+    if (s.destStartFrame < 0 ||
+        s.destStartFrame > s.destEndFrame ||
+        s.destEndFrame > destFrames) {
+      throw ArgumentError(
+        'segment $i dest range [${s.destStartFrame}, ${s.destEndFrame}) '
+        'out of bounds [0, $destFrames]',
+      );
+    }
+    if (i > 0 && segments[i - 1].destEndFrame != s.destStartFrame) {
+      throw ArgumentError(
+        'segments must be contiguous: segment ${i - 1} ends at '
+        '${segments[i - 1].destEndFrame} != segment $i start ${s.destStartFrame}',
+      );
+    }
+  }
+
+  final active = <WsolaPiecewiseSegment>[
+    for (final s in segments)
+      if (s.destEndFrame > s.destStartFrame) s,
+  ];
+  if (active.isEmpty) {
+    return Float32List(destFrames * 2);
+  }
+
+  // Sanitize entire source buffer once to prevent NaN/Infinity propagation.
+  final clean = Float32List(srcFrames * 2);
+  for (var i = 0; i < clean.length; i++) {
+    final v = source[i];
+    clean[i] = v.isFinite ? v : 0.0;
+  }
+
+  // Single active segment degeneration: strictly slice [srcStartFrame, srcEndFrame).
+  if (active.length == 1) {
+    final seg = active.single;
+    final segSrcLen = seg.srcEndFrame - seg.srcStartFrame;
+    if (segSrcLen == 0) {
+      return Float32List(destFrames * 2);
+    }
+    final sub = Float32List.sublistView(
+      clean,
+      seg.srcStartFrame * 2,
+      seg.srcEndFrame * 2,
+    );
+    if (segSrcLen == destFrames) {
+      return Float32List.fromList(sub);
+    }
+    return wsolaTimeScaleStereoPcm(
+      source: sub,
+      destFrames: destFrames,
+      sampleRate: sampleRate,
+    );
+  }
+
+  final kCount = active.length;
+  final fadeTotal =
+      (crossfadeFrames ?? (sampleRate * 0.005).round()).clamp(0, destFrames);
+  final hNom = fadeTotal ~/ 2;
+
+  // Symmetric half-width H[b] at each internal boundary b between active[b] and active[b+1].
+  final halfWidths = List<int>.filled(kCount - 1, 0);
+  for (var b = 0; b < kCount - 1; b++) {
+    final left = active[b];
+    final right = active[b + 1];
+    final lLeft = left.destEndFrame - left.destStartFrame;
+    final lRight = right.destEndFrame - right.destStartFrame;
+    final hDest = math.min(hNom, math.min(lLeft ~/ 4, lRight ~/ 4));
+
+    final srcLenLeft = left.srcEndFrame - left.srcStartFrame;
+    final srcLenRight = right.srcEndFrame - right.srcStartFrame;
+    final rLeft = srcLenLeft / lLeft;
+    final rRight = srcLenRight / lRight;
+    final hSrcRight =
+        rLeft > 0 ? ((srcFrames - left.srcEndFrame) / rLeft).floor() : hDest;
+    final hSrcLeft =
+        rRight > 0 ? (right.srcStartFrame / rRight).floor() : hDest;
+    halfWidths[b] = math.max(0, math.min(hDest, math.min(hSrcRight, hSrcLeft)));
+  }
+
+  final outL = Float64List(destFrames);
+  final outR = Float64List(destFrames);
+
+  for (var k = 0; k < kCount; k++) {
+    final seg = active[k];
+    final d0 = seg.destStartFrame;
+    final d1 = seg.destEndFrame;
+    final lK = d1 - d0;
+    final s0 = seg.srcStartFrame;
+    final s1 = seg.srcEndFrame;
+    final srcLenK = s1 - s0;
+    final hL = k > 0 ? halfWidths[k - 1] : 0;
+    final hR = k < kCount - 1 ? halfWidths[k] : 0;
+    final extDestLen = lK + hL + hR;
+
+    if (srcLenK == 0) {
+      continue;
+    }
+
+    final Float32List rendered;
+    if (srcLenK == lK) {
+      // Exact 1x passthrough without Hann OLA.
+      rendered = Float32List.sublistView(
+        clean,
+        (s0 - hL) * 2,
+        (s1 + hR) * 2,
+      );
+    } else {
+      final rK = srcLenK / lK;
+      final extSrcLead = (hL * rK).round().clamp(0, s0);
+      final extSrcTail = (hR * rK).round().clamp(0, srcFrames - s1);
+      final slice = Float32List.sublistView(
+        clean,
+        (s0 - extSrcLead) * 2,
+        (s1 + extSrcTail) * 2,
+      );
+      rendered = wsolaTimeScaleStereoPcm(
+        source: slice,
+        destFrames: extDestLen,
+        sampleRate: sampleRate,
+      );
+    }
+
+    final fadeInLen = 2 * hL;
+    final fadeOutLen = 2 * hR;
+    final steadyEnd = extDestLen - fadeOutLen;
+
+    // Left fade-in region: [d0 - hL, d0 + hL)
+    for (var j = 0; j < fadeInLen; j++) {
+      final w = 0.5 - 0.5 * math.cos(math.pi * (j + 0.5) / fadeInLen);
+      final destIdx = d0 - hL + j;
+      outL[destIdx] += rendered[j * 2] * w;
+      outR[destIdx] += rendered[j * 2 + 1] * w;
+    }
+
+    // Segment steady interior: [d0 + hL, d1 - hR)
+    for (var j = fadeInLen; j < steadyEnd; j++) {
+      final destIdx = d0 - hL + j;
+      outL[destIdx] += rendered[j * 2];
+      outR[destIdx] += rendered[j * 2 + 1];
+    }
+
+    // Right fade-out region: [d1 - hR, d1 + hR)
+    for (var m = 0; m < fadeOutLen; m++) {
+      final w = 0.5 + 0.5 * math.cos(math.pi * (m + 0.5) / fadeOutLen);
+      final j = steadyEnd + m;
+      final destIdx = d1 - hR + m;
+      outL[destIdx] += rendered[j * 2] * w;
+      outR[destIdx] += rendered[j * 2 + 1] * w;
+    }
+  }
+
+  final out = Float32List(destFrames * 2);
+  for (var i = 0; i < destFrames; i++) {
+    final l = outL[i];
+    final r = outR[i];
+    out[i * 2] = l.isFinite ? l : 0.0;
+    out[i * 2 + 1] = r.isFinite ? r : 0.0;
+  }
+  return out;
+}
