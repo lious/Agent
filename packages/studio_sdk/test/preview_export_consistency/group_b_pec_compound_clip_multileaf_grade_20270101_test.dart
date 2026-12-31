@@ -1529,7 +1529,7 @@ void main() {
       expect(jsonEncode(doc.toJson()), before);
     });
 
-    test('T5: masked inner adjustment layer rejected with 0 samples (PEC 2-b boundary)', () async {
+    test('T5: masked inner adjustment layer renders (PEC 2-c3-b2)', () async {
       final doc = _multiLeafDoc(
         leafCount: 2,
         extraChildTracks: [
@@ -1538,25 +1538,28 @@ void main() {
           ]),
         ],
       );
-      final sampler = _MultiLeafSampler(leafMap);
-      await expectLater(
-        _render(
-          sampler.source(() => doc),
-          _snapshot(
-            grades: {'nest-1': _outerGrade},
-            adjustments: {
-              'inner-adj': {
-                'adjustment': true,
-                'enabled': true,
-                'lift': 0.2,
-                'mask': 'circle',
-              },
+      final masked = await _render(
+        _MultiLeafSampler(leafMap).source(() => doc),
+        _snapshot(
+          grades: {'nest-1': _outerGrade},
+          adjustments: {
+            'inner-adj': {
+              'adjustment': true,
+              'enabled': true,
+              'lift': 0.2,
+              'mask': 'circle',
             },
-          ),
+          },
         ),
-        _nestReject,
       );
-      expect(sampler.totalCalls, 0);
+      final full = await _render(
+        _MultiLeafSampler(leafMap).source(() => doc),
+        _snapshot(
+          grades: {'nest-1': _outerGrade},
+          adjustments: {'inner-adj': {'adjustment': true, 'lift': 0.2}},
+        ),
+      );
+      expect(masked.rgba, isNot(orderedEquals(full.rgba)));
     });
 
     test('T5: invalid LUT on zero-opacity active leaf rejected with 0 samples', () async {

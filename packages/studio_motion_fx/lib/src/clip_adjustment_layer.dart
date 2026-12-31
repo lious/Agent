@@ -323,6 +323,7 @@ Uint8List applyClipAdjustmentLayerToRgba8({
   required ClipAdjustmentLayerSpec spec,
   required double localTimeSec,
   double layerOpacity = 1.0,
+  Float64List? coverageOverride,
 }) {
   if (width <= 0 || height <= 0) {
     return Uint8List.fromList(rgba);
@@ -333,6 +334,9 @@ Uint8List applyClipAdjustmentLayerToRgba8({
       'rgba.length',
       'Expected ${width * height * 4} bytes for ${width}x$height RGBA8',
     );
+  }
+  if (coverageOverride != null && coverageOverride.length != width * height) {
+    throw ArgumentError.value(coverageOverride.length, 'coverageOverride.length');
   }
   final opacity = layerOpacity.isFinite ? layerOpacity.clamp(0.0, 1.0) : 0.0;
   if (spec.isIdentity || opacity <= 1e-9) {
@@ -350,7 +354,7 @@ Uint8List applyClipAdjustmentLayerToRgba8({
     return out;
   }
 
-  if (masks == null) {
+  if (coverageOverride == null && masks == null) {
     final gain = math.pow(2.0, baseStops).toDouble();
     final lut = Uint8List(256);
     for (var i = 0; i < 256; i++) {
@@ -372,7 +376,16 @@ Uint8List applyClipAdjustmentLayerToRgba8({
     final rowOffset = py * width * 4;
     for (var px = 0; px < width; px++) {
       final nx = (px + 0.5) / width;
-      final coverage = masks.coverageAt(nx, ny, time: evalTime).clamp(0.0, 1.0);
+      final double coverage;
+      if (coverageOverride != null) {
+        final value = coverageOverride[py * width + px];
+        if (value.isNaN) {
+          throw ArgumentError.value(value, 'coverageOverride');
+        }
+        coverage = value.clamp(0.0, 1.0);
+      } else {
+        coverage = masks!.coverageAt(nx, ny, time: evalTime).clamp(0.0, 1.0);
+      }
       final effectiveStops = baseStops * coverage;
       if (effectiveStops.abs() <= 1e-9) continue;
       final gain = math.pow(2.0, effectiveStops).toDouble();
@@ -401,6 +414,7 @@ Uint8List blendClipAdjustmentLayerRgba8({
   required ClipAdjustmentLayerSpec spec,
   required double localTimeSec,
   double layerOpacity = 1.0,
+  Float64List? coverageOverride,
 }) {
   if (width <= 0 || height <= 0) {
     return Uint8List.fromList(baseRgba);
@@ -420,6 +434,9 @@ Uint8List blendClipAdjustmentLayerRgba8({
       'Expected $expected bytes for ${width}x$height RGBA8',
     );
   }
+  if (coverageOverride != null && coverageOverride.length != width * height) {
+    throw ArgumentError.value(coverageOverride.length, 'coverageOverride.length');
+  }
   final opacity = layerOpacity.isFinite ? layerOpacity.clamp(0.0, 1.0) : 0.0;
   if (!spec.enabled || opacity <= 1e-9) {
     return Uint8List.fromList(baseRgba);
@@ -433,7 +450,7 @@ Uint8List blendClipAdjustmentLayerRgba8({
   final masks = spec.masks;
   final baseWeight = (intensity * opacity).clamp(0.0, 1.0);
 
-  if (masks == null) {
+  if (coverageOverride == null && masks == null) {
     if (baseWeight >= 1.0 - 1e-9) {
       for (var idx = 0; idx < expected; idx += 4) {
         out[idx] = targetRgba[idx];
@@ -468,7 +485,16 @@ Uint8List blendClipAdjustmentLayerRgba8({
     final rowOffset = py * width * 4;
     for (var px = 0; px < width; px++) {
       final nx = (px + 0.5) / width;
-      final coverage = masks.coverageAt(nx, ny, time: evalTime).clamp(0.0, 1.0);
+      final double coverage;
+      if (coverageOverride != null) {
+        final value = coverageOverride[py * width + px];
+        if (value.isNaN) {
+          throw ArgumentError.value(value, 'coverageOverride');
+        }
+        coverage = value.clamp(0.0, 1.0);
+      } else {
+        coverage = masks!.coverageAt(nx, ny, time: evalTime).clamp(0.0, 1.0);
+      }
       final w = (baseWeight * coverage).clamp(0.0, 1.0);
       if (w <= 1e-9) continue;
       final idx = rowOffset + px * 4;

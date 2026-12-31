@@ -1335,7 +1335,7 @@ void main() {
       expect(multiExport.rgba, orderedEquals(multi.rgba), reason: 'opaque bg multi export');
     });
 
-    test('T5: inner adjustment layer and directly attached adjustment rejected', () async {
+    test('T5: inner masked adjustment renders; directly attached adjustment rejected', () async {
       final inner = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1357,8 +1357,26 @@ void main() {
           'inner-adj': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
         },
       );
-      await expectReject(doc: inner, snapshot: innerSnap, matcher: _nestReject, reason: 'inner adj single');
-      await expectReject(doc: asMulti(inner), snapshot: innerSnap, matcher: _nestReject, reason: 'inner adj multi');
+      final multiBelow = () {
+        final json = asMulti(inner).toJson();
+        final tracks = (json['sequences'][0]['tracks'] as List).cast<Map>();
+        tracks.firstWhere((t) => t['id'] == _v3Id)['order'] = 0;
+        tracks.firstWhere((t) => t['id'] == _v1Id)['order'] = 1;
+        return ProjectDocument.fromJson(json);
+      }();
+      for (final d in [inner, multiBelow]) {
+        final masked = await _render(
+          _source(d, _solidRgba(8, 8, 200, 90, 40)), innerSnap, frame: 3);
+        final full = await _render(
+          _source(d, _solidRgba(8, 8, 200, 90, 40)),
+          _snapshot(
+            grades: {'nest-1': _outerGrade},
+            adjustments: {'inner-adj': {'adjustment': true, 'lift': 0.5}},
+          ),
+          frame: 3,
+        );
+        expect(masked.rgba, isNot(orderedEquals(full.rgba)));
+      }
 
       final direct = _singleCompoundDoc();
       for (final id in ['nest-1', 'leaf-v1']) {

@@ -1818,15 +1818,25 @@ void main() {
           ]);
           expect(visPair.preview, orderedEquals(expectedVis));
 
-          // Valid transform combined with still-unsupported masked adjustment layer fails closed with 0 samples.
-          await expectFailClosed(
-            doc: _transform(base3(), 'nest-inner', translateX: 2),
-            expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
+          // Valid transform combined with a masked adjustment layer renders (PEC 2-c3-b2).
+          {
+          final comparisonDoc = _transform(base3(), 'nest-inner', translateX: 2);
+          final masked = await _renderPair(
+            doc: comparisonDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: _solid(8, 8, 210, 60, 40))}),
+            frameIndex: 2,
             grades: const {'nest-outer': _outerGrade},
-            adjustments: const {
-              'adj-grand': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
-            },
+            adjustments: const {'adj-grand': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'}},
           );
+          final full = await _renderPair(
+            doc: comparisonDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: _solid(8, 8, 210, 60, 40))}),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+            adjustments: const {'adj-grand': {'adjustment': true, 'lift': 0.5}},
+          );
+          expect(masked.preview, isNot(orderedEquals(full.preview)));
+        }
         }
 
         // 4. Deep track-0 adjustment layer
@@ -1839,13 +1849,24 @@ void main() {
         );
 
         // 5. Deep masked adjustment layer
-        await expectFailClosed(
-          doc: base3(),
-          expectedCode: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          adjustments: const {
-            'adj-grand': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'},
-          },
-        );
+        {
+          final comparisonDoc = base3();
+          final masked = await _renderPair(
+            doc: comparisonDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: _solid(8, 8, 210, 60, 40))}),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+            adjustments: const {'adj-grand': {'adjustment': true, 'lift': 0.5, 'mask': 'circle'}},
+          );
+          final full = await _renderPair(
+            doc: comparisonDoc,
+            sampler: _RecursiveSampler({'leaf-grand': (w: 8, h: 8, rgba: _solid(8, 8, 210, 60, 40))}),
+            frameIndex: 2,
+            grades: const {'nest-outer': _outerGrade},
+            adjustments: const {'adj-grand': {'adjustment': true, 'lift': 0.5}},
+          );
+          expect(masked.preview, isNot(orderedEquals(full.preview)));
+        }
 
         // 6. Deep motionMask now renders (PEC 2-c3-b1)
         {

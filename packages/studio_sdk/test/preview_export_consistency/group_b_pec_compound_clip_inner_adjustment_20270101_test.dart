@@ -1327,7 +1327,7 @@ void main() {
       expect(sampler.totalCalls, 0);
     });
 
-    test('T5: masked inner adjustment rejected (0 samples)', () async {
+    test('T5: masked inner adjustment renders (PEC 2-c3-b2)', () async {
       final doc = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1343,22 +1343,22 @@ void main() {
           ]),
         ],
       );
-      final sampler = _InnerAdjSampler(leafMap);
-      await expectLater(
-        _render(
-          sampler.source(() => doc),
-          _snapshot(
-            adjustments: {
-              'inner-adj': const {'adjustment': true, 'lift': 0.3, 'mask': 'circle'},
-            },
-          ),
-        ),
-        _nestReject,
+      final masked = await _render(
+        _InnerAdjSampler(leafMap).source(() => doc),
+        _snapshot(adjustments: {
+          'inner-adj': const {'adjustment': true, 'lift': 0.3, 'mask': 'circle'},
+        }),
       );
-      expect(sampler.totalCalls, 0);
+      final full = await _render(
+        _InnerAdjSampler(leafMap).source(() => doc),
+        _snapshot(adjustments: {
+          'inner-adj': const {'adjustment': true, 'lift': 0.3},
+        }),
+      );
+      expect(masked.rgba, isNot(orderedEquals(full.rgba)));
     });
 
-    test('T5: inner adjustment with motionMask, retime, non-identity transform2d or non-1x rate rejected (0 samples)', () async {
+    test('T5: inner adjustment motionMask and transform2d render; retime and non-1x rate rejected', () async {
       final baseDoc = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1375,33 +1375,30 @@ void main() {
         ],
       );
       const adj = <String, dynamic>{'adjustment': true, 'lift': 0.2};
-      // motionMask & retime
-      for (final snap in [
-        _snapshot(
-          adjustments: {'inner-adj': adj},
-          masks: {'inner-adj': const {'mask': 'circle'}},
-        ),
-        _snapshot(
+      final plain = await _render(_InnerAdjSampler(leafMap).source(() => baseDoc),
+          _snapshot(adjustments: {'inner-adj': adj}));
+      final motion = await _render(_InnerAdjSampler(leafMap).source(() => baseDoc),
+          _snapshot(adjustments: {'inner-adj': adj},
+              masks: {'inner-adj': const {'mask': 'circle'}}));
+      expect(motion.rgba, isNot(orderedEquals(plain.rgba)));
+      final retimeSampler = _InnerAdjSampler(leafMap);
+      await expectLater(
+        _render(retimeSampler.source(() => baseDoc), _snapshot(
           adjustments: {'inner-adj': adj},
           retimes: {'inner-adj': const {'pecReverse': true}},
-        ),
-      ]) {
-        final sampler = _InnerAdjSampler(leafMap);
-        await expectLater(_render(sampler.source(() => baseDoc), snap), _nestReject);
-        expect(sampler.totalCalls, 0);
-      }
-      // non-identity transform2d & keyframed transform2d
-      for (final doc in [
-        _transform(baseDoc, 'inner-adj', translateX: 2.0),
-        _transform(baseDoc, 'inner-adj', keyframes: [(Q.of(0), 0.0)]),
-      ]) {
-        final sampler = _InnerAdjSampler(leafMap);
-        await expectLater(
-          _render(sampler.source(() => doc), _snapshot(adjustments: {'inner-adj': adj})),
-          _nestReject,
-        );
-        expect(sampler.totalCalls, 0);
-      }
+        )),
+        _nestReject,
+      );
+      expect(retimeSampler.totalCalls, 0);
+      final shifted = await _render(
+        _InnerAdjSampler(leafMap).source(() => _transform(baseDoc, 'inner-adj', translateX: 2.0)),
+        _snapshot(adjustments: {'inner-adj': adj}));
+      expect(shifted.rgba, isNot(orderedEquals(plain.rgba)));
+      final identityKeyframe = await _render(
+        _InnerAdjSampler(leafMap).source(() =>
+            _transform(baseDoc, 'inner-adj', keyframes: [(Q.of(0), 0.0)])),
+        _snapshot(adjustments: {'inner-adj': adj}));
+      expect(identityKeyframe.rgba, orderedEquals(plain.rgba));
       // non-1x linear speed
       final speedDoc = _buildDoc(
         rootTracks: [

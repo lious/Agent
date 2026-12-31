@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -12,6 +13,9 @@ import 'package:studio_motion_fx/studio_motion_fx.dart'
         ClipRetimeException,
         ClipRetimeSpec,
         KeyframeEvaluator,
+        KeyframeTrack,
+        ShapeMask,
+        clipMotionVisualPropertyDefaults,
         applyClipAdjustmentLayerToRgba8,
         applyClipMotionMaskToRgba8,
         blendClipAdjustmentLayerRgba8;
@@ -52,6 +56,26 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
+/// Deduplicated coverage inputs for one inner or root adjustment (PEC 2-c3-b2).
+final class _AdjustmentCoverageInputs {
+  const _AdjustmentCoverageInputs({
+    required this.spec,
+    required this.localTimeSec,
+    required this.transform2d,
+    required this.motion,
+    required this.extraMask,
+    required this.extraOpacityTrack,
+    required this.needsOverride,
+  });
+  final ClipAdjustmentLayerSpec spec;
+  final double localTimeSec;
+  final Map<String, double>? transform2d;
+  final ClipMotionMaskSpec? motion;
+  final ShapeMask? extraMask;
+  final KeyframeTrack? extraOpacityTrack;
+  final bool needsOverride;
+}
+
 /// Ordered inner step for the offscreen compound compositor (PEC 2-b).
 /// Future PEC 2-c extends this sealed hierarchy with a recursive nested step.
 typedef _CompoundMask = ({ClipMotionMaskSpec spec, Q localTime});
@@ -81,6 +105,7 @@ final class _CompoundInnerAdjustmentStep extends _CompoundInnerStep {
     required this.opacityQ16,
     required this.localTime,
     required this.spec,
+    this.coverage,
   });
 
   final String clipId;
@@ -88,6 +113,7 @@ final class _CompoundInnerAdjustmentStep extends _CompoundInnerStep {
   final int opacityQ16;
   final Q localTime;
   final ClipAdjustmentLayerSpec spec;
+  final _AdjustmentCoverageInputs? coverage;
 }
 
 /// One container hop along a recursive compound path for single-leaf isolation.
@@ -416,6 +442,7 @@ final class S1NativeCpuFrameSource {
       allowedMotionMaskIds: _admittedCompoundMotionMaskIds(
         singleCompoundPlan,
       ),
+      allowedAdjustmentCoverageIds: _admittedAdjustmentCoverageIds(singleCompoundPlan),
     );
     if (singleCompoundPlan != null && previewLayerDocumentAt == null) {
       throw const StudioException('CANVAS_RENDER_POLICY_NOT_IMPLEMENTED');
@@ -1966,6 +1993,7 @@ final class S1NativeCpuFrameSource {
     required NormalizedTimelineSnapshot snapshot,
     required ClipAdjustmentLayerSpec adjSpec,
     required double layerOpacity,
+    Float64List? coverageOverride,
   }) {
     final localTimeSec = _clipLocalTimeSec(docJson, clipId, time);
     var currentRgba = belowRgba;
@@ -1987,6 +2015,7 @@ final class S1NativeCpuFrameSource {
         spec: adjSpec,
         localTimeSec: localTimeSec,
         layerOpacity: layerOpacity,
+        coverageOverride: coverageOverride,
       );
     }
     // Stage B: color.exposure (0-LSB identical to existing exposure-only path).
@@ -1998,6 +2027,7 @@ final class S1NativeCpuFrameSource {
         spec: adjSpec,
         localTimeSec: localTimeSec,
         layerOpacity: layerOpacity,
+        coverageOverride: coverageOverride,
       );
     }
     return currentRgba;
@@ -2389,8 +2419,206 @@ final class S1NativeCpuFrameSource {
     };
   }
 
+  static _AdjustmentCoverageInputs _adjustmentCoverageInputs({
+    required String clipId,
+    required ClipAdjustmentLayerSpec adjSpec,
+    required double localTimeSec,
+    required Map<String, double>? transform2d,
+    required NormalizedTimelineSnapshot snapshot,
+  }) {
+    final m = _clipMotionMaskSpec(clipId, snapshot);
+    ShapeMask? extraMask;
+    KeyframeTrack? extraOpacityTrack;
+    ClipMotionMaskSpec? motion;
+    if (m != null) {
+      String maskKey(ShapeMask mask) {
+        final json = Map<String, dynamic>.from(mask.toJson())..remove('id');
+        return jsonEncode(json);
+      }
+
+      final mm = m.mask;
+      if (mm != null) {
+        final entries = adjSpec.masks?.entries;
+        final duplicate = entries != null &&
+            entries.length == 1 &&
+            maskKey(entries.single.mask) == maskKey(mm);
+        if (!duplicate) extraMask = mm;
+      }
+      final o = m.visualTracks['opacity'];
+      if (o != null) {
+        final intensity = adjSpec.intensityTrack;
+        final same = intensity != null &&
+            jsonEncode(o.toJson()) == jsonEncode(intensity.toJson());
+        if (!same && !o.keys.every((k) => k.value == 1.0)) {
+          extraOpacityTrack = o;
+        }
+      }
+      bool differs(String key) {
+        final track = m.visualTracks[key];
+        if (track == null) return false;
+        final expected = clipMotionVisualPropertyDefaults[key]!;
+        return track.keys.any((k) => (k.value - expected).abs() > 1e-9);
+      }
+
+      const geometry = <String>[
+        'crop.left',
+        'crop.right',
+        'crop.top',
+        'crop.bottom',
+        'position.x',
+        'position.y',
+        'scale.x',
+        'scale.y',
+        'rotation',
+      ];
+      if (geometry.any(differs)) motion = m;
+    }
+    return _AdjustmentCoverageInputs(
+      spec: adjSpec,
+      localTimeSec: localTimeSec,
+      transform2d: transform2d,
+      motion: motion,
+      extraMask: extraMask,
+      extraOpacityTrack: extraOpacityTrack,
+      needsOverride: transform2d != null ||
+          motion != null ||
+          extraMask != null ||
+          extraOpacityTrack != null,
+    );
+  }
+
+  static Float64List? _buildAdjustmentCoverage(
+    _AdjustmentCoverageInputs inputs,
+    int width,
+    int height,
+  ) {
+    if (!inputs.needsOverride) return null;
+    final out = Float64List(width > 0 && height > 0 ? width * height : 0);
+    if (out.isEmpty) return out;
+    final local = inputs.localTimeSec;
+    final t = local.isFinite && local > 0.0 ? local : 0.0;
+    const evaluator = KeyframeEvaluator();
+    final motion = inputs.motion;
+    double eval(String key) {
+      final track = motion?.visualTracks[key];
+      if (track == null) return clipMotionVisualPropertyDefaults[key]!;
+      return evaluator.evaluate(track, t);
+    }
+
+    final cropLeft = eval('crop.left').clamp(0.0, 1.0);
+    final cropRight = eval('crop.right').clamp(0.0, 1.0);
+    final cropTop = eval('crop.top').clamp(0.0, 1.0);
+    final cropBottom = eval('crop.bottom').clamp(0.0, 1.0);
+    if (cropLeft + cropRight >= 1.0 || cropTop + cropBottom >= 1.0) {
+      return out;
+    }
+    final positionX = eval('position.x');
+    final positionY = eval('position.y');
+    final motionScaleX = eval('scale.x');
+    final motionScaleY = eval('scale.y');
+    final motionRotation = eval('rotation');
+    final mx = eval('anchor.x') * width;
+    final my = eval('anchor.y') * height;
+    final theta = motionRotation * math.pi / 180.0;
+    final cosM = math.cos(theta);
+    final sinM = math.sin(theta);
+    final hasMotion = motion != null &&
+        (positionX.abs() > 1e-9 ||
+            positionY.abs() > 1e-9 ||
+            (motionScaleX - 1.0).abs() > 1e-9 ||
+            (motionScaleY - 1.0).abs() > 1e-9 ||
+            motionRotation.abs() > 1e-9);
+    if (hasMotion &&
+        (motionScaleX.abs() < 1e-6 || motionScaleY.abs() < 1e-6)) {
+      return out;
+    }
+    final extraOpacity = inputs.extraOpacityTrack;
+    final opacity = extraOpacity == null
+        ? 1.0
+        : evaluator.evaluate(extraOpacity, t).clamp(0.0, 1.0);
+
+    final tf = inputs.transform2d;
+    final tx = tf?['translateX'] ?? 0.0;
+    final ty = tf?['translateY'] ?? 0.0;
+    final sx = tf?['scaleX'] ?? 1.0;
+    final sy = tf?['scaleY'] ?? 1.0;
+    final anchorX = (tf?['anchorX'] ?? 0.5) * width;
+    final anchorY = (tf?['anchorY'] ?? 0.5) * height;
+    final rad = (tf?['rotationDeg'] ?? 0.0).remainder(360.0) * math.pi / 180.0;
+    final cosR = math.cos(rad);
+    final sinR = math.sin(rad);
+    double snap(double v) {
+      final q = v - 0.5;
+      final nearest = q.roundToDouble();
+      return (q - nearest).abs() < 1e-9 ? nearest + 0.5 : v;
+    }
+
+    bool outside(double x, double y) =>
+        !(x >= 0.0 && x < width && y >= 0.0 && y < height);
+
+    final masks = inputs.spec.masks;
+    final extraMask = inputs.extraMask;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        var ax = x + 0.5;
+        var ay = y + 0.5;
+        if (tf != null) {
+          final dx = ax - tx - anchorX;
+          final dy = ay - ty - anchorY;
+          ax = snap((cosR * dx + sinR * dy) / sx + anchorX);
+          ay = snap((-sinR * dx + cosR * dy) / sy + anchorY);
+        }
+        if (outside(ax, ay)) continue;
+        var bx = ax;
+        var by = ay;
+        if (hasMotion) {
+          final ux = ax - mx - positionX * width;
+          final uy = ay - my - positionY * height;
+          bx = mx + (ux * cosM + uy * sinM) / motionScaleX;
+          by = my + (-ux * sinM + uy * cosM) / motionScaleY;
+          if (outside(bx, by)) continue;
+        }
+        final u = bx / width;
+        final v = by / height;
+        if (!(u >= cropLeft &&
+            u <= 1.0 - cropRight &&
+            v >= cropTop &&
+            v <= 1.0 - cropBottom)) {
+          continue;
+        }
+        final coverage = (masks?.coverageAt(u, v, time: t) ?? 1.0) *
+            (extraMask?.coverageAt(u, v, time: t) ?? 1.0) *
+            opacity;
+        out[y * width + x] = coverage.clamp(0.0, 1.0);
+      }
+    }
+    return out;
+  }
+
+  static Set<String> _admittedAdjustmentCoverageIds(_CompoundGradePlan? plan) {
+    if (plan == null || plan.innerBackgroundRgba8 == null) {
+      return const <String>{};
+    }
+    final out = <String>{};
+    void collect(List<_CompoundInnerStep> steps) {
+      for (final step in steps) {
+        switch (step) {
+          case _CompoundInnerAdjustmentStep adj:
+            if (adj.coverage != null) out.add(adj.clipId);
+          case _CompoundInnerNestedStep nested:
+            collect(nested.innerSteps);
+          case _CompoundInnerLeafStep _:
+            break;
+        }
+      }
+    }
+
+    collect(plan.innerSteps);
+    return out;
+  }
+
   /// Validates an inner upper-track pure-grading adjustment clip (PEC 2-b).
-  static void _validateCompoundInnerAdjustmentClip({
+  static _AdjustmentCoverageInputs _validateCompoundInnerAdjustmentClip({
     required Map<String, dynamic> docJson,
     required Map<String, dynamic> clip,
     required String clipId,
@@ -2398,12 +2626,7 @@ final class S1NativeCpuFrameSource {
     required ClipAdjustmentLayerSpec adjSpec,
     required NormalizedTimelineSnapshot snapshot,
   }) {
-    final masks = adjSpec.masks;
-    if (masks != null && masks.entries.isNotEmpty) {
-      throw _nestSnapshotEffectUnsupported;
-    }
-    if (_hasNonIdentityClipMotionMask(clipId, snapshot) ||
-        _hasNonIdentityClipRetime(clipId, snapshot)) {
+    if (_hasNonIdentityClipRetime(clipId, snapshot)) {
       throw _nestSnapshotEffectUnsupported;
     }
     final effects = docJson['effects'];
@@ -2419,7 +2642,7 @@ final class S1NativeCpuFrameSource {
         throw _nestSnapshotEffectUnsupported;
       }
     }
-    _refuseOpaqueInnerOuterTransform(docJson, clip, localTime);
+    final transform2d = _compoundContainerTransform(docJson, clip, localTime);
     final tm = clip['timeMap'];
     if (tm is Map) {
       if (tm['kind'] != 'linear') throw _nestSnapshotEffectUnsupported;
@@ -2437,9 +2660,17 @@ final class S1NativeCpuFrameSource {
       snapshot,
       adjustmentSpec: adjSpec,
     );
+    final coverage = _adjustmentCoverageInputs(
+      clipId: clipId,
+      adjSpec: adjSpec,
+      localTimeSec: _secondsFromQ(localTime),
+      transform2d: transform2d,
+      snapshot: snapshot,
+    );
     if (gradeSpec != null && !gradeSpec.isIdentity) {
       applyClipColorGradeToRgba8(Uint8List(4), gradeSpec);
     }
+    return coverage;
   }
 
   static void _collectInnerAdjustmentIds(
@@ -2547,6 +2778,10 @@ final class S1NativeCpuFrameSource {
   }) {
     final localTimeSec = _secondsFromQ(step.localTime);
     final layerOpacity = step.opacityQ16 / 65536.0;
+    final coverageInputs = step.coverage;
+    final coverage = coverageInputs == null
+        ? null
+        : _buildAdjustmentCoverage(coverageInputs, width, height);
     var current = innerRgba;
     final gradeSpec = _effectiveClipColorGradeSpec(
       step.clipId,
@@ -2563,6 +2798,7 @@ final class S1NativeCpuFrameSource {
         spec: step.spec,
         localTimeSec: localTimeSec,
         layerOpacity: layerOpacity,
+        coverageOverride: coverage,
       );
     }
     if (step.spec.exposureStops.abs() > 1e-9) {
@@ -2573,6 +2809,7 @@ final class S1NativeCpuFrameSource {
         spec: step.spec,
         localTimeSec: localTimeSec,
         layerOpacity: layerOpacity,
+        coverageOverride: coverage,
       );
     }
     if (identical(current, innerRgba)) return innerRgba;
@@ -3019,7 +3256,7 @@ final class S1NativeCpuFrameSource {
             final adj = _clipAdjustmentLayerSpec(clipId, snapshot);
             if (adj != null && adj.enabled) {
               if (trackOrder == 0) throw _nestSnapshotEffectUnsupported;
-              _validateCompoundInnerAdjustmentClip(
+              final adjustmentCoverage = _validateCompoundInnerAdjustmentClip(
                 docJson: docJson,
                 clip: clip,
                 clipId: clipId,
@@ -3034,6 +3271,7 @@ final class S1NativeCpuFrameSource {
                   opacityQ16: opQ16,
                   localTime: localTime,
                   spec: adj,
+                  coverage: adjustmentCoverage,
                 ),
               );
             } else {
@@ -3245,25 +3483,6 @@ final class S1NativeCpuFrameSource {
       }
     }
     return out;
-  }
-
-  /// The outer compound clip's own enabled transform2d must be absent, disabled
-  /// or statically identity; any keyframe or a non-identity value refuses.
-  static void _refuseOpaqueInnerOuterTransform(
-    Map<String, dynamic> docJson,
-    Map<String, dynamic> outer,
-    Q outerLocalTime,
-  ) {
-    for (final e in admittedClipEffects(docJson, outer)) {
-      if (e['type'] != 'transform2d' || e['enabled'] == false) continue;
-      final keyframes = e['keyframes'];
-      if (keyframes is List && keyframes.isNotEmpty) {
-        throw _nestSnapshotEffectUnsupported;
-      }
-    }
-    if (clipTransform2d(docJson, outer, outerLocalTime) != null) {
-      throw _nestSnapshotEffectUnsupported;
-    }
   }
 
   /// Mirrors nest projection `_opacityQ16ForNestClipAt` for the outer clip.
@@ -3696,7 +3915,12 @@ final class S1NativeCpuFrameSource {
     required int trackIndex,
     required Q time,
     required NormalizedTimelineSnapshot snapshot,
+    required List<TimelineVideoPoint> lowerLayers,
+    Map<String, _AdjustmentCoverageInputs>? rootAdjustmentCoverage,
   }) {
+    final historical = lowerLayers.any(
+      (l) => l.isNestedResolved && l.sourceDocumentJson != null,
+    );
     var active = false;
     var transitioning = false;
     for (var j = trackIndex + 1; j < videoTracks.length; j++) {
@@ -3712,13 +3936,64 @@ final class S1NativeCpuFrameSource {
         if (p.secondary != null) transitioning = true;
         if (!_hasNonIdentityClipAdjustmentLayer(id, snapshot)) continue;
         active = true;
-        final masks = adj.masks;
-        if (masks != null && masks.entries.isNotEmpty) {
-          throw _nestSnapshotEffectUnsupported;
-        }
-        if (_hasNonIdentityClipMotionMask(id, snapshot) ||
-            _hasNonIdentityClipRetime(id, snapshot)) {
-          throw _nestSnapshotEffectUnsupported;
+        if (p.secondary != null) {
+          final masks = adj.masks;
+          if (masks != null && masks.entries.isNotEmpty) {
+            throw _nestSnapshotEffectUnsupported;
+          }
+          if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+              _hasNonIdentityClipRetime(id, snapshot)) {
+            throw _nestSnapshotEffectUnsupported;
+          }
+        } else {
+          if (historical) {
+            final masks = adj.masks;
+            if (masks != null && masks.entries.isNotEmpty) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+            if (_hasNonIdentityClipMotionMask(id, snapshot) ||
+                _hasNonIdentityClipRetime(id, snapshot)) {
+              throw _nestSnapshotEffectUnsupported;
+            }
+          } else if (_hasNonIdentityClipRetime(id, snapshot)) {
+            throw _nestSnapshotEffectUnsupported;
+          }
+          Map<String, dynamic>? rootClip;
+          final items = videoTracks[j]['items'];
+          if (items is List) {
+            for (final item in items) {
+              if (item is Map && item['id'] == id) {
+                rootClip = item is Map<String, dynamic>
+                    ? item
+                    : Map<String, dynamic>.from(item);
+                break;
+              }
+            }
+          }
+          if (rootClip == null) throw _nestSnapshotEffectUnsupported;
+          final range = rootClip['timelineRange'] as Map;
+          final clipStart = Q.fromJson(
+            Map<String, dynamic>.from(range['start'] as Map),
+          );
+          var localTime = time - clipStart;
+          if (_secondsFromQ(localTime) < 0.0) localTime = Q.of(0);
+          final transform2d = _compoundContainerTransform(
+            docJson,
+            rootClip,
+            localTime,
+          );
+          if (historical) {
+            if (transform2d != null) throw _nestSnapshotEffectUnsupported;
+          } else {
+            final coverage = _adjustmentCoverageInputs(
+              clipId: id,
+              adjSpec: adj,
+              localTimeSec: _secondsFromQ(localTime),
+              transform2d: transform2d,
+              snapshot: snapshot,
+            );
+            rootAdjustmentCoverage?[id] = coverage;
+          }
         }
         // Validate the adjustment grade LUT before any sampling.
         final gradeSpec = _effectiveClipColorGradeSpec(
@@ -3741,6 +4016,7 @@ final class S1NativeCpuFrameSource {
     required FrameRate fps,
     required Q time,
     required NormalizedTimelineSnapshot snapshot,
+    Map<String, _AdjustmentCoverageInputs>? rootAdjustmentCoverage,
   }) {
     final plans = <int, _CompoundGradePlan>{};
     for (var i = 0; i < videoTracks.length; i++) {
@@ -3755,6 +4031,8 @@ final class S1NativeCpuFrameSource {
         trackIndex: i,
         time: time,
         snapshot: snapshot,
+        lowerLayers: layers,
+        rootAdjustmentCoverage: rootAdjustmentCoverage,
       );
       final plan = _admitCompoundGradeTrack(
         layers: layers,
@@ -3771,6 +4049,7 @@ final class S1NativeCpuFrameSource {
         snapshot,
         allowedInnerAdjustmentIds: _admittedInnerAdjustmentIds(plan),
         allowedMotionMaskIds: _admittedCompoundMotionMaskIds(plan),
+        allowedAdjustmentCoverageIds: _admittedAdjustmentCoverageIds(plan),
       );
       if (plan != null) {
         if (previewLayerDocumentAt == null) {
@@ -3787,6 +4066,7 @@ final class S1NativeCpuFrameSource {
     NormalizedTimelineSnapshot snapshot, {
     Set<String> allowedInnerAdjustmentIds = const <String>{},
     Set<String> allowedMotionMaskIds = const <String>{},
+    Set<String> allowedAdjustmentCoverageIds = const <String>{},
   }) {
     for (final layer in layers) {
       if (!layer.isNestedResolved) continue;
@@ -3795,7 +4075,8 @@ final class S1NativeCpuFrameSource {
           : <String>[layer.clipId];
       for (final id in ids) {
         final allowAdj = allowedInnerAdjustmentIds.contains(id);
-        final allowMask = allowedMotionMaskIds.contains(id);
+        final allowMask = allowedMotionMaskIds.contains(id) ||
+            allowedAdjustmentCoverageIds.contains(id);
         if ((!allowMask && _hasNonIdentityClipMotionMask(id, snapshot)) ||
             (!allowAdj && _hasNonIdentityClipAdjustmentLayer(id, snapshot)) ||
             _hasNonIdentityClipRetime(id, snapshot)) {
@@ -3987,12 +4268,14 @@ final class S1NativeCpuFrameSource {
       }
     }
     final layers = <({Uint8List rgba, int opacityQ16})>[];
+    final rootAdjustmentCoverage = <String, _AdjustmentCoverageInputs>{};
     final compoundPlans = _precheckCompoundGradesMultiTrack(
       docJson: docJson,
       videoTracks: videoTracks,
       fps: fps,
       time: time,
       snapshot: input.snapshot,
+      rootAdjustmentCoverage: rootAdjustmentCoverage,
     );
     _precheckUpperAdjustmentGeometricTransitions(
       docJson: docJson,
@@ -4051,6 +4334,7 @@ final class S1NativeCpuFrameSource {
         allowedMotionMaskIds: _admittedCompoundMotionMaskIds(
           compoundPlans[trackIndex],
         ),
+        allowedAdjustmentCoverageIds: _admittedAdjustmentCoverageIds(compoundPlans[trackIndex]),
       );
       _refuseRootNestedSequenceClipIfRetimed(
         singleJson,
@@ -4265,6 +4549,10 @@ final class S1NativeCpuFrameSource {
           final belowRgba = layers.isEmpty
               ? opaqueProgramBackgroundRgba(width, height, stackBackground)
               : await composeCurrentStack(layers);
+          final coverageInputs = rootAdjustmentCoverage[point.clipId];
+          final coverage = coverageInputs == null
+              ? null
+              : _buildAdjustmentCoverage(coverageInputs, width, height);
           final adjustedRgba = _applyUpperAdjustmentLayerStackRgba(
             belowRgba: belowRgba,
             width: width,
@@ -4275,6 +4563,7 @@ final class S1NativeCpuFrameSource {
             snapshot: input.snapshot,
             adjSpec: adjSpec,
             layerOpacity: point.opacityQ16 / 65536.0,
+            coverageOverride: coverage,
           );
           layers
             ..clear()
