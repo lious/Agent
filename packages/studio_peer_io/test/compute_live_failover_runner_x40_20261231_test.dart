@@ -672,5 +672,223 @@ void main() {
         expect(source.contains('Timer.'), isFalse);
       },
     );
+
+    test(
+      'T7: halfOpen allows only one concurrent probe and stale epoch success cannot overwrite an open circuit',
+      () {
+        final breaker = ComputePeerCircuitBreaker(
+          failureThreshold: 1,
+          cooldownDispatches: 2,
+        );
+
+        // Open peer-a at epoch 0 -> transitions to epoch 1.
+        final epoch0 = breaker.tryAcquireDispatch('peer-a');
+        expect(epoch0, 0);
+        breaker.recordFailure('peer-a', expectedEpoch: epoch0);
+        expect(breaker.stateFor('peer-a'), ComputePeerCircuitState.open);
+        expect(breaker.epochFor('peer-a'), 1);
+
+        // Stale in-flight success from epoch 0 must NOT overwrite open circuit.
+        breaker.recordSuccess('peer-a', expectedEpoch: epoch0);
+        expect(breaker.stateFor('peer-a'), ComputePeerCircuitState.open);
+        expect(breaker.recoveredPeerIds, isEmpty);
+
+        // Advance cooldown -> halfOpen.
+        breaker.advanceTick();
+        breaker.advanceTick();
+        expect(breaker.stateFor('peer-a'), ComputePeerCircuitState.halfOpen);
+        expect(breaker.isDispatchable('peer-a'), isTrue);
+
+        // First concurrent acquire claims the single half-open probe slot.
+        final probeEpoch = breaker.tryAcquireDispatch('peer-a');
+        expect(probeEpoch, 1);
+        // Second concurrent acquire is blocked while probe is in flight.
+        expect(breaker.isDispatchable('peer-a'), isFalse);
+        expect(breaker.tryAcquireDispatch('peer-a'), isNull);
+
+        // Probe succeeds -> recovers cleanly to closed and records recovery.
+        breaker.recordSuccess('peer-a', expectedEpoch: probeEpoch);
+        expect(breaker.stateFor('peer-a'), ComputePeerCircuitState.closed);
+        expect(breaker.isDispatchable('peer-a'), isTrue);
+        expect(breaker.recoveredPeerIds, ['peer-a']);
+      },
+    );
+
+    test(
+      'T8: pre-dispatch rejects forged directRtcAvailable=true on backup or open-circuit candidates with zero fallback',
+      () async {
+        final rig = _createCoordinator('sess-x40-t8');
+        final bridge = ComputeScheduleLiveBridge(rig.coordinator);
+        final emitter = ComputeLiveEventEmitter(bridge);
+        final runner = ComputeLiveFailoverRunner(emitter);
+        PeerTlsClient? liveClient;
+
+        addTearDown(() async {
+          await emitter.close();
+          liveClient?.close();
+          await rig.coordinator.close();
+          rig.repo.close();
+          if (rig.dir.existsSync()) rig.dir.deleteSync(recursive: true);
+        });
+
+        rig.coordinator.grant(
+          fingerprint: workerFp,
+          deviceId: 'worker-x40-t8',
+          nodes: const {'digest-0'},
+        );
+        final livePort = await rig.coordinator.listen(
+          _tlsContext(certs, 'server'),
+          InternetAddress.loopbackIPv4,
+        );
+        final validInvite = rig.coordinator.invitation(
+          endpoint: 'https://127.0.0.1:$livePort/studio/peer/v1',
+          certificatePem: serverPem,
+          nodes: const {'digest-0'},
+        );
+        final forgedBackupInvite = <String, dynamic>{
+          ...validInvite,
+          'directRtcAvailable': true,
+        };
+        liveClient = PeerTlsClient(
+          endpoint: Uri.parse('https://127.0.0.1:$livePort/studio/peer/v1'),
+          context: _tlsContext(certs, 'worker'),
+          serverFingerprint: serverFp,
+        );
+        emitter.registerPeerCapabilityAndEmit(_validPeerAdv('peer-healthy'));
+
+        // Case A: forged directRtcAvailable on backup candidate while primary is healthy.
+        final backupForged = await runner.runConcurrentWeightedBatch(
+          [
+            ComputeWeightedPeerCandidate(
+              candidate: ComputePeerFailoverCandidate(
+                peerId: 'peer-healthy',
+                client: liveClient,
+                invite: validInvite,
+              ),
+              weight: 3,
+            ),
+            ComputeWeightedPeerCandidate(
+              candidate: ComputePeerFailoverCandidate(
+                peerId: 'peer-forged-backup',
+                client: liveClient,
+                invite: forgedBackupInvite,
+              ),
+              weight: 1,
+            ),
+          ],
+          const [ComputeBatchChunkInput(chunkId: 'c0', nodeId: 'digest-0')],
+          batchOperationId: 'batch-x40-t8-backup',
+          maxConcurrency: 2,
+          allowLocalFallback: true,
+        );
+        expect(backupForged.allSucceeded, isFalse);
+        expect(backupForged.abortedErrorCode, 'DIRECT_RTC_POLICY_DISABLED');
+        expect(backupForged.remoteChunkCount, 0);
+        expect(backupForged.localFallbackChunkCount, 0);
+
+        // Case B: forged directRtcAvailable on a peer whose circuit is already open.
+        final openBreaker = ComputePeerCircuitBreaker(
+          failureThreshold: 1,
+          cooldownDispatches: 10,
+        )..recordFailure('peer-forged-open');
+        final openForged = await runner.runConcurrentWeightedBatch(
+          [
+            ComputeWeightedPeerCandidate(
+              candidate: ComputePeerFailoverCandidate(
+                peerId: 'peer-forged-open',
+                client: liveClient,
+                invite: forgedBackupInvite,
+              ),
+              weight: 1,
+            ),
+          ],
+          const [ComputeBatchChunkInput(chunkId: 'c0', nodeId: 'digest-0')],
+          batchOperationId: 'batch-x40-t8-open',
+          maxConcurrency: 1,
+          circuitBreaker: openBreaker,
+          allowLocalFallback: true,
+        );
+        expect(openForged.allSucceeded, isFalse);
+        expect(openForged.abortedErrorCode, 'DIRECT_RTC_POLICY_DISABLED');
+        expect(openForged.localFallbackChunkCount, 0);
+      },
+    );
+
+    test(
+      'T9: operationIdOverride validation and checkpoint completedNodeByChunkId integrity fail-closed',
+      () async {
+        final deadPort = await _closedLoopbackPort();
+        final rig = _createCoordinator('sess-x40-t9');
+        final bridge = ComputeScheduleLiveBridge(rig.coordinator);
+        final emitter = ComputeLiveEventEmitter(bridge);
+        final runner = ComputeLiveFailoverRunner(emitter);
+        PeerTlsClient? deadClient;
+
+        addTearDown(() async {
+          await emitter.close();
+          deadClient?.close();
+          await rig.coordinator.close();
+          rig.repo.close();
+          if (rig.dir.existsSync()) rig.dir.deleteSync(recursive: true);
+        });
+
+        rig.coordinator.grant(
+          fingerprint: workerFp,
+          deviceId: 'worker-x40-t9',
+          nodes: const {'digest-0'},
+        );
+        final deadInvite = rig.coordinator.invitation(
+          endpoint: 'https://127.0.0.1:$deadPort/studio/peer/v1',
+          certificatePem: serverPem,
+          nodes: const {'digest-0'},
+        );
+        deadClient = PeerTlsClient(
+          endpoint: Uri.parse('https://127.0.0.1:$deadPort/studio/peer/v1'),
+          context: _tlsContext(certs, 'worker'),
+          serverFingerprint: serverFp,
+        );
+        final candidates = [
+          ComputeWeightedPeerCandidate(
+            candidate: ComputePeerFailoverCandidate(
+              peerId: 'peer-1',
+              client: deadClient,
+              invite: deadInvite,
+            ),
+            weight: 1,
+          ),
+        ];
+
+        // Blank operationIdOverride must fail closed with INVALID_ARGUMENT.
+        final badOp = await runner.runConcurrentWeightedBatch(
+          candidates,
+          const [
+            ComputeBatchChunkInput(
+              chunkId: 'c0',
+              nodeId: 'digest-0',
+              operationIdOverride: '   ',
+            ),
+          ],
+          batchOperationId: 'batch-x40-t9',
+        );
+        expect(badOp.allSucceeded, isFalse);
+        expect(badOp.abortedErrorCode, 'INVALID_ARGUMENT');
+
+        // Checkpoint with mismatched nodeId for completed chunk must fail closed.
+        final nodeMismatch = await runner.runConcurrentWeightedBatch(
+          candidates,
+          const [ComputeBatchChunkInput(chunkId: 'c0', nodeId: 'digest-0')],
+          batchOperationId: 'batch-x40-t9',
+          resumeFrom: const ComputeBatchCheckpoint(
+            batchOperationId: 'batch-x40-t9',
+            completedChunkIds: ['c0'],
+            completedPeerByChunkId: {'c0': 'peer-1'},
+            completedNodeByChunkId: {'c0': 'digest-OTHER'},
+            offlinePeerIds: [],
+          ),
+        );
+        expect(nodeMismatch.allSucceeded, isFalse);
+        expect(nodeMismatch.abortedErrorCode, 'CHECKPOINT_MISMATCH');
+      },
+    );
   });
 }
