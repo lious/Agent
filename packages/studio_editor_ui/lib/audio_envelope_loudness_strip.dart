@@ -21,6 +21,7 @@ import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/audio_envelope_v024_i18n.dart';
+import 'package:studio_editor_ui/audio_final_3panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
@@ -270,6 +271,7 @@ class _AudioEnvelopeLoudnessStripState
     extends State<AudioEnvelopeLoudnessStrip> {
   String? _selectedTrackId;
   String? _feedbackText;
+  String Function(AudioFinal3PanelsI18n)? _feedbackResolver;
   bool _feedbackIsError = false;
   bool _copiedSummary = false;
   EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
@@ -317,12 +319,28 @@ class _AudioEnvelopeLoudnessStripState
     }
   }
 
-  void _setFeedback(String message, {bool isError = false}) {
+  void _setFeedback(
+    String message, {
+    bool isError = false,
+    String Function(AudioFinal3PanelsI18n)? resolver,
+  }) {
     setState(() {
       _feedbackText = message;
+      _feedbackResolver = resolver;
       _feedbackIsError = isError;
       _copiedSummary = false;
     });
+  }
+
+  void _setLocalizedFeedback(
+    String Function(AudioFinal3PanelsI18n) resolver, {
+    bool isError = false,
+  }) {
+    _setFeedback(
+      resolver(AudioFinal3PanelsI18n.of(context)),
+      isError: isError,
+      resolver: resolver,
+    );
   }
 
   List<Map<String, dynamic>> _tracks(doc.ProjectDocument document) {
@@ -473,15 +491,25 @@ class _AudioEnvelopeLoudnessStripState
 
   bool _applyAtomicOperation(
     doc.EditOperation operation, {
-    required String okMessage,
+    required String Function(AudioFinal3PanelsI18n) okMessageBuilder,
     required String idPrefix,
   }) {
+    final currentI18n = AudioFinal3PanelsI18n.of(context);
     final outcome = widget.controller.applyDocumentEditOperation(
       operation,
-      okMessage: okMessage,
+      okMessage: okMessageBuilder(currentI18n),
       idPrefix: idPrefix,
     );
-    _setFeedback(outcome.message, isError: !outcome.ok);
+    final isNoChange = outcome.ok && AudioFinal3PanelsI18n.isBackendNoChange(outcome.message);
+    _setFeedback(
+      outcome.message,
+      isError: !outcome.ok,
+      resolver: outcome.ok
+          ? (a49) => isNoChange
+              ? '${okMessageBuilder(a49)}${a49.noChangeSuffix}'
+              : okMessageBuilder(a49)
+          : null,
+    );
     return outcome.ok;
   }
 
@@ -520,37 +548,25 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        'FEATURE_NOT_IMPLEMENTED：非音频轨（$kind）不支持淡入淡出包络，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再应用淡入淡出，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        'FIELD_LOCKED：音频轨已锁定，拒绝写入淡入淡出关键帧',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback('当前音频轨无片段，无法写入淡入淡出关键帧', isError: true);
+      _setLocalizedFeedback((a49) => a49.fadeNoClip, isError: true);
       return;
     }
     if (_isManualGainLocked(clip)) {
-      _setFeedback(
-        'FIELD_LOCKED：当前音频片段增益字段已锁定，拒绝写入淡入淡出关键帧',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeClipGainLocked, isError: true);
       return;
     }
     final clipId = clip['id'] as String;
@@ -587,9 +603,11 @@ class _AudioEnvelopeLoudnessStripState
       if (t1 != t0)
         doc.SetGainKeyframe(clipId, t1, v1, interpolation: 'linear'),
     ];
-    final label = isFadeIn
-        ? '音频淡入 ${(durationMs / 1000).toStringAsFixed(1)}s'
-        : '音频淡出 ${(durationMs / 1000).toStringAsFixed(1)}s';
+    final a49 = AudioFinal3PanelsI18n.of(context);
+    final label = a49.fadeLabel(
+      isFadeIn: isFadeIn,
+      secText: (durationMs / 1000).toStringAsFixed(1),
+    );
     if (!_hasFadeNetChange(
       _gainKeyframes(document, clipId),
       <({doc.Q time, double valueDb, String interpolation})>[
@@ -597,12 +615,12 @@ class _AudioEnvelopeLoudnessStripState
         if (t1 != t0) (time: t1, valueDb: v1, interpolation: 'linear'),
       ],
     )) {
-      _setFeedback('当前片段已应用$label，无需重复写入（保留 Redo 历史）', isError: false);
+      _setLocalizedFeedback((i18n) => i18n.fadeAlreadyApplied(i18n.fadeLabel(isFadeIn: isFadeIn, secText: (durationMs / 1000).toStringAsFixed(1))), isError: false);
       return;
     }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: '已应用$label（1 步可撤销）',
+      okMessageBuilder: (i18n) => i18n.fadeAppliedOk(i18n.fadeLabel(isFadeIn: isFadeIn, secText: (durationMs / 1000).toStringAsFixed(1))),
       idPrefix: isFadeIn ? 'a6-fade-in' : 'a6-fade-out',
     );
   }
@@ -621,10 +639,7 @@ class _AudioEnvelopeLoudnessStripState
       AudioEnvelopeLoudnessStrip.customFadeMaxMs,
     );
     if (next == _customFadeMs) {
-      final edgeLabel = next == AudioEnvelopeLoudnessStrip.customFadeMinMs
-          ? '已达最短淡入淡出时长 0.1s'
-          : '已达最长淡入淡出时长 10.0s';
-      _setFeedback(edgeLabel, isError: false);
+_setLocalizedFeedback((a49) => a49.fadeDurationBound(isMin: next == AudioEnvelopeLoudnessStrip.customFadeMinMs), isError: false);
       return;
     }
     setState(() {
@@ -640,37 +655,25 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        'FEATURE_NOT_IMPLEMENTED：非音频轨（$kind）不支持双端对称淡入淡出，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再应用双端对称淡入淡出，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        'FIELD_LOCKED：音频轨已锁定，拒绝写入双端对称淡入淡出关键帧',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback('当前音频轨无片段，无法写入双端对称淡入淡出关键帧', isError: true);
+      _setLocalizedFeedback((a49) => a49.symFadeNoClip, isError: true);
       return;
     }
     if (_isManualGainLocked(clip)) {
-      _setFeedback(
-        'FIELD_LOCKED：当前音频片段增益字段已锁定，拒绝写入双端对称淡入淡出关键帧',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeClipGainLocked, isError: true);
       return;
     }
     final clipId = clip['id'] as String;
@@ -686,7 +689,7 @@ class _AudioEnvelopeLoudnessStripState
       fadeOut: reqFade,
     );
     if (plan.points.isEmpty) {
-      _setFeedback('当前音频片段时长不足，无法写入双端对称淡入淡出关键帧', isError: true);
+      _setLocalizedFeedback((a49) => a49.symFadeClipTooShort, isError: true);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -699,8 +702,8 @@ class _AudioEnvelopeLoudnessStripState
         ),
     ];
     final secLabel = '${(_customFadeMs / 1000).toStringAsFixed(1)}s';
-    final clampNote = plan.clampedForOverlap ? '（已按片段时长防重叠缩放）' : '';
-    final label = '双端对称淡入淡出 $secLabel';
+    final a49 = AudioFinal3PanelsI18n.of(context);
+    final label = a49.symFadeLabel(secLabel);
     if (!_hasFadeNetChange(
       _gainKeyframes(document, clipId),
       <({doc.Q time, double valueDb, String interpolation})>[
@@ -708,12 +711,12 @@ class _AudioEnvelopeLoudnessStripState
           (time: pt.localTime, valueDb: pt.valueDb, interpolation: 'linear'),
       ],
     )) {
-      _setFeedback('当前片段已应用$label，无需重复写入（保留 Redo 历史）', isError: false);
+      _setLocalizedFeedback((i18n) => i18n.fadeAlreadyApplied(i18n.symFadeLabel(secLabel)), isError: false);
       return;
     }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: '已应用$label$clampNote（1 步可撤销）',
+      okMessageBuilder: (i18n) => i18n.symFadeAppliedOk(i18n.symFadeLabel(secLabel), plan.clampedForOverlap ? i18n.symFadeClampNote : ''),
       idPrefix: 'a36-symmetric-fade',
     );
   }
@@ -725,36 +728,27 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        'FEATURE_NOT_IMPLEMENTED：非音频轨（$kind）不支持音量包络清除，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再清除包络，未写入文档',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        'FIELD_LOCKED：音频轨已锁定，拒绝清除音量关键帧',
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback('当前音频轨无片段，无需清除', isError: false);
+      _setLocalizedFeedback((a49) => a49.clearNoClip, isError: false);
       return;
     }
     final clipId = clip['id'] as String;
     final keyframes = _gainKeyframes(document, clipId);
     if (keyframes.isEmpty) {
-      _setFeedback('当前片段无音量包络关键帧', isError: false);
+      _setLocalizedFeedback((a49) => a49.clearNoKeyframes, isError: false);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -767,8 +761,8 @@ class _AudioEnvelopeLoudnessStripState
         ),
     ];
     _applyAtomicOperation(
-      doc.CompoundEditOperation(ops, label: '清除边界音量关键帧'),
-      okMessage: '已清除 ${ops.length} 个音量包络关键帧（1 步可撤销）',
+      doc.CompoundEditOperation(ops, label: AudioFinal3PanelsI18n.of(context).clearOpLabel),
+      okMessageBuilder: (a49) => a49.clearOk(ops.length),
       idPrefix: 'a6-clear-env',
     );
   }
@@ -779,11 +773,11 @@ class _AudioEnvelopeLoudnessStripState
     double? pan,
     bool? muted,
     bool? solo,
-    required String okMessage,
+    required String Function(AudioFinal3PanelsI18n) okMessageBuilder,
   }) {
     final bus = _masterBus(document);
     if (bus == null) {
-      _setFeedback('AUDIO_MASTER_INVALID：未找到主总线', isError: true);
+      _setLocalizedFeedback((a49) => a49.masterBusMissing, isError: true);
       return;
     }
     final nextGain = (gainDb ?? (bus['gainDb'] as num).toDouble())
@@ -798,7 +792,7 @@ class _AudioEnvelopeLoudnessStripState
         muted: nextMuted,
         solo: nextSolo,
       ),
-      okMessage: okMessage,
+      okMessageBuilder: okMessageBuilder,
       idPrefix: 'a6-master',
     );
   }
@@ -919,6 +913,17 @@ class _AudioEnvelopeLoudnessStripState
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Color(_palette.textPrimary),
+                ),
+              ),
+              Directionality(
+                key: const Key('a49_envelope_loudness_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '[-96, 12] dB · LUFS / dBTP',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(_palette.textSecondary),
+                  ),
                 ),
               ),
               _touchButton(
@@ -1242,8 +1247,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb - 3.0,
-                      okMessage:
-                          '主总线增益已调至 ${(masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
+                      okMessageBuilder: (a49) => a49.masterGainAdjusted((masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
                     ),
                   ),
                   _touchButton(
@@ -1253,7 +1257,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: 0.0,
-                      okMessage: '主总线增益已归零 0.0 dB',
+                      okMessageBuilder: (a49) => a49.masterGainResetZero,
                     ),
                   ),
                   _touchButton(
@@ -1262,8 +1266,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb + 3.0,
-                      okMessage:
-                          '主总线增益已调至 ${(masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)} dB',
+                      okMessageBuilder: (a49) => a49.masterGainAdjusted((masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
                     ),
                   ),
                   _touchButton(
@@ -1273,7 +1276,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: -0.5,
-                      okMessage: '主总线声像已设为 L (-0.5)',
+                      okMessageBuilder: (a49) => a49.masterPanLeft,
                     ),
                   ),
                   _touchButton(
@@ -1283,7 +1286,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: 0.0,
-                      okMessage: '主总线声像已居中 C (0.0)',
+                      okMessageBuilder: (a49) => a49.masterPanCenter,
                     ),
                   ),
                   _touchButton(
@@ -1293,7 +1296,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: 0.5,
-                      okMessage: '主总线声像已设为 R (+0.5)',
+                      okMessageBuilder: (a49) => a49.masterPanRight,
                     ),
                   ),
                   _touchButton(
@@ -1303,7 +1306,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       muted: !masterMuted,
-                      okMessage: !masterMuted ? '主总线已静音' : '主总线已取消静音',
+                      okMessageBuilder: (a49) => a49.masterMuteToggled(muted: !masterMuted),
                     ),
                   ),
                   _touchButton(
@@ -1313,7 +1316,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       solo: !masterSolo,
-                      okMessage: !masterSolo ? '主总线已独奏' : '主总线已取消独奏',
+                      okMessageBuilder: (a49) => a49.masterSoloToggled(solo: !masterSolo),
                     ),
                   ),
                 ],
@@ -1341,7 +1344,9 @@ class _AudioEnvelopeLoudnessStripState
                       ),
                     ),
                     child: Text(
-                      _strings.localizeEnvelopeFeedback(_feedbackText!),
+                      _feedbackResolver != null
+                          ? _feedbackResolver!(AudioFinal3PanelsI18n.of(context))
+                          : _strings.localizeEnvelopeFeedback(_feedbackText!),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(

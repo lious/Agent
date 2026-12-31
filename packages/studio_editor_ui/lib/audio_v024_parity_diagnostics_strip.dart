@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_final_3panels_i18n.dart';
 import 'package:studio_audio_dsp/studio_audio_dsp.dart' as dsp;
 import 'package:studio_editor_ui/audio_envelope_v024_i18n.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
@@ -153,7 +154,7 @@ class _AudioV024ParityDiagnosticsStripState
       });
     } catch (e) {
       setState(() {
-        _error = '本地纯 Dart 诊断运行失败：$e';
+        _error = '$e';
         _copiedSummary = false;
       });
     }
@@ -374,13 +375,31 @@ class _AudioV024ParityDiagnosticsStripState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _strings.v024Title,
-              style: TextStyle(
-                color: _textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  _strings.v024Title,
+                  style: TextStyle(
+                    color: _textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Directionality(
+                  key: const Key('a49_v024_parity_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'V-024 · defaultExportUsesLimiter=false',
+                    style: TextStyle(
+                      color: _textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Semantics(
@@ -528,7 +547,7 @@ class _AudioV024ParityDiagnosticsStripState
                     border: Border.all(color: _accentFail),
                   ),
                   child: Text(
-                    _strings.localizeV024Error(_error!),
+                    AudioFinal3PanelsI18n.of(context).v024LocalDiagnosticsFailed(_error!),
                     style: TextStyle(color: _accentFail, fontSize: 12),
                   ),
                 ),

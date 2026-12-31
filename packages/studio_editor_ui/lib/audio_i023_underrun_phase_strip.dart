@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/audio_final_3panels_i18n.dart';
 import 'package:studio_editor_ui/audio_i023_strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 // Intentional direct pure-Dart subpath import to keep Web-safety without pulling native runtime barrels.
@@ -106,6 +107,7 @@ class _AudioI023UnderrunPhaseStripState
   Color get _textMuted => Color(_palette.textSecondary);
 
   I023PulseUnderrunPhaseReport? _report;
+  String? _rejectionKind;
   String? _rejectionMessage;
   _PhaseFilter _filter = _PhaseFilter.all;
   bool _copied = false;
@@ -133,19 +135,22 @@ class _AudioI023UnderrunPhaseStripState
       );
       setState(() {
         _report = report;
-        _rejectionMessage = null;
+        _rejectionKind = null;
+    _rejectionMessage = null;
         _copied = false;
       });
     } on ArgumentError catch (e) {
       setState(() {
         _report = null;
-        _rejectionMessage = '样本校验已拒绝：${e.message ?? e.toString()}';
+        _rejectionKind = 'validation';
+      _rejectionMessage = '${e.message ?? e.toString()}';
         _copied = false;
       });
     } on StateError catch (e) {
       setState(() {
         _report = null;
-        _rejectionMessage = '样本状态已拒绝：${e.message}';
+        _rejectionKind = 'state';
+      _rejectionMessage = e.message;
         _copied = false;
       });
     }
@@ -185,7 +190,13 @@ class _AudioI023UnderrunPhaseStripState
   @override
   Widget build(BuildContext context) {
     final report = _report;
-    final rejection = _rejectionMessage;
+    final rejection = _rejectionMessage == null
+        ? null
+        : _rejectionKind == 'state'
+            ? AudioFinal3PanelsI18n.of(context)
+                .i023SampleStateRejected(_rejectionMessage!)
+            : AudioFinal3PanelsI18n.of(context)
+                .i023SampleValidationRejected(_rejectionMessage!);
 
     final List<I023PulsePhaseBucket> allBuckets = report == null
         ? const <I023PulsePhaseBucket>[]
@@ -220,13 +231,31 @@ class _AudioI023UnderrunPhaseStripState
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              _strings.phaseTitle,
-              style: TextStyle(
-                color: _textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  _strings.phaseTitle,
+                  style: TextStyle(
+                    color: _textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Directionality(
+                  key: const Key('a49_i023_phase_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'pa_mainloop_prepare/poll/dispatch',
+                    style: TextStyle(
+                      color: _textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Semantics(
