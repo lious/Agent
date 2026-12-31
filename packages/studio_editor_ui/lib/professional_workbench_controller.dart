@@ -55,6 +55,19 @@ Map<String, Map<String, dynamic>>? extractMappedClipAudioGainCurvesByClipId(
   }
 }
 
+/// Shared web-safe wrapper: parse clip adjustment layer config and map
+/// [motion.ClipAdjustmentLayerException] to [StudioException]
+/// (`CLIP_ADJUSTMENT_LAYER_INVALID`).
+motion.ClipAdjustmentLayerSpec parseMappedClipAdjustmentLayerSpec(
+  Map<String, dynamic> rawConfig,
+) {
+  try {
+    return motion.parseClipAdjustmentLayerSpec(rawConfig);
+  } on motion.ClipAdjustmentLayerException catch (e) {
+    throw StudioException(e.code, e.detail ?? '');
+  }
+}
+
 /// Canonical fingerprint of audio bus topology + audio track busIds from a
 /// ProjectDocument JSON map (used by monitor play re-prepare fingerprinting).
 String programAudioBusGraphFingerprint(Map<String, dynamic> projectJson) {
@@ -1562,6 +1575,12 @@ class ProfessionalWorkbenchController {
             clipIds: {for (final c in clips) c.id},
           ) ??
           <String, Map<String, dynamic>>{},
+      'clipAdjustmentLayersByClipId':
+          motion.extractClipAdjustmentLayersByClipId(
+            session.professionalData['clips'],
+            clipIds: {for (final c in clips) c.id},
+          ) ??
+          <String, Map<String, dynamic>>{},
       'programAudioMixerConfig': buildProgramAudioMixerSpec().toJson(),
       'clipAudioGainCurvesByClipId':
           extractMappedClipAudioGainCurvesByClipId(
@@ -1816,6 +1835,7 @@ class ProfessionalWorkbenchController {
       mediaBinUriByAssetId: mediaBinUriByAssetId,
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
+      clipAdjustmentLayersByClipId: base.clipAdjustmentLayersByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
       burnCaptions: base.burnCaptions,
@@ -1917,6 +1937,7 @@ class ProfessionalWorkbenchController {
       mediaBinUriByAssetId: job == null ? null : _mediaBinUrisPinnedOnJob(job),
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
+      clipAdjustmentLayersByClipId: base.clipAdjustmentLayersByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
       burnCaptions: base.burnCaptions,
@@ -5648,6 +5669,7 @@ class ProfessionalWorkbenchController {
             mediaBinUriByAssetId: snapshot.mediaBinUriByAssetId,
             clipColorGradesByClipId: snapshot.clipColorGradesByClipId,
             clipMotionMasksByClipId: snapshot.clipMotionMasksByClipId,
+            clipAdjustmentLayersByClipId: snapshot.clipAdjustmentLayersByClipId,
             programAudioMixerConfig: snapshot.programAudioMixerConfig,
             clipAudioGainCurvesByClipId: snapshot.clipAudioGainCurvesByClipId,
             burnCaptions: snapshot.burnCaptions,
