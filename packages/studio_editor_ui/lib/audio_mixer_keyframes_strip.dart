@@ -18,6 +18,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/audio_keyframes_2panels_i18n.dart';
 import 'package:studio_editor_ui/audio_workbench_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
@@ -501,7 +502,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final clips = <_AudioClipEntry>[];
     for (final track in rawTracks.whereType<Map>()) {
       if (track['kind'] != 'audio') continue;
-      final trackName = track['name'] as String? ?? '音频轨';
+      final trackName = track['name'] as String? ?? AudioKeyframes2PanelsI18n.of(context).audioTrackFallback;
       final items = track['items'] as List? ?? const [];
       for (final clip in items.whereType<Map>()) {
         if (clip['source'] == null) continue;
@@ -659,7 +660,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         current.muted == nextMuted &&
         current.solo == nextSolo;
     _setFeedback(
-      widget.controller.session.editMessage ?? '已更新轨道静音或独奏',
+      widget.controller.session.editMessage ?? AudioKeyframes2PanelsI18n.of(context).updatedTrackMuteSolo,
       isError: !applied,
     );
   }
@@ -670,7 +671,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   ) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选或在下方点选唯一目标片段。',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousSelectOrChip(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
@@ -678,7 +679,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final clamped = gainDb.clamp(-96.0, 12.0);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetClipGain(target.clip!.id, clamped),
-      okMessage: '已设置片段增益 ${clamped.toStringAsFixed(1)} dB',
+      okMessage: AudioKeyframes2PanelsI18n.of(context).setClipGainOk(clamped.toStringAsFixed(1)),
       idPrefix: 'a5-clip-gain',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -749,7 +750,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _jumpToKeyframe(_ResolvedMixerTarget target, _GainKeyframeEntry? kf) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选目标片段。',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousSelectSingle(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
@@ -761,7 +762,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       _interpolation = kf.interpolation;
       _copiedSummary = false;
       _feedbackMessage =
-          '已跳转至关键帧 @ ${_formatQSeconds(kf.localTime)} (${kf.valueDb.toStringAsFixed(1)} dB, ${kf.interpolation})';
+          AudioKeyframes2PanelsI18n.of(context).jumpedToKf(_formatQSeconds(kf.localTime), kf.valueDb.toStringAsFixed(1), kf.interpolation);
       _feedbackIsError = false;
     });
   }
@@ -769,7 +770,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _snapToPlayhead(_ResolvedMixerTarget target) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，无法对齐播放头。',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousCannotAlignPlayhead(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
@@ -800,15 +801,15 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       }
       _copiedSummary = false;
       if (clampedStart) {
-        _feedbackMessage = '播放头早于片段起点，已安全夹紧至 0.00s';
+        _feedbackMessage = AudioKeyframes2PanelsI18n.of(context).playheadClampedStart;
       } else if (clampedEnd) {
         _feedbackMessage =
-            '播放头晚于片段终点，已安全夹紧至 ${_formatQSeconds(quantized)}';
+            AudioKeyframes2PanelsI18n.of(context).playheadClampedEnd(_formatQSeconds(quantized));
       } else if (matched != null) {
         _feedbackMessage =
-            '已对齐播放头并载入既有关键帧 @ ${_formatQSeconds(quantized)} (${matched.valueDb.toStringAsFixed(1)} dB)';
+            AudioKeyframes2PanelsI18n.of(context).alignedLoadedKf(_formatQSeconds(quantized), matched.valueDb.toStringAsFixed(1));
       } else {
-        _feedbackMessage = '已对齐当前播放头 @ ${_formatQSeconds(quantized)}';
+        _feedbackMessage = AudioKeyframes2PanelsI18n.of(context).alignedPlayhead(_formatQSeconds(quantized));
       }
       _feedbackIsError = false;
     });
@@ -817,7 +818,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _addOrUpdateKeyframe(_ResolvedMixerTarget target) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，拒绝静默写入关键帧。',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousRefuseWriteKf(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
@@ -832,7 +833,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         interpolation: _interpolation,
       ),
       okMessage:
-          '已写入音量关键帧 @ ${_formatQSeconds(quantized)} (${_keyframeGainDb.toStringAsFixed(1)} dB, $_interpolation)',
+          AudioKeyframes2PanelsI18n.of(context).wroteVolumeKf(_formatQSeconds(quantized), _keyframeGainDb.toStringAsFixed(1), _interpolation),
       idPrefix: 'a5-kf-set',
     );
     setState(() {
@@ -846,7 +847,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _removeKeyframe(_ResolvedMixerTarget target) {
     if (target.ambiguousSelection || target.clip == null) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，拒绝静默删除关键帧。',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousRefuseDeleteKf(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
@@ -855,7 +856,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final quantized = _clampedQuantizedTime(_keyframeTime, clip.duration);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.RemoveGainKeyframe(clip.id, quantized),
-      okMessage: '已删除音量关键帧 @ ${_formatQSeconds(quantized)}',
+      okMessage: AudioKeyframes2PanelsI18n.of(context).deletedVolumeKf(_formatQSeconds(quantized)),
       idPrefix: 'a5-kf-del',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -874,12 +875,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     return '${seconds.toStringAsFixed(2)}s';
   }
 
-  String _kindLabel(String kind) => switch (kind) {
-        'audio' => '音频轨',
-        'video' => '视频轨',
-        'caption' => '字幕轨',
-        _ => kind,
-      };
+  String _kindLabel(String kind) => AudioKeyframes2PanelsI18n.of(context).kindLabel(kind);
 
   Widget _badge({
     Key? key,
@@ -977,16 +973,17 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       clearMute: clearMute,
       clearSolo: clearSolo,
     );
-    final actionName = clearMute ? '取消全部静音' : '取消全部独奏';
+    final a48 = AudioKeyframes2PanelsI18n.of(context);
+    final actionName = a48.clearMuteSoloAction(clearMute);
     if (plan.targetTrackIds.isEmpty) {
       if (plan.skippedLockedTrackIds.isNotEmpty) {
         _setFeedback(
-          'FIELD_LOCKED：仅锁定音频轨处于${clearMute ? '静音' : '独奏'}状态，拒绝改写',
+          a48.lockedOnlyMuteSolo(clearMute),
           isError: true,
         );
       } else {
         _setFeedback(
-          '当前无${clearMute ? '静音' : '独奏'}中的音频轨，无需重置',
+          a48.noneActiveMuteSolo(clearMute),
           isError: false,
         );
       }
@@ -1006,10 +1003,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     ];
     final skippedNote = plan.skippedLockedTrackIds.isEmpty
         ? ''
-        : '（已跳过 ${plan.skippedLockedTrackIds.length} 条锁定音频轨）';
+        : a48.skippedLockedTracksNote(plan.skippedLockedTrackIds.length);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops, label: actionName),
-      okMessage: '已对 ${plan.targetTrackIds.length} 条音频轨$actionName$skippedNote（1 步可撤销）',
+      okMessage: a48.appliedBulkMuteSolo(plan.targetTrackIds.length, actionName, skippedNote),
       idPrefix: clearMute ? 'a37-unmute-all' : 'a37-clear-solo',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -1021,25 +1018,25 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   }) {
     if (target.ambiguousSelection) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选 1 条音频片段后再整体偏移关键帧，未写入文档',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousBeforeOffset(target.selectedAudioClipIds.length),
         isError: true,
       );
       return;
     }
     final clip = target.clip;
     if (clip == null) {
-      _setFeedback('当前无可用音频片段，未写入关键帧偏移', isError: true);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).noClipOffsetError, isError: true);
       return;
     }
     if (clip.trackLocked || clip.manualGainLocked) {
       _setFeedback(
-        'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝整体偏移关键帧',
+        AudioKeyframes2PanelsI18n.of(context).fieldLockedOffsetError,
         isError: true,
       );
       return;
     }
     if (clip.keyframes.isEmpty) {
-      _setFeedback('当前片段暂无音量关键帧，无需整体偏移', isError: false);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).noKfToOffset, isError: false);
       return;
     }
 
@@ -1055,7 +1052,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       deltaDb: deltaDb,
     );
     if (!plan.hasNetChange) {
-      _setFeedback('关键帧已达增益边界，无净变化，未写入撤销栈', isError: false);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).kfAtGainBoundary, isError: false);
       return;
     }
 
@@ -1069,13 +1066,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         ),
     ];
     final sign = deltaDb >= 0 ? '+' : '';
-    final label = '关键帧整体偏移 $sign${deltaDb.toStringAsFixed(1)} dB';
+    final a48 = AudioKeyframes2PanelsI18n.of(context);
+    final label = a48.offsetLabel(sign, deltaDb.toStringAsFixed(1));
     final clampNotice = plan.clampedCount > 0
-        ? '（其中 ${plan.clampedCount} 枚已触及边界 ${AudioMixerKeyframesStrip.minGainDb.toStringAsFixed(0)}..+${AudioMixerKeyframesStrip.maxGainDb.toStringAsFixed(0)} dB 并被钳制）'
+        ? a48.offsetClampNotice(plan.clampedCount, AudioMixerKeyframesStrip.minGainDb.toStringAsFixed(0), AudioMixerKeyframesStrip.maxGainDb.toStringAsFixed(0))
         : '';
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: '已对 ${plan.shifted.length} 枚关键帧应用$label（1 步可撤销）$clampNotice',
+      okMessage: a48.offsetOk(plan.shifted.length, label, clampNotice),
       idPrefix: deltaDb >= 0 ? 'a37-offset-plus' : 'a37-offset-minus',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -1087,7 +1085,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   ) {
     if (target.ambiguousSelection) {
       _setFeedback(
-        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选 1 条音频片段后再$actionName，未写入文档',
+        AudioKeyframes2PanelsI18n.of(context).ambiguousBeforeAction(target.selectedAudioClipIds.length, actionName),
         isError: true,
       );
       return null;
@@ -1095,20 +1093,20 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     final clip = target.clip;
     if (clip == null || target.selectedAudioClipIds.isEmpty) {
       _setFeedback(
-        '请先选中目标音频片段后再执行$actionName，未写入文档',
+        AudioKeyframes2PanelsI18n.of(context).selectClipBeforeAction(actionName),
         isError: true,
       );
       return null;
     }
     if (clip.trackLocked || clip.manualGainLocked) {
       _setFeedback(
-        'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝$actionName',
+        AudioKeyframes2PanelsI18n.of(context).fieldLockedAction(actionName),
         isError: true,
       );
       return null;
     }
     if (clip.keyframes.isEmpty) {
-      _setFeedback('当前音频片段暂无音量关键帧，无需$actionName', isError: false);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).noKfForAction(actionName), isError: false);
       return null;
     }
     return clip;
@@ -1127,10 +1125,11 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     _ResolvedMixerTarget target, {
     required String interpolation,
   }) {
-    final modeLabel = interpolation == 'hold' ? '保持' : '线性';
+    final a48 = AudioKeyframes2PanelsI18n.of(context);
+    final modeLabel = a48.interpolationModeLabel(interpolation);
     final clip = _guardExplicitAudioClipForBatchEnvelope(
       target,
-      '全部设为$modeLabel',
+      a48.setAllInterpAction(modeLabel),
     );
     if (clip == null) return;
     final plan = AudioMixerKeyframesStrip.planBatchKeyframeInterpolation(
@@ -1138,7 +1137,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
       interpolation: interpolation,
     );
     if (!plan.hasNetChange) {
-      _setFeedback('全部关键帧均已为$modeLabel模式，无需重复修改', isError: false);
+      _setFeedback(a48.allAlreadyInterp(modeLabel), isError: false);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -1151,8 +1150,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         ),
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
-      doc.CompoundEditOperation(ops, label: '关键帧全部设为$modeLabel'),
-      okMessage: '已将 ${plan.updated.length} 枚关键帧设为$modeLabel（1 步可撤销）',
+      doc.CompoundEditOperation(ops, label: a48.opLabelSetAllInterp(modeLabel)),
+      okMessage: a48.setAllInterpOk(plan.updated.length, modeLabel),
       idPrefix: interpolation == 'hold' ? 'a39-interp-hold' : 'a39-interp-linear',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -1161,14 +1160,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _applyBatchKeyframeZeroReset(_ResolvedMixerTarget target) {
     final clip = _guardExplicitAudioClipForBatchEnvelope(
       target,
-      '全部归零 0 dB',
+      AudioKeyframes2PanelsI18n.of(context).resetAllZeroAction,
     );
     if (clip == null) return;
     final plan = AudioMixerKeyframesStrip.planBatchKeyframeZeroReset(
       _samplesOf(clip),
     );
     if (!plan.hasNetChange) {
-      _setFeedback('全部关键帧增益均已为 0.0 dB，无需重复归零', isError: false);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).allAlreadyZero, isError: false);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -1181,8 +1180,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         ),
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
-      doc.CompoundEditOperation(ops, label: '关键帧全部归零 0 dB'),
-      okMessage: '已将 ${plan.updated.length} 枚关键帧重置为 0.0 dB（1 步可撤销）',
+      doc.CompoundEditOperation(ops, label: AudioKeyframes2PanelsI18n.of(context).opLabelResetAllZero),
+      okMessage: AudioKeyframes2PanelsI18n.of(context).resetAllZeroOk(plan.updated.length),
       idPrefix: 'a39-reset-0db',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -1191,14 +1190,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
   void _applyBatchKeyframeClear(_ResolvedMixerTarget target) {
     final clip = _guardExplicitAudioClipForBatchEnvelope(
       target,
-      '清空全部关键帧',
+      AudioKeyframes2PanelsI18n.of(context).clearAllKfAction,
     );
     if (clip == null) return;
     final plan = AudioMixerKeyframesStrip.planBatchKeyframeClear(
       _samplesOf(clip),
     );
     if (!plan.hasNetChange) {
-      _setFeedback('当前音频片段暂无音量关键帧，无需清空', isError: false);
+      _setFeedback(AudioKeyframes2PanelsI18n.of(context).noKfToClear, isError: false);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -1206,8 +1205,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         doc.RemoveGainKeyframe(clip.id, localTime),
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
-      doc.CompoundEditOperation(ops, label: '清空全部音量关键帧'),
-      okMessage: '已清空 ${plan.localTimes.length} 枚音量关键帧（1 步可撤销）',
+      doc.CompoundEditOperation(ops, label: AudioKeyframes2PanelsI18n.of(context).opLabelClearAllKf),
+      okMessage: AudioKeyframes2PanelsI18n.of(context).clearAllKfOk(plan.localTimes.length),
       idPrefix: 'a39-clear-all',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
@@ -1231,11 +1230,12 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         tracks.where((t) => t.kind == 'audio' && t.solo).length;
     final visualCaptionCount = tracks.length - audioTrackCount;
 
+    final a48 = AudioKeyframes2PanelsI18n.of(context);
     final statusSummary = target.ambiguousSelection
-        ? '音频轨 M$mutedAudioCount/S$soloAudioCount · 多选歧义 (${target.selectedAudioClipIds.length})'
+        ? a48.statusSummaryAmbiguous(mutedAudioCount, soloAudioCount, target.selectedAudioClipIds.length)
         : selectedClip == null
-            ? '音频轨 M$mutedAudioCount/S$soloAudioCount · 无音频片段'
-            : '音频轨 M$mutedAudioCount/S$soloAudioCount · ${selectedClip.label} · ${selectedClip.keyframes.length} 关键帧';
+            ? a48.statusSummaryNoClip(mutedAudioCount, soloAudioCount)
+            : a48.statusSummarySelected(mutedAudioCount, soloAudioCount, selectedClip.label, selectedClip.keyframes.length);
 
     final deterministicSummary =
         AudioMixerKeyframesStrip.buildDeterministicMixerSummary(
@@ -1274,11 +1274,22 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '多轨混音与音量关键帧',
+                a48.mixerHeaderTitle,
                 style: TextStyle(
                   color: Color(palette.textPrimary),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
+                ),
+              ),
+              Directionality(
+                key: const Key('a48_mixer_keyframes_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'M$mutedAudioCount/S$soloAudioCount',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 11,
+                  ),
                 ),
               ),
               Directionality(
@@ -1311,9 +1322,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           ),
           const SizedBox(height: 4),
           Text(
-            '音频轨走 SetAudioTrackState / I-009 关键帧（1 步撤销）；'
-            '视频/字幕轨静音独奏与轨道头使用同一命令，锁定轨道拒绝修改；'
-            '本混音面板不改写 syncLock（可在专业时间线轨道头的「同步锁（SL）」切换）；导出默认不启用限幅器。',
+            a48.mixerHonestyNote,
             key: Key('audio-mixer-honesty-note'),
             style: TextStyle(
               color: Color(palette.textSecondary),
@@ -1341,7 +1350,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ),
               ),
               child: Text(
-                i18n.localizeFeedback(_feedbackMessage!),
+                _feedbackMessage!,
                 style: TextStyle(
                   color: Color(
                     _feedbackIsError
@@ -1361,7 +1370,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '轨道混音（M 静音 / S 独奏）',
+                a48.mixerTrackSectionTitle,
                 style: TextStyle(
                   color: Color(palette.textPrimary),
                   fontSize: 13,
@@ -1467,7 +1476,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                           ),
                         ),
                         child: Text(
-                          '已锁定',
+                          a48.lockedBadge,
                           style: TextStyle(
                             color: Color(palette.statusWarn),
                             fontSize: 11,
@@ -1510,7 +1519,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             ],
           const SizedBox(height: 8),
           Text(
-            '音频片段增益与 I-009 音量关键帧',
+            a48.clipGainSectionTitle,
             style: TextStyle(
               color: Color(palette.textPrimary),
               fontSize: 13,
@@ -1520,7 +1529,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
           const SizedBox(height: 8),
           if (selectedClip == null)
             Text(
-              '当前时间线暂无音频片段，请先添加音频素材。',
+              a48.noAudioClipEmpty,
               style: TextStyle(
                 color: Color(palette.textSecondary),
                 fontSize: 12,
@@ -1559,8 +1568,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             const SizedBox(height: 8),
             Text(
               target.ambiguousSelection
-                  ? 'AMBIGUOUS_AUDIO_SELECTION：已多选 ${target.selectedAudioClipIds.length} 条音频片段，请单选或点击上方片段芯片指定目标。'
-                  : '静态片段增益：${selectedClip.staticGainDb.toStringAsFixed(1)} dB（时长 ${_formatQSeconds(selectedClip.duration)}）',
+                  ? a48.ambiguousSelectChipAbove(target.selectedAudioClipIds.length)
+                  : a48.staticClipGainLine(selectedClip.staticGainDb.toStringAsFixed(1), _formatQSeconds(selectedClip.duration)),
               style: TextStyle(
                 color: Color(
                   target.ambiguousSelection
@@ -1607,7 +1616,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '关键帧编辑：时间 ${_formatQSeconds(_keyframeTime)} · 增益 ${_keyframeGainDb.toStringAsFixed(1)} dB · 插值 $_interpolation',
+                          a48.keyframeEditLine(_formatQSeconds(_keyframeTime), _keyframeGainDb.toStringAsFixed(1), _interpolation),
                           style: TextStyle(
                             color: Color(palette.textPrimary),
                             fontSize: 12,
@@ -1616,8 +1625,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                         _badge(
                           key: AudioMixerKeyframesStrip.keyframeMatchBadgeKey,
                           label: matchedKf != null
-                              ? '已命中既有关键帧（保存将更新）'
-                              : '新关键帧位置',
+                              ? a48.hitExistingKeyframe
+                              : a48.newKeyframeSlot,
                           colorToken: matchedKf != null
                               ? palette.statusOk
                               : palette.statusInfo,
@@ -1760,7 +1769,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             const SizedBox(height: 8),
             if (selectedClip.keyframes.isEmpty)
               Text(
-                '当前片段暂无音量关键帧。',
+                a48.noKeyframesEmpty,
                 style: TextStyle(
                   color: Color(palette.textSecondary),
                   fontSize: 12,

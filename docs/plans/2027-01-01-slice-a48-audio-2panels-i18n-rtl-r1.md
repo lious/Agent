@@ -64,3 +64,14 @@
 | 轮次 | 文档 | 节次 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | R1（2027-01-01） | `docs/plans/2027-01-01-slice-a48-audio-2panels-i18n-rtl-r1.md` | 全文 | 原拟时间线 `focusRing` 方案与 `@美术设计` M62 重叠，已主动撤回 | 新建零冲突 Slice A48 纯规划 R1：为 `audio_mixer_keyframes_strip.dart`（69 处）与 `inspector_audio_gain_keyframe_controls.dart`（48 处）接入 5 语种 + 阿语 RTL 与技术 LTR 守卫，严格 5 文件、纯 RED→GREEN TDD 与完整总清单 | 主动避让 M62 后重新送审（齐 4/4 前不编码） |
+
+### R2 代码实现与云端 Linux 实测记录（2027-01-01）
+- **修改内容**：
+  - `packages/studio_editor_ui/lib/audio_keyframes_2panels_i18n.dart`：新增 5 语（`zhHans`/`en`/`ja`/`es`/`ar`）强类型文案表 `AudioKeyframes2PanelsI18n`，直接读取 `WorkbenchLocaleScope.maybeOf(context)`，无 Scope 时 100% 保持简体中文旧文案；零 `runtimeType.toString()`。
+  - `packages/studio_editor_ui/lib/audio_mixer_keyframes_strip.dart`：全部 65 行非注释硬编码中文清零，新增常驻纯技术 LTR 守卫 `Key('a48_mixer_keyframes_technical_ltr')`（仅包裹 `M$mutedAudioCount/S$soloAudioCount`），直接展示本地化后的 `_feedbackMessage`。
+  - `packages/studio_editor_ui/lib/inspector_audio_gain_keyframe_controls.dart`：全部 46 行非注释硬编码中文清零，新增常驻纯技术 LTR 守卫 `Key('a48_gain_keyframe_technical_ltr')`（仅包裹 `SetGainKeyframe · [-96, 12] dB`），直接展示本地化后的 `_inlineFeedback`；`_resolveStatusBadge` 保持无参默认简体中文兼容既有静态单测。
+  - `packages/studio_editor_ui/test/audio_keyframes_2panels_i18n_rtl_a48_20270101_test.dart`：新增 T1–T6（无 Scope 简体兼容、5 语热切换与 `en`/`es`/`ar` 零中文守卫、阿语 RTL + 双纯技术 LTR 守卫、RTL × 浅色/高对比 × 3 视口零溢出零弹窗、英文诚实守卫、Web-safe 与零非注释中文静态守卫）。
+- **纯 RED → GREEN 实证**：
+  - **纯 RED**（未改 `lib/`）：`flutter test --no-pub --concurrency=1 test/audio_keyframes_2panels_i18n_rtl_a48_20270101_test.dart` → `A48_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T5/T6 真实运行期与静态断言失败，零编译错误）。
+  - **GREEN**：`flutter analyze --no-pub` 4 项 → `No issues found!`；5 份套件严格串行回归（`--concurrency=1`：`a48` `6/6`、`a41` `6/6`、`a40` `5/5`、`a39` `6/6`、`a38` `6/6`）→ **`29/29 All tests passed!`**。
+- **修改记录**：`docs/plans/2027-01-01-slice-a48-audio-2panels-i18n-rtl-r1.md` — 新增「R2 代码实现与云端 Linux 实测记录」一节 — 改前为 4/4 通过的纯规划 R1；改后补录 TDD 纯 RED → GREEN 实测证据与严格 5 文件变更明细 — 对应本轮代码提审。
