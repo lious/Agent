@@ -148,6 +148,12 @@ Uint8List composeNestedRgbaLayerStack({
   return canvas;
 }
 
+enum _IsolatedTransitionMode {
+  upperCoverage,
+  singleBlack,
+  baseOpaqueBlackEdges,
+}
+
 final class S1NativeCpuFrameSource {
   S1NativeCpuFrameSource({
     required this.liveDocument,
@@ -308,8 +314,6 @@ final class S1NativeCpuFrameSource {
     _refuseRootNestedSequenceClipIfRetimed(docJson, fps, time, input.snapshot);
     final point = graph.sampleFrame(time);
     if (!point.isGap && point.secondary != null) {
-      _refuseNativeTransitionIfGraded(point, input.snapshot);
-      _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
       _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
       _refuseNativeTransitionIfRetimed(point, input.snapshot);
     }
@@ -326,11 +330,20 @@ final class S1NativeCpuFrameSource {
     final singleBackground = parseOpaqueSequenceBackgroundRgba(
       seq['backgroundRGBA'],
     );
+    if (singleBackground == null) {
+      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+    }
+    final singleTransitionGradedOrMasked =
+        !point.isGap &&
+        point.secondary != null &&
+        !point.isNestedResolved &&
+        !point.secondary!.isNestedResolved &&
+        (_transitionHasNonIdentityColorGrade(point, input.snapshot) ||
+            _transitionHasNonIdentityMotionMask(point, input.snapshot));
     final singleMotionNonIdentity =
         !point.isGap &&
         !point.isNestedResolved &&
         point.secondary == null &&
-        singleBackground != null &&
         _isOpaqueBlack(singleBackground) &&
         _hasNonIdentityClipMotionMask(point.clipId, input.snapshot);
 
@@ -338,7 +351,33 @@ final class S1NativeCpuFrameSource {
     late int height;
     late Uint8List rgba;
 
-    if (singleMotionNonIdentity) {
+    if (singleTransitionGradedOrMasked) {
+      final cw = graph.previewWidth;
+      final ch = graph.previewHeight;
+      final black = _isOpaqueBlack(singleBackground);
+      final composed = await _composeIsolatedTransitionCoverageLayer(
+        singleTrackJson: docJson,
+        outerDocJson: docJson,
+        point: point,
+        time: time,
+        width: cw,
+        height: ch,
+        snapshot: input.snapshot,
+        mode: black
+            ? _IsolatedTransitionMode.singleBlack
+            : _IsolatedTransitionMode.baseOpaqueBlackEdges,
+      );
+      rgba = await _stackOverBackground(
+        width: cw,
+        height: ch,
+        backgroundRgba8: singleBackground,
+        layers: [
+          (rgba: composed, opacityQ16: black ? 65536 : point.opacityQ16),
+        ],
+      );
+      width = cw;
+      height = ch;
+    } else if (singleMotionNonIdentity) {
       // Single-track opaque black with non-identity motion/mask: resample at
       // full opacity through previewDocumentAt when point.opacityQ16 != 65536
       // so document opacity is not applied twice, then stack once over black.
@@ -426,7 +465,6 @@ final class S1NativeCpuFrameSource {
       if (!point.isGap &&
           !point.isNestedResolved &&
           point.secondary == null &&
-          singleBackground != null &&
           _isOpaqueBlack(singleBackground)) {
         rgba = _gradeClipRgba(rgba, point.clipId, input.snapshot);
       }
@@ -455,7 +493,6 @@ final class S1NativeCpuFrameSource {
       if (!point.isGap &&
           !point.isNestedResolved &&
           point.secondary == null &&
-          singleBackground != null &&
           _isOpaqueBlack(singleBackground)) {
         rgba = _applyClipAdjustmentLayerRgba(
           rgba: rgba,
@@ -467,9 +504,6 @@ final class S1NativeCpuFrameSource {
           snapshot: input.snapshot,
           layerOpacity: point.opacityQ16 / 65536.0,
         );
-      }
-      if (singleBackground == null) {
-        throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
       }
       if (!_isOpaqueBlack(singleBackground)) {
         // PEC G15: gaps fill the canvas background; visible clips are sampled as
@@ -611,16 +645,15 @@ final class S1NativeCpuFrameSource {
     return applyClipColorGradeToRgba8(rgba, spec);
   }
 
-  static void _refuseNativeTransitionIfGraded(
+  static bool _transitionHasNonIdentityColorGrade(
     TimelineVideoPoint point,
     NormalizedTimelineSnapshot snapshot,
   ) {
     final secondary = point.secondary;
-    if (secondary == null) return;
-    if (_hasNonIdentityClipColorGrade(point.clipId, snapshot) ||
-        _hasNonIdentityClipColorGrade(secondary.clipId, snapshot)) {
-      throw const StudioException('CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED');
-    }
+    if (secondary == null) return false;
+    final left = _hasNonIdentityClipColorGrade(point.clipId, snapshot);
+    final right = _hasNonIdentityClipColorGrade(secondary.clipId, snapshot);
+    return left || right;
   }
 
   static ClipMotionMaskSpec? _clipMotionMaskSpec(
@@ -646,16 +679,309 @@ final class S1NativeCpuFrameSource {
     return spec != null && !spec.isIdentity;
   }
 
-  static void _refuseNativeTransitionIfMotionMasked(
+  static bool _transitionHasNonIdentityMotionMask(
     TimelineVideoPoint point,
     NormalizedTimelineSnapshot snapshot,
   ) {
     final secondary = point.secondary;
-    if (secondary == null) return;
-    if (_hasNonIdentityClipMotionMask(point.clipId, snapshot) ||
-        _hasNonIdentityClipMotionMask(secondary.clipId, snapshot)) {
-      throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
+    if (secondary == null) return false;
+    final left = _hasNonIdentityClipMotionMask(point.clipId, snapshot);
+    final right = _hasNonIdentityClipMotionMask(secondary.clipId, snapshot);
+    return left || right;
+  }
+
+  static bool _isolatedLegHasActiveDocMask(
+    Map<String, dynamic> isolatedDocJson,
+    String clipId,
+  ) {
+    final sequences = isolatedDocJson['sequences'];
+    if (sequences is! List || sequences.isEmpty) return false;
+    final seq = sequences.first;
+    if (seq is! Map) return false;
+    final tracks = seq['tracks'];
+    if (tracks is! List) return false;
+    Set<String>? clipEffectIds;
+    for (final rawTrack in tracks) {
+      if (rawTrack is! Map || rawTrack['kind'] != 'video') continue;
+      final items = rawTrack['items'];
+      if (items is! List) continue;
+      for (final item in items) {
+        if (item is Map && item['id'] == clipId) {
+          final rawIds = item['effectIds'];
+          clipEffectIds = rawIds is List
+              ? rawIds.whereType<String>().toSet()
+              : const <String>{};
+          break;
+        }
+      }
+      if (clipEffectIds != null) break;
     }
+    if (clipEffectIds == null || clipEffectIds.isEmpty) return false;
+    final effects = isolatedDocJson['effects'];
+    if (effects is! List) return false;
+    for (final e in effects) {
+      if (e is! Map) continue;
+      if (!clipEffectIds.contains(e['id'])) continue;
+      if (e['type'] != 'mask') continue;
+      if (e['enabled'] == false) continue;
+      final owner = e['owner'];
+      if (owner is Map && owner['kind'] == 'clip' && owner['id'] == clipId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<Uint8List> _composeIsolatedTransitionCoverageLayer({
+    required Map<String, dynamic> singleTrackJson,
+    required Map<String, dynamic> outerDocJson,
+    required TimelineVideoPoint point,
+    required Q time,
+    required int width,
+    required int height,
+    required NormalizedTimelineSnapshot snapshot,
+    required _IsolatedTransitionMode mode,
+  }) async {
+    final coverageSampler =
+        previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
+    if (coverageSampler == null) {
+      throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
+    }
+    final rightPoint = point.secondary!;
+    final leftDocJson = projectJsonWithIsolatedTransitionLeg(
+      singleTrackJson,
+      leg: point,
+      time: time,
+    );
+    final rightDocJson = projectJsonWithIsolatedTransitionLeg(
+      singleTrackJson,
+      leg: rightPoint,
+      time: time,
+    );
+    final leftDoc = ProjectDocument.fromJson(leftDocJson);
+    final rightDoc = ProjectDocument.fromJson(rightDocJson);
+    final leftPreview = await coverageSampler(leftDoc, time);
+    final rightPreview = await coverageSampler(rightDoc, time);
+    if (leftPreview.width != rightPreview.width ||
+        leftPreview.height != rightPreview.height) {
+      throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
+    }
+    final baseEdges = mode != _IsolatedTransitionMode.upperCoverage;
+    final leftHasDocMask =
+        baseEdges && _isolatedLegHasActiveDocMask(leftDocJson, point.clipId);
+    final rightHasDocMask =
+        baseEdges &&
+        _isolatedLegHasActiveDocMask(rightDocJson, rightPoint.clipId);
+
+    var lw = leftPreview.width;
+    var lh = leftPreview.height;
+    var lRgba = _gradeClipRgba(
+      Uint8List.fromList(leftPreview.rgba),
+      point.clipId,
+      snapshot,
+    );
+    if (baseEdges && !leftHasDocMask) {
+      lRgba = composeCoverageLayerOverBlack(
+        rgba: lRgba,
+        width: lw,
+        height: lh,
+      );
+    }
+    final lMotion = _applyClipMotionMaskRgba(
+      rgba: lRgba,
+      width: lw,
+      height: lh,
+      clipId: point.clipId,
+      docJson: outerDocJson,
+      time: time,
+      snapshot: snapshot,
+    );
+    lRgba = _attenuateStraightRgbaAlpha(lMotion.rgba, lMotion.opacityFactor);
+
+    var rw = rightPreview.width;
+    var rh = rightPreview.height;
+    var rRgba = _gradeClipRgba(
+      Uint8List.fromList(rightPreview.rgba),
+      rightPoint.clipId,
+      snapshot,
+    );
+    if (baseEdges && !rightHasDocMask) {
+      rRgba = composeCoverageLayerOverBlack(
+        rgba: rRgba,
+        width: rw,
+        height: rh,
+      );
+    }
+    final rMotion = _applyClipMotionMaskRgba(
+      rgba: rRgba,
+      width: rw,
+      height: rh,
+      clipId: rightPoint.clipId,
+      docJson: outerDocJson,
+      time: time,
+      snapshot: snapshot,
+    );
+    rRgba = rMotion.rgba;
+    final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
+      rightPoint.opacityQ16,
+      rMotion.opacityFactor,
+    );
+
+    if (lw != width || lh != height) {
+      final fittedL = fitProgramRgbaIntoOutput(
+        sourceWidth: lw,
+        sourceHeight: lh,
+        sourceRgba: lRgba,
+        outputWidth: width,
+        outputHeight: height,
+        padAlpha: (baseEdges && !leftHasDocMask) ? 255 : 0,
+      );
+      lw = fittedL.width;
+      lh = fittedL.height;
+      lRgba = fittedL.rgba;
+    }
+    if (rw != width || rh != height) {
+      final fittedR = fitProgramRgbaIntoOutput(
+        sourceWidth: rw,
+        sourceHeight: rh,
+        sourceRgba: rRgba,
+        outputWidth: width,
+        outputHeight: height,
+        padAlpha: (baseEdges && !rightHasDocMask) ? 255 : 0,
+      );
+      rw = fittedR.width;
+      rh = fittedR.height;
+      rRgba = fittedR.rgba;
+    }
+    final expectedBytes = width * height * 4;
+    if (lw != width ||
+        lh != height ||
+        rw != width ||
+        rh != height ||
+        lRgba.length != expectedBytes ||
+        rRgba.length != expectedBytes) {
+      throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+    }
+
+    if (mode == _IsolatedTransitionMode.singleBlack &&
+        point.opacityQ16 != 65536) {
+      lRgba = _attenuateStraightRgbaAlpha(
+        lRgba,
+        point.opacityQ16.clamp(0, 65536) / 65536.0,
+      );
+    }
+
+    if (isCrossDissolvePoint(point)) {
+      return composeDissolveCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        mixQ16: point.mixQ16,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isWipeTransitionPoint(point)) {
+      final wipe = point.wipe!;
+      return composeWipeCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: wipeSampleProgressAsDouble(wipe),
+        direction: wipe.direction,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isPushTransitionPoint(point)) {
+      final push = point.push!;
+      return composePushCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: pushSampleProgressAsDouble(push),
+        direction: push.direction,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isSlideTransitionPoint(point)) {
+      final slide = point.slide!;
+      return composeSlideCoverageLayer(
+        width: width,
+        height: height,
+        outgoing: lRgba,
+        incoming: rRgba,
+        progress: slideSampleProgressAsDouble(slide),
+        direction: slide.direction,
+        incomingOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isDipToColorTransitionPoint(point)) {
+      final dip = point.dipToColor!;
+      return composeDipToColorCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: dipToColorSampleProgressAsDouble(dip),
+        colorRgb: dip.colorRgb,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isIrisWipeTransitionPoint(point)) {
+      final iris = point.irisWipe!;
+      return composeIrisWipeCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: irisWipeSampleProgressAsDouble(iris),
+        mode: iris.mode,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isClockWipeTransitionPoint(point)) {
+      final clock = point.clockWipe!;
+      return composeClockWipeCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: clockWipeSampleProgressAsDouble(clock),
+        direction: clock.direction,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isLumaWipeTransitionPoint(point)) {
+      final luma = point.lumaWipe!;
+      return composeLumaWipeCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: lumaWipeSampleProgressAsDouble(luma),
+        softness: luma.softness,
+        invert: luma.invert,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (isZoomTransitionPoint(point)) {
+      final zoom = point.zoom!;
+      return composeZoomCoverageLayer(
+        width: width,
+        height: height,
+        left: lRgba,
+        right: rRgba,
+        progress: zoomSampleProgressAsDouble(zoom),
+        mode: zoom.mode,
+        rightOpacityQ16: effectiveRightOpacityQ16,
+      );
+    }
+    if (_transitionHasNonIdentityColorGrade(point, snapshot)) {
+      throw const StudioException('CLIP_COLOR_GRADE_TRANSITION_UNSUPPORTED');
+    }
+    throw const StudioException('CLIP_MOTION_MASK_TRANSITION_UNSUPPORTED');
   }
 
   static ClipAdjustmentLayerSpec? _clipAdjustmentLayerSpec(
@@ -1177,1108 +1503,86 @@ final class S1NativeCpuFrameSource {
         _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
         _refuseNativeTransitionIfRetimed(point, input.snapshot);
       }
-      if (upperTrackDissolveAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isCrossDissolve: isCrossDissolve,
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
+      final upperTransitionAdmitted =
+          upperTrackDissolveAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isCrossDissolve: isCrossDissolve,
+          ) ||
+          upperTrackWipeAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isWipeTransition: isWipeTransitionPoint(point),
+          ) ||
+          upperTrackPushAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isPushTransition: isPushTransitionPoint(point),
+          ) ||
+          upperTrackSlideAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isSlideTransition: isSlideTransitionPoint(point),
+          ) ||
+          upperTrackDipToColorAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isDipToColorTransition: isDipToColorTransitionPoint(point),
+          ) ||
+          upperTrackIrisWipeAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isIrisWipeTransition: isIrisWipeTransitionPoint(point),
+          ) ||
+          upperTrackClockWipeAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isClockWipeTransition: isClockWipeTransitionPoint(point),
+          ) ||
+          upperTrackLumaWipeAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isLumaWipeTransition: isLumaWipeTransitionPoint(point),
+          ) ||
+          upperTrackZoomAdmitted(
+            visibleVideoTracks: videoTracks,
+            trackId: trackId,
+            isZoomTransition: isZoomTransitionPoint(point),
           );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final dissolved = composeDissolveCoverageLayer(
+      if (upperTransitionAdmitted) {
+        final composed = await _composeIsolatedTransitionCoverageLayer(
+          singleTrackJson: singleJson,
+          outerDocJson: docJson,
+          point: point,
+          time: time,
           width: width,
           height: height,
-          left: lRgba,
-          right: rRgba,
-          mixQ16: point.mixQ16,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: dissolved, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G18: non-bottom visible track directional wipe. Sample both legs
-      // as isolated single clips with geometric coverage (G17 isolation), then
-      // hard-edge select per pixel with the same even boundary as single-track
-      // wipe, keeping the chosen leg coverage (incoming attenuated by right
-      // clip opacity). Preview and encodeS1 share this frame source.
-      if (upperTrackWipeAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isWipeTransition: isWipeTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final wipe = point.wipe!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
           snapshot: input.snapshot,
+          mode: _IsolatedTransitionMode.upperCoverage,
         );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final wiped = composeWipeCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: wipeSampleProgressAsDouble(wipe),
-          direction: wipe.direction,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: wiped, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G19: non-bottom visible track directional push. Sample both legs
-      // as isolated single clips with geometric coverage (G17 isolation), then
-      // move RGB and coverage by the same even
-      // displacement and source-coordinate rule as single-track push, keeping
-      // the moved leg coverage (incoming attenuated by right
-      // clip opacity). Preview and encodeS1 share this frame source.
-      if (upperTrackPushAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isPushTransition: isPushTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final push = point.push!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final pushed = composePushCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: pushSampleProgressAsDouble(push),
-          direction: push.direction,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: pushed, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G20: non-bottom visible track directional slide. Sample both legs
-      // as isolated single clips with geometric coverage (G17 isolation), then
-      // keep outgoing stationary and composite the shifted incoming leg over it
-      // in linear light using geometric coverage (incoming attenuated by
-      // incoming clip opacity). Preview and encodeS1 share this frame source.
-      if (upperTrackSlideAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isSlideTransition: isSlideTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final slide = point.slide!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final slid = composeSlideCoverageLayer(
-          width: width,
-          height: height,
-          outgoing: lRgba,
-          incoming: rRgba,
-          progress: slideSampleProgressAsDouble(slide),
-          direction: slide.direction,
-          incomingOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: slid, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G21: non-bottom visible track dipToColor. Sample both legs as
-      // isolated single clips with geometric coverage (G17 isolation), then
-      // blend the current leg (left in phase 1, right attenuated by right clip
-      // opacity in phase 2) with the opaque colorRgb in premultiplied BT.709
-      // linear light, interpolating coverage toward 1. Preview and encodeS1
-      // share this frame source.
-      if (upperTrackDipToColorAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isDipToColorTransition: isDipToColorTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final dip = point.dipToColor!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final dipped = composeDipToColorCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: dipToColorSampleProgressAsDouble(dip),
-          colorRgb: dip.colorRgb,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: dipped, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G22: non-bottom visible track irisWipe. Sample both legs as
-      // isolated single clips with geometric coverage (G17 isolation), then
-      // select one leg per pixel with the hard-edged centered circle rule
-      // identical to native render_iris_wipe_frame (irisWipeSelectsIncoming),
-      // keeping the selected leg's coverage (incoming attenuated by the right
-      // clip opacity). Preview and encodeS1 share this frame source.
-      if (upperTrackIrisWipeAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isIrisWipeTransition: isIrisWipeTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final iris = point.irisWipe!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final irised = composeIrisWipeCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: irisWipeSampleProgressAsDouble(iris),
-          mode: iris.mode,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: irised, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G23: non-bottom visible track clockWipe. Sample both legs as
-      // isolated single clips with geometric coverage (G17 isolation), then
-      // select one leg per pixel with the hard-edged 12-o'clock polar sector
-      // rule identical to native render_clock_wipe_frame
-      // (clockWipeSelectsIncoming), keeping the selected leg's coverage
-      // (incoming attenuated by the right clip opacity). Preview and encodeS1
-      // share this frame source.
-      if (upperTrackClockWipeAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isClockWipeTransition: isClockWipeTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final clock = point.clockWipe!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final clocked = composeClockWipeCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: clockWipeSampleProgressAsDouble(clock),
-          direction: clock.direction,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: clocked, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G24: non-bottom visible track lumaWipe. Sample both legs as
-      // isolated single clips with geometric coverage (G17 isolation), then
-      // blend in linear light with per-pixel lumaWipeWeight computed on
-      // incoming black-backed linear RGB (including coverage and right
-      // opacity). Preview and encodeS1 share this frame source.
-      if (upperTrackLumaWipeAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isLumaWipeTransition: isLumaWipeTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final luma = point.lumaWipe!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final lumad = composeLumaWipeCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: lumaWipeSampleProgressAsDouble(luma),
-          softness: luma.softness,
-          invert: luma.invert,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: lumad, opacityQ16: point.opacityQ16));
-        continue;
-      }
-      // PEC G25: non-bottom visible track zoom transition. Sample both legs as
-      // isolated single clips with geometric coverage (G17 isolation), then
-      // resample premultiplied linear RGB + coverage with bilinear weights
-      // (outside-source neighbors P = 0, K = 0) and blend by progress.
-      // Preview and encodeS1 share this frame source.
-      if (upperTrackZoomAdmitted(
-        visibleVideoTracks: videoTracks,
-        trackId: trackId,
-        isZoomTransition: isZoomTransitionPoint(point),
-      )) {
-        final coverageSampler =
-            previewIsolatedTransitionLegAt ?? previewLayerDocumentAt;
-        if (coverageSampler == null) {
-          throw const StudioException('S5_TRACK_STACK_ADAPTER_UNAVAILABLE');
-        }
-        final zoom = point.zoom!;
-        final leftDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: point,
-            time: time,
-          ),
-        );
-        final rightPoint = point.secondary!;
-        final rightDoc = ProjectDocument.fromJson(
-          projectJsonWithIsolatedTransitionLeg(
-            singleJson,
-            leg: rightPoint,
-            time: time,
-          ),
-        );
-        final leftPreview = await coverageSampler(leftDoc, time);
-        final rightPreview = await coverageSampler(rightDoc, time);
-        if (leftPreview.width != rightPreview.width ||
-            leftPreview.height != rightPreview.height) {
-          throw const StudioException('DISSOLVE_SOURCE_MISMATCH');
-        }
-        var lw = leftPreview.width;
-        var lh = leftPreview.height;
-        var lRgba = _gradeClipRgba(
-          Uint8List.fromList(leftPreview.rgba),
-          point.clipId,
-          input.snapshot,
-        );
-        final lMotion = _applyClipMotionMaskRgba(
-          rgba: lRgba,
-          width: lw,
-          height: lh,
-          clipId: point.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        lRgba = _attenuateStraightRgbaAlpha(
-          lMotion.rgba,
-          lMotion.opacityFactor,
-        );
-        var rw = rightPreview.width;
-        var rh = rightPreview.height;
-        var rRgba = _gradeClipRgba(
-          Uint8List.fromList(rightPreview.rgba),
-          rightPoint.clipId,
-          input.snapshot,
-        );
-        final rMotion = _applyClipMotionMaskRgba(
-          rgba: rRgba,
-          width: rw,
-          height: rh,
-          clipId: rightPoint.clipId,
-          docJson: docJson,
-          time: time,
-          snapshot: input.snapshot,
-        );
-        rRgba = rMotion.rgba;
-        final effectiveRightOpacityQ16 = _effectiveOpacityQ16(
-          rightPoint.opacityQ16,
-          rMotion.opacityFactor,
-        );
-        if (lw != width || lh != height) {
-          final fittedL = fitProgramRgbaIntoOutput(
-            sourceWidth: lw,
-            sourceHeight: lh,
-            sourceRgba: lRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          lw = fittedL.width;
-          lh = fittedL.height;
-          lRgba = fittedL.rgba;
-          final fittedR = fitProgramRgbaIntoOutput(
-            sourceWidth: rw,
-            sourceHeight: rh,
-            sourceRgba: rRgba,
-            outputWidth: width,
-            outputHeight: height,
-            padAlpha: 0,
-          );
-          rw = fittedR.width;
-          rh = fittedR.height;
-          rRgba = fittedR.rgba;
-        }
-        if (lw != width ||
-            lh != height ||
-            rw != width ||
-            rh != height ||
-            lRgba.length != expectedBytes ||
-            rRgba.length != expectedBytes) {
-          throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
-        }
-        final zoomed = composeZoomCoverageLayer(
-          width: width,
-          height: height,
-          left: lRgba,
-          right: rRgba,
-          progress: zoomSampleProgressAsDouble(zoom),
-          mode: zoom.mode,
-          rightOpacityQ16: effectiveRightOpacityQ16,
-        );
-        layers.add((rgba: zoomed, opacityQ16: point.opacityQ16));
+        layers.add((rgba: composed, opacityQ16: point.opacityQ16));
         continue;
       }
       if (point.secondary != null) {
-        _refuseNativeTransitionIfGraded(point, input.snapshot);
-        _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
         _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
         _refuseNativeTransitionIfRetimed(point, input.snapshot);
+        if (!point.isNestedResolved &&
+            !point.secondary!.isNestedResolved &&
+            (_transitionHasNonIdentityColorGrade(point, input.snapshot) ||
+                _transitionHasNonIdentityMotionMask(point, input.snapshot))) {
+          final composed = await _composeIsolatedTransitionCoverageLayer(
+            singleTrackJson: singleJson,
+            outerDocJson: docJson,
+            point: point,
+            time: time,
+            width: width,
+            height: height,
+            snapshot: input.snapshot,
+            mode: _IsolatedTransitionMode.baseOpaqueBlackEdges,
+          );
+          layers.add((rgba: composed, opacityQ16: point.opacityQ16));
+          continue;
+        }
       }
       final multiRetimeOverrides =
           (!point.isNestedResolved && point.secondary == null)
