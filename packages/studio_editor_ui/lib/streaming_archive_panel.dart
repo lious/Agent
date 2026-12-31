@@ -341,10 +341,10 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         session.activePanelSessionHasChanges) {
       setState(() {
         _phase = _ArchiveUiPhase.failed;
-        _outcome = const WorkbenchArchiveUiOutcome(
+        _outcome = WorkbenchArchiveUiOutcome(
           ok: false,
           errorCode: 'ARCHIVE_UNAPPLIED_PANEL_SESSION',
-          errorDetail: '当前面板有未应用的修改，请先应用或取消后再开始归档。',
+          errorDetail: _t.archiveErrUnappliedEdits,
         );
       });
       return;
@@ -360,11 +360,11 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         )) {
       setState(() {
         _phase = _ArchiveUiPhase.failed;
-        _outcome = const WorkbenchArchiveUiOutcome(
+        _outcome = WorkbenchArchiveUiOutcome(
           ok: false,
           errorCode: 'ARCHIVE_DESTINATION_IN_USE',
           errorDetail:
-              '解包目标目录与当前工程根目录重叠，为防止误删已打开工程素材已拦截，请改用独立解包目录。',
+              _t.archiveErrRootOverlap,
         );
       });
       return;
@@ -568,10 +568,10 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
           _waitingForSchedule = false;
           _phase = _ArchiveUiPhase.cancelled;
           _outcome = switchedProject
-              ? const WorkbenchArchiveUiOutcome(
+              ? WorkbenchArchiveUiOutcome(
                   ok: false,
                   errorCode: 'ARCHIVE_DISCARDED',
-                  errorDetail: '工程已切换，本次解包结果已丢弃',
+                  errorDetail: _t.archiveErrProjectSwitched,
                 )
               : outcome;
         });
@@ -616,10 +616,10 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         _waitingForSchedule = false;
         _phase = _ArchiveUiPhase.cancelled;
         if (discardedDueToProjectSwitch || (unpack && switchedProject)) {
-          _outcome = const WorkbenchArchiveUiOutcome(
+          _outcome = WorkbenchArchiveUiOutcome(
             ok: false,
             errorCode: 'ARCHIVE_DISCARDED',
-            errorDetail: '工程已切换，本次解包结果已丢弃',
+            errorDetail: _t.archiveErrProjectSwitched,
           );
         }
       });
@@ -665,35 +665,34 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     widget.onSummaryCopied?.call();
   }
 
+  _ArchivePanelI18n get _t => _ArchivePanelI18n.of(context);
+
   String _modeLabel(WorkbenchArchiveUiMode m) => switch (m) {
-    WorkbenchArchiveUiMode.originals => '完整原件',
-    WorkbenchArchiveUiMode.proxies => '代理',
-    WorkbenchArchiveUiMode.linked => '仅链接',
+    WorkbenchArchiveUiMode.originals => _t.archiveModeOriginals,
+    WorkbenchArchiveUiMode.proxies => _t.archiveModeProxies,
+    WorkbenchArchiveUiMode.linked => _t.archiveModeLinked,
   };
 
   String _modeHint(WorkbenchArchiveUiMode m) => switch (m) {
-    WorkbenchArchiveUiMode.originals =>
-      '完整原件模式：打包工程与全部本地源素材；存在离线素材时 fail-closed 拒绝打包。',
-    WorkbenchArchiveUiMode.proxies =>
-      '代理模式：打包工程与轻量代理素材，适合移动端或低带宽跨设备接力。',
-    WorkbenchArchiveUiMode.linked =>
-      '仅链接模式：仅打包工程并将外部/离线素材列入缺件清单，不复制源媒体。',
+    WorkbenchArchiveUiMode.originals => _t.archiveHintOriginals,
+    WorkbenchArchiveUiMode.proxies => _t.archiveHintProxies,
+    WorkbenchArchiveUiMode.linked => _t.archiveHintLinked,
   };
 
   String _phaseBadgeLabel(int offlineCount, {required bool hasPort}) =>
       switch (_phase) {
         _ArchiveUiPhase.idle =>
           !hasPort
-              ? '${_modeLabel(_mode)} · 未配置'
+              ? _t.archiveStatusUnconfigured(_modeLabel(_mode))
               : offlineCount > 0
-              ? '${_modeLabel(_mode)} · 离线 $offlineCount'
-              : '${_modeLabel(_mode)} · 待命',
+              ? _t.archiveStatusOffline(_modeLabel(_mode), offlineCount)
+              : _t.archiveStatusStandby(_modeLabel(_mode)),
         _ArchiveUiPhase.running =>
-          _waitingForSchedule ? '等待调度' : (_unpacking ? '解包中' : '打包中'),
-        _ArchiveUiPhase.cancelling => '正在取消',
-        _ArchiveUiPhase.done => _unpacking ? '解包完成' : '归档完成',
-        _ArchiveUiPhase.failed => '归档失败',
-        _ArchiveUiPhase.cancelled => '已取消',
+          _waitingForSchedule ? _t.archivePhaseWaiting : (_unpacking ? _t.archivePhaseUnpacking : _t.archivePhasePacking),
+        _ArchiveUiPhase.cancelling => _t.archivePhaseCancelling,
+        _ArchiveUiPhase.done => _unpacking ? _t.archivePhaseUnpackDone : _t.archivePhasePackDone,
+        _ArchiveUiPhase.failed => _t.archivePhaseFailed,
+        _ArchiveUiPhase.cancelled => _t.archivePhaseCancelled,
       };
 
   int _phaseBadgeColor(int offlineCount, {required bool hasPort}) {
@@ -719,14 +718,14 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
     final suffix = detail == null || detail.isEmpty ? '' : '（$detail）';
     return switch (code) {
       'ARCHIVE_CHECKSUM_MISMATCH' =>
-        '归档校验失败：ARCHIVE_CHECKSUM_MISMATCH。包内文件已被篡改或损坏，已拒绝解包，未写入目标目录。',
+        _t.archiveErrChecksum,
       'ARCHIVE_MISSING_SOURCE' =>
-        '归档失败：ARCHIVE_MISSING_SOURCE。存在缺失的源素材，未生成不完整的归档包。$suffix',
+        _t.archiveErrMissingSource(suffix),
       'ARCHIVE_PATH_SYNC_FAILED' =>
-        '归档失败：ARCHIVE_PATH_SYNC_FAILED。时间线路径未能同步为包内相对路径，已整体失败。',
+        _t.archiveErrPathSync,
       'ARCHIVE_PATH_TRAVERSAL' || 'ARCHIVE_UNSAFE_ENTRY' =>
-        '归档失败：$code。检测到不安全的包内路径，已拒绝。',
-      _ => '归档失败：$code$suffix',
+        _t.archiveErrUnsafePath(code),
+      _ => _t.archiveErrGeneric(code, suffix),
     };
   }
 
@@ -813,7 +812,24 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                               : Icons.inventory_2_outlined,
                           size: EditingBayTokens.iconSize,
                         ),
-                        label: Text('工程归档 / 解包', style: TextStyle(color: Color(palette.textPrimary))),
+                        label: Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(_t.archiveTitle, style: TextStyle(color: Color(palette.textPrimary))),
+                            Directionality(
+                              key: const Key('c48-archive-technical-ltr'),
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                '.zip',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Color(palette.textSecondary),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -855,8 +871,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                 if (port == null)
                   _semanticCard(
                     borderColor: palette.hairline,
-                    child: const Text(
-                      '此平台未配置归档服务；不生成演示归档',
+                    child: Text(
+                      _t.archiveUnavailable,
                       key: StreamingArchivePanel.unavailableKey,
                     ),
                   ),
@@ -953,7 +969,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                                   ),
                                   Flexible(
                                     child: Text(
-                                      '仅打包时间线在用素材（排除素材箱未使用素材）',
+                                      _t.archiveOnlyUsedLabel,
                                       style: TextStyle(
                                         color: Color(
                                           palette.textPrimary,
@@ -972,7 +988,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         Padding(
                           padding: const EdgeInsets.only(left: 12, bottom: 2),
                           child: Text(
-                            '当前归档服务不支持排除未使用素材',
+                            _t.archiveOnlyUsedUnsupported,
                             key: StreamingArchivePanel.onlyUsedUnsupportedKey,
                             style: TextStyle(
                               color: Color(palette.textSecondary),
@@ -987,19 +1003,19 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                   key: StreamingArchivePanel.pathFieldKey,
                   controller: _archivePath,
                   enabled: !running,
-                  decoration: const InputDecoration(labelText: '归档包路径 (.zip)'),
+                  decoration: InputDecoration(labelText: _t.archivePathFieldLabel),
                 ),
                 TextField(
                   key: StreamingArchivePanel.unpackDirFieldKey,
                   controller: _unpackDir,
                   enabled: !running,
-                  decoration: const InputDecoration(labelText: '解包到目录（新目录）'),
+                  decoration: InputDecoration(labelText: _t.archiveUnpackDirFieldLabel),
                 ),
                 if (offline.isNotEmpty)
                   _semanticCard(
                     borderColor: palette.statusWarn,
                     child: Text(
-                      '当前离线素材 ${offline.length} 个：${offline.join('、')}。完整原件模式将拒绝打包；仅链接模式会列入外部引用清单。',
+                      _t.archiveOfflineWarning(offline.length, offline.join('、')),
                       key: StreamingArchivePanel.offlineWarningKey,
                       style: TextStyle(
                         color: Color(palette.statusWarn),
@@ -1028,7 +1044,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                           onPressed: !packEnabled
                               ? null
                               : () => unawaited(_run(unpack: false)),
-                          child: const Text('一键归档'),
+                          child: Text(_t.archivePackBtn),
                         ),
                       ),
                     ),
@@ -1048,7 +1064,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                           onPressed: !packEnabled
                               ? null
                               : () => unawaited(_run(unpack: true)),
-                          child: const Text('解包归档'),
+                          child: Text(_t.archiveUnpackBtn),
                         ),
                       ),
                     ),
@@ -1071,7 +1087,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                             Icons.copy_all_outlined,
                             size: EditingBayTokens.iconSize,
                           ),
-                          label: const Text('复制归档摘要'),
+                          label: Text(_t.archiveCopySummaryBtn),
                         ),
                       ),
                     ),
@@ -1085,7 +1101,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                           child: TextButton(
                             style: _touch,
                             onPressed: cancelEnabled ? _cancel : null,
-                            child: const Text('取消'),
+                            child: Text(_t.archiveCancelBtn),
                           ),
                         ),
                       ),
@@ -1111,7 +1127,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                               vertical: 6,
                             ),
                             child: Text(
-                              '已复制归档摘要',
+                              _t.archiveCopiedBadge,
                               style: TextStyle(
                                 color: Color(palette.statusOk),
                                 fontSize: 12,
@@ -1130,10 +1146,10 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                   ),
                   Text(
                     _phase == _ArchiveUiPhase.cancelling
-                        ? '正在取消并清理暂存…'
+                        ? _t.archiveCancellingProgress
                         : _waitingForSchedule
-                        ? '等待调度…'
-                        : '${_unpacking ? '解包中' : '打包中'}${progress == null ? '' : ' · ${progress.phase} ${progress.entriesCompleted}/${progress.entriesTotal}'}',
+                        ? _t.archiveWaitingProgress
+                        : _t.archiveRunningProgress(_unpacking, progress == null ? '' : ' · ${progress.phase} ${progress.entriesCompleted}/${progress.entriesTotal}'),
                     key: StreamingArchivePanel.progressTextKey,
                   ),
                 ],
@@ -1147,7 +1163,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         (outcome?.errorDetail != null &&
                                 outcome!.errorDetail!.isNotEmpty)
                             ? outcome.errorDetail!
-                            : '已取消归档；未生成半成品，暂存文件已清理。',
+                            : _t.archiveCancelledNotice,
                         key: StreamingArchivePanel.cancelledKey,
                       ),
                     ),
@@ -1174,8 +1190,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                       container: true,
                       liveRegion: true,
                       child: Text(
-                        '${_unpacking ? '解包完成' : '归档完成'}：${outcome.outputPath ?? ''}'
-                        '${outcome.deduplicatedCount > 0 ? ' · 去重 ${outcome.deduplicatedCount} 项' : ''}',
+                        _t.archiveDoneSummary(_unpacking, outcome.outputPath ?? '', outcome.deduplicatedCount),
                         key: StreamingArchivePanel.resultKey,
                         style: TextStyle(
                           color: Color(palette.statusOk),
@@ -1192,7 +1207,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        '已排除未使用素材 ${outcome.excludedUnusedAssetCount} 个 · 节省 ${_formatBytes(outcome.excludedUnusedAssetBytes)}',
+                        _t.archiveExcludedUnused(outcome.excludedUnusedAssetCount, _formatBytes(outcome.excludedUnusedAssetBytes)),
                         key: StreamingArchivePanel.excludedUnusedKey,
                         style: TextStyle(
                           color: Color(palette.accent),
@@ -1212,7 +1227,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '缺件 / 外部引用清单（${outcome.missingExternalRefs.length}）',
+                          _t.archiveMissingRefsHeader(outcome.missingExternalRefs.length),
                           style: TextStyle(
                             color: Color(palette.statusWarn),
                             fontWeight: FontWeight.w600,
@@ -1232,5 +1247,106 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
         ),
       ),
     );
+  }
+}
+
+
+final class _ArchivePanelI18n {
+  const _ArchivePanelI18n(this.tag);
+  final String tag;
+
+  static _ArchivePanelI18n of(BuildContext context) {
+    var tag = 'zh-CN';
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (widget is InheritedNotifier && element is InheritedElement) {
+        final notifier = widget.notifier;
+        if (notifier != null) {
+          try {
+            final dynamic loc = (notifier as dynamic).locale;
+            if (loc is Enum) {
+              context.dependOnInheritedElement(element);
+              tag = switch (loc.index) {
+                0 => 'en',
+                1 => 'zh-CN',
+                2 => 'ja',
+                3 => 'es',
+                4 => 'ar',
+                _ => 'zh-CN',
+              };
+              return false;
+            }
+          } on NoSuchMethodError {
+            // Different InheritedNotifier; keep walking ancestors.
+          }
+        }
+      }
+      return true;
+    });
+    return _ArchivePanelI18n(tag);
+  }
+
+  String _pick({
+    required String zh,
+    required String en,
+    required String ja,
+    required String es,
+    required String ar,
+  }) => switch (tag) {
+    'en' => en,
+    'ja' => ja,
+    'es' => es,
+    'ar' => ar,
+    _ => zh,
+  };
+
+  String get archiveTitle => _pick(zh: '工程归档 / 解包', en: 'Project Archive / Unpack', ja: 'プロジェクト書庫 / 展開', es: 'Archivar / Desempaquetar proyecto', ar: 'أرشفة / فك حزمة المشروع');
+  String get archiveUnavailable => _pick(zh: '此平台未配置归档服务；不生成演示归档', en: 'Archive service not configured on this platform; no demo archive generated', ja: 'この環境では書庫サービス未設定；デモ書庫は生成しません', es: 'Servicio de archivo no configurado en esta plataforma; sin archivo de demostración', ar: 'خدمة الأرشفة غير مهيأة على هذه المنصة؛ لن يتم إنشاء أرشيف تجريبي');
+  String get archiveModeOriginals => _pick(zh: '完整原件', en: 'Originals', ja: '原本一式', es: 'Originales', ar: 'الأصول الكاملة');
+  String get archiveModeProxies => _pick(zh: '代理', en: 'Proxies', ja: 'プロキシ', es: 'Proxies', ar: 'الوسائط البديلة');
+  String get archiveModeLinked => _pick(zh: '仅链接', en: 'Linked Only', ja: 'リンクのみ', es: 'Solo enlaces', ar: 'الروابط فقط');
+  String get archiveHintOriginals => _pick(zh: '完整原件模式：打包工程与全部本地源素材；存在离线素材时 fail-closed 拒绝打包。', en: 'Originals mode: packs project and all local source media; fails closed when offline media exist.', ja: '原本モード：プロジェクトと全ローカル原本を梱包；オフライン素材がある場合は fail-closed で拒否します。', es: 'Modo originales: empaqueta el proyecto y todos los medios locales; falla cerrado si hay medios sin conexión.', ar: 'وضع الأصول: يحزم المشروع وكل الوسائط المحلية؛ يرفض بشكل مغلق عند وجود وسائط غير متصلة.');
+  String get archiveHintProxies => _pick(zh: '代理模式：打包工程与轻量代理素材，适合移动端或低带宽跨设备接力。', en: 'Proxies mode: packs project with lightweight proxy media for mobile or low-bandwidth handoff.', ja: 'プロキシモード：軽量プロキシ素材と共に梱包し、モバイルや低帯域引き継ぎに最適です。', es: 'Modo proxies: empaqueta el proyecto con medios proxy ligeros para móvil o baja banda.', ar: 'وضع الوسائط البديلة: يحزم المشروع مع وسائط بديلة خفيفة للهاتف أو الشبكات المحدودة.');
+  String get archiveHintLinked => _pick(zh: '仅链接模式：仅打包工程并将外部/离线素材列入缺件清单，不复制源媒体。', en: 'Linked-only mode: packs project only and lists external/offline media as missing without copying sources.', ja: 'リンクのみモード：プロジェクトのみ梱包し、外部/オフライン素材を欠品一覧へ記録します。', es: 'Modo solo enlaces: empaqueta solo el proyecto y lista medios externos/sin conexión sin copiar fuentes.', ar: 'وضع الروابط فقط: يحزم المشروع فقط ويدرج الوسائط الخارجية/غير المتصلة في قائمة النواقص دون نسخ المصادر.');
+  String archiveStatusUnconfigured(String m) => _pick(zh: '$m · 未配置', en: '$m · Unconfigured', ja: '$m · 未設定', es: '$m · Sin configurar', ar: '$m · غير مهيأ');
+  String archiveStatusOffline(String m, int c) => _pick(zh: '$m · 离线 $c', en: '$m · Offline $c', ja: '$m · オフライン $c', es: '$m · Sin conexión $c', ar: '$m · غير متصل $c');
+  String archiveStatusStandby(String m) => _pick(zh: '$m · 待命', en: '$m · Ready', ja: '$m · 待機中', es: '$m · Listo', ar: '$m · جاهز');
+  String get archivePhaseWaiting => _pick(zh: '等待调度', en: 'Queued', ja: '待機中', es: 'En cola', ar: 'في الانتظار');
+  String get archivePhaseUnpacking => _pick(zh: '解包中', en: 'Unpacking', ja: '展開中', es: 'Desempaquetando', ar: 'جارٍ فك الحزمة');
+  String get archivePhasePacking => _pick(zh: '打包中', en: 'Packing', ja: '梱包中', es: 'Empaquetando', ar: 'جارٍ التحزيم');
+  String get archivePhaseCancelling => _pick(zh: '正在取消', en: 'Cancelling', ja: 'キャンセル中', es: 'Cancelando', ar: 'جارٍ الإلغاء');
+  String get archivePhaseUnpackDone => _pick(zh: '解包完成', en: 'Unpack Complete', ja: '展開完了', es: 'Desempaquetado', ar: 'اكتمل فك الحزمة');
+  String get archivePhasePackDone => _pick(zh: '归档完成', en: 'Archive Complete', ja: '書庫完了', es: 'Archivado', ar: 'اكتملت الأرشفة');
+  String get archivePhaseFailed => _pick(zh: '归档失败', en: 'Archive Failed', ja: '書庫失敗', es: 'Error de archivo', ar: 'فشلت الأرشفة');
+  String get archivePhaseCancelled => _pick(zh: '已取消', en: 'Cancelled', ja: 'キャンセル済', es: 'Cancelado', ar: 'تم الإلغاء');
+  String get archiveOnlyUsedLabel => _pick(zh: '仅打包时间线在用素材（排除素材箱未使用素材）', en: 'Pack timeline-used assets only (exclude unused bin assets)', ja: 'タイムライン使用中素材のみ梱包（未使用素材を除外）', es: 'Empaquetar solo medios usados en la línea de tiempo (excluir no usados)', ar: 'تحزيم الوسائط المستخدمة في المخطط الزمني فقط (استبعاد غير المستخدمة)');
+  String get archiveOnlyUsedUnsupported => _pick(zh: '当前归档服务不支持排除未使用素材', en: 'Current archive service does not support excluding unused assets', ja: '現在の書庫サービスは未使用素材の除外に非対応です', es: 'El servicio actual no admite excluir medios sin usar', ar: 'خدمة الأرشفة الحالية لا تدعم استبعاد الوسائط غير المستخدمة');
+  String get archivePathFieldLabel => _pick(zh: '归档包路径 (.zip)', en: 'Archive Path (.zip)', ja: '書庫パス (.zip)', es: 'Ruta del archivo (.zip)', ar: 'مسار الأرشيف (.zip)');
+  String get archiveUnpackDirFieldLabel => _pick(zh: '解包到目录（新目录）', en: 'Unpack Directory (new folder)', ja: '展開先フォルダ（新規）', es: 'Directorio de destino (nuevo)', ar: 'مجلد فك الحزمة (مجلد جديد)');
+  String archiveOfflineWarning(int c, String names) => _pick(zh: '当前离线素材 $c 个：$names。完整原件模式将拒绝打包；仅链接模式会列入外部引用清单。', en: '$c offline asset(s): $names. Originals mode rejects packing; Linked-only mode lists them as external refs.', ja: 'オフライン素材 $c 件：$names。原本モードは梱包を拒否し、リンクのみモードは外部参照に記録します。', es: '$c medio(s) sin conexión: $names. Modo originales rechaza empaquetar; solo enlaces los lista como externos.', ar: '$c وسائط غير متصلة: $names. وضع الأصول يرفض التحزيم؛ وضع الروابط فقط يدرجها كمراجع خارجية.');
+  String get archivePackBtn => _pick(zh: '一键归档', en: 'Archive Now', ja: '一括書庫化', es: 'Archivar ahora', ar: 'أرشفة الآن');
+  String get archiveUnpackBtn => _pick(zh: '解包归档', en: 'Unpack Archive', ja: '書庫を展開', es: 'Desempaquetar', ar: 'فك الأرشيف');
+  String get archiveCopySummaryBtn => _pick(zh: '复制归档摘要', en: 'Copy Archive Summary', ja: '書庫要約をコピー', es: 'Copiar resumen', ar: 'نسخ ملخص الأرشيف');
+  String get archiveCancelBtn => _pick(zh: '取消', en: 'Cancel', ja: 'キャンセル', es: 'Cancelar', ar: 'إلغاء');
+  String get archiveCopiedBadge => _pick(zh: '已复制归档摘要', en: 'Archive summary copied', ja: '書庫要約をコピー済', es: 'Resumen copiado', ar: 'تم نسخ ملخص الأرشيف');
+  String get archiveCancellingProgress => _pick(zh: '正在取消并清理暂存…', en: 'Cancelling and cleaning staging…', ja: 'キャンセルおよび一時ファイル清掃中…', es: 'Cancelando y limpiando temporales…', ar: 'جارٍ الإلغاء وتنظيف الملفات المؤقتة…');
+  String get archiveWaitingProgress => _pick(zh: '等待调度…', en: 'Waiting for scheduler…', ja: 'スケジュール待機中…', es: 'Esperando programación…', ar: 'في انتظار الجدولة…');
+  String get archiveCancelledNotice => _pick(zh: '已取消归档；未生成半成品，暂存文件已清理。', en: 'Archive cancelled; no partial artifact created, staging cleaned.', ja: '書庫化をキャンセルしました；中間成果物はなく一時ファイルを清掃しました。', es: 'Archivo cancelado; sin artefactos parciales, temporales limpiados.', ar: 'تم إلغاء الأرشفة؛ لم يُنشأ ملف جزئي وتم تنظيف الملفات المؤقتة.');
+  String archiveExcludedUnused(int c, String b) => _pick(zh: '已排除未使用素材 $c 个 · 节省 $b', en: 'Excluded $c unused asset(s) · saved $b', ja: '未使用素材 $c 件を除外 · $b 節約', es: 'Excluidos $c medios sin usar · ahorrados $b', ar: 'تم استبعاد $c وسائط غير مستخدمة · توفير $b');
+  String archiveMissingRefsHeader(int c) => _pick(zh: '缺件 / 外部引用清单（$c）', en: 'Missing / External Refs ($c)', ja: '欠品 / 外部参照一覧（$c）', es: 'Faltantes / Referencias externas ($c)', ar: 'النواقص / المراجع الخارجية ($c)');
+
+  String get archiveErrUnappliedEdits => _pick(zh: '当前面板有未应用的修改，请先应用或取消后再开始归档。', en: 'Unapplied panel edits exist; apply or cancel before archiving.', ja: '未適用の編集があります；適用またはキャンセル後に書庫化してください。', es: 'Hay ediciones sin aplicar; aplique o cancele antes de archivar.', ar: 'توجد تعديلات غير مطبقة؛ طبّقها أو ألغها قبل الأرشفة.');
+  String get archiveErrRootOverlap => _pick(zh: '解包目标目录与当前工程根目录重叠，为防止误删已打开工程素材已拦截，请改用独立解包目录。', en: 'Unpack target overlaps current project root; blocked to protect open project media. Use a separate folder.', ja: '展開先が現在のプロジェクトルートと重複しているため保護のため遮断しました；別フォルダを指定してください。', es: 'El destino coincide con la raíz del proyecto; bloqueado por seguridad. Use otra carpeta.', ar: 'مجلد فك الحزمة يتداخل مع جذر المشروع الحالي؛ تم الحظر لحماية الوسائط. استخدم مجلداً منفصلاً.');
+  String get archiveErrProjectSwitched => _pick(zh: '工程已切换，本次解包结果已丢弃', en: 'Project switched; unpack result discarded', ja: 'プロジェクト切替により展開結果を破棄しました', es: 'Proyecto cambiado; resultado de desempaquetado descartado', ar: 'تم تبديل المشروع؛ تم تجاهل نتيجة فك الحزمة');
+  String get archiveErrChecksum => _pick(zh: '归档校验失败：ARCHIVE_CHECKSUM_MISMATCH。包内文件已被篡改或损坏，已拒绝解包，未写入目标目录。', en: 'Archive verification failed: ARCHIVE_CHECKSUM_MISMATCH. Archive is corrupted; unpack rejected.', ja: '書庫検証失敗：ARCHIVE_CHECKSUM_MISMATCH。破損または改ざんのため展開を拒否しました。', es: 'Error de verificación: ARCHIVE_CHECKSUM_MISMATCH. Archivo dañado; desempaquetado rechazado.', ar: 'فشل التحقق من الأرشيف: ARCHIVE_CHECKSUM_MISMATCH. الملف تالف؛ تم رفض فك الحزمة.');
+  String archiveErrMissingSource(String suffix) => _pick(zh: '归档失败：ARCHIVE_MISSING_SOURCE。存在缺失的源素材，未生成不完整的归档包。$suffix', en: 'Archive failed: ARCHIVE_MISSING_SOURCE. Missing source media; incomplete archive not written.$suffix', ja: '書庫失敗：ARCHIVE_MISSING_SOURCE。欠落素材があるため不完全な書庫は生成しませんでした。$suffix', es: 'Error de archivo: ARCHIVE_MISSING_SOURCE. Faltan medios fuente; no se creó archivo incompleto.$suffix', ar: 'فشلت الأرشفة: ARCHIVE_MISSING_SOURCE. توجد وسائط مفقودة؛ لم يُنشأ أرشيف ناقص.$suffix');
+  String get archiveErrPathSync => _pick(zh: '归档失败：ARCHIVE_PATH_SYNC_FAILED。时间线路径未能同步为包内相对路径，已整体失败。', en: 'Archive failed: ARCHIVE_PATH_SYNC_FAILED. Could not sync timeline paths to relative archive paths.', ja: '書庫失敗：ARCHIVE_PATH_SYNC_FAILED。タイムライン相対パス同期に失敗しました。', es: 'Error de archivo: ARCHIVE_PATH_SYNC_FAILED. No se sincronizaron las rutas relativas.', ar: 'فشلت الأرشفة: ARCHIVE_PATH_SYNC_FAILED. تعذرت مزامنة مسارات المخطط الزمني النسبية.');
+  String archiveErrUnsafePath(String code) => _pick(zh: '归档失败：$code。检测到不安全的包内路径，已拒绝。', en: 'Archive failed: $code. Unsafe archive path detected and rejected.', ja: '書庫失敗：$code。安全でない書庫内パスを検出し拒否しました。', es: 'Error de archivo: $code. Ruta insegura detectada y rechazada.', ar: 'فشلت الأرشفة: $code. تم اكتشاف مسار غير آمن ورفضه.');
+  String archiveErrGeneric(String code, String suffix) => _pick(zh: '归档失败：$code$suffix', en: 'Archive failed: $code$suffix', ja: '書庫失敗：$code$suffix', es: 'Error de archivo: $code$suffix', ar: 'فشلت الأرشفة: $code$suffix');
+  String archiveRunningProgress(bool unpacking, String detail) => '${unpacking ? archivePhaseUnpacking : archivePhasePacking}$detail';
+  String archiveDoneSummary(bool unpacking, String outputPath, int dedup) {
+    final base = _pick(zh: '${unpacking ? '解包完成' : '归档完成'}：$outputPath', en: '${unpacking ? 'Unpack complete' : 'Archive complete'}: $outputPath', ja: '${unpacking ? '展開完了' : '書庫完了'}：$outputPath', es: '${unpacking ? 'Desempaquetado' : 'Archivado'}: $outputPath', ar: '${unpacking ? 'اكتمل فك الحزمة' : 'اكتملت الأرشفة'}: $outputPath');
+    if (dedup <= 0) return base;
+    return '$base${_pick(zh: ' · 去重 $dedup 项', en: ' · $dedup deduplicated', ja: ' · 重複除外 $dedup 件', es: ' · $dedup deduplicados', ar: ' · إزالة تكرار $dedup')}';
   }
 }

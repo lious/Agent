@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
+import 'media_archive_lut_3panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_session.dart';
 
@@ -219,6 +220,8 @@ final class _RecursiveRelinkPreview {
 enum _OfflineFilter { all, media, captions }
 
 class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
+  MediaArchiveLut3PanelsStrings get _t =>
+      MediaArchiveLut3PanelsStrings.of(context);
   final _input = TextEditingController();
   _PathAction? _action;
   _OfflineFilter _filter = _OfflineFilter.all;
@@ -321,7 +324,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _scanCancelled = true;
       _scanEpoch++;
       _recursivePreview = null;
-      _message = '已取消递归搜索，工程未修改';
+      _message = _t.relinkMsgRecursiveCancelled;
       _messageIsError = true;
     });
   }
@@ -343,7 +346,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         return;
       }
       setState(() {
-        _message = '无法打开文件夹选择器，请手动输入文件夹路径';
+        _message = _t.relinkMsgFolderPickerFailed;
         _messageIsError = true;
       });
       return;
@@ -378,7 +381,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         });
     if (matches.isEmpty) {
       setState(() {
-        _message = '该素材未在当前时间线中使用';
+        _message = _t.relinkMsgNotOnTimeline;
         _messageIsError = true;
       });
       return;
@@ -386,7 +389,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     widget.session.selectClip(matches.first.id);
     widget.session.scrubTo(matches.first.startUs);
     setState(() {
-      _message = '已定位到时间线片段';
+      _message = _t.relinkMsgLocatedOnTimeline;
       _messageIsError = false;
     });
   }
@@ -445,21 +448,21 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     }
     final text = e.toString();
     if (text.contains('RELINK_IDENTITY_MISMATCH')) {
-      return '重新链接失败：所选文件与原素材不一致（哈希 / 类型 / 时长），素材仍为离线。';
+      return _t.relinkErrMismatch;
     }
     if (text.contains('REPLACE_TYPE_MISMATCH')) {
-      return '替换失败：素材类型不一致，时间线未改动。';
+      return _t.relinkErrReplaceType;
     }
     if (text.contains('REPLACE_SOURCE_TOO_SHORT')) {
-      return '替换失败：新素材时长不足，会破坏时间线上的片段，时间线未改动。';
+      return _t.relinkErrReplaceDuration;
     }
     if (text.contains('REPLACE_SOURCE_OFFLINE')) {
-      return '替换失败：所选文件不可用。';
+      return _t.relinkErrReplaceUnavailable;
     }
     if (text.contains('MEDIA_IMPORT_CANCELLED')) {
-      return '收纳已取消，素材未登记。';
+      return _t.relinkErrCollectCancelled;
     }
-    return '操作失败：$text';
+    return _t.relinkErrGeneric(text);
   }
 
   String? _effectiveProjectRoot(
@@ -652,15 +655,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           session.relinkMedia(old.id, collectResult.entry);
-          message = collectResult.collected
-              ? '已重新链接 ${old.name}（已收纳进工程）'
-              : '已重新链接 ${old.name}';
+          message = _t.relinkMsgRelinked(old.name, collectResult.collected);
         case _PathAction.replace:
           final old = session.media.firstWhere((e) => e.id == _targetId);
           String? jobId;
@@ -770,19 +771,17 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           session.replaceMedia(old.id, collectResult.entry);
-          message = collectResult.collected
-              ? '已替换 ${old.name}（已收纳进工程），时间线片段位置与结构保持不变'
-              : '已替换 ${old.name}，时间线片段位置与结构保持不变';
+          message = _t.relinkMsgReplaced(old.name, collectResult.collected);
         case _PathAction.batchDirectory:
           final lister = widget.listDirectoryFiles;
           if (lister == null) {
-            message = '此平台未配置目录浏览适配器；无法批量重链';
+            message = _t.relinkMsgNoDirLister;
             isError = true;
             break;
           }
@@ -890,19 +889,19 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           final report = session.commitBatchRelinkOfflineMedia(prepared);
           message =
-              '批量重链完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+              _t.relinkMsgBatchDone(report.relinkedIds.length, report.unresolvedIds.length);
         case _PathAction.recursiveDirectory:
           final explicitScanner = widget.recursiveDirectoryScanner;
           final scope = _hostScope;
           if (explicitScanner == null && scope == null) {
-            message = '此平台未配置递归目录扫描适配器；无法按文件夹递归搜索重连';
+            message = _t.relinkMsgNoRecursiveScanner;
             isError = true;
             break;
           }
@@ -928,7 +927,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           }
           if (!mounted) return;
           if (_scanCancelled || epoch != _scanEpoch) {
-            message = '已取消递归搜索，工程未修改';
+            message = _t.relinkMsgRecursiveCancelled;
             isError = true;
             _recursivePreview = null;
             return;
@@ -937,8 +936,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
               session.boundDraftId != startDraftId ||
               session.projectGeneration != startGeneration) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次递归搜索已取消'
-                : '工程已变更，本次递归搜索结果已丢弃';
+                ? _t.relinkMsgRecursiveDraftSwitched
+                : _t.relinkMsgRecursiveProjectChanged;
             isError = true;
             return;
           }
@@ -970,7 +969,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 _RecursiveUnmatchedItem(
                   mediaId: entry.id,
                   mediaName: entry.name,
-                  reason: '未找到同名文件',
+                  reason: _t.relinkReasonNotFound,
                 ),
               );
               continue;
@@ -984,7 +983,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 if (cand.sha256 != null && cand.sha256!.trim().isNotEmpty) {
                   if (_normalizeSha256(cand.sha256!) == expectedHash) {
                     matchedEntry = cand;
-                    matchReason = 'SHA-256 校验通过';
+                    matchReason = _t.relinkReasonShaOk;
                     break;
                   }
                 } else {
@@ -992,7 +991,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     final probed = await probe(cand.path);
                     const OfflineRelinkService().relink(entry, probed);
                     matchedEntry = cand;
-                    matchReason = 'Probe 哈希与规格校验通过';
+                    matchReason = _t.relinkReasonProbeOk;
                     break;
                   } catch (_) {
                     // Try next candidate
@@ -1007,8 +1006,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     matchedEntry = cand;
                     multipleNameMatches = candidates.length > 1;
                     matchReason = multipleNameMatches
-                        ? '同名多项，按名称匹配'
-                        : '按名称与类型匹配';
+                        ? _t.relinkReasonMultiName
+                        : _t.relinkReasonNameType;
                     break;
                   }
                 } catch (_) {
@@ -1020,8 +1019,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 session.boundDraftId != startDraftId ||
                 session.projectGeneration != startGeneration) {
               message = session.boundDraftId != startDraftId
-                  ? '草稿已切换，本次递归搜索已取消'
-                  : '工程已变更，本次递归搜索结果已丢弃';
+                  ? _t.relinkMsgRecursiveDraftSwitched
+                  : _t.relinkMsgRecursiveProjectChanged;
               isError = true;
               return;
             }
@@ -1041,7 +1040,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 _RecursiveUnmatchedItem(
                   mediaId: entry.id,
                   mediaName: entry.name,
-                  reason: verifyHash ? 'SHA-256 或规格校验不匹配' : '类型不匹配或文件不可用',
+                  reason: _t.relinkReasonVerifyFailed(verifyHash),
                 ),
               );
             }
@@ -1055,7 +1054,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
             unmatched: unmatched,
           );
           message =
-              '递归搜索完成：匹配 ${matches.length} 个，仍缺失 ${unmatched.length} 个（尚未修改工程，请确认后重连）';
+              _t.relinkMsgRecursiveFound(matches.length, unmatched.length);
           // Keep preview open; do not clear _recursivePreview
           return;
       }
@@ -1063,12 +1062,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _targetId = null;
     } on ScheduledTaskCanceledException {
       message = session.boundDraftId != startDraftId
-          ? '草稿已切换，本次操作已取消'
-          : '本次操作已取消';
+          ? _t.relinkMsgDraftSwitchedCancel
+          : _t.relinkMsgOpCancelled;
       isError = true;
     } catch (e) {
       message = session.boundDraftId != startDraftId
-          ? '草稿已切换，本次操作已取消'
+          ? _t.relinkMsgDraftSwitchedCancel
           : _describe(e);
       isError = true;
     } finally {
@@ -1092,7 +1091,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       setState(() {
         _recursivePreview = null;
         _action = null;
-        _message = '工程已切换或变更，已放弃本次递归重连预览';
+        _message = _t.relinkMsgPreviewDropped;
         _messageIsError = true;
       });
       return;
@@ -1103,7 +1102,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     ];
     if (selected.isEmpty) {
       setState(() {
-        _message = '未勾选任何待重连素材';
+        _message = _t.relinkMsgNoneChecked;
         _messageIsError = true;
       });
       return;
@@ -1120,7 +1119,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     var isError = false;
     try {
       final selectedPaths = [for (final m in selected) m.candidatePath];
-      const conflictMessage = '所选文件与其他同名离线素材存在重连冲突，请调整勾选或使用单个“重新链接”';
+      final conflictMessage = _t.relinkMsgConflict;
       final selectedIds = {for (final m in selected) m.mediaId};
       final previewPathById = {
         for (final m in selected) m.mediaId: m.candidatePath,
@@ -1188,7 +1187,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       if (!mounted ||
           session.boundDraftId != preview.startDraftId ||
           session.projectGeneration != preview.startGeneration) {
-        message = '工程已切换或变更，本次递归重连已取消';
+        message = _t.relinkMsgRecursiveCommitCancelled;
         isError = true;
         return;
       }
@@ -1199,7 +1198,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       }
       final report = session.commitBatchRelinkOfflineMedia(prepared);
       message =
-          '递归重连完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+          _t.relinkMsgRecursiveCommitDone(report.relinkedIds.length, report.unresolvedIds.length);
       _recursivePreview = null;
       _action = null;
       _targetId = null;
@@ -1359,7 +1358,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '离线素材 $totalOffline 个 · 请重新链接或替换',
+                  _t.relinkTitle(totalOffline),
                   key: OfflineMediaRelinkPanel.titleKey,
                   style: TextStyle(
                     color: Color(palette.statusError),
@@ -1372,7 +1371,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        '此平台未配置媒体文件适配器；不伪造重连',
+                        _t.relinkNoProbeNotice,
                         key: OfflineMediaRelinkPanel.noProbeNoticeKey,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
@@ -1386,7 +1385,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        '当前分类无离线项',
+                        _t.relinkFilterEmpty,
                         key: OfflineMediaRelinkPanel.filterEmptyKey,
                         style: TextStyle(
                           color: Color(palette.textSecondary),
@@ -1419,11 +1418,26 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                               size: 16,
                               color: Color(palette.statusError),
                             ),
-                            Text(
-                              '离线 · ${e.name}',
-                              style: TextStyle(
-                                color: Color(palette.statusError),
-                              ),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  _t.relinkOfflinePrefix,
+                                  style: TextStyle(
+                                    color: Color(palette.statusError),
+                                  ),
+                                ),
+                                Directionality(
+                                  key: const Key('c48-relink-technical-ltr'),
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    e.name,
+                                    style: TextStyle(
+                                      color: Color(palette.statusError),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             MergeSemantics(
                               child: Semantics(
@@ -1436,7 +1450,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   onPressed: _busy || !hasProbe
                                       ? null
                                       : () => _open(_PathAction.relink, e.id),
-                                  child: const Text('重新链接'),
+                                  child: Text(_t.relinkActionBtn),
                                 ),
                               ),
                             ),
@@ -1451,7 +1465,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   onPressed: _busy || !hasProbe
                                       ? null
                                       : () => _open(_PathAction.replace, e.id),
-                                  child: const Text('替换素材'),
+                                  child: Text(_t.relinkReplaceBtn),
                                 ),
                               ),
                             ),
@@ -1468,7 +1482,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                     onPressed: _busy
                                         ? null
                                         : () => _locateMissingMedia(e.id),
-                                    child: const Text('在时间线中定位'),
+                                    child: Text(_t.relinkLocateBtn),
                                   ),
                                 ),
                               ),
@@ -1496,7 +1510,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           vertical: 4,
                         ),
                         child: Text(
-                          '离线字幕 · ${c.id}',
+                          _t.relinkOfflineCaptionRow(c.id),
                           key: OfflineMediaRelinkPanel.captionKeyFor(c.id),
                           style: TextStyle(
                             color: Color(palette.statusError),
@@ -1535,13 +1549,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                 isDense: true,
                                 labelText: switch (action) {
                                   _PathAction.relink =>
-                                    '重新链接 $targetName（本地路径 / URI）',
+                                    _t.relinkInlineLabel('relink', targetName),
                                   _PathAction.replace =>
-                                    '替换素材 $targetName（本地路径 / URI）',
+                                    _t.relinkInlineLabel('replace', targetName),
                                   _PathAction.batchDirectory =>
-                                    '批量同目录重链（目录路径）',
+                                    _t.relinkInlineLabel('batch', ''),
                                   _PathAction.recursiveDirectory =>
-                                    '按文件夹递归搜索重连（目录路径）',
+                                    _t.relinkInlineLabel('recursive', ''),
                                 },
                               ),
                               onSubmitted: (_) => _confirm(),
@@ -1579,7 +1593,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                         onPressed: _busy
                                             ? null
                                             : _pickRecursiveDirectory,
-                                        child: const Text('选择文件夹'),
+                                        child: Text(_t.relinkChooseFolderBtn),
                                       ),
                                     ),
                                   ),
@@ -1618,7 +1632,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                                     }),
                                             ),
                                             Text(
-                                              '校验 SHA-256（推荐）',
+                                              _t.relinkVerifyShaLabel,
                                               style: TextStyle(
                                                 color: Color(
                                                   palette.textPrimary,
@@ -1651,7 +1665,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                                 ? _cancelRunningRecursiveScan
                                                 : null)
                                           : _cancel,
-                                      child: const Text('取消'),
+                                      child: Text(_t.relinkCancelBtn),
                                     ),
                                   ),
                                 ),
@@ -1676,8 +1690,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                       onPressed: _busy ? null : _confirm,
                                       child: Text(
                                         action == _PathAction.recursiveDirectory
-                                            ? '搜索'
-                                            : '确认',
+                                            ? _t.relinkSearchBtn
+                                            : _t.relinkConfirmBtn,
                                       ),
                                     ),
                                   ),
@@ -1710,7 +1724,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              '递归匹配预览（${_recursivePreview!.directory}）',
+                              _t.relinkRecursivePreviewHeader(_recursivePreview!.directory),
                               style: TextStyle(
                                 color: Color(palette.textPrimary),
                                 fontWeight: FontWeight.w600,
@@ -1752,7 +1766,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   vertical: 2,
                                 ),
                                 child: Text(
-                                  '仍缺失 · ${u.mediaName}（${u.reason}）',
+                                  _t.relinkStillMissingRow(u.mediaName, u.reason),
                                   key: OfflineMediaRelinkPanel
                                       .recursiveUnmatchedKeyFor(u.mediaId),
                                   style: TextStyle(
@@ -1775,7 +1789,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                           .cancelButtonKey,
                                       style: _touch,
                                       onPressed: _busy ? null : _cancel,
-                                      child: const Text('取消'),
+                                      child: Text(_t.relinkCancelBtn),
                                     ),
                                   ),
                                 ),
@@ -1809,7 +1823,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                           ? null
                                           : _applyRecursivePreview,
                                       child: Text(
-                                        '确认重连 ${_recursivePreview!.matches.where((m) => m.included).length} 个',
+                                        _t.relinkConfirmCount(_recursivePreview!.matches.where((m) => m.included).length),
                                       ),
                                     ),
                                   ),
@@ -1846,7 +1860,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                         widget.listDirectoryFiles == null
                                     ? null
                                     : () => _open(_PathAction.batchDirectory),
-                                child: const Text('批量同目录重链'),
+                                child: Text(_t.relinkBatchBtn),
                               ),
                             ),
                           ),
@@ -1855,21 +1869,21 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                         _buildFilterChip(
                         palette: palette,
                           key: OfflineMediaRelinkPanel.filterAllKey,
-                          label: '全部 ($totalOffline)',
+                          label: _t.relinkFilterAll(totalOffline),
                           value: _OfflineFilter.all,
                         ),
                         const SizedBox(width: 4),
                         _buildFilterChip(
                         palette: palette,
                           key: OfflineMediaRelinkPanel.filterMediaKey,
-                          label: '音视频 (${offline.length})',
+                          label: _t.relinkFilterMedia(offline.length),
                           value: _OfflineFilter.media,
                         ),
                         const SizedBox(width: 4),
                         _buildFilterChip(
                         palette: palette,
                           key: OfflineMediaRelinkPanel.filterCaptionsKey,
-                          label: '字幕 (${offlineCaptions.length})',
+                          label: _t.relinkFilterCaptions(offlineCaptions.length),
                           value: _OfflineFilter.captions,
                         ),
                         const SizedBox(width: 4),
@@ -1879,8 +1893,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                               palette: palette,
                             key: OfflineMediaRelinkPanel.statusBadgeKey,
                             label:
-                                '媒体 ${offline.length} · 字幕 ${offlineCaptions.length} · '
-                                '${hasProbe ? '可重链' : '缺文件适配器'}',
+                                _t.relinkStatusBadge(offline.length, offlineCaptions.length, hasProbe),
                             borderColorValue: hasProbe
                                 ? palette.statusWarn
                                 : palette.statusError,
@@ -1913,7 +1926,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                 offlineMedia: offline,
                                 offlineCaptions: offlineCaptions,
                               ),
-                              child: const Text('复制离线清单'),
+                              child: Text(_t.relinkCopySummaryBtn),
                             ),
                           ),
                         ),
@@ -1924,7 +1937,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                             child: _buildBadge(
                               palette: palette,
                               key: OfflineMediaRelinkPanel.copiedBadgeKey,
-                              label: '已复制离线清单',
+                              label: _t.relinkCopiedBadge,
                               borderColorValue: palette.statusOk,
                               textColorValue: palette.statusOk,
                             ),
@@ -1955,7 +1968,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                   ? null
                                   : () =>
                                         _open(_PathAction.recursiveDirectory),
-                              child: const Text('按文件夹递归搜索重连'),
+                              child: Text(_t.relinkRecursiveBtn),
                             ),
                           ),
                         ),
@@ -1963,7 +1976,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                           Semantics(
                             liveRegion: true,
                             child: Text(
-                              '当前平台不支持按文件夹递归搜索，可使用单个重新链接',
+                              _t.relinkRecursiveUnsupported,
                               key: OfflineMediaRelinkPanel
                                   .recursiveUnsupportedKey,
                               style: TextStyle(
