@@ -400,7 +400,13 @@ double mixProgramAudioSegmentsWithMixerToSink({
                 sourceAnchored: sourceAnchored,
               );
             }
-            final curveDb = curve == null ? 0.0 : const KeyframeEvaluator().evaluate(curve, local / 48000.0);
+            final curveDb = curve == null
+                ? 0.0
+                : const KeyframeEvaluator().evaluate(
+                    curve,
+                    audioEqualPowerCurveTimeSeconds(segment, t) ??
+                        local / 48000.0,
+                  );
             final totalDb = (baseDb + curveDb).clamp(-96.0, 12.0).toDouble();
             final linear = math.pow(10.0, totalDb / 20.0).toDouble();
             trackBlock[dst * 2] += (pcm[local * 2] * linear);
@@ -556,7 +562,16 @@ Map<String, dynamic> _prepareAudio(
           destFrames: destN,
           segment: segment,
         );
-        pcmByIndex.add(pcm);
+        pcmByIndex.add(
+          segment['pecAudioEqualPower'] == null
+              ? pcm
+              : applyAudioEqualPowerCrossfadeStereoPcm(
+                  pcm,
+                  destStart: segment['destStart'] as int,
+                  destFrames: destN,
+                  plan: segment['pecAudioEqualPower'],
+                ),
+        );
       } finally {
         source?.closeSync();
         if (decoded.existsSync()) decoded.deleteSync();
@@ -697,4 +712,83 @@ Map<String, dynamic> _prepareAudio(
       if (!committed && mixed.existsSync()) mixed.deleteSync();
     }
   }
+}
+
+/// Apply `audioEqualPower` equal-power crossfade gains to one mapped
+/// interleaved stereo segment PCM (timeline order, after retime/reverse).
+///
+/// [plan] is the segment's `pecAudioEqualPower`:
+/// `{'windows': [{'startSample': int, 'endSample': int, 'role': 'left'|'right'}],
+///   'curveOriginSample': int, 'curveEndSample': int}`.
+///
+/// Left leg: `cos(pi/2 * p)`, right leg: `sin(pi/2 * p)`, with
+/// `p = (s - windowStart) / (windowEnd - windowStart)`. Returns a new
+/// [Float32List]; [pcm] is never modified. `plan == null` returns [pcm].
+Float32List applyAudioEqualPowerCrossfadeStereoPcm(
+  Float32List pcm, {
+  required int destStart,
+  required int destFrames,
+  required Object? plan,
+  int sampleRate = 48000,
+}) {
+  if (plan == null) return pcm;
+  if (plan is! Map) {
+    throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+  }
+  final windows = plan['windows'];
+  if (windows is! List) {
+    throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+  }
+  final parsed = <(int, int, String)>[];
+  for (final w in windows) {
+    if (w is! Map) {
+      throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+    }
+    final ws = w['startSample'], we = w['endSample'], role = w['role'];
+    if (ws is! int || we is! int || (role != 'left' && role != 'right')) {
+      throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+    }
+    parsed.add((ws, we, role as String));
+  }
+  if (destFrames < 0 || pcm.length < destFrames * 2) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  for (final (ws, we, _) in parsed) {
+    if (we <= ws || ws < destStart || we > destStart + destFrames) {
+      throw const StudioException('TRANSITION_RANGE');
+    }
+  }
+  final out = Float32List.fromList(pcm);
+  for (final (ws, we, role) in parsed) {
+    final span = (we - ws).toDouble();
+    for (var s = ws; s < we; s++) {
+      final p = (s - ws) / span;
+      final g = role == 'left'
+          ? math.cos(math.pi / 2 * p)
+          : math.sin(math.pi / 2 * p);
+      final i = (s - destStart) * 2;
+      out[i] = out[i] * g;
+      out[i + 1] = out[i + 1] * g;
+    }
+  }
+  return out;
+}
+
+/// Clip-local `audioGainCurve` time (seconds) for absolute program sample [t]
+/// when [segment] carries `pecAudioEqualPower`; null otherwise (caller keeps
+/// `local / 48000`). Anchored at the original clip start and clamped to the
+/// original clip span so handle extensions hold the first/last keyframe.
+double? audioEqualPowerCurveTimeSeconds(Map segment, int t) {
+  final plan = segment['pecAudioEqualPower'];
+  if (plan is! Map) return null;
+  final origin = plan['curveOriginSample'];
+  final end = plan['curveEndSample'];
+  if (origin is! int || end is! int || end < origin) {
+    throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+  }
+  final maxT = (end - origin) / 48000.0;
+  final v = (t - origin) / 48000.0;
+  if (v < 0) return 0.0;
+  if (v > maxT) return maxT;
+  return v;
 }
