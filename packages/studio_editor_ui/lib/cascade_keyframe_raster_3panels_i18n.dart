@@ -793,12 +793,25 @@ final class CascadeKeyframeRaster3PanelsStrings {
           'تمت إزالة الإطار المفتاحي $effectType.$param (قابل للتراجع)',
       };
 
+  static final RegExp _cjkCheck = RegExp(r'[\u4e00-\u9fff]');
+  static final RegExp _techCodePattern = RegExp(r'\b[A-Z][A-Z0-9_]{2,}\b');
+
   String localizeEditFailure(String? errorCode, String rawMessage) {
-    if (locale == StudioUiLocale.zhHans) return rawMessage;
-    final code = errorCode ?? '';
-    if (code == 'FIELD_LOCKED' || rawMessage.contains('FIELD_LOCKED')) {
+    final trimmedRaw = rawMessage.trim();
+    final extractedCode =
+        (errorCode != null && errorCode.trim().isNotEmpty)
+        ? errorCode.trim()
+        : (_techCodePattern.firstMatch(trimmedRaw)?.group(0) ?? '');
+
+    if (extractedCode == 'FIELD_LOCKED' ||
+        trimmedRaw.contains('FIELD_LOCKED')) {
+      if (locale == StudioUiLocale.zhHans && trimmedRaw.isNotEmpty) {
+        return trimmedRaw.contains('FIELD_LOCKED')
+            ? trimmedRaw
+            : 'FIELD_LOCKED：$trimmedRaw';
+      }
       return switch (locale) {
-        StudioUiLocale.zhHans => rawMessage,
+        StudioUiLocale.zhHans => 'FIELD_LOCKED：轨道或字段已锁定，工程未改动',
         StudioUiLocale.en =>
           'FIELD_LOCKED: Track or field is locked; project was not modified',
         StudioUiLocale.ja => 'FIELD_LOCKED：トラックまたは項目がロックされているため変更されませんでした',
@@ -808,20 +821,41 @@ final class CascadeKeyframeRaster3PanelsStrings {
           'FIELD_LOCKED: المسار أو الحقل مقفل؛ لم يتم تعديل المشروع',
       };
     }
-    if (code == 'CLIP_NOT_FOUND' || rawMessage.contains('CLIP_NOT_FOUND')) {
+    if (extractedCode == 'CLIP_NOT_FOUND' ||
+        trimmedRaw.contains('CLIP_NOT_FOUND')) {
       return clipNotFoundFeedback;
     }
-    if (code.isNotEmpty) {
+
+    // Preserve non-CJK custom/technical detail verbatim across all 5 locales,
+    // ensuring any technical error code is never dropped.
+    if (trimmedRaw.isNotEmpty && !_cjkCheck.hasMatch(trimmedRaw)) {
+      if (extractedCode.isNotEmpty && !trimmedRaw.contains(extractedCode)) {
+        return '$extractedCode: $trimmedRaw';
+      }
+      return trimmedRaw;
+    }
+
+    if (locale == StudioUiLocale.zhHans) {
+      if (extractedCode.isNotEmpty && !trimmedRaw.contains(extractedCode)) {
+        return trimmedRaw.isEmpty
+            ? extractedCode
+            : '$extractedCode：$trimmedRaw';
+      }
+      return trimmedRaw;
+    }
+
+    if (extractedCode.isNotEmpty) {
       return switch (locale) {
-        StudioUiLocale.zhHans => rawMessage,
-        StudioUiLocale.en => '$code: Edit rejected; project was not modified',
-        StudioUiLocale.ja => '$code：編集が拒否されました（プロジェクトは変更されていません）',
+        StudioUiLocale.zhHans => trimmedRaw,
+        StudioUiLocale.en =>
+          '$extractedCode: Edit rejected; project was not modified',
+        StudioUiLocale.ja => '$extractedCode：編集が拒否されました（プロジェクトは変更されていません）',
         StudioUiLocale.es =>
-          '$code: Edición rechazada; el proyecto no se modificó',
-        StudioUiLocale.ar => '$code: تم رفض التعديل؛ لم يتم تعديل المشروع',
+          '$extractedCode: Edición rechazada; el proyecto no se modificó',
+        StudioUiLocale.ar => '$extractedCode: تم رفض التعديل؛ لم يتم تعديل المشروع',
       };
     }
-    return rawMessage;
+    return trimmedRaw;
   }
 }
 

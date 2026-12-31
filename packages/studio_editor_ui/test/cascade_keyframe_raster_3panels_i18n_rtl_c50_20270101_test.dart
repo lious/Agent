@@ -235,6 +235,20 @@ void main() {
           expect(cyc, contains('CYCLE_42'));
           final custom = i18n.localizeCascadeText('CUSTOM_USER_NOTE_99');
           expect(custom, 'CUSTOM_USER_NOTE_99');
+          final unknownCodeWithZh = i18n.localizeEditFailure(
+            'CUSTOM_ERR_77',
+            '内部拒绝',
+          );
+          expect(unknownCodeWithZh, contains('CUSTOM_ERR_77'));
+          final unknownCodeWithDetail = i18n.localizeEditFailure(
+            'CUSTOM_ERR_77',
+            'clip-99 out of bounds',
+          );
+          expect(unknownCodeWithDetail, 'CUSTOM_ERR_77: clip-99 out of bounds');
+          if (loc == StudioUiLocale.en || loc == StudioUiLocale.es || loc == StudioUiLocale.ar) {
+            expect(_cjkRegExp.hasMatch(unknownCodeWithZh), isFalse);
+            expect(_cjkRegExp.hasMatch(unknownCodeWithDetail), isFalse);
+          }
           for (final st in EffectCascadeNodeStatus.values) {
             final lbl = st.labelForLocale(loc);
             expect(lbl, isNotEmpty);
