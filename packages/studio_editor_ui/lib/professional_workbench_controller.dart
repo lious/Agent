@@ -430,6 +430,34 @@ final class _LocalAiRunnerFailedException implements Exception {
   final Object result;
 }
 
+Float32List _mapSourceAtStereoPcmAtRate({
+  required Float32List source,
+  required int destFrames,
+  required doc.Q duration,
+  required doc.Q Function(doc.Q u) sourceAt,
+  required int sampleRate,
+}) {
+  if (sampleRate < 1 || destFrames < 1 || source.length % 2 != 0) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  final srcFrames = source.length ~/ 2;
+  final out = Float32List(destFrames * 2);
+  for (var i = 0; i < destFrames; i++) {
+    final local = doc.Q.of(i, sampleRate);
+    final u = local > duration ? duration : local;
+    final sourceOffset = sourceAt(u);
+    var srcIndex =
+        doc.sampleIndex(sourceOffset, sampleRate, doc.Rounding.tiesToEven).toInt();
+    if (srcIndex == srcFrames && srcFrames > 0) srcIndex = srcFrames - 1;
+    if (srcIndex < 0 || srcIndex >= srcFrames) {
+      throw const StudioException('AUDIO_PCM_INVALID');
+    }
+    out[i * 2] = source[srcIndex * 2];
+    out[i * 2 + 1] = source[srcIndex * 2 + 1];
+  }
+  return out;
+}
+
 class ProfessionalWorkbenchController {
   ProfessionalWorkbenchController(this.session) {
     backgroundCoordinator = BackgroundTaskCoordinator(
@@ -3498,7 +3526,7 @@ class ProfessionalWorkbenchController {
         if (clipRetime.freeze) continue;
         doc.SpeedCurveMap? speedCurve;
         doc.RetimeMap? piecewiseRetime;
-        if (preservePitch && document != null) {
+        if (document != null) {
           final docClip = _documentClipIn(document, clip.id);
           if (docClip != null) {
             try {
@@ -3522,9 +3550,15 @@ class ProfessionalWorkbenchController {
                     return null;
                   }
                 } else {
-                  writeFailure(
-                    '片段 ${clip.id} 变速保调不支持非分段线性 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
-                  );
+                  if (preservePitch) {
+                    writeFailure(
+                      '片段 ${clip.id} 变速保调不支持非分段线性 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
+                    );
+                  } else {
+                    writeFailure(
+                      '片段 ${clip.id} 变速不支持非分段线性 timeMap（RETIME_RENDER_NOT_IMPLEMENTED）',
+                    );
+                  }
                   return null;
                 }
               }
@@ -3539,7 +3573,7 @@ class ProfessionalWorkbenchController {
         final usePreservePitch = preservePitch &&
             clipFrames > 0 &&
             (srcWindowFrames != clipFrames || (clip.rate - 1.0).abs() > 1e-6);
-        Float32List? preservePitchStereo;
+        Float32List? mappedStereo;
         if (speedCurve != null && preservePitch && clipFrames > 0) {
           final scSrcWindowFrames = math.max(
             0,
@@ -3591,9 +3625,10 @@ class ProfessionalWorkbenchController {
             }
             scaled = rev;
           }
-          preservePitchStereo = scaled;
+          mappedStereo = scaled;
         }
-        if (preservePitchStereo == null &&
+        if (preservePitch &&
+            mappedStereo == null &&
             piecewiseRetime != null &&
             clipFrames > 0) {
           final pwSrcWindowFrames = math.max(
@@ -3646,9 +3681,61 @@ class ProfessionalWorkbenchController {
             }
             scaled = rev;
           }
-          preservePitchStereo = scaled;
+          mappedStereo = scaled;
         }
-        if (preservePitchStereo == null && usePreservePitch) {
+        if (mappedStereo == null &&
+            !preservePitch &&
+            clipFrames > 0 &&
+            (speedCurve != null || piecewiseRetime != null)) {
+          final doc.Q srcDuration =
+              speedCurve?.sourceDuration ?? piecewiseRetime!.sourceDuration;
+          final doc.Q duration = speedCurve?.duration ?? piecewiseRetime!.duration;
+          final doc.Q Function(doc.Q) sourceAt =
+              speedCurve != null ? speedCurve.sourceAt : piecewiseRetime!.sourceAt;
+          final windowFrames = math.max(
+            0,
+            doc.sampleIndex(srcDuration, sampleRate, doc.Rounding.tiesToEven).toInt(),
+          );
+          try {
+            if (windowFrames < 1) throw const StudioException('AUDIO_PCM_INVALID');
+            final srcStartFrame = sourceStart.round(); // 与既有保调分支同一源窗提取
+            final interleaved = Float32List(windowFrames * 2);
+            final leftPlane = buffer.planes[0];
+            final rightPlane =
+                buffer.planes.length > 1 ? buffer.planes[1] : buffer.planes[0];
+            for (var s = 0; s < windowFrames; s++) {
+              final idx = srcStartFrame + s;
+              if (idx >= 0 && idx < buffer.frames) {
+                interleaved[s * 2] = leftPlane[idx];
+                interleaved[s * 2 + 1] = rightPlane[idx];
+              }
+            }
+            var mapped = _mapSourceAtStereoPcmAtRate(
+              source: interleaved,
+              destFrames: clipFrames,
+              duration: duration,
+              sourceAt: sourceAt,
+              sampleRate: sampleRate,
+            );
+            if (clipRetime.reverse && clipFrames > 1) {
+              final rev = Float32List(clipFrames * 2);
+              for (var k = 0; k < clipFrames; k++) {
+                final mirror = clipFrames - 1 - k;
+                rev[k * 2] = mapped[mirror * 2];
+                rev[k * 2 + 1] = mapped[mirror * 2 + 1];
+              }
+              mapped = rev;
+            }
+            mappedStereo = mapped;
+          } on StudioException catch (e) {
+            writeFailure(
+              '片段 ${clip.id} 变速曲线/分段 timeMap 音频映射失败（${e.code}）'
+              '${e.path.isEmpty ? '' : '：${e.path}'}',
+            );
+            return null;
+          }
+        }
+        if (mappedStereo == null && usePreservePitch) {
           final srcStartFrame = sourceStart.round();
           final interleaved = Float32List(srcWindowFrames * 2);
           final leftPlane = buffer.planes[0];
@@ -3675,7 +3762,7 @@ class ProfessionalWorkbenchController {
             }
             scaled = rev;
           }
-          preservePitchStereo = scaled;
+          mappedStereo = scaled;
         }
         final effect = document == null
             ? null
@@ -3717,7 +3804,7 @@ class ProfessionalWorkbenchController {
           final dest = startFrame + i;
           if (dest < 0 || dest >= frames) continue;
           var sourceIndex = 0;
-          if (preservePitchStereo == null) {
+          if (mappedStereo == null) {
             sourceIndex =
                 (sourceStart +
                         (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
@@ -3767,11 +3854,11 @@ class ProfessionalWorkbenchController {
           }
           for (var ch = 0; ch < channels; ch++) {
             final double rawSample;
-            if (preservePitchStereo != null) {
+            if (mappedStereo != null) {
               // Mono duplicates planes[0] to right; >=2 channels map ch 0->L, ch>=1->R.
               rawSample = ch == 0
-                  ? preservePitchStereo[i * 2]
-                  : preservePitchStereo[i * 2 + 1];
+                  ? mappedStereo[i * 2]
+                  : mappedStereo[i * 2 + 1];
             } else {
               final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
               rawSample = buffer.planes[srcCh][sourceIndex];
