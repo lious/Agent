@@ -83,6 +83,10 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
   static const Key shiftMinus100Key = Key('caption-batch-shift-minus-100');
   static const Key shiftPlus100Key = Key('caption-batch-shift-plus-100');
   static const Key shiftPlus500Key = Key('caption-batch-shift-plus-500');
+  static const Key splitCueButtonKey = Key('caption-batch-split-cue-button');
+  static const Key mergeNextCueButtonKey = Key(
+    'caption-batch-merge-next-cue-button',
+  );
 
   /// Pure batch find & replace planner. Matched cues are updated via
   /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
@@ -159,6 +163,274 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       );
     }
     return (cues: shifted, outOfBoundsCueId: null);
+  }
+
+  /// Pure CapCut-style cue split planner.
+  ///
+  /// Uses [playhead] when it lies strictly inside the selected cue's
+  /// `[start, end)` range; otherwise falls back to the exact rational midpoint.
+  /// Multi-line text splits at the line boundary; single-line text stays intact
+  /// on both halves so Emoji and RTL grapheme clusters are never corrupted.
+  /// Marks both halves with `'timing'` and `'text'` in `manualFields` to
+  /// prevent future ASR overwrites.
+  static ({
+    List<doc.CaptionCue> cues,
+    String? rightCueId,
+    doc.Q? splitAt,
+    String? errorMessage,
+  }) planSplitSelectedCue(
+    List<doc.CaptionCue> cues, {
+    required String targetId,
+    required doc.Q playhead,
+  }) {
+    final idx = cues.indexWhere((c) => c.id == targetId);
+    if (idx < 0) {
+      return (
+        cues: cues,
+        rightCueId: null,
+        splitAt: null,
+        errorMessage: '未找到待拆分字幕条目（$targetId）',
+      );
+    }
+    final cue = cues[idx];
+    final zero = doc.Q.of(0);
+    if (cue.range.duration <= zero) {
+      return (
+        cues: cues,
+        rightCueId: null,
+        splitAt: null,
+        errorMessage: '字幕时长不足，无法拆分',
+      );
+    }
+    final usePlayhead =
+        playhead > cue.range.start && playhead < cue.range.end;
+    final at = usePlayhead
+        ? playhead
+        : cue.range.start + (cue.range.duration * doc.Q.of(1, 2));
+    if (at <= cue.range.start || at >= cue.range.end) {
+      return (
+        cues: cues,
+        rightCueId: null,
+        splitAt: null,
+        errorMessage: '拆分点不在字幕有效时间范围内',
+      );
+    }
+    final existingIds = <String>{for (final c in cues) c.id};
+    var suffix = 2;
+    var rightId = '$targetId-p$suffix';
+    while (existingIds.contains(rightId)) {
+      suffix += 1;
+      rightId = '$targetId-p$suffix';
+    }
+    final lines = cue.text.split('\n');
+    final String leftText;
+    final String rightText;
+    if (lines.length >= 2) {
+      final splitLine = lines.length ~/ 2;
+      leftText = lines.sublist(0, splitLine).join('\n');
+      rightText = lines.sublist(splitLine).join('\n');
+    } else {
+      final clusters = cue.text.characters.toList(growable: false);
+      if (clusters.length <= 1) {
+        return (
+          cues: cues,
+          rightCueId: null,
+          splitAt: null,
+          errorMessage: '当前字幕仅含 1 个字素，无法继续拆分',
+        );
+      }
+      final ratio = (at - cue.range.start) / cue.range.duration;
+      final rawIdx =
+          ((ratio.n * BigInt.from(clusters.length) +
+                  (ratio.d ~/ BigInt.two)) ~/
+              ratio.d)
+              .toInt();
+      final targetIdx = rawIdx.clamp(1, clusters.length - 1);
+      final spaceCandidates = <int>[
+        for (var i = 1; i < clusters.length - 1; i++)
+          if (clusters[i].trim().isEmpty &&
+              clusters.sublist(0, i).join().trim().isNotEmpty &&
+              clusters.sublist(i + 1).join().trim().isNotEmpty)
+            i,
+      ];
+      if (spaceCandidates.isNotEmpty) {
+        var bestSpace = spaceCandidates.first;
+        var bestDist = (bestSpace - targetIdx).abs();
+        for (final idxCandidate in spaceCandidates.skip(1)) {
+          final dist = (idxCandidate - targetIdx).abs();
+          if (dist < bestDist) {
+            bestSpace = idxCandidate;
+            bestDist = dist;
+          }
+        }
+        leftText = clusters.sublist(0, bestSpace).join().trimRight();
+        rightText = clusters.sublist(bestSpace + 1).join().trimLeft();
+      } else {
+        leftText = clusters.sublist(0, targetIdx).join();
+        rightText = clusters.sublist(targetIdx).join();
+      }
+    }
+    final parts = cue.split(at, rightId);
+    final leftPart = parts[0];
+    final rightPart = parts[1];
+    final leftCue = doc.CaptionCue(
+      leftPart.id,
+      leftPart.range,
+      leftText,
+      language: leftPart.language,
+      manualFields: {...leftPart.manualFields, 'timing', 'text'},
+      anchorKind: leftPart.anchorKind,
+      anchorClipId: leftPart.anchorClipId,
+      anchorRange: leftPart.anchorRange,
+    );
+    final rightCue = doc.CaptionCue(
+      rightPart.id,
+      rightPart.range,
+      rightText,
+      language: rightPart.language,
+      manualFields: {...rightPart.manualFields, 'timing', 'text'},
+      anchorKind: rightPart.anchorKind,
+      anchorClipId: rightPart.anchorClipId,
+      anchorRange: rightPart.anchorRange,
+    );
+    final updated = <doc.CaptionCue>[
+      ...cues.sublist(0, idx),
+      leftCue,
+      rightCue,
+      ...cues.sublist(idx + 1),
+    ];
+    return (
+      cues: updated,
+      rightCueId: rightId,
+      splitAt: at,
+      errorMessage: null,
+    );
+  }
+
+  /// Pure CapCut-style adjacent cue merge planner.
+  ///
+  /// Merges [targetId] with the immediately following cue in the caption list,
+  /// preserving exact rational bounds, concatenating text with `'\n'`, and
+  /// unioning `manualFields` with `'text'` and `'timing'` for ASR protection.
+  /// Fails closed when [targetId] is missing or already the last cue.
+  static ({
+    List<doc.CaptionCue> cues,
+    String? mergedNextCueId,
+    String? errorMessage,
+  }) planMergeWithNextCue(
+    List<doc.CaptionCue> cues, {
+    required String targetId,
+  }) {
+    final idx = cues.indexWhere((c) => c.id == targetId);
+    if (idx < 0) {
+      return (
+        cues: cues,
+        mergedNextCueId: null,
+        errorMessage: '未找到待合并字幕条目（$targetId）',
+      );
+    }
+    if (idx + 1 >= cues.length) {
+      return (
+        cues: cues,
+        mergedNextCueId: null,
+        errorMessage: '当前字幕已是最后一条，无可合并的下一条字幕',
+      );
+    }
+    final first = cues[idx];
+    final second = cues[idx + 1];
+    final start = first.range.start <= second.range.start
+        ? first.range.start
+        : second.range.start;
+    final end = first.range.end >= second.range.end
+        ? first.range.end
+        : second.range.end;
+    final duration = end - start;
+    if (duration <= doc.Q.of(0)) {
+      return (
+        cues: cues,
+        mergedNextCueId: null,
+        errorMessage: '合并后字幕时长无效',
+      );
+    }
+    final mergedText = _joinMergedCaptionText(first.text, second.text);
+    if (mergedText.length > 4096) {
+      return (
+        cues: cues,
+        mergedNextCueId: null,
+        errorMessage: '合并后字幕超过 4096 字符上限，已拦截合并',
+      );
+    }
+    var mergedAnchorKind = 'absolute';
+    String? mergedAnchorClipId;
+    doc.TimeRange? mergedAnchorRange;
+    if (first.anchorKind == second.anchorKind &&
+        (first.anchorKind == 'clipLocal' || first.anchorKind == 'source') &&
+        first.anchorClipId != null &&
+        first.anchorClipId == second.anchorClipId &&
+        first.anchorRange != null &&
+        second.anchorRange != null) {
+      final aStart = first.anchorRange!.start <= second.anchorRange!.start
+          ? first.anchorRange!.start
+          : second.anchorRange!.start;
+      final aEnd = first.anchorRange!.end >= second.anchorRange!.end
+          ? first.anchorRange!.end
+          : second.anchorRange!.end;
+      final aDuration = aEnd - aStart;
+      if (aDuration > doc.Q.of(0)) {
+        mergedAnchorKind = first.anchorKind;
+        mergedAnchorClipId = first.anchorClipId;
+        mergedAnchorRange = doc.TimeRange(aStart, aDuration);
+      }
+    }
+    final mergedCue = doc.CaptionCue(
+      first.id,
+      doc.TimeRange(start, duration),
+      mergedText,
+      language: first.language,
+      manualFields: {
+        ...first.manualFields,
+        ...second.manualFields,
+        'text',
+        'timing',
+      },
+      anchorKind: mergedAnchorKind,
+      anchorClipId: mergedAnchorClipId,
+      anchorRange: mergedAnchorRange,
+    );
+    final updated = <doc.CaptionCue>[
+      ...cues.sublist(0, idx),
+      mergedCue,
+      ...cues.sublist(idx + 2),
+    ];
+    return (
+      cues: updated,
+      mergedNextCueId: second.id,
+      errorMessage: null,
+    );
+  }
+
+  static bool _isCjkOrIdeograph(int rune) {
+    return (rune >= 0x3400 && rune <= 0x4DBF) ||
+        (rune >= 0x4E00 && rune <= 0x9FFF) ||
+        (rune >= 0xF900 && rune <= 0xFAFF) ||
+        (rune >= 0x3040 && rune <= 0x30FF) ||
+        (rune >= 0xAC00 && rune <= 0xD7AF);
+  }
+
+  static String _joinMergedCaptionText(String left, String right) {
+    if (left.isEmpty) return right;
+    if (right.isEmpty) return left;
+    if (left.contains('\n') || right.contains('\n')) {
+      return '$left\n$right';
+    }
+    if (_isCjkOrIdeograph(left.runes.last) &&
+        _isCjkOrIdeograph(right.runes.first)) {
+      return '$left$right';
+    }
+    if (left.endsWith(' ') || right.startsWith(' ')) {
+      return '$left$right';
+    }
+    return '$left $right';
   }
 
   /// Permanent anti-whitewash honesty locks included in every deterministic
@@ -474,6 +746,83 @@ class _CaptionBatchDiagnosticsPanelState
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
       okMessage: '已整轨偏移 ${cues.length} 条字幕时码（$sign${deltaMs}ms）',
       idPrefix: 'caption_batch_shift',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applySplitSelectedCue(List<doc.CaptionCue> cues) {
+    final targetId = _selectedCueId;
+    if (targetId == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '请先选中要拆分的字幕条目';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final playhead = doc.Q.of(widget.controller.session.playheadUs, 1000000);
+    final plan = CaptionBatchDiagnosticsPanel.planSplitSelectedCue(
+      cues,
+      targetId: targetId,
+      playhead: playhead,
+    );
+    if (plan.errorMessage != null || plan.rightCueId == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = plan.errorMessage ?? '无法拆分当前字幕';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage:
+          '已拆分字幕 $targetId → $targetId + ${plan.rightCueId}（${_formatRationalTime(plan.splitAt!)}，已保护手改）',
+      idPrefix: 'caption_batch_split',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applyMergeWithNextCue(List<doc.CaptionCue> cues) {
+    final targetId = _selectedCueId;
+    if (targetId == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '请先选中要合并的字幕条目';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final plan = CaptionBatchDiagnosticsPanel.planMergeWithNextCue(
+      cues,
+      targetId: targetId,
+    );
+    if (plan.errorMessage != null || plan.mergedNextCueId == null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = plan.errorMessage ?? '无法合并下一条字幕';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage: '已合并字幕 $targetId + ${plan.mergedNextCueId}（已保护手改）',
+      idPrefix: 'caption_batch_merge',
     );
     setState(() {
       _copiedSummary = false;
@@ -1307,6 +1656,31 @@ class _CaptionBatchDiagnosticsPanelState
                         key: CaptionBatchDiagnosticsPanel.shiftPlus500Key,
                         label: '+500ms',
                         onPressed: () => _applyBatchTimingShift(cues, 500),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        '字幕拆分与合并：',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                        ),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.splitCueButtonKey,
+                        label: '拆分当前字幕',
+                        onPressed: () => _applySplitSelectedCue(cues),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.mergeNextCueButtonKey,
+                        label: '合并下一条',
+                        onPressed: () => _applyMergeWithNextCue(cues),
                       ),
                     ],
                   ),
