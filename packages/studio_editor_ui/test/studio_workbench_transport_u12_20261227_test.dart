@@ -329,6 +329,7 @@ void main() {
             .toList();
         expect(imports, const [
           "import 'package:material_ui/material_ui.dart';",
+          "import 'package:studio_editor_ui/playback_controls_i18n.dart';",
           "import 'package:studio_editor_ui/studio_workbench_models.dart';",
           "import 'package:studio_editor_ui/workbench_editing_bay_components.dart';",
           "import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';",

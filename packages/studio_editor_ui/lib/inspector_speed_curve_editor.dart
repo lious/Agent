@@ -6,6 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'playback_controls_i18n.dart';
+
 import 'workbench_editing_bay_theme.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
@@ -206,20 +208,19 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
     final clipId = _clipId;
     if (clipId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中片段：CLIP_NOT_FOUND；工程未改动',
+          PlaybackControlsI18n.of(context).speedCurveClipNotFound(),
         );
       });
       return;
     }
     final points = _parsePoints();
     if (points == null) {
-      const message =
-          '变速曲线点列无法解析（u/rate 须为有理数，点数 2…64）：UNSUPPORTED_EDIT_TECHNIQUE；工程未改动';
+      final message = PlaybackControlsI18n.of(context).speedCurveInvalidPoints();
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'UNSUPPORTED_EDIT_TECHNIQUE',
           message,
         );
@@ -268,9 +269,9 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
     final clipId = _clipId;
     if (clipId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中片段：CLIP_NOT_FOUND；工程未改动',
+          PlaybackControlsI18n.of(context).speedCurveClipNotFound(),
         );
       });
       return;
@@ -341,28 +342,33 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(),
-        const Text(
-          '变速曲线（studio.fx/speedCurve@1.0.0）',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        Directionality(
+          key: const Key('a46-speed-curve-technical-ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text(
+            PlaybackControlsI18n.of(context).speedCurveHeader(),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
         ),
         Text(
-          gate.curvePointEditingOpened &&
-                  gate.technique('curvePointEditing').presentedAsAvailable
-              ? '门闩：curvePointEditing = admitted'
-              : '门闩：curvePointEditing 未打开',
+          PlaybackControlsI18n.of(context).speedCurveLatch(
+            gate.curvePointEditingOpened &&
+                gate.technique('curvePointEditing').presentedAsAvailable,
+          ),
           key: const Key('inspector-speed-curve-gate'),
         ),
         Text(
           clipId == null
-              ? '当前：未选择片段'
-              : (existing == null
-                  ? '当前片段 $clipId：恒定速率（未挂载曲线）'
-                  : '当前片段 $clipId：已挂载曲线 · $pointCount 点'),
+              ? PlaybackControlsI18n.of(context).speedCurveNoClip()
+              : PlaybackControlsI18n.of(context).speedCurveClipStatus(
+                  clipId,
+                  existing == null ? null : pointCount,
+                ),
           key: const Key('inspector-speed-curve-state'),
         ),
         if (locked)
-          const Text(
-            '视频轨已锁定：写入/移除将被拒绝（FIELD_LOCKED）',
+          Text(
+            PlaybackControlsI18n.of(context).speedCurveTrackLocked(),
             key: Key('inspector-speed-curve-locked'),
           ),
         const SizedBox(height: 8),
@@ -370,7 +376,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
           key: const Key('inspector-speed-curve-canvas'),
           height: 120,
           child: CustomPaint(
-            painter: _SpeedCurvePainter(points: parsed ?? const []),
+            painter: _SpeedCurvePainter(points: parsed ?? const [], palette: EditingBayPalette.of(context)),
             child: const SizedBox.expand(),
           ),
         ),
@@ -384,7 +390,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 key: Key('inspector-speed-curve-preset-${preset.id}'),
                 style: _touchStyle,
                 onPressed: locked ? null : () => _applyPreset(preset),
-                child: Text(preset.label),
+                child: Text(PlaybackControlsI18n.of(context).speedCurvePresetLabel(preset.id, preset.label)),
               ),
           ],
         ),
@@ -396,8 +402,8 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 child: TextField(
                   key: Key('inspector-speed-curve-point-$i-u'),
                   controller: _points[i].u,
-                  decoration: const InputDecoration(
-                    labelText: 'u（片段局部时间）',
+                  decoration: InputDecoration(
+                    labelText: PlaybackControlsI18n.of(context).speedCurvePointUField(),
                     isDense: true,
                   ),
                   onChanged: (_) => setState(() {}),
@@ -408,7 +414,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 child: TextField(
                   key: Key('inspector-speed-curve-point-$i-rate'),
                   controller: _points[i].rate,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'rate（1/4…4）',
                     isDense: true,
                   ),
@@ -421,7 +427,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 height: 48,
                 child: IconButton(
                   key: Key('inspector-speed-curve-point-$i-delete'),
-                  tooltip: '删除控制点',
+                  tooltip: PlaybackControlsI18n.of(context).speedCurveDeletePointTooltip(),
                   onPressed: locked || _points.length <= 2
                       ? null
                       : () => setState(() {
@@ -444,19 +450,19 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
               onPressed: locked || _points.length >= doc.speedCurveMaxPoints
                   ? null
                   : _addPoint,
-              child: const Text('添加控制点'),
+              child: Text(PlaybackControlsI18n.of(context).speedCurveAddPoint()),
             ),
             FilledButton(
               key: const Key('inspector-speed-curve-apply'),
               style: FilledButton.styleFrom(minimumSize: _touch),
               onPressed: locked || clipId == null ? null : _apply,
-              child: const Text('应用'),
+              child: Text(PlaybackControlsI18n.of(context).speedCurveApply()),
             ),
             OutlinedButton(
               key: const Key('inspector-speed-curve-remove'),
               style: _touchStyle,
               onPressed: locked || existing == null ? null : _remove,
-              child: const Text('移除曲线'),
+              child: Text(PlaybackControlsI18n.of(context).speedCurveRemove()),
             ),
             if (widget.controller.session.pendingRetimeTransitionRemoval?.kind ==
                 PendingRetimeKind.speedCurve)
@@ -466,7 +472,7 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
                 ),
                 style: FilledButton.styleFrom(minimumSize: _touch),
                 onPressed: locked ? null : _applyRemovingTransitions,
-                child: const Text('移除冲突转场并应用变速曲线'),
+                child: Text(PlaybackControlsI18n.of(context).speedCurveRemoveTransitionAndApply()),
               ),
           ],
         ),
@@ -493,12 +499,13 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
 }
 
 class _SpeedCurvePainter extends CustomPainter {
-  _SpeedCurvePainter({required this.points});
+  _SpeedCurvePainter({required this.points, required this.palette});
   final List<doc.SpeedCurvePoint> points;
+  final EditingBayPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = Paint()..color = const Color(EditingBayTokens.surface);
+    final bg = Paint()..color = Color(palette.surface);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8)),
       bg,
@@ -520,14 +527,14 @@ class _SpeedCurvePainter extends CustomPainter {
     }
 
     final grid = Paint()
-      ..color = const Color(EditingBayTokens.hairline)
+      ..color = Color(palette.hairline)
       ..strokeWidth = 1;
     for (var i = 1; i < 4; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
     }
     final line = Paint()
-      ..color = const Color(EditingBayTokens.statusInfo)
+      ..color = Color(palette.statusInfo)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
     final first = mapPoint(points.first);
@@ -537,7 +544,7 @@ class _SpeedCurvePainter extends CustomPainter {
       path.lineTo(o.dx, o.dy);
     }
     canvas.drawPath(path, line);
-    final dot = Paint()..color = const Color(EditingBayTokens.statusWarn);
+    final dot = Paint()..color = Color(palette.statusWarn);
     for (final p in points) {
       canvas.drawCircle(mapPoint(p), 4, dot);
     }
@@ -545,6 +552,7 @@ class _SpeedCurvePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SpeedCurvePainter oldDelegate) {
+    if (oldDelegate.palette != palette) return true;
     if (identical(oldDelegate.points, points)) return false;
     if (oldDelegate.points.length != points.length) return true;
     for (var i = 0; i < points.length; i++) {

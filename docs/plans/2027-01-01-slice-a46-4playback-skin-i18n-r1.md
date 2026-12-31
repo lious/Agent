@@ -67,3 +67,21 @@
 | 轮次 | 文档 | 节次 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | R1（2027-01-01） | `docs/plans/2027-01-01-slice-a46-4playback-skin-i18n-r1.md` | 全文 | 无 | 新建 Slice A46 纯规划 R1：明确 4 块播控/变速/吸附/性能 HUD 面板 11 处静态色清零 + 5 语种 RTL 方案、前置披露 `u12` 测试导入清单 1 行同步、严格 8 文件边界、纯 RED→GREEN TDD 与完整总清单 | 初稿送审（齐 4/4 前不编码） |
+
+---
+
+## R2 实施与串行复验实证记录（2027-01-01，UTC+8）
+- **改动文件（严格 8 文件）**：
+  1. `packages/studio_editor_ui/lib/playback_controls_i18n.dart`（新增：5 语种 `zh-CN`/`en`/`ja`/`es`/`ar` helper；无 Scope 时默认回退兼容历史文案与公开 Key）
+  2. `packages/studio_editor_ui/lib/snap_controls.dart`（4/4 处静态色清零，`_SnapRuler` 动态接收 `EditingBayPalette.of(context)`）
+  3. `packages/studio_editor_ui/lib/playback_perf_hud_strip.dart`（2/2 处静态色清零，接入 5 语种与 `a46-perf-hud-technical-ltr` 守卫）
+  4. `packages/studio_editor_ui/lib/studio_workbench_transport.dart`（1/1 处静态色清零，保留 `cardRadius` 与 6 项诚实锁，接入 5 语种与 `a46-transport-technical-ltr` 守卫）
+  5. `packages/studio_editor_ui/lib/inspector_speed_curve_editor.dart`（4/4 处静态色清零，`_SpeedCurvePainter` 动态接收 `EditingBayPalette.of(context)`，接入 5 语种与 `a46-speed-curve-technical-ltr` 守卫）
+  6. `packages/studio_editor_ui/test/playback_4panels_skin_i18n_a46_20270101_test.dart`（新增 T1–T6）
+  7. `packages/studio_editor_ui/test/studio_workbench_transport_u12_20261227_test.dart`（按 R1 前置披露在 L328 同步补入 `playback_controls_i18n.dart` 1 行）
+  8. `docs/plans/2027-01-01-slice-a46-4playback-skin-i18n-r1.md`（追加本节 R2 记录）
+- **纯 RED 实证**：未改 `lib/` 前实跑 `a46` 测试 → `A46_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T4/T6 真实断言失败）。
+- **GREEN 与串行回归实证**：
+  - `flutter analyze --no-pub` 7 项 → `No issues found!`
+  - 6 份测试文件严格串行（`--concurrency=1`）：`a46` `6/6` + `u12` `5/5` + `timeline_editing_bay_tokens` `2/2` + `ui_batch53` `2/2` + `inspector_speed_curve_editor` `7/7` + `strip_editing_bay_tokens_conformance` `3/3` → **`25/25 All tests passed!`**
+- **口径声明**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。

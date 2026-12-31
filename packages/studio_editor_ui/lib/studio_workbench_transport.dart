@@ -3,6 +3,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/playback_controls_i18n.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -52,9 +53,11 @@ class WorkbenchTransportBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = EditingBayPalette.of(context);
+    final i18n = PlaybackControlsI18n.of(context);
     return Material(
       key: const Key('workbench-top-transport'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -81,7 +84,7 @@ class WorkbenchTransportBar extends StatelessWidget {
                   keyName: 'workbench-undo',
                   icon: Icons.undo,
                   tooltip: 'Undo',
-                  semanticLabel: '撤销',
+                  semanticLabel: i18n.undoSemantic(),
                   onPressed: controller.canUndo
                       ? () {
                           controller.undo();
@@ -93,7 +96,7 @@ class WorkbenchTransportBar extends StatelessWidget {
                   keyName: 'workbench-redo',
                   icon: Icons.redo,
                   tooltip: 'Redo',
-                  semanticLabel: '重做',
+                  semanticLabel: i18n.redoSemantic(),
                   onPressed: controller.canRedo
                       ? () {
                           controller.redo();
@@ -112,7 +115,7 @@ class WorkbenchTransportBar extends StatelessWidget {
                       ),
                       child: EditingBayActionButton(
                         key: const Key('workbench-export'),
-                        label: 'Export',
+                        label: i18n.exportButton(),
                         primary: true,
                         onPressed: onExport,
                       ),
@@ -125,9 +128,13 @@ class WorkbenchTransportBar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _Capsule(
-                    key: const Key('workbench-status-resolution'),
-                    label: controller.resolution,
+                  Directionality(
+                    key: const Key('a46-transport-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: _Capsule(
+                      key: const Key('workbench-status-resolution'),
+                      label: controller.resolution,
+                    ),
                   ),
                   _Capsule(
                     key: const Key('workbench-status-framerate'),

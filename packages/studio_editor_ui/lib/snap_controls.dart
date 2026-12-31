@@ -92,7 +92,7 @@ extension _SnapControls on _FoundationAppState {
             width: double.infinity,
             child: CustomPaint(
               key: const Key('snap-ruler'),
-              painter: _SnapRuler(p),
+              painter: _SnapRuler(p, EditingBayPalette.of(context)),
             ),
           ),
         ),
@@ -102,13 +102,14 @@ extension _SnapControls on _FoundationAppState {
 }
 
 final class _SnapRuler extends CustomPainter {
-  _SnapRuler(this.plan);
+  _SnapRuler(this.plan, this.palette);
   final SnappedMovePlan plan;
+  final EditingBayPalette palette;
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..strokeWidth = 2
-      ..color = const Color(EditingBayTokens.hairline);
+      ..color = Color(palette.hairline);
     canvas.drawLine(Offset(0, 32), Offset(size.width, 32), paint);
     void line(Q time, Color color, double y) {
       // Clip in exact time BEFORE multiplying by zoom: far-away targets in an
@@ -131,15 +132,15 @@ final class _SnapRuler extends CustomPainter {
 
     line(
       plan.referenceTime + plan.decision.requestedDelta,
-      const Color(EditingBayTokens.statusError),
+      Color(palette.statusError),
       4,
     );
     if (plan.decision.target case final target?) {
-      line(target.time, const Color(EditingBayTokens.statusWarn), 12);
+      line(target.time, Color(palette.statusWarn), 12);
     }
-    line(plan.referenceTime + plan.decision.delta, const Color(EditingBayTokens.accent), 20);
+    line(plan.referenceTime + plan.decision.delta, Color(palette.accent), 20);
   }
 
   @override
-  bool shouldRepaint(_SnapRuler old) => !identical(old.plan, plan);
+  bool shouldRepaint(_SnapRuler old) => !identical(old.plan, plan) || old.palette != palette;
 }
