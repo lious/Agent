@@ -25,10 +25,27 @@ class AudioI023UnderrunPhaseStrip extends StatefulWidget {
     super.key,
     required this.samples,
     this.maxRecoveryWindowMs = 250,
+    this.onSummaryCopied,
   });
 
   final List<I023PulsePhaseSample> samples;
   final int maxRecoveryWindowMs;
+  final VoidCallback? onSummaryCopied;
+
+  static const Key stripKey = Key('audio_i023_underrun_phase_strip');
+  static const Key honestyBannerKey =
+      ValueKey<String>('i023_phase_honesty_banner');
+  static const Key reevaluateButtonKey =
+      ValueKey<String>('i023_phase_reevaluate_button');
+  static const Key errorCardKey =
+      ValueKey<String>('i023_phase_rejection_banner');
+  static const Key copySummaryButtonKey = Key('a21-i023-phase-copy-summary');
+  static const Key copiedBadgeKey = Key('a21-i023-phase-copied-badge');
+  static const Key statusBadgeKey = Key('a21-i023-phase-status-badge');
+  static const Key filterAllKey = Key('a21-i023-phase-filter-all');
+  static const Key filterIssuesKey = Key('a21-i023-phase-filter-issues');
+  static const Key filterCleanKey = Key('a21-i023-phase-filter-clean');
+  static const Key filterEmptyKey = Key('a21-i023-phase-filter-empty');
 
   /// Permanent non-negotiable honesty invariants locked on every summary.
   static const List<String> permanentHonestyLocks = <String>[
@@ -152,6 +169,7 @@ class _AudioI023UnderrunPhaseStripState
     setState(() {
       _copied = true;
     });
+    widget.onSummaryCopied?.call();
   }
 
   bool _bucketHasIssue(I023PulsePhaseBucket bucket) {
@@ -195,206 +213,242 @@ class _AudioI023UnderrunPhaseStripState
         allBuckets.where((b) => !_bucketHasIssue(b)).toList(),
     };
 
-    return Container(
-      decoration: BoxDecoration(
-        color: _bgSurface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _borderColor),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const Text(
-            '音频 I-023 Underrun 分阶段只读诊断',
-            style: TextStyle(
-              color: _textPrimary,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            key: const ValueKey<String>('i023_phase_honesty_banner'),
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _bgCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _accentWarn.withValues(alpha: 0.7)),
-            ),
-            child: const Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              children: <Widget>[
-                Text(
-                  'clockSource: pulse-service-noninterpolated',
-                  style: TextStyle(color: _textPrimary, fontSize: 12),
-                ),
-                Text(
-                  'physicalPresentationVerified: false',
-                  style: TextStyle(color: _accentWarn, fontSize: 12),
-                ),
-                Text(
-                  'i023Closed: false',
-                  style: TextStyle(color: _accentWarn, fontSize: 12),
-                ),
-                Text(
-                  'verifiedOnLinuxNullSinkOnly: true',
-                  style: TextStyle(color: _textMuted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              SizedBox(
-                key: const ValueKey<String>('i023_phase_reevaluate_button'),
-                height: EditingBayTokens.minTouch,
-                child: ElevatedButton(
-                  onPressed: _evaluateSamples,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(152, EditingBayTokens.minTouch),
-                    backgroundColor: _accentColor,
-                    foregroundColor: _onAccentColor,
-                  ),
-                  child: const Text('重新评估分阶段样本'),
-                ),
-              ),
-              if (report != null)
-                SizedBox(
-                  key: const Key('a21-i023-phase-copy-summary'),
-                  height: EditingBayTokens.minTouch,
-                  child: OutlinedButton(
-                    onPressed: _copySummary,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(128, EditingBayTokens.minTouch),
-                      foregroundColor: _textPrimary,
-                      side: const BorderSide(color: _borderColor),
-                    ),
-                    child: const Text('复制阶段摘要'),
-                  ),
-                ),
-              if (report != null && _copied)
-                Container(
-                  key: const Key('a21-i023-phase-copied-badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _accentReady.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: _accentReady),
-                  ),
-                  child: const Text(
-                    '已复制阶段摘要',
-                    style: TextStyle(
-                      color: _accentReady,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              if (report != null)
-                Container(
-                  key: const Key('a21-i023-phase-status-badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (report.passed ? _accentReady : _accentBlocked)
-                        .withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: report.passed ? _accentReady : _accentBlocked,
-                    ),
-                  ),
-                  child: Text(
-                    report.passed
-                        ? '样本评估通过（共 ${report.totalSamples} 条，新增 underrun ${report.totalNewUnderruns}）'
-                        : '检测到未恢复卡顿或超窗（新增 underrun ${report.totalNewUnderruns}）',
-                    style: TextStyle(
-                      color: report.passed ? _accentReady : _accentBlocked,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (rejection != null) ...<Widget>[
-            const SizedBox(height: 10),
-            Container(
-              key: const ValueKey<String>('i023_phase_rejection_banner'),
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _bgCard,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _accentBlocked),
-              ),
-              child: Text(
-                rejection,
-                style: const TextStyle(color: _accentBlocked, fontSize: 12),
+    return Material(
+      color: _bgSurface,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        key: AudioI023UnderrunPhaseStrip.stripKey,
+        decoration: BoxDecoration(
+          color: _bgSurface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _borderColor),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Text(
+              '音频 I-023 Underrun 分阶段只读诊断',
+              style: TextStyle(
+                color: _textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ],
-          if (report != null) ...<Widget>[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                _buildFilterChip(
-                  chipKey: const Key('a21-i023-phase-filter-all'),
-                  label: '全部阶段 (${allBuckets.length})',
-                  target: _PhaseFilter.all,
-                ),
-                _buildFilterChip(
-                  chipKey: const Key('a21-i023-phase-filter-issues'),
-                  label: '仅告警 ($issueCount)',
-                  target: _PhaseFilter.issues,
-                ),
-                _buildFilterChip(
-                  chipKey: const Key('a21-i023-phase-filter-clean'),
-                  label: '仅洁净 ($cleanCount)',
-                  target: _PhaseFilter.clean,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (visibleBuckets.isEmpty)
-              Container(
-                key: const Key('a21-i023-phase-filter-empty'),
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                key: AudioI023UnderrunPhaseStrip.honestyBannerKey,
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: _bgCard,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _borderColor),
+                  border: Border.all(color: _accentWarn.withValues(alpha: 0.7)),
                 ),
-                child: const Text(
-                  '当前筛选条件下暂无匹配的生命周期阶段',
-                  style: TextStyle(color: _textMuted, fontSize: 12),
+                child: const Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    Text(
+                      'clockSource: pulse-service-noninterpolated',
+                      style: TextStyle(color: _textPrimary, fontSize: 12),
+                    ),
+                    Text(
+                      'physicalPresentationVerified: false',
+                      style: TextStyle(color: _accentWarn, fontSize: 12),
+                    ),
+                    Text(
+                      'i023Closed: false',
+                      style: TextStyle(color: _accentWarn, fontSize: 12),
+                    ),
+                    Text(
+                      'verifiedOnLinuxNullSinkOnly: true',
+                      style: TextStyle(color: _textMuted, fontSize: 12),
+                    ),
+                  ],
                 ),
-              )
-            else
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    enabled: true,
+                    child: SizedBox(
+                      key: AudioI023UnderrunPhaseStrip.reevaluateButtonKey,
+                      height: EditingBayTokens.minTouch,
+                      child: ElevatedButton(
+                        onPressed: _evaluateSamples,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize:
+                              const Size(152, EditingBayTokens.minTouch),
+                          backgroundColor: _accentColor,
+                          foregroundColor: _onAccentColor,
+                        ),
+                        child: const Text('重新评估分阶段样本'),
+                      ),
+                    ),
+                  ),
+                ),
+                if (report != null)
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      child: SizedBox(
+                        key: AudioI023UnderrunPhaseStrip.copySummaryButtonKey,
+                        height: EditingBayTokens.minTouch,
+                        child: OutlinedButton(
+                          onPressed: _copySummary,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize:
+                                const Size(128, EditingBayTokens.minTouch),
+                            foregroundColor: _textPrimary,
+                            side: const BorderSide(color: _borderColor),
+                          ),
+                          child: const Text('复制阶段摘要'),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (report != null && _copied)
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: AudioI023UnderrunPhaseStrip.copiedBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accentReady.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: _accentReady),
+                      ),
+                      child: const Text(
+                        '已复制阶段摘要',
+                        style: TextStyle(
+                          color: _accentReady,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (report != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: AudioI023UnderrunPhaseStrip.statusBadgeKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (report.passed ? _accentReady : _accentBlocked)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: report.passed ? _accentReady : _accentBlocked,
+                        ),
+                      ),
+                      child: Text(
+                        report.passed
+                            ? '样本评估通过（共 ${report.totalSamples} 条，新增 underrun ${report.totalNewUnderruns}）'
+                            : '检测到未恢复卡顿或超窗（新增 underrun ${report.totalNewUnderruns}）',
+                        style: TextStyle(
+                          color: report.passed ? _accentReady : _accentBlocked,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (rejection != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: AudioI023UnderrunPhaseStrip.errorCardKey,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _bgCard,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _accentBlocked),
+                  ),
+                  child: Text(
+                    rejection,
+                    style: const TextStyle(color: _accentBlocked, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+            if (report != null) ...<Widget>[
+              const SizedBox(height: 10),
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
-                  for (final bucket in visibleBuckets) _buildBucketCard(bucket),
+                  _buildFilterChip(
+                    chipKey: AudioI023UnderrunPhaseStrip.filterAllKey,
+                    label: '全部阶段 (${allBuckets.length})',
+                    target: _PhaseFilter.all,
+                  ),
+                  _buildFilterChip(
+                    chipKey: AudioI023UnderrunPhaseStrip.filterIssuesKey,
+                    label: '仅告警 ($issueCount)',
+                    target: _PhaseFilter.issues,
+                  ),
+                  _buildFilterChip(
+                    chipKey: AudioI023UnderrunPhaseStrip.filterCleanKey,
+                    label: '仅洁净 ($cleanCount)',
+                    target: _PhaseFilter.clean,
+                  ),
                 ],
               ),
+              const SizedBox(height: 12),
+              if (visibleBuckets.isEmpty)
+                Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    key: AudioI023UnderrunPhaseStrip.filterEmptyKey,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _bgCard,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: const Text(
+                      '当前筛选条件下暂无匹配的生命周期阶段',
+                      style: TextStyle(color: _textMuted, fontSize: 12),
+                    ),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: <Widget>[
+                    for (final bucket in visibleBuckets)
+                      _buildBucketCard(bucket),
+                  ],
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -405,34 +459,37 @@ class _AudioI023UnderrunPhaseStripState
     required _PhaseFilter target,
   }) {
     final bool selected = _filter == target;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        key: chipKey,
-        onTap: () => _selectFilter(target),
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: EditingBayTokens.minTouch,
-            minHeight: EditingBayTokens.minTouch,
-          ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? _accentColor : _bgCard,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: selected ? _accentColor : _borderColor,
-              ),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        child: InkWell(
+          key: chipKey,
+          onTap: () => _selectFilter(target),
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: EditingBayTokens.minTouch,
+              minHeight: EditingBayTokens.minTouch,
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? _onAccentColor : _textPrimary,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? _accentColor : _bgCard,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? _accentColor : _borderColor,
+                ),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _onAccentColor : _textPrimary,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
               ),
             ),
           ),
