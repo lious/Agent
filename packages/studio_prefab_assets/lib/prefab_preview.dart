@@ -83,6 +83,11 @@ class PrefabAssetBrowser extends StatefulWidget {
     this.allLaneLabel,
     this.searchHint,
     this.applyLabel,
+    this.initialFavoriteIds = const <String>{},
+    this.onFavoritesChanged,
+    this.initialRecentIds = const <String>[],
+    this.onRecentChanged,
+    this.maxRecentCount = 8,
   });
 
   final PrefabAssetLoader? loader;
@@ -95,9 +100,26 @@ class PrefabAssetBrowser extends StatefulWidget {
   final String? allLaneLabel;
   final String? searchHint;
   final String? applyLabel;
+  final Set<String> initialFavoriteIds;
+  final ValueChanged<Set<String>>? onFavoritesChanged;
+  final List<String> initialRecentIds;
+  final ValueChanged<List<String>>? onRecentChanged;
+  final int maxRecentCount;
 
   static const panelKey = Key('prefab-asset-browser-panel');
   static const honestyKey = Key('prefab-honesty-badge');
+  static const favoritesFilterKey = Key('prefab-filter-favorites');
+  static const favoritesEmptyKey = Key('prefab-favorites-empty');
+  static const favoritesClearFilterKey = Key('prefab-favorites-clear-filter');
+  static const recentStripKey = Key('prefab-recent-strip');
+  static const clearRecentKey = Key('prefab-recent-clear');
+  static const statusBannerKey = Key('prefab-library-status');
+
+  static Key favoriteCardButtonKeyFor(String assetId) =>
+      Key('prefab-favorite-card-$assetId');
+  static Key favoriteDetailButtonKeyFor(String assetId) =>
+      Key('prefab-favorite-detail-$assetId');
+  static Key recentChipKeyFor(String assetId) => Key('prefab-recent-$assetId');
   static const honestyCopy =
       'starter prefab pack / original procedural / '
       'I-061, V-026, I-055 and I-036 remain unclaimed';
@@ -121,6 +143,24 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
   final _images = <String, Uint8List>{};
   final _captions = <String, CaptionStylePreset>{};
   final _transitions = <String, TransitionPreset>{};
+  late Set<String> _favorites;
+  late List<String> _recentIds;
+  bool _favoritesOnly = false;
+  String? _statusMessage;
+
+  int get _effectiveMaxRecent =>
+      widget.maxRecentCount < 1 ? 1 : widget.maxRecentCount;
+
+  List<String> _normalizeRecents(Iterable<String> raw) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final id in raw) {
+      if (id.isEmpty || !seen.add(id)) continue;
+      out.add(id);
+      if (out.length >= _effectiveMaxRecent) break;
+    }
+    return out;
+  }
 
   @override
   void initState() {
@@ -129,6 +169,8 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     _loader = widget.loader ?? PrefabAssetLoader();
     _registry = widget.registry;
     _filter = widget.initialFilter;
+    _favorites = Set<String>.from(widget.initialFavoriteIds);
+    _recentIds = _normalizeRecents(widget.initialRecentIds);
     if (_registry != null) {
       widget.onClaimCheck?.call(_registry!);
       _hydrate(_registry!);
@@ -277,7 +319,66 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
           if (prefabMatchesQuery(asset, _query)) asset,
       ];
     }
+    if (_favoritesOnly) {
+      items = [
+        for (final asset in items)
+          if (_favorites.contains(asset.id)) asset,
+      ];
+    }
     return items;
+  }
+
+  List<PrefabAsset> _recentAssets(PrefabRegistry registry) {
+    final byId = <String, PrefabAsset>{
+      for (final asset in registry.assets) asset.id: asset,
+    };
+    return [
+      for (final id in _recentIds)
+        if (byId.containsKey(id)) byId[id]!,
+    ];
+  }
+
+  void _toggleFavorite(PrefabAsset asset) {
+    final added = !_favorites.contains(asset.id);
+    setState(() {
+      if (added) {
+        _favorites.add(asset.id);
+        _statusMessage = '已收藏：${asset.label}';
+      } else {
+        _favorites.remove(asset.id);
+        _statusMessage = '已取消收藏：${asset.label}';
+      }
+    });
+    widget.onFavoritesChanged?.call(Set<String>.unmodifiable(_favorites));
+  }
+
+  void _applyAsset(PrefabAsset asset) {
+    setState(() {
+      _recentIds = _normalizeRecents([asset.id, ..._recentIds]);
+      _statusMessage = '已应用：${asset.label}';
+    });
+    widget.onRecentChanged?.call(List<String>.unmodifiable(_recentIds));
+    widget.onApply?.call(asset);
+  }
+
+  void _selectRecentAsset(PrefabAsset asset) {
+    setState(() {
+      _filter = null;
+      _subcategory = null;
+      if (_favoritesOnly && !_favorites.contains(asset.id)) {
+        _favoritesOnly = false;
+      }
+      _statusMessage = '已定位最近使用：${asset.label}，确认后可点击应用';
+    });
+    _select(asset);
+  }
+
+  void _clearRecents() {
+    setState(() {
+      _recentIds = <String>[];
+      _statusMessage = '已清空最近使用';
+    });
+    widget.onRecentChanged?.call(const <String>[]);
   }
 
   List<String> _subcategories(PrefabRegistry registry) {
@@ -432,8 +533,109 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                         key: Key(lane.categoryKey),
                         hint: lane.hint,
                       ),
+                    _chip(
+                      '仅看收藏 (${_favorites.length})',
+                      'favorites',
+                      _favoritesOnly,
+                      () => setState(() {
+                        _favoritesOnly = !_favoritesOnly;
+                        _statusMessage = _favoritesOnly
+                            ? '已开启仅看收藏筛选'
+                            : '已显示全部预制资源';
+                      }),
+                      ink,
+                      surface,
+                      key: PrefabAssetBrowser.favoritesFilterKey,
+                      hint: '仅看收藏 (${_favorites.length})',
+                    ),
                   ],
                 ),
+                if (_statusMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    label: _statusMessage,
+                    child: Container(
+                      key: PrefabAssetBrowser.statusBannerKey,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: highContrast ? ink : PrefabBayColors.hairline,
+                        ),
+                      ),
+                      child: Text(
+                        _statusMessage!,
+                        style: TextStyle(color: ink, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ],
+                if (_recentAssets(registry).isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    key: PrefabAssetBrowser.recentStripKey,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: highContrast ? ink : PrefabBayColors.hairline,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '最近使用（点击定位预览）',
+                              style: TextStyle(color: muted, fontSize: 12),
+                            ),
+                            _chip(
+                              '清空最近',
+                              'clear-recent',
+                              false,
+                              _clearRecents,
+                              ink,
+                              raised,
+                              key: PrefabAssetBrowser.clearRecentKey,
+                              hint: '清空最近使用列表',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final recent in _recentAssets(registry))
+                              _chip(
+                                recent.label,
+                                'recent-${recent.id}',
+                                _selectedId == recent.id,
+                                () => _selectRecentAsset(recent),
+                                ink,
+                                raised,
+                                key: PrefabAssetBrowser.recentChipKeyFor(
+                                  recent.id,
+                                ),
+                                hint: '定位最近使用 ${recent.label}',
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_filter != null && _subcategories(registry).isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(
@@ -485,15 +687,52 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                   CharacterLookPreview(loader: _loader),
                 ],
                 const SizedBox(height: 12),
-                Wrap(
-                  key: const Key('prefab-card-grid'),
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    for (final asset in items)
-                      _card(asset, ink, muted, surface, raised, highContrast),
-                  ],
-                ),
+                if (_favoritesOnly && items.isEmpty)
+                  Container(
+                    key: PrefabAssetBrowser.favoritesEmptyKey,
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: highContrast ? ink : PrefabBayColors.hairline,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '当前筛选条件下暂无已收藏的预制资源',
+                          style: TextStyle(color: ink, fontSize: 13),
+                        ),
+                        const SizedBox(height: 8),
+                        _chip(
+                          '查看全部',
+                          'clear-favorites-filter',
+                          false,
+                          () => setState(() {
+                            _favoritesOnly = false;
+                            _statusMessage = '已显示全部预制资源';
+                          }),
+                          ink,
+                          raised,
+                          key: PrefabAssetBrowser.favoritesClearFilterKey,
+                          hint: '取消仅看收藏并查看全部资源',
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Wrap(
+                    key: const Key('prefab-card-grid'),
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final asset in items)
+                        _card(asset, ink, muted, surface, raised, highContrast),
+                    ],
+                  ),
                 if (_selectedId != null) _detail(ink, muted, surface, raised),
               ],
             ],
@@ -513,23 +752,31 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
     Key? key,
     String? hint,
   }) {
-    return Semantics(
-      button: true,
-      label: hint ?? 'Filter $label',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Material(
-          color: selected ? PrefabBayColors.accent : surface,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            key: key,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: selected ? PrefabBayColors.onAccent : ink,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        label: hint ?? 'Filter $label',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Material(
+            color: selected ? PrefabBayColors.accent : surface,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: key,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? PrefabBayColors.onAccent : ink,
+                  ),
                 ),
               ),
             ),
@@ -612,20 +859,32 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: muted, fontSize: 11),
                       ),
-                      if (widget.onApply != null) ...[
-                        const SizedBox(height: 6),
-                        FilledButton(
-                          key: Key('prefab-apply-card-${asset.id}'),
-                          onPressed: () => widget.onApply!(asset),
-                          child: Text(
-                            asset.type == 'playCover'
-                                ? (widget.applyLabel ?? 'Apply')
-                                : (widget.applyLabel ?? 'Apply'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _favoriteButton(
+                            asset,
+                            key: PrefabAssetBrowser.favoriteCardButtonKeyFor(
+                              asset.id,
+                            ),
+                            ink: ink,
+                            surface: raised,
                           ),
-                        ),
-                      ],
+                          if (widget.onApply != null)
+                            FilledButton(
+                              key: Key('prefab-apply-card-${asset.id}'),
+                              onPressed: () => _applyAsset(asset),
+                              child: Text(
+                                widget.applyLabel ?? 'Apply',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -671,6 +930,48 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
       );
     }
     return const SizedBox.expand();
+  }
+
+  Widget _favoriteButton(
+    PrefabAsset asset, {
+    required Key key,
+    required Color ink,
+    required Color surface,
+  }) {
+    final isFav = _favorites.contains(asset.id);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: isFav,
+        label: isFav ? '取消收藏 ${asset.label}' : '收藏 ${asset.label}',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Material(
+            color: isFav ? PrefabBayColors.accent : surface,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: key,
+              onTap: () => _toggleFavorite(asset),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                child: Text(
+                  isFav ? '★ 已收藏' : '☆ 收藏',
+                  style: TextStyle(
+                    color: isFav ? PrefabBayColors.onAccent : ink,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _detail(Color ink, Color muted, Color surface, Color raised) {
@@ -747,14 +1048,26 @@ class PrefabAssetBrowserState extends State<PrefabAssetBrowser> {
                 filterQuality: FilterQuality.none,
               ),
             ),
-          if (widget.onApply != null) ...[
-            const SizedBox(height: 12),
-            FilledButton(
-              key: Key('prefab-apply-${asset.id}'),
-              onPressed: () => widget.onApply!(asset),
-              child: Text(widget.applyLabel ?? 'Apply'),
-            ),
-          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _favoriteButton(
+                asset,
+                key: PrefabAssetBrowser.favoriteDetailButtonKeyFor(asset.id),
+                ink: ink,
+                surface: raised,
+              ),
+              if (widget.onApply != null)
+                FilledButton(
+                  key: Key('prefab-apply-${asset.id}'),
+                  onPressed: () => _applyAsset(asset),
+                  child: Text(widget.applyLabel ?? 'Apply'),
+                ),
+            ],
+          ),
         ],
       ),
     );
