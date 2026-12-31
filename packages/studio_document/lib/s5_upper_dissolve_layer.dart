@@ -75,6 +75,10 @@ bool isCrossDissolvePoint(TimelineVideoPoint point) =>
 ///   with the static evaluated values already carried on [leg] (opacity forced
 ///   to full 1.0) so range expansion never shifts keyframe clip-local time
 ///   origins.
+/// - Clears captions, caption-owned effects, linkGroups, selectionGroups, and
+///   clip linkGroupId/selectionGroupId fields on this pure-video sampling copy
+///   (captions are drawn afterwards by S1ProgramCompositor; original document
+///   data is untouched).
 /// - Validates the resulting JSON via [ProjectDocument.fromJson] (fail-closed).
 Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
   Map<String, dynamic> singleTrackJson, {
@@ -234,6 +238,10 @@ Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
     final owner = e['owner'];
     final type = e['type'] as String?;
 
+    if (owner is Map && owner['kind'] == 'caption') {
+      continue;
+    }
+
     if (owner is Map && owner['kind'] == 'clip') {
       final ownerId = owner['id'] as String?;
       if (!keptClipIds.contains(ownerId)) {
@@ -345,15 +353,17 @@ Map<String, dynamic> projectJsonWithIsolatedTransitionLeg(
     }
   }
 
-  if (d['captions'] is List) {
-    d['captions'] = [
-      for (final raw in d['captions'] as List)
-        if (raw is Map &&
-            (raw['anchor'] == null ||
-                (raw['anchor'] is Map &&
-                    keptClipIds.contains((raw['anchor'] as Map)['clipId']))))
-          raw,
-    ];
+  d['captions'] = <dynamic>[];
+  d['linkGroups'] = <dynamic>[];
+  d['selectionGroups'] = <dynamic>[];
+  for (final s in (d['sequences'] as List).cast<Map>()) {
+    for (final t in (s['tracks'] as List).cast<Map>()) {
+      for (final item in (t['items'] as List? ?? const []).cast<Map>()) {
+        if (item['source'] == null) continue;
+        item['linkGroupId'] = null;
+        item['selectionGroupId'] = null;
+      }
+    }
   }
 
   // PEC G30 §3.5: drop role 'mask' blobs whose mask effects were removed with

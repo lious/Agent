@@ -283,17 +283,20 @@ Map<String, dynamic> projectJsonWithSingleVideoTrack({
             raw,
       ];
     }
-    // Drop captions anchored to clips on removed video tracks in this per-track
-    // video sampling copy (S1ProgramCompositor redraws captions once after stack).
-    if (d['captions'] is List) {
-      d['captions'] = [
-        for (final raw in d['captions'] as List)
-          if (raw is Map &&
-              (raw['anchor'] == null ||
-                  (raw['anchor'] is Map &&
-                      keptClipIds.contains((raw['anchor'] as Map)['clipId']))))
-            raw,
-      ];
+    // Pure-video per-track sampling copy: clear captions, linkGroups, and
+    // selectionGroups (S1ProgramCompositor redraws captions once after stack;
+    // original document data is untouched).
+    d['captions'] = <dynamic>[];
+    d['linkGroups'] = <dynamic>[];
+    d['selectionGroups'] = <dynamic>[];
+    for (final s in (d['sequences'] as List).cast<Map>()) {
+      for (final t in (s['tracks'] as List).cast<Map>()) {
+        for (final item in (t['items'] as List? ?? const []).cast<Map>()) {
+          if (item['source'] == null) continue;
+          item['linkGroupId'] = null;
+          item['selectionGroupId'] = null;
+        }
+      }
     }
     // PEC G26: drop role 'mask' blobs whose mask effects were all owned by
     // clips on removed video tracks; otherwise this sampling copy would
@@ -348,6 +351,9 @@ bool _keepEffectOnSingleVideoTrackCopy(
 }) {
   final owner = raw['owner'];
   if (owner is! Map) return true;
+  if (owner['kind'] == 'caption') {
+    return false;
+  }
   if (owner['kind'] == 'clip') {
     return keptClipIds.contains(owner['id']);
   }
