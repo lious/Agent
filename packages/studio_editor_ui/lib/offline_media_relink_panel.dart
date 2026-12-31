@@ -324,7 +324,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _scanCancelled = true;
       _scanEpoch++;
       _recursivePreview = null;
-      _message = '已取消递归搜索，工程未修改';
+      _message = _t.relinkMsgRecursiveCancelled;
       _messageIsError = true;
     });
   }
@@ -346,7 +346,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         return;
       }
       setState(() {
-        _message = '无法打开文件夹选择器，请手动输入文件夹路径';
+        _message = _t.relinkMsgFolderPickerFailed;
         _messageIsError = true;
       });
       return;
@@ -381,7 +381,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
         });
     if (matches.isEmpty) {
       setState(() {
-        _message = '该素材未在当前时间线中使用';
+        _message = _t.relinkMsgNotOnTimeline;
         _messageIsError = true;
       });
       return;
@@ -389,7 +389,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     widget.session.selectClip(matches.first.id);
     widget.session.scrubTo(matches.first.startUs);
     setState(() {
-      _message = '已定位到时间线片段';
+      _message = _t.relinkMsgLocatedOnTimeline;
       _messageIsError = false;
     });
   }
@@ -448,21 +448,21 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     }
     final text = e.toString();
     if (text.contains('RELINK_IDENTITY_MISMATCH')) {
-      return '重新链接失败：所选文件与原素材不一致（哈希 / 类型 / 时长），素材仍为离线。';
+      return _t.relinkErrMismatch;
     }
     if (text.contains('REPLACE_TYPE_MISMATCH')) {
-      return '替换失败：素材类型不一致，时间线未改动。';
+      return _t.relinkErrReplaceType;
     }
     if (text.contains('REPLACE_SOURCE_TOO_SHORT')) {
-      return '替换失败：新素材时长不足，会破坏时间线上的片段，时间线未改动。';
+      return _t.relinkErrReplaceDuration;
     }
     if (text.contains('REPLACE_SOURCE_OFFLINE')) {
-      return '替换失败：所选文件不可用。';
+      return _t.relinkErrReplaceUnavailable;
     }
     if (text.contains('MEDIA_IMPORT_CANCELLED')) {
-      return '收纳已取消，素材未登记。';
+      return _t.relinkErrCollectCancelled;
     }
-    return '操作失败：$text';
+    return _t.relinkErrGeneric(text);
   }
 
   String? _effectiveProjectRoot(
@@ -655,15 +655,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           session.relinkMedia(old.id, collectResult.entry);
-          message = collectResult.collected
-              ? '已重新链接 ${old.name}（已收纳进工程）'
-              : '已重新链接 ${old.name}';
+          message = _t.relinkMsgRelinked(old.name, collectResult.collected);
         case _PathAction.replace:
           final old = session.media.firstWhere((e) => e.id == _targetId);
           String? jobId;
@@ -773,19 +771,17 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           session.replaceMedia(old.id, collectResult.entry);
-          message = collectResult.collected
-              ? '已替换 ${old.name}（已收纳进工程），时间线片段位置与结构保持不变'
-              : '已替换 ${old.name}，时间线片段位置与结构保持不变';
+          message = _t.relinkMsgReplaced(old.name, collectResult.collected);
         case _PathAction.batchDirectory:
           final lister = widget.listDirectoryFiles;
           if (lister == null) {
-            message = '此平台未配置目录浏览适配器；无法批量重链';
+            message = _t.relinkMsgNoDirLister;
             isError = true;
             break;
           }
@@ -893,19 +889,19 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 startGeneration: startGeneration,
               )) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次操作已取消'
-                : '本次操作已取消，结果已丢弃';
+                ? _t.relinkMsgDraftSwitchedCancel
+                : _t.relinkMsgOpCancelledDiscarded;
             isError = true;
             return;
           }
           final report = session.commitBatchRelinkOfflineMedia(prepared);
           message =
-              '批量重链完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+              _t.relinkMsgBatchDone(report.relinkedIds.length, report.unresolvedIds.length);
         case _PathAction.recursiveDirectory:
           final explicitScanner = widget.recursiveDirectoryScanner;
           final scope = _hostScope;
           if (explicitScanner == null && scope == null) {
-            message = '此平台未配置递归目录扫描适配器；无法按文件夹递归搜索重连';
+            message = _t.relinkMsgNoRecursiveScanner;
             isError = true;
             break;
           }
@@ -931,7 +927,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           }
           if (!mounted) return;
           if (_scanCancelled || epoch != _scanEpoch) {
-            message = '已取消递归搜索，工程未修改';
+            message = _t.relinkMsgRecursiveCancelled;
             isError = true;
             _recursivePreview = null;
             return;
@@ -940,8 +936,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
               session.boundDraftId != startDraftId ||
               session.projectGeneration != startGeneration) {
             message = session.boundDraftId != startDraftId
-                ? '草稿已切换，本次递归搜索已取消'
-                : '工程已变更，本次递归搜索结果已丢弃';
+                ? _t.relinkMsgRecursiveDraftSwitched
+                : _t.relinkMsgRecursiveProjectChanged;
             isError = true;
             return;
           }
@@ -973,7 +969,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 _RecursiveUnmatchedItem(
                   mediaId: entry.id,
                   mediaName: entry.name,
-                  reason: '未找到同名文件',
+                  reason: _t.relinkReasonNotFound,
                 ),
               );
               continue;
@@ -987,7 +983,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 if (cand.sha256 != null && cand.sha256!.trim().isNotEmpty) {
                   if (_normalizeSha256(cand.sha256!) == expectedHash) {
                     matchedEntry = cand;
-                    matchReason = 'SHA-256 校验通过';
+                    matchReason = _t.relinkReasonShaOk;
                     break;
                   }
                 } else {
@@ -995,7 +991,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     final probed = await probe(cand.path);
                     const OfflineRelinkService().relink(entry, probed);
                     matchedEntry = cand;
-                    matchReason = 'Probe 哈希与规格校验通过';
+                    matchReason = _t.relinkReasonProbeOk;
                     break;
                   } catch (_) {
                     // Try next candidate
@@ -1010,8 +1006,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     matchedEntry = cand;
                     multipleNameMatches = candidates.length > 1;
                     matchReason = multipleNameMatches
-                        ? '同名多项，按名称匹配'
-                        : '按名称与类型匹配';
+                        ? _t.relinkReasonMultiName
+                        : _t.relinkReasonNameType;
                     break;
                   }
                 } catch (_) {
@@ -1023,8 +1019,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 session.boundDraftId != startDraftId ||
                 session.projectGeneration != startGeneration) {
               message = session.boundDraftId != startDraftId
-                  ? '草稿已切换，本次递归搜索已取消'
-                  : '工程已变更，本次递归搜索结果已丢弃';
+                  ? _t.relinkMsgRecursiveDraftSwitched
+                  : _t.relinkMsgRecursiveProjectChanged;
               isError = true;
               return;
             }
@@ -1044,7 +1040,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                 _RecursiveUnmatchedItem(
                   mediaId: entry.id,
                   mediaName: entry.name,
-                  reason: verifyHash ? 'SHA-256 或规格校验不匹配' : '类型不匹配或文件不可用',
+                  reason: _t.relinkReasonVerifyFailed(verifyHash),
                 ),
               );
             }
@@ -1058,7 +1054,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
             unmatched: unmatched,
           );
           message =
-              '递归搜索完成：匹配 ${matches.length} 个，仍缺失 ${unmatched.length} 个（尚未修改工程，请确认后重连）';
+              _t.relinkMsgRecursiveFound(matches.length, unmatched.length);
           // Keep preview open; do not clear _recursivePreview
           return;
       }
@@ -1066,12 +1062,12 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       _targetId = null;
     } on ScheduledTaskCanceledException {
       message = session.boundDraftId != startDraftId
-          ? '草稿已切换，本次操作已取消'
-          : '本次操作已取消';
+          ? _t.relinkMsgDraftSwitchedCancel
+          : _t.relinkMsgOpCancelled;
       isError = true;
     } catch (e) {
       message = session.boundDraftId != startDraftId
-          ? '草稿已切换，本次操作已取消'
+          ? _t.relinkMsgDraftSwitchedCancel
           : _describe(e);
       isError = true;
     } finally {
@@ -1095,7 +1091,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       setState(() {
         _recursivePreview = null;
         _action = null;
-        _message = '工程已切换或变更，已放弃本次递归重连预览';
+        _message = _t.relinkMsgPreviewDropped;
         _messageIsError = true;
       });
       return;
@@ -1106,7 +1102,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     ];
     if (selected.isEmpty) {
       setState(() {
-        _message = '未勾选任何待重连素材';
+        _message = _t.relinkMsgNoneChecked;
         _messageIsError = true;
       });
       return;
@@ -1123,7 +1119,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     var isError = false;
     try {
       final selectedPaths = [for (final m in selected) m.candidatePath];
-      const conflictMessage = '所选文件与其他同名离线素材存在重连冲突，请调整勾选或使用单个“重新链接”';
+      final conflictMessage = _t.relinkMsgConflict;
       final selectedIds = {for (final m in selected) m.mediaId};
       final previewPathById = {
         for (final m in selected) m.mediaId: m.candidatePath,
@@ -1191,7 +1187,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       if (!mounted ||
           session.boundDraftId != preview.startDraftId ||
           session.projectGeneration != preview.startGeneration) {
-        message = '工程已切换或变更，本次递归重连已取消';
+        message = _t.relinkMsgRecursiveCommitCancelled;
         isError = true;
         return;
       }
@@ -1202,7 +1198,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
       }
       final report = session.commitBatchRelinkOfflineMedia(prepared);
       message =
-          '递归重连完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
+          _t.relinkMsgRecursiveCommitDone(report.relinkedIds.length, report.unresolvedIds.length);
       _recursivePreview = null;
       _action = null;
       _targetId = null;
@@ -1422,15 +1418,26 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                               size: 16,
                               color: Color(palette.statusError),
                             ),
-                            Directionality(
-                              key: const Key('c48-relink-technical-ltr'),
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                _t.relinkOfflineRow(e.name),
-                                style: TextStyle(
-                                  color: Color(palette.statusError),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  _t.relinkOfflinePrefix,
+                                  style: TextStyle(
+                                    color: Color(palette.statusError),
+                                  ),
                                 ),
-                              ),
+                                Directionality(
+                                  key: const Key('c48-relink-technical-ltr'),
+                                  textDirection: TextDirection.ltr,
+                                  child: Text(
+                                    e.name,
+                                    style: TextStyle(
+                                      color: Color(palette.statusError),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             MergeSemantics(
                               child: Semantics(

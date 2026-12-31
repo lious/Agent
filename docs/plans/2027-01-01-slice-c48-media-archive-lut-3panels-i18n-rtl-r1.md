@@ -74,3 +74,25 @@
 - **静态分析**：`flutter analyze --no-pub` 5 项（`media_archive_lut_3panels_i18n.dart`、`offline_media_relink_panel.dart`、`streaming_archive_panel.dart`、`inspector_file_lut_push_controls.dart`、`media_archive_lut_3panels_i18n_rtl_c48_20270101_test.dart`）→ **`No issues found!`**。
 - **11 份套件严格串行回归**（`--concurrency=1 --timeout=30s`：`c48` `5/5` + `streaming_archive_panel_x12` `5/5` + `streaming_archive_panel_x33` `5/5` + `offline_media_relink_panel_x14` `5/5` + `offline_media_relink_panel_x35` `5/5` + `inspector_file_lut_push_controls_m21` `5/5` + `group_a_archive_unused_exclusion_relink` `3/3` + `group_a_step2_relink_panel_r4` `7/7` + `inspector_color_transition_dynamic_skin_m50` `5/5` + `workbench_agent_qa_play_archive_skin_m53` `5/5` + `workbench_pipeline_media_dynamic_skin_m51` `5/5`）→ **`55/55 All tests passed!`**。
 - **诚实边界**：以上仅代表云端 Linux 静态检查与串行 Flutter Widget 测试，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+---
+
+## R3 审查修正记录（2027-01-01，回应 `@啾啾` 对 `b72fca91` 的 3 项复测意见）
+
+### 修改记录（R2 → R3）
+- **文档与章节**：`docs/plans/2027-01-01-slice-c48-media-archive-lut-3panels-i18n-rtl-r1.md` · 新增「R3 审查修正记录」。
+- **对应审查轮次**：`@啾啾` 对 `b72fca91` 提出 3 项实质修正意见。
+- **改前 / 改后**：
+  1. **完整 5 语覆盖**：
+     - 改前：3 份面板仍有 68 行用户可见中文硬编码（`offline_media_relink_panel.dart` 46 行含 `titleZh`、`streaming_archive_panel.dart` 13 行、`inspector_file_lut_push_controls.dart` 9 行）；T2 未逐语断言 `ja`/`es`/`ar`。
+     - 改后：全部用户可见提示/报错/进度/完成/匹配原因文案已接入 5 语表（全 3 份源码仅保留 4 处任务中心内部 `titleZh` 元数据键）；T2 新增 `ja`/`es`/`ar`/`zhHans` 全 5 语逐面板显式断言与 `en`/`es`/`ar` 零中文守卫。
+  2. **精准 LTR 守卫范围与常驻渲染**：
+     - 改前：三处 `Directionality(TextDirection.ltr)` 将本地化说明文字一起包入 LTR，且 `c48-archive-technical-ltr` 放在未配置端口提示中、配置端口时不渲染。
+     - 改后：三处守卫均收窄为仅包裹纯技术标识（`c48-relink-technical-ltr` 仅包 `e.name`、`c48-archive-technical-ltr` 移至常驻标题 `Wrap` 仅包 `.zip`、`c48-lut-push-technical-ltr` 仅包 `SetFileLut (.cube)`），并均使用 `Wrap` 保证 390px 阿语 RTL 零溢出；T3 新增精确文本相等断言验证守卫内零本地化 prose。
+  3. **Dart Web `--minify` 安全读取 Locale**：
+     - 改前：`streaming_archive_panel.dart` 通过 `widget.runtimeType.toString() == 'WorkbenchLocaleScope'` 与 `loc.toString()` 识别语言，在 Dart Web 压缩构建下存在静默回退中文风险。
+     - 改后：改用真实类型判断 `widget is InheritedNotifier` + `loc is Enum` + `loc.index`（0=`en`..4=`ar`）配合 `context.dependOnInheritedElement(element)`，既完全免疫 Dart Web `--minify`，又保持既有 6 行 `import` 零新增、确保冻结测试 `streaming_archive_panel_x33` T5 零改动通过；T5 新增 `runtimeType.toString` 静态禁止守卫。
+
+### R3 回归实证（限云端 Linux 口径）
+- `flutter analyze --no-pub` 5 项 → **`No issues found!`**。
+- 11 份套件严格串行回归（`--concurrency=1 --timeout=30s`）→ **`55/55 All tests passed!`**。

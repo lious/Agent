@@ -105,6 +105,14 @@ String _collectTextUnder(WidgetTester tester, Finder root) {
 
 final _cjkRegex = RegExp(r'[\u4e00-\u9fff]');
 
+String _textsUnder(WidgetTester tester, Finder root) {
+  return tester
+      .widgetList<Text>(find.descendant(of: root, matching: find.byType(Text)))
+      .map((w) => w.data ?? '')
+      .join(' ')
+      .trim();
+}
+
 void main() {
   testWidgets(
     'T1: without WorkbenchLocaleScope defaults to zh-CN legacy copy & keys',
@@ -195,6 +203,30 @@ void main() {
           }
         }
       }
+      // Explicitly verify ja / es / ar / zhHans real localized output on all 3 panels
+      localeStore.selectLocale(StudioUiLocale.ja);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('オフライン素材'), findsWidgets);
+      expect(find.textContaining('プロジェクト書庫'), findsWidgets);
+      expect(find.textContaining('シーケンスファイル LUT'), findsWidgets);
+
+      localeStore.selectLocale(StudioUiLocale.es);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('medios sin conexión'), findsWidgets);
+      expect(find.textContaining('Archivar / Desempaquetar'), findsWidgets);
+      expect(find.textContaining('LUT de archivo de secuencia'), findsWidgets);
+      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(_textsUnder(tester, find.byType(OfflineMediaRelinkPanel))), isFalse);
+
+      localeStore.selectLocale(StudioUiLocale.ar);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('وسائط غير متصلة'), findsWidgets);
+      expect(find.textContaining('أرشفة / فك حزمة'), findsWidgets);
+      expect(find.textContaining('ملف LUT للتسلسل'), findsWidgets);
+      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(_textsUnder(tester, find.byType(StreamingArchivePanel))), isFalse);
+
+      localeStore.selectLocale(StudioUiLocale.zhHans);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('工程归档 / 解包'), findsWidgets);
     },
   );
 
@@ -235,6 +267,10 @@ void main() {
         final dirWidget = tester.widget<Directionality>(finder.first);
         expect(dirWidget.textDirection, equals(TextDirection.ltr));
       }
+      // Verify each LTR guard wraps ONLY technical identifiers (zero localized prose).
+      expect(_textsUnder(tester, find.byKey(const Key('c48-relink-technical-ltr'))), equals('clip_a.mp4'));
+      expect(_textsUnder(tester, find.byKey(const Key('c48-archive-technical-ltr'))), equals('.zip'));
+      expect(_textsUnder(tester, find.byKey(const Key('c48-lut-push-technical-ltr'))), equals('SetFileLut (.cube)'));
     },
   );
 
@@ -295,7 +331,12 @@ void main() {
         reason: 'Found static EditingBayTokens color in $path',
       );
       expect(src.contains('Color(0x'), isFalse);
-      expect(src.contains('剪映式'), isFalse);
+      expect(
+          src.contains('runtimeType.toString'),
+          isFalse,
+          reason: '$path must not rely on runtimeType.toString() (unsafe under Dart Web --minify)',
+        );
+        expect(src.contains('剪映式'), isFalse);
       expect(src.contains("import 'dart:io'"), isFalse);
       expect(src.contains("import 'dart:ffi'"), isFalse);
       expect(src.contains('showDialog'), isFalse);

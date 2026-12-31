@@ -205,9 +205,9 @@ class _InspectorFileLutControlsState extends State<InspectorFileLutControls> {
       } catch (_) {
         if (!mounted) return;
         setState(() {
-          _last = const InspectorEditOutcome.refused(
+          _last = InspectorEditOutcome.refused(
             'S2_LUT_CUBE_UNAVAILABLE',
-            '.cube 内容不可用（为空或无法读取）：S2_LUT_CUBE_UNAVAILABLE；工程未改动',
+            MediaArchiveLut3PanelsStrings.of(context).lutCubeUnavailable,
           );
         });
         return;
@@ -217,10 +217,9 @@ class _InspectorFileLutControlsState extends State<InspectorFileLutControls> {
       text = _paste.text;
       if (text.trim().isEmpty) {
         setState(() {
-          _last = const InspectorEditOutcome.refused(
+          _last = InspectorEditOutcome.refused(
             'S2_LUT_CUBE_UNAVAILABLE',
-            '未提供 .cube 文本（宿主未注入文件选择器，请在下方粘贴 .cube 文本）：'
-                'S2_LUT_CUBE_UNAVAILABLE；工程未改动',
+            MediaArchiveLut3PanelsStrings.of(context).lutCubeMissingInput,
           );
         });
         return;
@@ -320,16 +319,31 @@ class _InspectorFileLutControlsState extends State<InspectorFileLutControls> {
             ],
           ),
           const SizedBox(height: 8),
-          Directionality(
-            key: const Key('c48-lut-push-technical-ltr'),
-            textDirection: TextDirection.ltr,
-            child: Text(
-              t.lutHonestyNote,
-              style: TextStyle(
-                fontSize: 11,
-                color: Color(EditingBayPalette.of(context).textSecondary),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Directionality(
+                key: const Key('c48-lut-push-technical-ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'SetFileLut (.cube)',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(EditingBayPalette.of(context).textSecondary),
+                  ),
+                ),
               ),
-            ),
+              Text(
+                t.lutHonestyNote,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Color(EditingBayPalette.of(context).textSecondary),
+                ),
+              ),
+            ],
           ),
           if (last != null)
             _m21FeedbackBanner(
@@ -475,9 +489,9 @@ class _InspectorPushTransitionControlsState
     final leftId = _leftId;
     if (leftId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+          MediaArchiveLut3PanelsStrings.of(context).transitionSelectLeftClipError,
         );
       });
       return;
@@ -485,10 +499,10 @@ class _InspectorPushTransitionControlsState
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     if (b == null || a == null) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = MediaArchiveLut3PanelsStrings.of(context).transitionRangeError;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+        _last = InspectorEditOutcome.refused('TRANSITION_RANGE', message);
       });
       return;
     }
@@ -683,9 +697,9 @@ class _InspectorSlideTransitionControlsState
     final leftId = _leftId;
     if (leftId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+          MediaArchiveLut3PanelsStrings.of(context).transitionSelectLeftClipError,
         );
       });
       return;
@@ -693,10 +707,10 @@ class _InspectorSlideTransitionControlsState
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     if (b == null || a == null) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = MediaArchiveLut3PanelsStrings.of(context).transitionRangeError;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+        _last = InspectorEditOutcome.refused('TRANSITION_RANGE', message);
       });
       return;
     }
@@ -892,9 +906,9 @@ class _InspectorWipeTransitionControlsState
     final leftId = _leftId;
     if (leftId == null) {
       setState(() {
-        _last = const InspectorEditOutcome.refused(
+        _last = InspectorEditOutcome.refused(
           'CLIP_NOT_FOUND',
-          '请先在时间线选中左侧片段：CLIP_NOT_FOUND；工程未改动',
+          MediaArchiveLut3PanelsStrings.of(context).transitionSelectLeftClipError,
         );
       });
       return;
@@ -902,10 +916,10 @@ class _InspectorWipeTransitionControlsState
     final b = int.tryParse(_before.text.trim());
     final a = int.tryParse(_after.text.trim());
     if (b == null || a == null) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = MediaArchiveLut3PanelsStrings.of(context).transitionRangeError;
       widget.controller.status(message);
       setState(() {
-        _last = const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+        _last = InspectorEditOutcome.refused('TRANSITION_RANGE', message);
       });
       return;
     }
