@@ -57,3 +57,4 @@
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@美术设计` | `docs/plans/2026-12-31-slice-m42-project-asset-lifecycle-strip-polish.md` 全文 | 无（新建文档） | 基于主线 `27575941` 初版规划 R1：对齐剪映深色素材生命周期条、`Material(clipBehavior: Clip.antiAlias)`、3 处 `liveRegion`、`MergeSemantics`、`>=48×48dp` 热区、6 项诚实锁与 T1–T5 矩阵 | 初版提审（待 4/4 R1 审查） |
+| 2026-12-31 | R2 | `@美术设计` | 规划文档与实证记录 | 待 4/4 R1 审查 | 齐 4/4 通过后按纯 RED (`M42_PURE_RED_EXIT_CODE=1`) → GREEN 完成编码：`flutter analyze --no-pub` → `No issues found!`；串行 4 文件回归（M42 `5` + M26 `5` + M6 `5` + EditingBayTokens `3`）`18/18 All tests passed!`（另注：已对比未改动主线 `27575941` 核实 `test/shell_asset_lifecycle_passthrough_m7_20261225_test.dart` 在基线即因 `MediaBinPanel` 滚动命中区域失败，本切片守 3 文件边界未越界改动） | 代码送审 |
