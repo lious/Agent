@@ -45,6 +45,8 @@ import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/creation_hub.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/desktop_workbench_shell.dart';
+import 'package:studio_editor_ui/local_ai_background_tasks.dart';
+import 'package:studio_editor_ui/local_ai_task_persistence.dart';
 import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/inspector_file_lut_push_controls.dart';
 import 'package:studio_editor_ui/settings_capability_center.dart';
@@ -730,6 +732,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
       unawaited(flushSave());
+      unawaited(LocalAiTaskPersistenceRegistry.peek(session)?.flush() ?? Future<void>.value());
       return;
     }
     if (state != AppLifecycleState.resumed) return;
@@ -747,6 +750,12 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     drafts.removeListener(_onChange);
     session.removeListener(_onChange);
     if (_ownedDrafts) drafts.dispose();
+    final aiPersist = LocalAiTaskPersistenceRegistry.peek(session);
+    if (aiPersist != null) {
+      unawaited(aiPersist.detach());
+    } else {
+      LocalAiBackgroundTaskRegistry.release(session);
+    }
     if (_ownedSession) session.dispose();
     if (_ownedTouchTrimController) {
       touchTrimPreviewController.dispose();
@@ -829,6 +838,18 @@ playHost = null;
         }
         return;
       }
+      final aiFlushed = await LocalAiTaskPersistenceRegistry.of(
+        session,
+      ).flushBeforeDraftSwitch();
+      if (!aiFlushed) {
+        if (mounted) {
+          setState(() {
+            saveStatus = '任务记录保存失败，已留在当前草稿；请重试后再切换';
+            savePillState = DraftSavePillState.error;
+          });
+        }
+        return;
+      }
     }
     _syncing = true;
     final previousDraftId = session.boundDraftId;
@@ -870,11 +891,13 @@ playHost = null;
         projectRoot: session.projectRoot,
       ),
     );
+    var projectRestoredOk = true;
     if (draft.project.isNotEmpty) {
       if (!session.restoreProjectJson(
         draft.project,
         findByHash: widget.findAssetByHash,
       )) {
+        projectRestoredOk = false;
         saveStatus = '工程快照损坏；已回退内存工程';
       } else if (session.lastMigrationReport?.hadLegacyAbsolutePaths == true &&
           !legacyDraftBackups.containsKey(draft.id)) {
@@ -882,6 +905,17 @@ playHost = null;
       }
     }
     _syncing = false;
+    if (projectRestoredOk) {
+      unawaited(
+        LocalAiBackgroundTaskRegistry.of(
+          session,
+        ).openDraftForPersistence(draft.id),
+      );
+    } else {
+      LocalAiTaskPersistenceRegistry.of(
+        session,
+      ).markProjectRestoreFailed(draft.id);
+    }
     if (widget.pairingIsWeb && widget.webMediaByteStore != null) {
       final targetId = draft.id;
       // Group A #4: the restore runs as a background task; only apply its

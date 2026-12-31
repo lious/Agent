@@ -8,6 +8,8 @@ import 'creation_drafts_file_storage.dart';
 import 'workspace_layouts_file_storage.dart';
 import 'linux_hw_codec_probe_delegate.dart';
 import 'linux_local_ai_background_executor.dart';
+import 'linux_local_ai_task_storage.dart';
+import 'package:studio_editor_ui/local_ai_task_persistence.dart';
 import 'package:studio_editor_ui/local_ai_background_tasks.dart';
 import 'demo_caption_font.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
@@ -415,6 +417,12 @@ Future<void> main(List<String> args) async {
               LocalAiBackgroundExecutorRegistry.register(
                 session,
                 LinuxLocalAiBackgroundExecutor(),
+              );
+              LocalAiTaskStorageRegistry.register(
+                session,
+                LinuxLocalAiTaskStorage(
+                  directory: Directory('$root/local-ai-tasks'),
+                ),
               );
               session.agentOriginalMediaByteReader = ({
                 required String draftId,

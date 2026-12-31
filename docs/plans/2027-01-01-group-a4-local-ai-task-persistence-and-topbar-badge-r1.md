@@ -437,3 +437,23 @@ void removeChangeListener(void Function() listener);
 | 版本 | 日期 | 修改人 | 修改前 | 修改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | R1 | 2027-01-01 | `@啾啾` | 无本切片规划；导出队列已可跨重启恢复，本地 AI 任务与效果依赖产物仅存内存，顶栏无常驻任务进度 | 基于 `98a372e0` 提出会话级共享控制器、独立草稿任务快照、上游效果恢复、手动继续中断任务和顶栏常驻进度徽章，列出文件范围与 T1–T6 | 组 A #4 后台任务中心；后台任务按效果依赖顺序执行，上游变化时下游重跑 |
+---
+
+## 十一、实现与验证实测记录（R2，2027-01-01）
+
+- **纯 RED（实现前与行为 RED）**：
+  - 实现前首次运行两份新测试均失败（`exitCode=1`，`+0 -1`）；
+  - 临时停用持久化写入与顶栏进度徽章后做可编译行为 RED：`group_a4_local_ai_task_persistence_20270101_test.dart` `+1 -5`，`linux_local_ai_task_storage_20270101_test.dart` `+0 -3`，加强 T6（强制 1280×800 / 800×600 / 390×844 三视口必现顶栏徽章）后单独复测 `+0 -1`；随后撤销临时停用改动。
+- **静态分析与红线检查**：
+  - `flutter analyze --no-pub`：`studio_media_cache` 0 issues、`studio_editor_ui` 0 issues、`apps/studio_demo` 2 个新文件 0 issues（仅 `lib/main.dart` 保留既有 3 条 info，无新增问题）；
+  - 共享 UI 代码零 `package:flutter/material.dart`、零 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`、零 `Color(0x`、零 `showDialog`、零 `DateTime.now`、零 `Timer.`、零用户可见「`剪映式`」。
+- **14 文件串行全回归（`--concurrency=1 --timeout=30s`，共 116/116 通过）**：
+  - `studio_editor_ui`：56/56 通过（含新增 `group_a4_local_ai_task_persistence_20270101_test.dart` T1–T6 6/6）；
+  - `studio_media_cache`：52/52 通过；
+  - `apps/studio_demo`：8/8 通过（含新增 `linux_local_ai_task_storage_20270101_test.dart` D1–D3 3/3）。
+- **修改记录**：
+  - **R2（2027-01-01，编码与串行回归收口）**：
+    - 文档：`docs/plans/2027-01-01-group-a4-local-ai-task-persistence-and-topbar-badge-r1.md`
+    - 节次：第十一节（新增）
+    - 改前：无（R1 仅含纯规划与第 1–10 节）
+    - 改后：补录纯 RED / 行为 RED 证据、静态分析结果与 14 文件 116/116 串行回归实测记录，严格按第 7 节文件边界提交本地 commit 提请 4/4 独立只读复测。

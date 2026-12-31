@@ -143,6 +143,283 @@ class EffectDependencyCascadeController extends ChangeNotifier {
     _notify();
   }
 
+  /// Restores the persisted auto-rerun preference without triggering immediate
+  /// backlog enqueue side effects.
+  void restoreAutoRerunEnabled(bool value) {
+    _autoRerunEnabled = value;
+  }
+
+  /// Clears user cancellation on [clipId] (explicit user resume) and reruns
+  /// pending/stale downstream cascade stages in topological order.
+  Future<void> resumeCanceledOrPendingForClip(String clipId) {
+    if (_dead) return Future<void>.value();
+    _syncProjectIdentity();
+    _cancelledClips.remove(clipId);
+    _lockedClips.remove(clipId);
+    for (final view in nodesForClip(clipId)) {
+      if (!_isRerunnableAiStage(view.stage)) continue;
+      final rt = _runtimeByNodeId[view.nodeId];
+      if (rt == null) continue;
+      if (rt.status == EffectCascadeNodeStatus.failed ||
+          rt.status == EffectCascadeNodeStatus.upstreamUnavailable ||
+          rt.status == EffectCascadeNodeStatus.processorUnavailable) {
+        rt.status = EffectCascadeNodeStatus.stale;
+      }
+    }
+    return rerunDownstreamForClip(clipId);
+  }
+
+  static const Set<EffectDependencyStage> _persistableStages = {
+    EffectDependencyStage.visualEffect,
+    EffectDependencyStage.aiCutout,
+    EffectDependencyStage.aiMaskTracking,
+    EffectDependencyStage.aiDenoise,
+    EffectDependencyStage.localAsr,
+  };
+
+  /// Exports a pure-Dart JSON-compatible snapshot of upstream effect cascade
+  /// state and artifacts. Excludes smartPreRender and exportRender nodes.
+  Map<String, Object?> exportPersistentSnapshot() {
+    final graph = _lastCommittedGraph ?? _buildCurrentGraph();
+    final registered = <String, List<String>>{};
+    for (final entry in _registeredStagesByClip.entries) {
+      if (entry.value.isEmpty) continue;
+      final names = entry.value.map((s) => s.name).toList()..sort();
+      registered[entry.key] = names;
+    }
+
+    final effectArtifacts = <Map<String, Object?>>[];
+    final currentClipIds = session.clips.map((c) => c.id).toSet();
+    for (final clipId in currentClipIds) {
+      final fp = _visualEffectsFingerprint(clipId, graph);
+      if (fp == null) continue;
+      final path = _effectChainArtifactByClipAndFp['$clipId:$fp'];
+      if (path == null) continue;
+      effectArtifacts.add({
+        'clipId': clipId,
+        'fingerprint': fp,
+        'path': path,
+      });
+    }
+
+    final nodes = <Map<String, Object?>>[];
+    for (final nodeId in graph.topologicalOrder) {
+      final node = graph.nodesById[nodeId];
+      if (node == null || !_persistableStages.contains(node.stage)) continue;
+      final rt = _runtimeByNodeId[nodeId];
+      if (rt == null) continue;
+      nodes.add({
+        'nodeId': node.nodeId,
+        'clipId': node.clipId,
+        'stage': node.stage.name,
+        'status': rt.status.name,
+        'inputFingerprint': rt.inputFingerprint.isNotEmpty
+            ? rt.inputFingerprint
+            : node.inputFingerprint,
+        'dependsOn': List<String>.from(node.dependsOn),
+        'artifactPath': rt.artifactPath,
+        'errorCode': rt.errorCode,
+        'previousLastJobId': rt.lastJobId,
+      });
+    }
+
+    return <String, Object?>{
+      'registeredStages': registered,
+      'cancelledClips': _cancelledClips.toList()..sort(),
+      'effectChainArtifacts': effectArtifacts,
+      'nodes': nodes,
+    };
+  }
+
+  /// Restores upstream effect cascade state from [snapshot] using precomputed
+  /// [fileChecks] (path -> 'valid' | 'missing' | 'mismatch'). Suppresses
+  /// automatic rerun during restoration.
+  void restorePersistentSnapshot(
+    Map<String, Object?> snapshot,
+    Map<String, String> fileChecks,
+  ) {
+    if (_dead) return;
+    _syncProjectIdentity();
+    _pending.clear();
+    _registeredStagesByClip.clear();
+    _runtimeByNodeId.clear();
+    _effectChainArtifactByClipAndFp.clear();
+    _cancelledClips.clear();
+
+    final clipIds = session.clips.map((c) => c.id).toSet();
+
+    final regRaw = snapshot['registeredStages'];
+    if (regRaw is Map) {
+      for (final entry in regRaw.entries) {
+        final clipId = entry.key.toString();
+        if (!clipIds.contains(clipId)) continue;
+        final listRaw = entry.value;
+        if (listRaw is! List) continue;
+        final set = <EffectDependencyStage>{};
+        for (final item in listRaw) {
+          final stageName = item?.toString();
+          for (final st in EffectDependencyStage.values) {
+            if (st.name == stageName) {
+              set.add(st);
+              break;
+            }
+          }
+        }
+        if (set.isNotEmpty) {
+          _registeredStagesByClip[clipId] = set;
+        }
+      }
+    }
+
+    final cancelledRaw = snapshot['cancelledClips'];
+    if (cancelledRaw is List) {
+      for (final item in cancelledRaw) {
+        final cid = item?.toString();
+        if (cid != null && clipIds.contains(cid)) {
+          _cancelledClips.add(cid);
+        }
+      }
+    }
+
+    try {
+      _lastCommittedGraph = _buildCurrentGraph();
+      _syncRuntimeFromGraph(_lastCommittedGraph!);
+    } on EffectDependencyCycleException catch (e) {
+      _lastCommittedGraph = null;
+      _cycleBlocked = true;
+      _lastErrorCode = e.code;
+      _notify();
+      return;
+    }
+
+    final fxRaw = snapshot['effectChainArtifacts'];
+    if (fxRaw is List) {
+      for (final item in fxRaw) {
+        if (item is! Map) continue;
+        final clipId = item['clipId']?.toString();
+        final fp = item['fingerprint']?.toString();
+        final path = item['path']?.toString();
+        if (clipId == null || fp == null || path == null || path.isEmpty) {
+          continue;
+        }
+        if (!clipIds.contains(clipId)) continue;
+        if (_visualEffectsFingerprint(clipId, _lastCommittedGraph!) != fp) {
+          continue;
+        }
+        if (fileChecks[path] == 'valid') {
+          _effectChainArtifactByClipAndFp['$clipId:$fp'] = path;
+        }
+      }
+    }
+
+    final savedByNodeId = <String, Map<Object?, Object?>>{};
+    final nodesRaw = snapshot['nodes'];
+    if (nodesRaw is List) {
+      for (final item in nodesRaw) {
+        if (item is Map && item['nodeId'] is String) {
+          savedByNodeId[item['nodeId'] as String] = item;
+        }
+      }
+    }
+
+    final graph = _lastCommittedGraph!;
+    final validNodes = <String>{};
+    for (final nodeId in graph.topologicalOrder) {
+      final node = graph.nodesById[nodeId]!;
+      final rt = _runtimeByNodeId.putIfAbsent(nodeId, _NodeRuntimeState.new);
+      rt.inputFingerprint = node.inputFingerprint;
+      rt.lastJobId = null;
+
+      if (!_persistableStages.contains(node.stage)) {
+        validNodes.add(nodeId);
+        continue;
+      }
+
+      final saved = savedByNodeId[nodeId];
+      if (saved == null) {
+        validNodes.add(nodeId);
+        continue;
+      }
+
+      final savedStatus = saved['status']?.toString() ?? '';
+      final savedFp = saved['inputFingerprint']?.toString() ?? '';
+      final savedPath = saved['artifactPath']?.toString();
+      final savedError = saved['errorCode']?.toString();
+      final allUpValid = node.dependsOn.every(
+        (upId) => !graph.nodesById.containsKey(upId) || validNodes.contains(upId),
+      );
+
+      if (savedStatus == 'queued' || savedStatus == 'running') {
+        rt.status = EffectCascadeNodeStatus.stale;
+        rt.artifactPath = null;
+        rt.staleReason = 'interrupted';
+        continue;
+      }
+      if (savedStatus == 'failed') {
+        rt.status = EffectCascadeNodeStatus.failed;
+        rt.artifactPath = null;
+        rt.errorCode = savedError;
+        continue;
+      }
+      if (savedStatus == 'upToDate') {
+        if (!allUpValid) {
+          rt.status = EffectCascadeNodeStatus.upstreamUnavailable;
+          rt.artifactPath = null;
+          continue;
+        }
+        if (savedFp != node.inputFingerprint) {
+          rt.status = EffectCascadeNodeStatus.stale;
+          rt.artifactPath = null;
+          continue;
+        }
+        if (node.stage == EffectDependencyStage.localAsr &&
+            (savedPath == null || savedPath.isEmpty)) {
+          rt.status = EffectCascadeNodeStatus.upToDate;
+          rt.artifactPath = null;
+          validNodes.add(nodeId);
+          continue;
+        }
+        if (node.stage == EffectDependencyStage.visualEffect &&
+            (savedPath == null || savedPath.isEmpty)) {
+          rt.status = EffectCascadeNodeStatus.upToDate;
+          rt.artifactPath = null;
+          validNodes.add(nodeId);
+          continue;
+        }
+        if (savedPath != null &&
+            savedPath.isNotEmpty &&
+            fileChecks[savedPath] == 'valid') {
+          rt.status = EffectCascadeNodeStatus.upToDate;
+          rt.artifactPath = savedPath;
+          rt.completedByFingerprint[node.inputFingerprint] = _CachedNodeResult(
+            inputFingerprint: node.inputFingerprint,
+            artifactPath: savedPath,
+          );
+          validNodes.add(nodeId);
+        } else {
+          rt.status = EffectCascadeNodeStatus.stale;
+          rt.artifactPath = null;
+          rt.errorCode = savedPath != null && fileChecks[savedPath] == 'mismatch'
+              ? 'LOCAL_AI_ARTIFACT_MISMATCH'
+              : 'LOCAL_AI_ARTIFACT_MISSING';
+        }
+        continue;
+      }
+      if (savedStatus == 'upstreamUnavailable') {
+        rt.status = EffectCascadeNodeStatus.upstreamUnavailable;
+        rt.artifactPath = null;
+      } else if (savedStatus == 'processorUnavailable') {
+        rt.status = EffectCascadeNodeStatus.processorUnavailable;
+        rt.artifactPath = null;
+      } else {
+        rt.status = EffectCascadeNodeStatus.stale;
+        rt.artifactPath = null;
+      }
+    }
+
+    _notify();
+  }
+
   void setProcessor(EffectChainProcessor? processor) {
     _processor = processor;
     notifyListeners();

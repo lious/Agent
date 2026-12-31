@@ -2,6 +2,9 @@
 /// Web-safe: this library does not import the dart IO library.
 library;
 
+import 'dart:async';
+import 'dart:collection';
+
 import 'background_job.dart';
 import 'canonical_json.dart';
 import 'idle_throttle_policy.dart';
@@ -126,7 +129,40 @@ final class BackgroundMediaJobScheduler {
   final InvalidationPolicy _invalidationPolicy;
   final DateTime Function()? clock;
 
-  final Map<String, BackgroundMediaJob> _jobs = {};
+  late final Map<String, BackgroundMediaJob> _jobs = _ObservableJobMap(
+    onChanged: _notifyChangeListeners,
+  );
+  final List<void Function()> _changeListeners = [];
+  bool _changeNotificationScheduled = false;
+
+  /// Registers a read-only listener notified (coalesced into a microtask)
+  /// whenever scheduler jobs or pause/throttle state change.
+  void addChangeListener(void Function() listener) {
+    if (!_changeListeners.contains(listener)) {
+      _changeListeners.add(listener);
+    }
+  }
+
+  /// Removes a previously registered change listener.
+  void removeChangeListener(void Function() listener) {
+    _changeListeners.remove(listener);
+  }
+
+  void _notifyChangeListeners() {
+    if (_changeListeners.isEmpty || _changeNotificationScheduled) return;
+    _changeNotificationScheduled = true;
+    scheduleMicrotask(() {
+      _changeNotificationScheduled = false;
+      final snapshot = List<void Function()>.of(_changeListeners);
+      for (final listener in snapshot) {
+        try {
+          listener();
+        } catch (_) {
+          // Listener exceptions must never interrupt scheduling.
+        }
+      }
+    });
+  }
   final Map<String, String> _activeByFingerprint = {};
   var _nextEnqueueSeq = 0;
   var _nextJobNumber = 0;
@@ -149,6 +185,7 @@ final class BackgroundMediaJobScheduler {
     }
     _externalUserExportActive = active;
     _rebalance();
+    _notifyChangeListeners();
   }
 
   List<BackgroundMediaJob> advanceProjectGeneration({
@@ -236,6 +273,7 @@ final class BackgroundMediaJobScheduler {
   ThrottleDecision applySignals(SchedulerRuntimeSignals signals) {
     _signals = signals;
     _rebalance();
+    _notifyChangeListeners();
     return _lastDecision!;
   }
 
@@ -495,6 +533,7 @@ final class BackgroundMediaJobScheduler {
     }
     _manuallyPaused = true;
     _rebalance();
+    _notifyChangeListeners();
   }
 
   /// Resume scheduling after [pauseScheduler].
@@ -504,6 +543,7 @@ final class BackgroundMediaJobScheduler {
     }
     _manuallyPaused = false;
     _rebalance();
+    _notifyChangeListeners();
   }
 
   /// Retry a failed or dependency-blocked job by moving it back into active scheduling.
@@ -1155,5 +1195,95 @@ final class BackgroundMediaJobScheduler {
       return null;
     }
     return int.tryParse(jobId.substring(prefix.length));
+  }
+}
+
+
+final class _ObservableJobMap extends MapBase<String, BackgroundMediaJob> {
+  _ObservableJobMap({required this.onChanged});
+
+  final void Function() onChanged;
+  final Map<String, BackgroundMediaJob> _inner = {};
+
+  @override
+  BackgroundMediaJob? operator [](Object? key) => _inner[key];
+
+  @override
+  void operator []=(String key, BackgroundMediaJob value) {
+    _inner[key] = value;
+    onChanged();
+  }
+
+  @override
+  void clear() {
+    if (_inner.isEmpty) return;
+    _inner.clear();
+    onChanged();
+  }
+
+  @override
+  Iterable<String> get keys => _inner.keys;
+
+  @override
+  BackgroundMediaJob? remove(Object? key) {
+    final removed = _inner.remove(key);
+    if (removed != null) onChanged();
+    return removed;
+  }
+
+  @override
+  void addAll(Map<String, BackgroundMediaJob> other) {
+    if (other.isEmpty) return;
+    _inner.addAll(other);
+    onChanged();
+  }
+
+  @override
+  void addEntries(Iterable<MapEntry<String, BackgroundMediaJob>> newEntries) {
+    var mutated = false;
+    for (final entry in newEntries) {
+      _inner[entry.key] = entry.value;
+      mutated = true;
+    }
+    if (mutated) onChanged();
+  }
+
+  @override
+  BackgroundMediaJob putIfAbsent(
+    String key,
+    BackgroundMediaJob Function() ifAbsent,
+  ) {
+    if (_inner.containsKey(key)) return _inner[key]!;
+    final value = ifAbsent();
+    _inner[key] = value;
+    onChanged();
+    return value;
+  }
+
+  @override
+  BackgroundMediaJob update(
+    String key,
+    BackgroundMediaJob Function(BackgroundMediaJob value) update, {
+    BackgroundMediaJob Function()? ifAbsent,
+  }) {
+    final value = _inner.update(key, update, ifAbsent: ifAbsent);
+    onChanged();
+    return value;
+  }
+
+  @override
+  void updateAll(
+    BackgroundMediaJob Function(String key, BackgroundMediaJob value) update,
+  ) {
+    if (_inner.isEmpty) return;
+    _inner.updateAll(update);
+    onChanged();
+  }
+
+  @override
+  void removeWhere(bool Function(String key, BackgroundMediaJob value) test) {
+    final before = _inner.length;
+    _inner.removeWhere(test);
+    if (_inner.length != before) onChanged();
   }
 }
