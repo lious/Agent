@@ -1,0 +1,50 @@
+# Slice A30 Plan R1: AudioI023SoakTrendStrip 剪映式深色无障碍与多轮 Soak 趋势对比打磨
+
+- **日期**：2026-12-31
+- **负责助手**：`@音频`
+- **独立工作区 / 分支**：`/workspace/studio-audio-a30-i023-soak-trend-polish-20261231` · `audio/a30-i023-soak-trend-polish-20261231`
+- **基线**：`origin/feat/studio-foundation-20261125`（共享基线 **`12019090`**）
+- **状态**：规划 R1（纯文档 1 文件，零 `.dart` 改动；齐 4/4 只读审查通过前不编码）
+
+## 一、双总清单定位（原样保留）
+- **组 A（2026-12-18 五项）**：1. Undo/Redo、2. Agent 时间线路由、3. 跨端工程互通与归档、4. 后台任务中心、5. 全量测试。
+- **组 B（其余总清单）**：1. 时间线预览与导出一致 PEC、2. 美术设计与商业化 UI 工作台、3. 音频 / 字幕 / 跨端三条专项线收口、4. 六端全量可视化交互测试（每端 ≥10000 条；按 2026-12-08 要求，等其他功能工作完成后再继续编写）。
+- **本切片推进项**：直接推进 **组 B 第 2 项（美术设计与商业化 UI 工作台）+ 组 B 第 3 项（音频专项线收口 — I-023 间歇 Pulse underrun 基线/候选多轮 Soak 趋势对比诊断）**，服务已直挂桌面/移动端主壳（`professional_workbench_panels.dart:391` → `AudioDiagnosticsDock` → `AudioI023SoakTrendStrip`）的真实工作台子条。
+
+## 二、方案对比与选型
+- **方案 A（采用）**：在 `packages/studio_editor_ui/lib/audio_i023_soak_trend_strip.dart` 原位完成剪映式深色工作台抗锯齿承载（`Material(clipBehavior: Clip.antiAlias)` 包裹保留 `EditingBayTokens.canvas` 装饰容器）、无障碍实时播报（`Semantics(liveRegion: true)`）与按钮/芯片统一语义（`MergeSemantics + Semantics(button, enabled, selected)`）、补齐 `stripKey` 与 `phaseItemKey` 静态公开、追加可选 `onSummaryCopied` 回调及 `>=48×48dp` 热区打磨，**零新增 import**、100% Web-safe、完全只读且不触碰 `syncLock` / `SetAudioTrackState` / `pa_mainloop_prepare(loop, 2000)/poll/dispatch` / `LimiterExportAdmission`。
+- **方案 B（否决）**：新建平行趋势条或抽离跨条公共控件。会扩大文件变更面并增加跨线冲突风险，故不采纳。
+
+## 三、剪映（CapCut / Jianying）交互逻辑对齐明细
+1. **既有接口与 Key 100% 兼容并补齐静态公开**：保留既有构造签名（仅追加可选 `VoidCallback? onSummaryCopied`）与全部 11 枚既有静态 Key（`honestyBannerKey`、`verdictBadgeKey`、`recheckButtonKey`、`failClosedBlockKey`、`copySummaryButtonKey`、`copiedBadgeKey`、`filterAllKey`、`filterRegressedKey`、`filterImprovedKey`、`filterUnchangedKey`、`filterEmptyKey`），新增公开 `stripKey`（`audio_i023_soak_trend_strip`）与 `phaseItemKey(I023PulseLifecyclePhase)`（`a20-i023-trend-phase-${phase.name}`）。
+2. **剪映深色抗锯齿内联承载**：外层升级为 `Material(clipBehavior: Clip.antiAlias)` 包裹保留 `EditingBayTokens.canvas` 装饰容器，全部配色严格走 `EditingBayTokens` 令牌，零硬编码 `Color(0x...)`、零模态弹窗（无 `showDialog`/`AlertDialog`/`SimpleDialog`/`showModalBottomSheet`）。
+3. **无障碍实时播报（`Semantics(liveRegion: true)`）**：为 `verdictBadgeKey`、`honestyBannerKey`、`copiedBadgeKey`、`failClosedBlockKey`、`filterEmptyKey` 5 处状态/告警区补齐 `Semantics(liveRegion: true)`。
+4. **统一按钮与筛选芯片语义及热区**：4 枚趋势筛选芯片（`filterAllKey`、`filterRegressedKey`、`filterImprovedKey`、`filterUnchangedKey`）与 `recheckButtonKey`（`onRecheckRequested == null` 时呈诚实禁用语义态而非隐藏）、`copySummaryButtonKey` 统一 `MergeSemantics + Semantics(button: true, enabled: ..., selected: ...)` 与 `>=48×48dp`（`EditingBayTokens.minTouch`）触控热区。
+5. **6 项永久诚实锁与零时钟确定性摘要**：原样保留 6 项 `permanentHonestyLocks`（`clockSource=pulse-service-noninterpolated`、`physicalPresentationVerified=false`、`i023Closed=false`、`verifiedOnLinuxNullSinkOnly=true`、`singleRunPassIsSufficient=false`、`provesPhysicalHardwareFix=false`）及 `buildDeterministicTrendSummary`；复制摘要触发 `Clipboard.setData` + `onSummaryCopied?.call()`，并在切换筛选、重检或 `didUpdateWidget` 输入变化时无 `Timer.` 自动复位 `_copiedSummary = false`。
+
+## 四、严格 3 文件边界与零冲突声明
+1. `packages/studio_editor_ui/lib/audio_i023_soak_trend_strip.dart`（原位打磨，零新增 import）
+2. `packages/studio_editor_ui/test/audio_i023_soak_trend_strip_a30_20261231_test.dart`（新增 T1–T5）
+3. `docs/plans/2026-12-31-slice-a30-i023-soak-trend-polish.md`（本规划文档）
+
+与已合入主线 `12019090` 及在途切片（C32 / M40 / X34 / 啾啾规划）**零文件冲突**；不触碰字幕导出、编辑器逆操作矩阵、跨端/RTC、schema v9、`SetAudioTrackState`、`syncLock`、`LimiterExportAdmission` 或冻结测试。
+
+## 五、测试矩阵（纯 RED → GREEN）与串行回归清单
+- **T1**：`stripKey`、`phaseItemKey` 与全部 11 枚既有静态 Key 兼容 + `Material(clipBehavior: Clip.antiAlias)` + 5 处 `Semantics(liveRegion: true)`。
+- **T2**：4 枚趋势筛选芯片与 `recheckButtonKey`（含 `onRecheckRequested == null` 禁用语义态）/ `copySummaryButtonKey` 的 `MergeSemantics + Semantics(button, enabled, selected)` 验证。
+- **T3**：零时钟 `buildDeterministicTrendSummary` 幂等、6 项 `permanentHonestyLocks`、`Clipboard` 复制 + `onSummaryCopied` 回调 + `copiedBadgeKey` `liveRegion` 与无 `Timer.` 自动复位。
+- **T4**：三视口（`1280×800`、`390×844`、`844×390`）零 `RenderFlex` 溢出、零弹窗、全部交互控件 `>=48×48dp`。
+- **T5**：静态 Web-safe、红线（零 `dart:io`/`dart:ffi`/`package:flutter/material.dart`/`Color(0x`/`DateTime.now`/`Timer.`/弹窗）、`Clip.antiAlias`、`MergeSemantics`、`liveRegion` 与 6 项 `permanentHonestyLocks` 守卫。
+- **串行回归（`--concurrency=1`，路径均已核实存在）**：
+  1. `test/audio_i023_soak_trend_strip_a30_20261231_test.dart`（新增）
+  2. `test/audio_i023_soak_trend_strip_a20_20261225_test.dart`
+  3. `test/audio_diagnostics_dock_a23_20261226_test.dart`
+  4. `test/strip_editing_bay_tokens_conformance_20261219_test.dart`
+
+## 六、自审清单与诚实边界声明
+- [x] 纯文档 1 文件提交，零 `.dart` 改动，齐 4/4 前不编码；
+- [x] 组 A / 组 B 双总清单原样保留，剪映交互对齐明细写入文档；
+- [x] 一次测试全绿绝不等于 I-023 间歇启动/恢复 underrun 已修好；不宣称物理真机验收、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
+
+## 七、修改记录
+- **R1（2026-12-31）**：首次创建 `docs/plans/2026-12-31-slice-a30-i023-soak-trend-polish.md` 全文（基线 `12019090`），提请 4/4 只读审查。
