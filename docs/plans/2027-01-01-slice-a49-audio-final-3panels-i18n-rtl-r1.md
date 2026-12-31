@@ -85,3 +85,15 @@
 ## 七、文档修改记录
 
 - **R1（2027-01-01）**：新建 `docs/plans/2027-01-01-slice-a49-audio-final-3panels-i18n-rtl-r1.md` — 初始版本 — 明确最后 3 份音频面板 40 处残余中文清零范围、6 文件零冲突边界、剪映对齐、T1–T6 纯 RED → GREEN 计划与诚实声明 — 对应首次 4/4 纯规划提审。
+
+### R2 代码实现与云端 Linux 实测记录（2027-01-01）
+- **修改内容（严格 6 文件）**：
+  - `packages/studio_editor_ui/lib/audio_final_3panels_i18n.dart`：新增 5 语（`zhHans`/`en`/`ja`/`es`/`ar`）强类型文案表 `AudioFinal3PanelsI18n`，直读 `WorkbenchLocaleScope.maybeOf(context)`，无 Scope 默认简体中文，含 `normalizeOutcomeMessage` 同步本地化后端「（无变化）」后缀；零 `runtimeType.toString()`。
+  - `packages/studio_editor_ui/lib/audio_envelope_loudness_strip.dart`：清零全部 37 行非注释中文，新增常驻纯技术 LTR 守卫 `Key('a49_envelope_loudness_technical_ltr')`（仅包裹 `[-96, 12] dB · LUFS / dBTP`）。
+  - `packages/studio_editor_ui/lib/audio_i023_underrun_phase_strip.dart`：清零全部 2 行非注释中文（`initState` 仅保存原始拒绝原因与类型，`build` 期按当前语种实时翻译），新增常驻纯技术 LTR 守卫 `Key('a49_i023_phase_technical_ltr')`（仅包裹 `pa_mainloop_prepare/poll/dispatch`）。
+  - `packages/studio_editor_ui/lib/audio_v024_parity_diagnostics_strip.dart`：清零全部 1 行非注释中文，新增常驻纯技术 LTR 守卫 `Key('a49_v024_parity_technical_ltr')`（仅包裹 `V-024 · defaultExportUsesLimiter=false`）。
+  - `packages/studio_editor_ui/test/audio_final_3panels_i18n_rtl_a49_20270101_test.dart`：新增 T1–T6。
+- **纯 RED → GREEN 实证**：
+  - **纯 RED**（未改 `lib/`）：`A49_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T5/T6 真实运行期与静态失败，零编译错误）。
+  - **GREEN**：`flutter analyze --no-pub` 5 项 → `No issues found!`；7 份套件严格串行回归（`--concurrency=1`：`a49` `6/6`、`a40` `5/5`、`a42` `6/6`、`a44` `6/6`、`a31` `5/5`、`a32` `5/5`、`m62` `5/5`）→ **`38/38 All tests passed!`**。
+- **修改记录**：`docs/plans/2027-01-01-slice-a49-audio-final-3panels-i18n-rtl-r1.md` — 新增「R2 代码实现与云端 Linux 实测记录」一节 — 改前为 4/4 通过的纯规划 R1；改后补录 TDD 纯 RED → GREEN 实测证据与严格 6 文件变更明细 — 对应本轮代码提审。
