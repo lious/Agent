@@ -811,7 +811,28 @@ final class _M63PipelineI18n {
     );
   }
 
-  static final RegExp _cjkRe = RegExp(r'[\u4e00-\u9fff]');
+  String? _localizeSystemKindZh(String kindZh) => switch (kindZh) {
+    '源媒体探测' => _pick(zh: kindZh, en: 'Source Media Probe', ja: 'ソースメディア解析', es: 'Análisis de medio fuente', ar: 'فحص الوسائط المصدر'),
+    '智能预渲染' => _pick(zh: kindZh, en: 'Smart Prerender', ja: 'スマートプリレンダー', es: 'Prerrenderizado inteligente', ar: 'التصيير المسبق الذكي'),
+    '缩略图条' => _pick(zh: kindZh, en: 'Filmstrip Thumbnails', ja: 'サムネイルストリップ', es: 'Tira de miniaturas', ar: 'شريط المصغرات'),
+    '音频波形' => _pick(zh: kindZh, en: 'Audio Waveform', ja: '音声波形', es: 'Forma de onda de audio', ar: 'الموجة الصوتية'),
+    '高分代理转码' => _pick(zh: kindZh, en: 'High-Res Proxy', ja: '高解像度プロキシ', es: 'Proxy de alta resolución', ar: 'وسائط بديلة عالية الدقة'),
+    '本地字幕识别' => _pick(zh: kindZh, en: 'Local Speech-to-Text', ja: 'ローカル音声字幕化', es: 'Reconocimiento de subtítulos local', ar: 'التعرف المحلي على الترجمة'),
+    'AI 人声分轨' => _pick(zh: kindZh, en: 'AI Vocal Separation', ja: 'AIボーカル分離', es: 'Separación vocal IA', ar: 'فصل الصوت بالذكاء الاصطناعي'),
+    'AI 智能抠像' => _pick(zh: kindZh, en: 'AI Smart Matting', ja: 'AIスマート切り抜き', es: 'Recorte inteligente IA', ar: 'عزل ذكي بالذكاء الاصطناعي'),
+    'AI 智能擦除' => _pick(zh: kindZh, en: 'AI Object Removal', ja: 'AIスマート消去', es: 'Eliminación inteligente IA', ar: 'مسح ذكي بالذكاء الاصطناعي'),
+    'AI 超分辨率' => _pick(zh: kindZh, en: 'AI Super Resolution', ja: 'AI超解像', es: 'Superresolución IA', ar: 'دقة فائقة بالذكاء الاصطناعي'),
+    'AI 降噪' => _pick(zh: kindZh, en: 'AI Denoise', ja: 'AIノイズ除去', es: 'Reducción de ruido IA', ar: 'إزالة الضوضاء بالذكاء الاصطناعي'),
+    'AI 遮罩跟踪' => _pick(zh: kindZh, en: 'AI Mask Tracking', ja: 'AIマスクトラッキング', es: 'Seguimiento de máscara IA', ar: 'تتبع القناع بالذكاء الاصطناعي'),
+    'AI 语音合成' => _pick(zh: kindZh, en: 'AI Voice Synthesis', ja: 'AI音声合成', es: 'Síntesis de voz IA', ar: 'توليد الصوت بالذكاء الاصطناعي'),
+    '本地音乐生成' => _pick(zh: kindZh, en: 'Local Music Generation', ja: 'ローカル音楽生成', es: 'Generación musical local', ar: 'توليد الموسيقى محلياً'),
+    '字幕交付导出' => _pick(zh: kindZh, en: 'Caption Export', ja: '字幕書き出し', es: 'Exportación de subtítulos', ar: 'تصدير الترجمة'),
+    '导出渲染' => _pick(zh: kindZh, en: 'Export Render', ja: '書き出しレンダリング', es: 'Renderizado de exportación', ar: 'تصيير التصدير'),
+    '工程归档' => _pick(zh: kindZh, en: 'Project Archive', ja: 'プロジェクトアーカイブ', es: 'Archivo de proyecto', ar: 'أرشفة المشروع'),
+    '远端预渲染' => _pick(zh: kindZh, en: 'Remote Prerender', ja: 'リモートプリレンダー', es: 'Prerrenderizado remoto', ar: 'التصيير المسبق عن بُعد'),
+    '后台任务' => _pick(zh: kindZh, en: 'Background Task', ja: 'バックグラウンドタスク', es: 'Tarea en segundo plano', ar: 'مهمة خلفية'),
+    _ => null,
+  };
 
   String rowStateLabel(TaskCenterRowState state) => switch (state) {
     TaskCenterRowState.queued => _pick(zh: '排队中', en: 'Queued', ja: '待機中', es: 'En cola', ar: 'في الانتظار'),
@@ -826,44 +847,29 @@ final class _M63PipelineI18n {
     TaskCenterRowState.blockedByDependency => _pick(zh: '依赖失败', en: 'Blocked by Dependency', ja: '依存タスク失敗', es: 'Bloqueada por dependencia', ar: 'متوقفة بسبب الاعتماد'),
   };
 
+  /// Preserves user-supplied custom task titles verbatim; translates only
+  /// exact system-generated kind prefixes while keeping any ` · <target>` suffix.
   String taskTitle(TaskCenterItem item, BackgroundMediaJob? job) {
-    if (_idx == 1) return item.titleZh;
     final raw = item.titleZh;
-    if (raw.contains('音频波形') || raw.contains('波形')) {
-      return _pick(zh: raw, en: 'Audio Waveform', ja: '音声波形', es: 'Forma de onda de audio', ar: 'الموجة الصوتية');
+    if (_idx == 1) return raw;
+    // Explicit user/custom title in metadata is always preserved verbatim.
+    final customMetaTitle = job?.metadata['titleZh'];
+    if (customMetaTitle != null && customMetaTitle.isNotEmpty) {
+      return raw;
     }
-    if (raw.contains('代理')) {
-      return _pick(zh: raw, en: 'Proxy Media', ja: 'プロキシ生成', es: 'Medio proxy', ar: 'وسائط بديلة');
+    final exactKind = _localizeSystemKindZh(raw);
+    if (exactKind != null) return exactKind;
+    const sep = ' · ';
+    final sepIdx = raw.indexOf(sep);
+    if (sepIdx > 0) {
+      final prefix = raw.substring(0, sepIdx);
+      final localizedPrefix = _localizeSystemKindZh(prefix);
+      if (localizedPrefix != null) {
+        final suffix = raw.substring(sepIdx + sep.length);
+        return '$localizedPrefix$sep$suffix';
+      }
     }
-    if (raw.contains('缩略图')) {
-      return _pick(zh: raw, en: 'Video Thumbnails', ja: 'サムネイル生成', es: 'Miniaturas de vídeo', ar: 'مصغرات الفيديو');
-    }
-    if (raw.contains('预渲染') || raw.contains('渲染缓存')) {
-      return _pick(zh: raw, en: 'Timeline Prerender', ja: 'プリレンダー', es: 'Prerrenderizado', ar: 'التصيير المسبق');
-    }
-    if (raw.contains('响度') || raw.contains('LUFS')) {
-      return _pick(zh: raw, en: 'Loudness Analysis', ja: 'ラウドネス解析', es: 'Análisis de sonoridad', ar: 'تحليل الجهارة');
-    }
-    if (raw.contains('导出')) {
-      return _pick(zh: raw, en: 'Export Render', ja: '書き出し処理', es: 'Exportación', ar: 'تصدير المشروع');
-    }
-    if (raw.contains('字幕') || raw.contains('语音')) {
-      return _pick(zh: raw, en: 'Caption Task', ja: '字幕処理', es: 'Tarea de subtítulos', ar: 'مهمة الترجمة');
-    }
-    if (raw.contains('特效') || raw.contains('调色') || raw.contains('滤镜')) {
-      return _pick(zh: raw, en: 'Effect Cache', ja: 'エフェクトキャッシュ', es: 'Caché de efectos', ar: 'ذاكرة المؤثرات');
-    }
-    final kindName = job?.kind?.name;
-    if (kindName != null && kindName.isNotEmpty) {
-      return _pick(
-        zh: raw,
-        en: 'Task ($kindName)',
-        ja: 'タスク ($kindName)',
-        es: 'Tarea ($kindName)',
-        ar: 'مهمة ($kindName)',
-      );
-    }
-    return localizeDynamicText(raw, fallbackKind: 'title');
+    return raw;
   }
 
   String? localizeOptionalReason(String? raw) {
@@ -871,34 +877,62 @@ final class _M63PipelineI18n {
     return localizeDynamicText(raw, fallbackKind: 'reason');
   }
 
+  /// Translates only known system-generated reasons/prefixes; preserves
+  /// user-facing or unknown error details verbatim instead of overwriting them.
   String localizeDynamicText(String raw, {required String fallbackKind}) {
     if (_idx == 1 || raw.isEmpty) return raw;
-    if (raw.contains('音频增益') || raw.contains('音量')) {
+    if (raw == '音频增益曲线已调整') {
       return _pick(zh: raw, en: 'Audio gain curve changed', ja: '音声ゲインカーブが変更されました', es: 'Curva de ganancia de audio modificada', ar: 'تغير منحنى كسب الصوت');
     }
-    if (raw.contains('调色') || raw.contains('色彩') || raw.contains('曝光')) {
-      return _pick(zh: raw, en: 'Color parameters changed', ja: 'カラー設定が変更されました', es: 'Parámetros de color modificados', ar: 'تغيرت معاملات الألوان');
+    if (raw == '上游已变动，需一键重跑') {
+      return _pick(zh: raw, en: 'Upstream changed; rerun available', ja: '上流が変更されました。再実行できます', es: 'El origen cambió; se puede reejecutar', ar: 'تغير المصدر السابق؛ يمكن إعادة التشغيل');
     }
-    if (raw.contains('变换') || raw.contains('裁剪') || raw.contains('不透明度')) {
-      return _pick(zh: raw, en: 'Transform or crop parameters changed', ja: '変形またはクロップ設定が変更されました', es: 'Parámetros de transformación o recorte modificados', ar: 'تغيرت معاملات التحويل أو القص');
+    if (raw == '上游已变动，请返回原功能重新触发') {
+      return _pick(zh: raw, en: 'Upstream changed; trigger again from source panel', ja: '上流が変更されました。元の機能から再実行してください', es: 'El origen cambió; vuelve a lanzarlo desde su función', ar: 'تغير المصدر السابق؛ أعد التشغيل من الأداة الأصلية');
     }
-    if (raw.contains('播放')) {
-      return _pick(zh: raw, en: 'Paused for active playback', ja: '再生優先のため一時停止中', es: 'En pausa por reproducción activa', ar: 'متوقف مؤقتاً لأولوية التشغيل');
+    if (raw == '已手动暂停后台任务') {
+      return _pick(zh: raw, en: 'Background tasks manually paused', ja: 'バックグラウンドタスクを手動停止中', es: 'Tareas en segundo plano pausadas manualmente', ar: 'تم إيقاف مهام الخلفية يدوياً');
     }
-    if (raw.contains('上游') || raw.contains('依赖')) {
-      return _pick(zh: raw, en: 'Waiting for upstream dependency', ja: '上流依存タスクを待機中', es: 'Esperando dependencia previa', ar: 'بانتظار المهمة السابقة');
+    if (raw == '前置依赖失败，已阻断') {
+      return _pick(zh: raw, en: 'Blocked by failed dependency', ja: '依存タスク失敗によりブロック中', es: 'Bloqueada por fallo de dependencia', ar: 'متوقفة بسبب فشل مهمة معتمدة');
     }
-    if (raw.contains('资源') || raw.contains('互斥') || raw.contains('锁')) {
-      return _pick(zh: raw, en: 'Waiting for exclusive resource slot', ja: '排他リソース枠を待機中', es: 'Esperando ranura de recurso exclusiva', ar: 'بانتظار مورد التنفيذ الحصري');
+    if (raw == '失败退避中，等待自动重试') {
+      return _pick(zh: raw, en: 'Backing off before automatic retry', ja: '自動再試行まで待機中', es: 'Esperando reintento automático', ar: 'في انتظار إعادة المحاولة التلقائية');
     }
-    if (_cjkRe.hasMatch(raw)) {
-      return switch (fallbackKind) {
-        'wait' => _pick(zh: raw, en: 'Queued for background worker slot', ja: 'バックグラウンド実行枠を待機中', es: 'En cola para ejecución en segundo plano', ar: 'في انتظار فتحة التنفيذ الخلفي'),
-        'upstream' => _pick(zh: raw, en: 'Upstream effect', ja: '上流エフェクト', es: 'Efecto previo', ar: 'المؤثر السابق'),
-        'title' => _pick(zh: raw, en: 'Background Task', ja: 'バックグラウンドタスク', es: 'Tarea en segundo plano', ar: 'مهمة خلفية'),
-        _ => _pick(zh: raw, en: 'Parameters updated; recompute required', ja: '設定変更のため再計算が必要です', es: 'Parámetros actualizados; requiere recalcular', ar: 'تم تحديث المعاملات؛ يلزم إعادة الحساب'),
-      };
+    if (raw == '导出降级暂停：用户导出进行中') {
+      return _pick(zh: raw, en: 'Paused while user export is active', ja: '書き出し実行中のため一時停止', es: 'En pausa durante la exportación activa', ar: 'متوقف مؤقتاً أثناء تصدير المستخدم');
     }
+    if (raw.startsWith('已失效（') && raw.endsWith('），可一键重跑')) {
+      final inner = raw.substring('已失效（'.length, raw.length - '），可一键重跑'.length);
+      final locInner = localizeDynamicText(inner, fallbackKind: fallbackKind);
+      return _pick(zh: raw, en: 'Stale ($locInner); rerun available', ja: '失効（$locInner）・再実行可能', es: 'Obsoleta ($locInner); reejecución disponible', ar: 'قديمة ($locInner)؛ إعادة التشغيل متاحة');
+    }
+    if (raw.startsWith('已失效（') && raw.endsWith('），请返回原功能重新触发')) {
+      final inner = raw.substring('已失效（'.length, raw.length - '），请返回原功能重新触发'.length);
+      final locInner = localizeDynamicText(inner, fallbackKind: fallbackKind);
+      return _pick(zh: raw, en: 'Stale ($locInner); re-trigger from source panel', ja: '失効（$locInner）・元の機能から再実行してください', es: 'Obsoleta ($locInner); relanzar desde el panel original', ar: 'قديمة ($locInner)؛ أعد التشغيل من اللوحة الأصلية');
+    }
+    if (raw.startsWith('失败：')) {
+      final detail = raw.substring('失败：'.length);
+      return _pick(zh: raw, en: 'Failed: $detail', ja: '失敗: $detail', es: 'Error: $detail', ar: 'فشل: $detail');
+    }
+    if (raw.startsWith('等待前置任务：')) {
+      final detail = raw.substring('等待前置任务：'.length);
+      return _pick(zh: raw, en: 'Waiting for dependency: $detail', ja: '依存タスク待機中: $detail', es: 'Esperando dependencia: $detail', ar: 'بانتظار المهمة السابقة: $detail');
+    }
+    if (raw.startsWith('等待资源互斥：')) {
+      final detail = raw.substring('等待资源互斥：'.length);
+      return _pick(zh: raw, en: 'Waiting for exclusive resource: $detail', ja: '排他リソース待機中: $detail', es: 'Esperando recurso exclusivo: $detail', ar: 'بانتظار المورد الحصري: $detail');
+    }
+    if (raw.startsWith('等待片段写锁：')) {
+      final detail = raw.substring('等待片段写锁：'.length);
+      return _pick(zh: raw, en: 'Waiting for clip write lock: $detail', ja: 'クリップ書込ロック待機中: $detail', es: 'Esperando bloqueo de escritura: $detail', ar: 'بانتظار قفل كتابة المقطع: $detail');
+    }
+    if (raw.startsWith('执行器不可用：')) {
+      final detail = raw.substring('执行器不可用：'.length);
+      return _pick(zh: raw, en: 'Runner unavailable: $detail', ja: '実行エンジン利用不可: $detail', es: 'Ejecutor no disponible: $detail', ar: 'المشغّل غير متاح: $detail');
+    }
+    // Preserve any unknown custom reason or user-supplied text verbatim.
     return raw;
   }
 }

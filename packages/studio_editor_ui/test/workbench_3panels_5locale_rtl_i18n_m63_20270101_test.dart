@@ -433,5 +433,105 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'T8: preserves user custom task titles, system target suffixes & unknown failure reasons in English',
+      (tester) async {
+        final session = DesktopWorkbenchSession();
+        addTearDown(session.dispose);
+        final controller = ProfessionalWorkbenchController(session);
+        final theme = EditingBayThemeController();
+        addTearDown(theme.dispose);
+        final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.en);
+        addTearDown(localeStore.dispose);
+
+        session.backgroundSchedulerClock = () => _m63T0;
+        session.refreshBackgroundSchedulerStatus();
+
+        // 1. User custom task titles (must stay verbatim in English).
+        controller.backgroundCoordinator.enqueue(
+          BackgroundMediaJobRequest(
+            jobId: 'm63-custom-1',
+            fingerprint: 'fp-custom-1',
+            priority: MediaJobPriority.selectedHighResProxy,
+            kind: BackgroundTaskKind.waveform,
+            targetClipId: 'clip-1',
+            estimatedBytes: 256,
+            createdAt: _m63T0,
+            metadata: const {'titleZh': '我的生日字幕成片'},
+          ),
+        );
+        controller.backgroundCoordinator.enqueue(
+          BackgroundMediaJobRequest(
+            jobId: 'm63-custom-2',
+            fingerprint: 'fp-custom-2',
+            priority: MediaJobPriority.selectedHighResProxy,
+            kind: BackgroundTaskKind.waveform,
+            targetClipId: 'clip-2',
+            estimatedBytes: 256,
+            createdAt: _m63T0,
+            metadata: const {'titleZh': 'My English LUFS mix'},
+          ),
+        );
+        controller.backgroundCoordinator.enqueue(
+          BackgroundMediaJobRequest(
+            jobId: 'm63-custom-3',
+            fingerprint: 'fp-custom-3',
+            priority: MediaJobPriority.selectedHighResProxy,
+            kind: BackgroundTaskKind.waveform,
+            targetClipId: 'clip-3',
+            estimatedBytes: 256,
+            createdAt: _m63T0,
+            metadata: const {'titleZh': '婚礼现场'},
+          ),
+        );
+        // Unknown specific Chinese failure reason must stay verbatim (never overwritten).
+        session.backgroundScheduler.fail('m63-custom-1', '自定义解码器返回错误码 42');
+
+        // 2. System-generated titles with target suffixes (prefix localized, target preserved).
+        controller.backgroundCoordinator.enqueue(
+          BackgroundMediaJobRequest(
+            jobId: 'm63-sys-wave',
+            fingerprint: 'fp-sys-wave',
+            priority: MediaJobPriority.selectedHighResProxy,
+            kind: BackgroundTaskKind.waveform,
+            targetClipId: '我的开场镜头',
+            estimatedBytes: 256,
+            createdAt: _m63T0,
+          ),
+        );
+        controller.backgroundCoordinator.enqueue(
+          BackgroundMediaJobRequest(
+            jobId: 'm63-sys-probe',
+            fingerprint: 'fp-sys-probe',
+            priority: MediaJobPriority.playheadDirtyPrerender,
+            kind: BackgroundTaskKind.sourceProbe,
+            targetClipId: 'clip-5',
+            estimatedBytes: 256,
+            createdAt: _m63T0,
+          ),
+        );
+        session.refreshUi();
+
+        await tester.pumpWidget(
+          _wrap(
+            localeStore: localeStore,
+            themeController: theme,
+            child: BackgroundTaskPipelinePanel(controller: controller, onClose: () {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('我的生日字幕成片'), findsOneWidget);
+        expect(find.textContaining('My English LUFS mix'), findsOneWidget);
+        expect(find.textContaining('婚礼现场'), findsOneWidget);
+        expect(find.textContaining('Audio Waveform · 我的开场镜头'), findsOneWidget);
+        expect(find.textContaining('Source Media Probe · clip-5'), findsOneWidget);
+        expect(find.textContaining('Failed: 自定义解码器返回错误码 42'), findsOneWidget);
+        expect(find.textContaining('Task (sourceProbe)'), findsNothing);
+        expect(find.textContaining('Task (waveform)'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
