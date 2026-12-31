@@ -92,6 +92,23 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
   static const Key resolveOverlapsButtonKey = Key(
     'caption-batch-resolve-overlaps-button',
   );
+  static const Key importFormatSrtKey = Key('caption-batch-import-format-srt');
+  static const Key importFormatVttKey = Key('caption-batch-import-format-vtt');
+  static const Key importFormatAssKey = Key('caption-batch-import-format-ass');
+  static const Key importModeReplaceUnlockedKey = Key(
+    'caption-batch-import-mode-replace-unlocked',
+  );
+  static const Key importModeAppendKey = Key(
+    'caption-batch-import-mode-append',
+  );
+  static const Key importModeStrictKey = Key(
+    'caption-batch-import-mode-strict',
+  );
+  static const Key importTextInputKey = Key('caption-batch-import-text-input');
+  static const Key importApplyButtonKey = Key(
+    'caption-batch-import-apply-button',
+  );
+  static const Key importResultKey = Key('caption-batch-import-result');
 
   /// Pure batch find & replace planner. Matched cues are updated via
   /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
@@ -696,6 +713,12 @@ class _CaptionBatchDiagnosticsPanelState
   final TextEditingController _replaceController = TextEditingController();
   String _searchQuery = '';
   bool _caseSensitive = false;
+  final TextEditingController _importTextController = TextEditingController();
+  doc.CaptionFormat _importFormat = doc.CaptionFormat.srt;
+  doc.CaptionSidecarImportMergeMode _importMode =
+      doc.CaptionSidecarImportMergeMode.replaceUnlocked;
+  String? _importResultText;
+  bool _importResultIsError = false;
   String? _selectedCueId;
   String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
@@ -733,6 +756,7 @@ class _CaptionBatchDiagnosticsPanelState
     _searchController.dispose();
     _findController.dispose();
     _replaceController.dispose();
+    _importTextController.dispose();
     super.dispose();
   }
 
@@ -1143,6 +1167,69 @@ class _CaptionBatchDiagnosticsPanelState
           ? outcome.message
           : '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applySidecarImport() {
+    final rawText = _importTextController.text;
+    if (rawText.trim().isEmpty) {
+      setState(() {
+        _copiedSummary = false;
+        _importResultText = '请先粘贴 SRT / WebVTT / ASS 旁挂字幕内容';
+        _importResultIsError = true;
+        _statusMessage = _importResultText;
+        _statusIsError = true;
+      });
+      return;
+    }
+    final plan = doc.planCaptionSidecarImportMerge(
+      widget.controller.nleDocument,
+      _importFormat,
+      rawText,
+      mode: _importMode,
+      fontPolicy: widget.assFontPolicy,
+    );
+    if (!plan.ok || plan.merged == null) {
+      final issueText = plan.blockingIssues.isEmpty
+          ? '旁挂字幕导入被拦截'
+          : plan.blockingIssues
+                .map((i) => '${i.code}: ${i.description}')
+                .join('；');
+      setState(() {
+        _copiedSummary = false;
+        _importResultText = issueText;
+        _importResultIsError = true;
+        _statusMessage = issueText;
+        _statusIsError = true;
+      });
+      return;
+    }
+    final baseSummary =
+        '已导入 ${plan.importedCueIds.length} 条字幕（保留手改 ${plan.preservedManualCueIds.length} 条，跳过冲突 ${plan.skippedCueIds.length} 条）';
+    final warningText = plan.warningDescriptions.isEmpty
+        ? ''
+        : '；告警：${plan.warningDescriptions.join('；')}';
+    final fullSummary = '$baseSummary$warningText';
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(plan.merged!, automatic: false),
+      okMessage: fullSummary,
+      idPrefix: 'caption_batch_sidecar_import',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      if (outcome.ok) {
+        _importResultText = fullSummary;
+        _importResultIsError = false;
+        _statusMessage = outcome.message;
+        _statusIsError = false;
+      } else {
+        final err = '${outcome.code}: ${outcome.message}';
+        _importResultText = err;
+        _importResultIsError = true;
+        _statusMessage = err;
+        _statusIsError = true;
+      }
     });
   }
 
@@ -2048,6 +2135,203 @@ class _CaptionBatchDiagnosticsPanelState
               ),
             ),
           ],
+          const SizedBox(height: 10),
+          // Slice C39: Web-safe sidecar caption paste import & manual-safe merge
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(EditingBayTokens.surfaceRaised),
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              border: Border.all(
+                color: const Color(EditingBayTokens.hairline),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '旁挂字幕导入与安全合并（SRT / VTT / ASS · 自动保护手改）',
+                  style: TextStyle(
+                    color: Color(EditingBayTokens.textSecondary),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importFormatSrtKey,
+                      label: 'SRT',
+                      primary: _importFormat == doc.CaptionFormat.srt,
+                      selected: _importFormat == doc.CaptionFormat.srt,
+                      onPressed: () {
+                        setState(() {
+                          _importFormat = doc.CaptionFormat.srt;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importFormatVttKey,
+                      label: 'VTT',
+                      primary: _importFormat == doc.CaptionFormat.vtt,
+                      selected: _importFormat == doc.CaptionFormat.vtt,
+                      onPressed: () {
+                        setState(() {
+                          _importFormat = doc.CaptionFormat.vtt;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importFormatAssKey,
+                      label: 'ASS',
+                      primary: _importFormat == doc.CaptionFormat.ass,
+                      selected: _importFormat == doc.CaptionFormat.ass,
+                      onPressed: () {
+                        setState(() {
+                          _importFormat = doc.CaptionFormat.ass;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel
+                          .importModeReplaceUnlockedKey,
+                      label: '保留手改并替换未手改',
+                      primary:
+                          _importMode ==
+                          doc.CaptionSidecarImportMergeMode.replaceUnlocked,
+                      selected:
+                          _importMode ==
+                          doc.CaptionSidecarImportMergeMode.replaceUnlocked,
+                      onPressed: () {
+                        setState(() {
+                          _importMode =
+                              doc.CaptionSidecarImportMergeMode.replaceUnlocked;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importModeAppendKey,
+                      label: '仅追加不重叠',
+                      primary:
+                          _importMode ==
+                          doc
+                              .CaptionSidecarImportMergeMode
+                              .appendNonOverlapping,
+                      selected:
+                          _importMode ==
+                          doc
+                              .CaptionSidecarImportMergeMode
+                              .appendNonOverlapping,
+                      onPressed: () {
+                        setState(() {
+                          _importMode = doc
+                              .CaptionSidecarImportMergeMode
+                              .appendNonOverlapping;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importModeStrictKey,
+                      label: '严格无冲突',
+                      primary:
+                          _importMode ==
+                          doc
+                              .CaptionSidecarImportMergeMode
+                              .strictNonOverlapping,
+                      selected:
+                          _importMode ==
+                          doc
+                              .CaptionSidecarImportMergeMode
+                              .strictNonOverlapping,
+                      onPressed: () {
+                        setState(() {
+                          _importMode = doc
+                              .CaptionSidecarImportMergeMode
+                              .strictNonOverlapping;
+                          _copiedSummary = false;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: CaptionBatchDiagnosticsPanel.importTextInputKey,
+                  controller: _importTextController,
+                  minLines: 2,
+                  maxLines: 5,
+                  style: const TextStyle(
+                    color: Color(EditingBayTokens.textPrimary),
+                    fontSize: 12,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: '粘贴 SRT / WebVTT / ASS 字幕文本',
+                    labelStyle: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 12,
+                    ),
+                    filled: true,
+                    fillColor: const Color(EditingBayTokens.surface),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        EditingBayTokens.cardRadius,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _buildActionButton(
+                      key: CaptionBatchDiagnosticsPanel.importApplyButtonKey,
+                      label: '导入字幕',
+                      primary: true,
+                      onPressed: _applySidecarImport,
+                    ),
+                  ],
+                ),
+                if (_importResultText != null) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _importResultText!,
+                      key: CaptionBatchDiagnosticsPanel.importResultKey,
+                      style: TextStyle(
+                        color: Color(
+                          _importResultIsError
+                              ? EditingBayTokens.statusError
+                              : EditingBayTokens.statusOk,
+                        ),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

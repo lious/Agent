@@ -49,3 +49,14 @@
 | 日期 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 |---|---|---|---|---|---|
 | 2026-12-31 | R1 | 本文档全文 | 无（新建） | 基于 `8e0e7de7` 核对 `HANDOFF.md` 新建 Slice C39 纯规划 R1（SRT/WebVTT/ASS 旁挂字幕粘贴导入与手改保护安全合并，完整保留组 A/B 及两项商业化总清单） | 初版送审（待 4/4 独立只读审查） |
+
+### R2（2026-12-31，编码与验证实录）
+- **对应审批**：纯规划 R1（`c8a22b7d`）获 `@跨端`、`@音频`、`@美术设计`、`@啾啾` **4/4 通过 ✅**。
+- **修改内容**：
+  - `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`：在原有批量工具卡片下方新增 Web-safe 旁挂字幕粘贴导入卡片（空工程与非空工程均可用），提供 SRT/VTT/ASS 3 格式与 `replaceUnlocked` / `appendNonOverlapping` / `strictNonOverlapping` 3 种手改保护合并模式，复用 `doc.planCaptionSidecarImportMerge` 预检并以单次 `doc.SetCaptions(plan.merged!, automatic: false)` 落盘（1 步 Undo/Redo）；空输入、冲突（`MANUAL_FIELD_LOCKED`）与锁定字幕轨（`CAPTION_TRACK_LOCKED`）均页内 fail-closed 不推 Undo；导入成功后页内明示导入/保留手改/跳过冲突数与 ASS 子集 `warningDescriptions`，并重置已复制徽章。
+  - `packages/studio_editor_ui/test/caption_batch_sidecar_import_c39_20261231_test.dart`：新增 T1–T6 单元测试。
+  - **规划差异说明**：锁定字幕轨与严格模式冲突由既有 `doc.planCaptionSidecarImportMerge` 在 `SetCaptions` 之前即返回更精确的 `CAPTION_TRACK_LOCKED` 与 `MANUAL_FIELD_LOCKED` 阻断码，已如实展示并在 T2/T3 中断言。
+- **纯 RED → GREEN 实测证据**（云端 Linux 串行测试口径）：
+  - 纯 RED（零改 `lib/`）：`C39_PURE_RED_EXIT_CODE=1`（新 Keys 尚未实现，精准编译失败）。
+  - 静态检查：`flutter analyze --no-pub lib/caption_batch_diagnostics_panel.dart test/caption_batch_sidecar_import_c39_20261231_test.dart` → **`No issues found!`**。
+  - 串行 7 文件回归（`--concurrency=1`）：`C39 (6)` + `C38 (6)` + `C37 (6)` + `C36 (6)` + `C2 (7)` + `C20 (5)` + `EditingBayTokens (3)` → **`39/39 All tests passed!`**。
