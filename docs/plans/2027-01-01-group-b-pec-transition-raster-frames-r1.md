@@ -10,7 +10,7 @@
 
 - 分支：`jiujiu/pec-transition-raster-frames-20270101`（独立工作区 `/workspace/studio-jiujiu-pec-transition-raster-frames-20270101`，基线 `169a1fe2ebd9008c1bc1225de46794af36d27ee3`，`origin` push URL 为 `DISABLED`）
 - 遵循流程：`docs/studio/DEVELOPMENT-PROCESS.md`（规划设计 `brainstorming` + `writing-plans` → 审核优化 4/4 → 编码 `using-git-worktrees` + `test-driven-development` → 测试 `verification-before-completion`）
-- 状态：**纯规划 R1（未改任何生产代码）**；提请 `@字幕导出`、`@音频`、`@跨端`、`@美术设计` 4/4 独立只读审查，齐 4/4 前不编码。
+- 状态：**纯规划 R1 已齐 4/4 独立审查通过；R2 已按规划完成纯 RED → GREEN 编码与串行测试（见第九节），待 4/4 代码独立只读复测**。
 - 认领核对：`docs/plans/HANDOFF.md`（`169a1fe2`）认领表 2027-01-01 02:48 一行已登记「组 B #1 PEC ③-b：转场窗口主/次轨 `rasterEffectsFrames` 逐帧光栅动画（纯规划 R1）」归 `@啾啾`，状态「规划编写中……齐 4/4 前不编码」。本切片不改 `HANDOFF.md`。
 - 诚实边界：本规划限云端 Linux 静态核对口径；编码阶段实测限 Headless Chrome / Dart VM 串行测试与（仅在需要时）宿主 `abi_test`。**不宣称**物理真机验收、真实浏览器最终 WASM 链接产物、付费接口、商店发行、六端全量完成或 PEC 整体达成；**不合入 `main`**。
 
@@ -246,12 +246,41 @@
 | 日期 | 文档 | 节次 | 改前 | 改后 |
 | --- | --- | --- | --- | --- |
 | 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-transition-raster-frames-r1.md` | 全文（R1 初稿） | 无（③-a 在转场窗口内对变化的主/次轨光栅关键帧一律以 `WEB_EXPORT_TRANSITION_RASTER_KEYFRAMES_UNSUPPORTED` 拒绝） | 新建组 B #1 PEC ③-b 纯规划 R1：核对原生主/次轨 `rasterEffectsFrames` 已覆盖全部 9 类转场、确定无需改原生；写明两侧采样时间基准与进度字段正交、能力位分流、`4 MiB` `RECIPE_LIMIT` 与前置 Fail-Closed、音频/字幕不烧录红线、剪映/Premiere 对齐、4 文件边界与 T7 断言同步、纯 RED → GREEN 串行测试计划、Emscripten 限制与完整总清单 |
+| 2027-01-01 | `docs/plans/2027-01-01-group-b-pec-transition-raster-frames-r1.md` | 七、修改记录；新增九、R2 实测记录；八、剩余拆分项 | 纯规划 R1（未改生产代码），③-b 编码与复测列为剩余项 | 规划 R1 `15e5e7bc` 经音频、美术设计、跨端、字幕导出 4/4 独立审查通过后，按纯 RED → GREEN 完成本地编码：`wasm_program_compositor.dart` 转场分支在 `linearRasterKeyframesV1 == true` 时按侧写入主/次轨 `rasterEffectsFrames`，旧宿主保持 `WEB_EXPORT_TRANSITION_RASTER_KEYFRAMES_UNSUPPORTED`；同步 ③-a T7 断言并新增 ③-b 测试 T1–T8；原生代码未改。③-b 编码完成，待 4/4 代码复测 |
 
 ---
 
 ## 八、剩余拆分项
-- ③-b 编码与 4/4 复测（本规划齐 4/4 后）。
+- ③-b 代码 4/4 独立只读复测与合入（编码已完成，见第九节）。
 - ②-b 代码 `5e35f0cb` 4/4 复测与合入；②-c 递归嵌套复合片段调色与调节层。
 - 可选补强：为 8 类几何转场补原生 `abi_test` 主/次轨 `rasterEffectsFrames` 像素用例（只增测试，不改契约），可并入 ④。
 - ④ 桌面真机 `libstudio_media.so` 与真实浏览器 `studio_media.wasm` 像素 0-LSB 验收，及未开平台端口 I-016–I-020。
 - ⑤ 组 A #5 全量测试与组 B #4 六端全量可视化交互测试。
+
+---
+
+## 九、R2 纯 RED → GREEN 实测记录（2027-01-01，云端 Linux 口径）
+
+- **开工核对**：远端 `origin/feat/studio-foundation-20261125` 已前进到 `1cede131`；`169a1fe2..1cede131` 的改动只涉及 `docs/plans/**`、`packages/studio_sdk/**` 与 `packages/studio_editor_ui/**`，未触及本切片 4 个文件。`HANDOFF.md`（`1cede131`）03:07 一行登记 ③-b「规划已齐 4/4，纯 RED → GREEN 编码中」，归 `@啾啾`。本工作区保持基于 `169a1fe2`，未 rebase、未改共享检出。
+- **纯 RED**（未改 `apps/studio_web/lib/wasm_program_compositor.dart`）：
+  - 新测试 `group_b_pec_web_export_transition_raster_frames_20270101_test.dart`：`RED_3B_EXIT=1`，`+3 -5`；T1–T5 均因 `WEB_EXPORT_TRANSITION_RASTER_KEYFRAMES_UNSUPPORTED`（例如「raster keyframes vary on the primary side inside transition frames [25, 30)」）真实失败；T6（窗口内不变）、T7（旧宿主拒绝）、T8（守卫不回归）为既有行为，先行通过。
+  - ③-a 测试（T7 已改为期望成功）：`RED_3A_EXIT=1`，`+6 -1`，T7 因同一拒绝码真实失败。
+- **GREEN 实现**：`_splitWebExportRasterKeyframeSegments` 转场分支逐帧收集主轨与次轨采样值；仅当 `supportsRasterEffectsFrames == false` 且任一侧变化时保留原拒绝；能力位为真且某侧变化时，变化侧移除静态 `rasterEffects` 并写入长度等于 `frameCount` 的 `rasterEffectsFrames`（补长尾帧重复最后采样值），未变化侧沿用静态校正；`mixFramesQ16` 与各几何转场进度字段、`transformFrames`、`opacityFramesQ16` 不改动。
+- **测试修正（如实披露）**：`compileDissolves` 会在剪辑点把转场窗口切成两个转场段（如 `[25, 30)` 与 `[30, 35)`），初版测试假定窗口只有 1 个转场段，GREEN 首次运行时 T1–T5 因此断言失败；已改为逐个转场段检查，并保留逐帧与预览比对。T3 的次轨定格步进原放在 `clip-b` 局部第 29 帧，落在窗口之后，次轨在窗口内不变；改为局部第 2 帧，使定格步进落在入画半窗内。两处均为测试假设修正，未放宽产品断言。
+- **静态分析**：`dart analyze` 3 个文件 → `No issues found!`
+- **串行回归**（每个文件单独一个进程，`--concurrency=1`，外层 `timeout`）：
+
+| 测试文件 | 平台 | 结果 |
+| --- | --- | --- |
+| `group_b_pec_web_export_transition_raster_frames_20270101_test.dart` | Chrome | `8/8` 通过 |
+| `group_b_pec_web_export_raster_frames_and_decoder_reuse_20270101_test.dart` | Chrome | `7/7` 通过 |
+| `group_b_pec_web_export_keyframed_raster_effects_20261231_test.dart` | Chrome | `35/35` 通过（mock host 无 `capabilities`，9 类转场旧拒绝断言保持） |
+| `group_b_pec_web_export_transition_segment_parity_20261231_test.dart` | Chrome | `23/23` 通过 |
+| `clip_retime_web_export_guard_20261231_test.dart` | Chrome | `1/1` 通过 |
+| `clip_adjustment_layer_web_export_guard_20261231_test.dart` | Chrome | `1/1` 通过 |
+| `native_transition_grade_motion_web_guard_20261231_test.dart` | Chrome | `1/1` 通过 |
+| `group_b_caption_pec_20261228_test.dart` | VM（仓库根目录运行） | `1/1` 通过 |
+| `wasm_program_compositor_wiring_test.dart` | VM | `2/3`，第 3 项 `wasm module synced` 未通过 |
+
+- Chrome 合计 `76/76` 通过。
+- **限制（如实披露）**：`wasm_program_compositor_wiring_test.dart` 第 3 项失败是因为工作区没有未入库的 `studio_media.wasm`，且云端 Emscripten `/workspace/toolchains/emsdk/upstream/emscripten/dist/compiler.mjs` 仍缺失，无法完成真实 WASM 最终链接。Chrome 测试使用 mock host 校验导出配方与预览配方逐帧一致，不是真实 WASM 像素比对。本切片未改原生代码，因此未重跑 `abi_test`。不宣称物理真机、真实浏览器最终 WASM 链接产物、付费接口、商店发行、六端全量或 PEC 整体达成。

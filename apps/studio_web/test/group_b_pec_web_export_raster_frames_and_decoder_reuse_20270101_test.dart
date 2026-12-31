@@ -589,7 +589,7 @@ void main() {
   );
 
   test(
-    'T7: varying raster keyframes inside transition window still refuse honestly in 3a',
+    'T7: varying raster keyframes inside transition window emit rasterEffectsFrames on capable host (3b); legacy host still refuses',
     () async {
       var d = _fixture(count: 2, clipFrames: 30);
       d = _edit(d, [
@@ -597,6 +597,32 @@ void main() {
         _rkf('clip-a', 'colorBasic', 0, 'exposureStops', -1.0),
         _rkf('clip-a', 'colorBasic', 29, 'exposureStops', 1.0),
       ]);
+      final recipe = await _exportRecipe(d);
+      final segs = recipe['segments'] as List;
+      final trans = [
+        for (final s in segs)
+          if ((s as Map)['secondary'] != null) s,
+      ];
+      expect(trans, isNotEmpty);
+      final animated = [
+        for (final seg in trans)
+          if (seg.containsKey('rasterEffectsFrames')) seg,
+      ];
+      expect(animated, isNotEmpty);
+      for (final seg in animated) {
+        expect(seg.containsKey('rasterEffects'), isFalse);
+        final frames = seg['rasterEffectsFrames'] as List;
+        expect(frames, hasLength(seg['frameCount'] as int));
+        final start = seg['startFrame'] as int;
+        for (var i = 0; i < frames.length; i++) {
+          final prev = await _preview(d, start + i);
+          expect(frames[i], prev['rasterEffects'], reason: 'frame ${start + i}');
+        }
+      }
+      expect(_closes, _creates);
+
+      _installHost(linearRasterKeyframesV1: false);
+      _exports.clear();
       Object? caught;
       try {
         await _exportRecipe(d);
