@@ -70,3 +70,7 @@
 | 版本 | 日期（UTC+8） | 修改人 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@跨端` | 基于 `4f0b728a` 核对 `HANDOFF.md` 新建 Slice X42 纯规划 R1：`CrossDeviceProjectHandoffPanel` 与 `CrossDeviceDispatchDiagnosticsDock` 全量接入 M47 `EditingBayPalette.of(context)` 并新增 X41 批次进度遥测只读卡片（完整保留组 A/B 及两项商业化总清单，严格 4 文件边界）。 | 待 4/4 只读审查 |
+- `2026-12-31` R2：4/4 审查放行后严格按纯 RED（零改 `lib/`，`X42_PURE_RED_EXIT_CODE=1`）→ GREEN 完成实现：
+  - 将 `cross_device_project_handoff_panel.dart`（99 处）与 `cross_device_dispatch_diagnostics_dock.dart`（62 处）共 161 处静态颜色引用全量切至 `EditingBayPalette.of(context)`，并在 `build()` 顶部注册直接 `Theme` 依赖以确保 `ListenableBuilder`/`LayoutBuilder` 子树随皮肤/强调色实时刷新；默认 `darkPro` 零回归、`lightStudio` `>= 4.5:1` / `highContrastLight` `>= 7.0:1` 实测通过；
+  - `CrossDeviceDispatchDiagnosticsDock` 新增可选只读 Web-safe `batchProgressSnapshotJson` 遥测卡（`batchProgressCardKey` / `batchProgressPolicyAlertKey`），对伪造 `directRtcAvailable: true` 或畸形载荷严格 fail-closed；
+  - 云端 Linux 实测：`flutter analyze --no-pub` 3 文件 `No issues found!`，串行 6 文件回归（X42 `5` + X30 `5` + X34 `5` + X6 `6` + X8 `5` + `EditingBayTokens` `3`）`29/29 All tests passed!`（限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机、跨重启落盘、OS 主题原生监听、六端全量完成、PEC 达成或直接 RTC 可用）。
