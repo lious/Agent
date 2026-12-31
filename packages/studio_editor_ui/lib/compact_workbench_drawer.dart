@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_locale.dart';
+import 'workbench_task_pipeline_chrome_4panels_i18n.dart';
 import 'workbench_theme_switcher_panel.dart';
 
 /// CapCut-aligned mobile bottom toolbar categories.
@@ -27,18 +28,19 @@ String compactBottomCategoryLabel(
 }
 
 enum CompactBottomCategory {
-  edit('edit', '剪辑', Icons.content_cut),
-  audio('audio', '音频', Icons.graphic_eq),
-  text('text', '文字', Icons.subtitles),
-  sticker('sticker', '贴纸', Icons.auto_awesome_mosaic),
-  effects('effects', '特效', Icons.auto_fix_high),
-  transitions('transitions', '转场', Icons.compare);
+  edit('edit', Icons.content_cut),
+  audio('audio', Icons.graphic_eq),
+  text('text', Icons.subtitles),
+  sticker('sticker', Icons.auto_awesome_mosaic),
+  effects('effects', Icons.auto_fix_high),
+  transitions('transitions', Icons.compare);
 
-  const CompactBottomCategory(this.id, this.label, this.icon);
+  const CompactBottomCategory(this.id, this.icon);
 
   final String id;
-  final String label;
   final IconData icon;
+
+  String get label => A51CompactDrawerStrings.categoryLabelZh(id);
 
   String get keyName => 'compact-bottom-cat-$id';
 }
@@ -307,18 +309,33 @@ class _CompactInspectorDrawerState extends State<CompactInspectorDrawer> {
                         ),
                       ),
                     ),
+                    Directionality(
+                      key: const Key('a51_compact_drawer_technical_ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${widget.maxHeight.round()}dp',
+                        style: TextStyle(
+                          color: palette.textSecondaryColor,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
                     MergeSemantics(
                       child: Semantics(
                         button: true,
                         selected: _themeBarOpen,
                         enabled: true,
-                        label: '外观主题',
+                        label: A51CompactDrawerStrings.of(
+                          context,
+                        ).themeToggleTooltip,
                         child: SizedBox(
                           width: EditingBayTokens.minTouch,
                           height: EditingBayTokens.minTouch,
                           child: IconButton(
                             key: CompactInspectorDrawer.themeToggleKey,
-                            tooltip: '外观主题',
+                            tooltip: A51CompactDrawerStrings.of(
+                              context,
+                            ).themeToggleTooltip,
                             onPressed: () =>
                                 setState(() => _themeBarOpen = !_themeBarOpen),
                             icon: Icon(

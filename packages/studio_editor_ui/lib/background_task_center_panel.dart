@@ -11,6 +11,10 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_locale.dart';
+import 'workbench_task_pipeline_chrome_4panels_i18n.dart';
+
+export 'workbench_task_pipeline_chrome_4panels_i18n.dart'
+    show A51TaskPipelineStrings;
 
 const WorkbenchOpsCatalog _opsCatalog = WorkbenchOpsCatalog();
 
@@ -43,31 +47,11 @@ TaskCenterSummary buildTaskCenterSummary(
 
 /// Compact one-line summary string for the [ProfessionalTaskBar] status pill.
 /// Preserved verbatim in zh-CN for external callers and legacy tests.
-String formatTaskBarPillSummary(TaskCenterSummary summary) {
-  final parts = <String>['任务中心'];
-  if (summary.runningCount > 0) {
-    parts.add('运行${summary.runningCount}');
-  }
-  if (summary.queuedCount > 0) {
-    parts.add('待${summary.queuedCount}');
-  }
-  if (summary.isPlaybackPaused) {
-    parts.add('播放暂停');
-  } else if (summary.isManuallyPaused) {
-    parts.add('已暂停');
-  }
-  if (summary.staleExportCount > 0) {
-    parts.add('需重排${summary.staleExportCount}');
-  }
-  if (summary.failedCount > 0) {
-    parts.add('失败${summary.failedCount}');
-  }
-  if (summary.runningCount > 0 || summary.queuedCount > 0) {
-    parts.add('${summary.overallProgressPercent}%');
-  } else if (summary.totalCount > 0) {
-    parts.add('${summary.totalCount}项');
-  }
-  return parts.join('·');
+String formatTaskBarPillSummary(
+  TaskCenterSummary summary, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
+  return A51TaskCenterStrings.formatTaskBarPillSummary(summary, locale: locale);
 }
 
 String _filterLabel(StudioUiLocale locale, TaskCenterFilter filter) {
@@ -111,7 +95,7 @@ String _localizeKindLabel(StudioUiLocale locale, String kindLabelZh) {
 
 String _localizeItemTitle(StudioUiLocale locale, TaskCenterItem item) {
   if (locale == StudioUiLocale.zhHans) return item.titleZh;
-  const exportPrefix = '导出渲染 · ';
+  const exportPrefix = A51TaskCenterStrings.exportRenderTitlePrefixZh;
   if (item.titleZh.startsWith(exportPrefix)) {
     final outputName = item.titleZh.substring(exportPrefix.length);
     return _opsCatalog.text(locale, WorkbenchOpsKey.taskExportTitle, {
@@ -556,6 +540,17 @@ class _BackgroundTaskCenterPanelState extends State<BackgroundTaskCenterPanel> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ),
+              ),
+              Directionality(
+                key: const Key('a51_task_center_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${summary.totalCount} · ${summary.overallProgressPercent}%',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 11,
                   ),
                 ),
               ),
