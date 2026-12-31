@@ -44,6 +44,8 @@ class _AudioClipEntry {
   const _AudioClipEntry({
     required this.id,
     required this.trackName,
+    required this.trackLocked,
+    required this.manualGainLocked,
     required this.label,
     required this.start,
     required this.duration,
@@ -53,6 +55,8 @@ class _AudioClipEntry {
 
   final String id;
   final String trackName;
+  final bool trackLocked;
+  final bool manualGainLocked;
   final String label;
   final doc.Q start;
   final doc.Q duration;
@@ -84,6 +88,56 @@ class _ResolvedMixerTarget {
   final List<String> selectedAudioClipIds;
 }
 
+class MixerTrackResetCandidate {
+  const MixerTrackResetCandidate({
+    required this.id,
+    required this.kind,
+    required this.muted,
+    required this.solo,
+    required this.locked,
+  });
+
+  final String id;
+  final String kind;
+  final bool muted;
+  final bool solo;
+  final bool locked;
+}
+
+class MixerBatchTrackResetPlan {
+  const MixerBatchTrackResetPlan({
+    required this.targetTrackIds,
+    required this.skippedLockedTrackIds,
+  });
+
+  final List<String> targetTrackIds;
+  final List<String> skippedLockedTrackIds;
+}
+
+class MixerKeyframeSample {
+  const MixerKeyframeSample({
+    required this.localTime,
+    required this.valueDb,
+    required this.interpolation,
+  });
+
+  final doc.Q localTime;
+  final double valueDb;
+  final String interpolation;
+}
+
+class MixerBatchKeyframeOffsetPlan {
+  const MixerBatchKeyframeOffsetPlan({
+    required this.shifted,
+    required this.hasNetChange,
+    this.clampedCount = 0,
+  });
+
+  final List<MixerKeyframeSample> shifted;
+  final bool hasNetChange;
+  final int clampedCount;
+}
+
 /// Standalone multi-track audio mixer & I-009 volume keyframe control strip.
 class AudioMixerKeyframesStrip extends StatefulWidget {
   const AudioMixerKeyframesStrip({
@@ -108,6 +162,86 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   static const Key filterAudioKey = ValueKey<String>('a16-mixer-filter-audio');
   static const Key filterVisualKey =
       ValueKey<String>('a16-mixer-filter-visual');
+
+  static const Key unmuteAllAudioKey =
+      ValueKey<String>('a37-mixer-unmute-all-audio');
+  static const Key clearAllSoloKey =
+      ValueKey<String>('a37-mixer-clear-all-solo');
+  static const Key batchOffsetMinus3DbKey =
+      ValueKey<String>('a37-mixer-batch-offset-minus-3db');
+  static const Key batchOffsetPlus3DbKey =
+      ValueKey<String>('a37-mixer-batch-offset-plus-3db');
+
+  static const double minGainDb = -96.0;
+  static const double maxGainDb = 12.0;
+
+  /// Pure planner selecting only unlocked audio tracks that need mute/solo cleared.
+  /// Video and caption tracks are never touched.
+  static MixerBatchTrackResetPlan planBatchAudioTrackReset(
+    List<MixerTrackResetCandidate> tracks, {
+    required bool clearMute,
+    required bool clearSolo,
+  }) {
+    final targets = <String>[];
+    final skippedLocked = <String>[];
+    for (final tr in tracks) {
+      if (tr.kind != 'audio') continue;
+      final needsReset =
+          (clearMute && tr.muted) || (clearSolo && tr.solo);
+      if (!needsReset) continue;
+      if (tr.locked) {
+        skippedLocked.add(tr.id);
+      } else {
+        targets.add(tr.id);
+      }
+    }
+    return MixerBatchTrackResetPlan(
+      targetTrackIds: List<String>.unmodifiable(targets),
+      skippedLockedTrackIds: List<String>.unmodifiable(skippedLocked),
+    );
+  }
+
+  /// Pure planner shifting all volume keyframes by `deltaDb` while preserving
+  /// relative shape, timestamps, and interpolation modes, clamped to
+  /// `[minDb, maxDb]`.
+  static MixerBatchKeyframeOffsetPlan planBatchKeyframeOffset(
+    List<MixerKeyframeSample> keyframes, {
+    required double deltaDb,
+    double minDb = minGainDb,
+    double maxDb = maxGainDb,
+  }) {
+    if (keyframes.isEmpty || deltaDb == 0.0) {
+      return MixerBatchKeyframeOffsetPlan(
+        shifted: List<MixerKeyframeSample>.unmodifiable(keyframes),
+        hasNetChange: false,
+      );
+    }
+    final shifted = <MixerKeyframeSample>[];
+    var changed = false;
+    var clampedCount = 0;
+    for (final kf in keyframes) {
+      final raw = kf.valueDb + deltaDb;
+      final clamped = raw.clamp(minDb, maxDb).toDouble();
+      if ((clamped - raw).abs() > 1e-9) {
+        clampedCount += 1;
+      }
+      if ((clamped - kf.valueDb).abs() > 1e-9) {
+        changed = true;
+      }
+      shifted.add(
+        MixerKeyframeSample(
+          localTime: kf.localTime,
+          valueDb: clamped,
+          interpolation: kf.interpolation,
+        ),
+      );
+    }
+    return MixerBatchKeyframeOffsetPlan(
+      shifted: List<MixerKeyframeSample>.unmodifiable(shifted),
+      hasNetChange: changed,
+      clampedCount: clampedCount,
+    );
+  }
   static const Key filterEmptyKey = ValueKey<String>('a16-mixer-filter-empty');
   static const Key addKeyframeKey =
       ValueKey<String>('audio-mixer-kf-add');
@@ -311,10 +445,15 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         }
         keyframes.sort((a, b) => a.localTime.compareTo(b.localTime));
 
+        final lockedFields = clip['lockedFields'];
+        final manualGainLocked =
+            lockedFields is List && lockedFields.contains('gain');
         clips.add(
           _AudioClipEntry(
             id: clipId,
             trackName: trackName,
+            trackLocked: track['locked'] == true,
+            manualGainLocked: manualGainLocked,
             label: clip['name'] as String? ??
                 (clipId.length > 8 ? clipId.substring(0, 8) : clipId),
             start: start,
@@ -714,6 +853,129 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
         ),
       ),
     );
+  }
+
+  void _batchResetAudioTracks(
+    List<_MixerTrackRow> tracks, {
+    required bool clearMute,
+    required bool clearSolo,
+  }) {
+    final plan = AudioMixerKeyframesStrip.planBatchAudioTrackReset(
+      <MixerTrackResetCandidate>[
+        for (final tr in tracks)
+          MixerTrackResetCandidate(
+            id: tr.id,
+            kind: tr.kind,
+            muted: tr.muted,
+            solo: tr.solo,
+            locked: tr.locked,
+          ),
+      ],
+      clearMute: clearMute,
+      clearSolo: clearSolo,
+    );
+    final actionName = clearMute ? '取消全部静音' : '取消全部独奏';
+    if (plan.targetTrackIds.isEmpty) {
+      if (plan.skippedLockedTrackIds.isNotEmpty) {
+        _setFeedback(
+          'FIELD_LOCKED：仅锁定音频轨处于${clearMute ? '静音' : '独奏'}状态，拒绝改写',
+          isError: true,
+        );
+      } else {
+        _setFeedback(
+          '当前无${clearMute ? '静音' : '独奏'}中的音频轨，无需重置',
+          isError: false,
+        );
+      }
+      return;
+    }
+
+    final trackById = <String, _MixerTrackRow>{
+      for (final tr in tracks) tr.id: tr,
+    };
+    final ops = <doc.EditOperation>[
+      for (final trackId in plan.targetTrackIds)
+        doc.SetAudioTrackState(
+          trackId,
+          muted: clearMute ? false : (trackById[trackId]?.muted ?? false),
+          solo: clearSolo ? false : (trackById[trackId]?.solo ?? false),
+        ),
+    ];
+    final skippedNote = plan.skippedLockedTrackIds.isEmpty
+        ? ''
+        : '（已跳过 ${plan.skippedLockedTrackIds.length} 条锁定音频轨）';
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: actionName),
+      okMessage: '已对 ${plan.targetTrackIds.length} 条音频轨$actionName$skippedNote（1 步可撤销）',
+      idPrefix: clearMute ? 'a37-unmute-all' : 'a37-clear-solo',
+    );
+    _setFeedback(outcome.message, isError: !outcome.ok);
+  }
+
+  void _applyBatchKeyframeOffset(
+    _ResolvedMixerTarget target, {
+    required double deltaDb,
+  }) {
+    if (target.ambiguousSelection) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选 1 条音频片段后再整体偏移关键帧，未写入文档',
+        isError: true,
+      );
+      return;
+    }
+    final clip = target.clip;
+    if (clip == null) {
+      _setFeedback('当前无可用音频片段，未写入关键帧偏移', isError: true);
+      return;
+    }
+    if (clip.trackLocked || clip.manualGainLocked) {
+      _setFeedback(
+        'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝整体偏移关键帧',
+        isError: true,
+      );
+      return;
+    }
+    if (clip.keyframes.isEmpty) {
+      _setFeedback('当前片段暂无音量关键帧，无需整体偏移', isError: false);
+      return;
+    }
+
+    final plan = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
+      <MixerKeyframeSample>[
+        for (final kf in clip.keyframes)
+          MixerKeyframeSample(
+            localTime: kf.localTime,
+            valueDb: kf.valueDb,
+            interpolation: kf.interpolation,
+          ),
+      ],
+      deltaDb: deltaDb,
+    );
+    if (!plan.hasNetChange) {
+      _setFeedback('关键帧已达增益边界，无净变化，未写入撤销栈', isError: false);
+      return;
+    }
+
+    final ops = <doc.EditOperation>[
+      for (final kf in plan.shifted)
+        doc.SetGainKeyframe(
+          clip.id,
+          kf.localTime,
+          kf.valueDb,
+          interpolation: kf.interpolation,
+        ),
+    ];
+    final sign = deltaDb >= 0 ? '+' : '';
+    final label = '关键帧整体偏移 $sign${deltaDb.toStringAsFixed(1)} dB';
+    final clampNotice = plan.clampedCount > 0
+        ? '（其中 ${plan.clampedCount} 枚已触及边界 ${AudioMixerKeyframesStrip.minGainDb.toStringAsFixed(0)}..+${AudioMixerKeyframesStrip.maxGainDb.toStringAsFixed(0)} dB 并被钳制）'
+        : '';
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: label),
+      okMessage: '已对 ${plan.shifted.length} 枚关键帧应用$label（1 步可撤销）$clampNotice',
+      idPrefix: deltaDb >= 0 ? 'a37-offset-plus' : 'a37-offset-minus',
+    );
+    _setFeedback(outcome.message, isError: !outcome.ok);
   }
 
   @override
@@ -1300,6 +1562,55 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 ],
               ),
           ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _touchButton(
+                key: AudioMixerKeyframesStrip.unmuteAllAudioKey,
+                label: '取消全部静音',
+                onPressed: () => _batchResetAudioTracks(
+                  tracks,
+                  clearMute: true,
+                  clearSolo: false,
+                ),
+                background: const Color(EditingBayTokens.surfaceRaised),
+                foreground: const Color(EditingBayTokens.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.clearAllSoloKey,
+                label: '取消全部独奏',
+                onPressed: () => _batchResetAudioTracks(
+                  tracks,
+                  clearMute: false,
+                  clearSolo: true,
+                ),
+                background: const Color(EditingBayTokens.surfaceRaised),
+                foreground: const Color(EditingBayTokens.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchOffsetMinus3DbKey,
+                label: '关键帧整体 -3.0 dB',
+                onPressed: () => _applyBatchKeyframeOffset(
+                  target,
+                  deltaDb: -3.0,
+                ),
+                background: const Color(EditingBayTokens.surfaceRaised),
+                foreground: const Color(EditingBayTokens.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchOffsetPlus3DbKey,
+                label: '关键帧整体 +3.0 dB',
+                onPressed: () => _applyBatchKeyframeOffset(
+                  target,
+                  deltaDb: 3.0,
+                ),
+                background: const Color(EditingBayTokens.surfaceRaised),
+                foreground: const Color(EditingBayTokens.textPrimary),
+              ),
+            ],
+          ),
         ],
           ),
         ),
