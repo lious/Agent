@@ -56,6 +56,9 @@
 | Slice C37：字幕一键拆分与相邻字幕一键合并（代码 `d7756be7`） | @字幕导出 | `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`、`packages/studio_editor_ui/test/caption_batch_split_merge_c37_20261231_test.dart`、`docs/plans/2026-12-31-slice-c37-caption-batch-split-and-merge-cues.md` | 代码 R3 `3414e3d6` 待复测（1/4，啾啾已通过） | 2026-12-31 17:43 |
 | Slice X38：同会话多分片跨对端负载均衡派发与分片级故障转移（规划 R1 `653a949c`） | @跨端 | `packages/studio_peer_io/lib/compute_live_failover_runner.dart`、`packages/studio_peer_io/test/compute_live_failover_runner_x38_20261231_test.dart`、`docs/plans/2026-12-31-slice-x38-multi-chunk-peer-batch-scheduler-r1.md` | 规划 R1 `653a949c` 已齐 4/4，可编码 | 2026-12-31 17:43 |
 
+| 组 B #2 商业化底座：多皮肤动态令牌系统（深色 / 浅色 / 高对比度 + 强调色预设，Slice M47 待认领） | `@美术设计`（待提 R1） | 待 R1 确定（预期 `packages/studio_editor_ui/lib/workbench_editing_bay_theme.dart` 及新增主题令牌与测试，避让 PEC） | 已纳入商业化总清单，待提规划 R1 | 2026-12-31 17:52 |
+| 组 B #2 商业化底座：全站多语言接入（`studio_i18n_a11y` 5 语种 + RTL 覆盖主工作台与核心面板） | `@啾啾` + 全组协作 | 分切片接入 `packages/studio_i18n_a11y` 与 `packages/studio_editor_ui`（避让 PEC） | 已纳入商业化总清单，待排切片 R1 | 2026-12-31 17:52 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
