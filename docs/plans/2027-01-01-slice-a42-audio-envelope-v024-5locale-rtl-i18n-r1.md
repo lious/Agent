@@ -67,3 +67,7 @@
 
 ## 文档修改记录
 - **R1（2027-01-01）**：新建 `docs/plans/2027-01-01-slice-a42-audio-envelope-v024-5locale-rtl-i18n-r1.md`（第 1–5 节）；改前无文档，改后确立 Slice A42 纯规划基线（严格 5 文件边界，待 4/4 审查通过后按纯 RED → GREEN 开工）。
+- **R2（2027-01-01）**：更新 `docs/plans/2027-01-01-slice-a42-audio-envelope-v024-5locale-rtl-i18n-r1.md` 文档修改记录，补录 4/4 通过后的严格纯 RED → GREEN 实测结果：
+  - 纯 RED（未改 `lib/` 前实跑 `audio_envelope_v024_i18n_rtl_a42_20270101_test.dart`）→ `A42_PURE_RED_EXIT_CODE=1`（`+2 -4`）；
+  - GREEN：`flutter analyze --no-pub` 4 文件 → `No issues found!`；
+  - 8 文件串行回归（`--concurrency=1`：`a42` `6/6` + `a40` `5/5` + `a36` `5/5` + `a22` `5/5` + `a32` `5/5` + `a18` `5/5` + `a33` `5/5` + `strip_editing_bay_tokens_conformance` `3/3`）→ **`39/39 All tests passed!`**；严格 5 文件、零共享 barrel 改动、实现音频 4 核心 UI 面板 100% 5 语种 + 阿拉伯语 RTL + 100% M47 动态皮肤全面收口。

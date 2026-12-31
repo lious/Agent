@@ -20,7 +20,9 @@ import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_editor_ui/audio_loudness_limiter_panel.dart';
 import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
+import 'package:studio_editor_ui/audio_envelope_v024_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 class PlannedFadeKeyframe {
   const PlannedFadeKeyframe({
@@ -271,6 +273,7 @@ class _AudioEnvelopeLoudnessStripState
   bool _feedbackIsError = false;
   bool _copiedSummary = false;
   EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
+  AudioEnvelopeV024Strings _strings = AudioEnvelopeV024Strings.forLocale(StudioUiLocale.zhHans);
   int _customFadeMs = AudioEnvelopeLoudnessStrip.defaultCustomFadeMs;
 
   @override
@@ -888,8 +891,8 @@ class _AudioEnvelopeLoudnessStripState
     final reading = lc?.lastReading;
     final report = lc?.lastReport;
     final summary = reading == null
-        ? '只读响度诊断：尚未执行本地 DSP 测量（默认导出不启用 limiter）'
-        : '只读响度诊断：Integrated ${reading.integratedLufs?.toStringAsFixed(1) ?? '--'} LUFS · '
+        ? _strings.loudnessUnmeasured
+        : '${_strings.loudnessMeasuredPrefix}Integrated ${reading.integratedLufs?.toStringAsFixed(1) ?? '--'} LUFS · '
             'True Peak ${reading.truePeakDbTp?.toStringAsFixed(1) ?? '--'} dBTP · '
             'GR ${(report?.maxGainReductionDb ?? 0.0).toStringAsFixed(1)} dB';
 
@@ -911,7 +914,7 @@ class _AudioEnvelopeLoudnessStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '只读响度诊断与诚实锁（云端 Linux 本机口径，非真机/导出门禁）',
+                _strings.loudnessCardTitle,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -920,12 +923,12 @@ class _AudioEnvelopeLoudnessStripState
               ),
               _touchButton(
                 key: AudioEnvelopeLoudnessStrip.copySummaryKey,
-                label: '复制音频摘要',
+                label: _strings.copyAudioSummary,
                 onPressed: () => _copyDiagnosticsSummary(diagnosticsSummary),
               ),
               if (_copiedSummary)
                 _badge(
-                  '已复制确定性音频摘要',
+                  _strings.copiedAudioSummary,
                   key: AudioEnvelopeLoudnessStrip.copiedBadgeKey,
                   colorToken: _palette.statusOk,
                   liveRegion: true,
@@ -941,13 +944,17 @@ class _AudioEnvelopeLoudnessStripState
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final lock in AudioEnvelopeLoudnessStrip.permanentHonestyLocks)
-                _badge(lock, colorToken: _palette.statusWarn),
-            ],
+          Directionality(
+            key: const Key('a42-envelope-technical-ltr'),
+            textDirection: TextDirection.ltr,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final lock in AudioEnvelopeLoudnessStrip.permanentHonestyLocks)
+                  _badge(lock, colorToken: _palette.statusWarn),
+              ],
+            ),
           ),
         ],
         ),
@@ -958,6 +965,7 @@ class _AudioEnvelopeLoudnessStripState
   @override
   Widget build(BuildContext context) {
     _palette = EditingBayPalette.of(context);
+    _strings = AudioEnvelopeV024Strings.of(context);
     final listenables = <Listenable>[
       widget.controller.session,
       if (widget.loudnessController != null) widget.loudnessController!,
@@ -1012,9 +1020,13 @@ class _AudioEnvelopeLoudnessStripState
           maxGainReductionDb: lc?.lastReport?.maxGainReductionDb,
         );
 
-        final badgeLabel = ambiguousSelection
-            ? '多选歧义（$selectedAudioClipCount 条音频片段）· 请单选 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB'
-            : '目标片段：${targetClipName ?? '无'} · $keyframeCount 个关键帧 · 主总线 ${masterGainDb.toStringAsFixed(1)} dB';
+        final badgeLabel = _strings.targetBadge(
+          ambiguous: ambiguousSelection,
+          selectedCount: selectedAudioClipCount,
+          clipName: targetClipName,
+          keyframeCount: keyframeCount,
+          masterGainDb: masterGainDb,
+        );
         final badgeColorToken = ambiguousSelection
             ? _palette.statusError
             : _palette.accent;
@@ -1022,23 +1034,23 @@ class _AudioEnvelopeLoudnessStripState
         final String statusLabel;
         final int statusColorToken;
         if (ambiguousSelection) {
-          statusLabel = '状态：多选歧义（请单选音频片段）';
+          statusLabel = _strings.statusAmbiguous;
           statusColorToken = _palette.statusError;
         } else if (masterMuted) {
-          statusLabel = '状态：主总线已静音';
+          statusLabel = _strings.statusMasterMuted;
           statusColorToken = _palette.statusWarn;
         } else if (masterGainDb > 0.0 ||
             (lc?.lastReading?.truePeakDbTp ?? -99.0) > -1.0) {
-          statusLabel = '状态：主总线电平告警';
+          statusLabel = _strings.statusMasterLevelWarn;
           statusColorToken = _palette.statusWarn;
         } else if (targetClipId == null) {
-          statusLabel = '状态：无可用音频片段';
+          statusLabel = _strings.statusNoClip;
           statusColorToken = _palette.textSecondary;
         } else if (keyframeCount > 0) {
-          statusLabel = '状态：已设包络 $keyframeCount 点（就绪）';
+          statusLabel = _strings.statusEnvelopeReady(keyframeCount);
           statusColorToken = _palette.statusOk;
         } else {
-          statusLabel = '状态：待设包络（就绪）';
+          statusLabel = _strings.statusPendingEnvelope;
           statusColorToken = _palette.statusInfo;
         }
 
@@ -1060,7 +1072,7 @@ class _AudioEnvelopeLoudnessStripState
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    '音频淡入淡出包络 · 主总线混音 · 只读响度诊断（Slice A6/A15）',
+                    _strings.envelopeTitle,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -1092,7 +1104,7 @@ class _AudioEnvelopeLoudnessStripState
                         track['id'] as String,
                       ),
                       label:
-                          '${track['name']} (${track['kind']}${track['locked'] == true ? '·已锁' : ''})',
+                          '${track['name']} (${track['kind']}${track['locked'] == true ? _strings.trackLockedSuffix : ''})',
                       active: selectedTrack != null &&
                           selectedTrack['id'] == track['id'],
                       onPressed: () {
@@ -1107,10 +1119,15 @@ class _AudioEnvelopeLoudnessStripState
               const SizedBox(height: 10),
               Text(
                 effectiveTrack == null
-                    ? '当前无可用轨道'
-                    : ambiguousSelection
-                        ? '包络目标：AMBIGUOUS_AUDIO_SELECTION（多选了 $selectedAudioClipCount 条音频片段）· syncLock=${effectiveTrack['syncLock']}（只读不改写）'
-                        : '包络目标：${effectiveTrack['name']} / ${targetClipName ?? '无片段'} · 音量关键帧数：$keyframeCount · syncLock=${effectiveTrack['syncLock']}（只读不改写）',
+                    ? _strings.noAvailableTrack
+                    : _strings.targetSummaryLine(
+                        trackName: '${effectiveTrack['name']}',
+                        clipName: targetClipName,
+                        ambiguous: ambiguousSelection,
+                        selectedCount: selectedAudioClipCount,
+                        keyframeCount: keyframeCount,
+                        syncLock: effectiveTrack['syncLock'],
+                      ),
                 style: TextStyle(
                   fontSize: 12,
                   color: Color(_palette.textSecondary),
@@ -1124,7 +1141,7 @@ class _AudioEnvelopeLoudnessStripState
                   children: [
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeIn500msKey,
-                      label: '淡入 0.5s',
+                      label: '${_strings.fadeInLabel} 0.5s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1135,7 +1152,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeIn1000msKey,
-                      label: '淡入 1.0s',
+                      label: '${_strings.fadeInLabel} 1.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1146,7 +1163,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeIn2000msKey,
-                      label: '淡入 2.0s',
+                      label: '${_strings.fadeInLabel} 2.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1157,7 +1174,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeOut500msKey,
-                      label: '淡出 0.5s',
+                      label: '${_strings.fadeOutLabel} 0.5s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1168,7 +1185,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeOut1000msKey,
-                      label: '淡出 1.0s',
+                      label: '${_strings.fadeOutLabel} 1.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1179,7 +1196,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.fadeOut2000msKey,
-                      label: '淡出 2.0s',
+                      label: '${_strings.fadeOutLabel} 2.0s',
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1190,7 +1207,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.clearEnvelopeKey,
-                      label: '清除边界关键帧',
+                      label: _strings.clearBoundaryKeyframes,
                       danger: keyframeCount > 0,
                       onPressed: () => _clearBoundaryKeyframes(
                         document: document,
@@ -1202,9 +1219,12 @@ class _AudioEnvelopeLoudnessStripState
                 ),
               const SizedBox(height: 12),
               Text(
-                '主总线 Master Bus：${masterGainDb.toStringAsFixed(1)} dB · '
-                '声像 ${masterPan.toStringAsFixed(1)} · '
-                '${masterMuted ? '已静音' : '正常'}${masterSolo ? ' · 独奏' : ''}',
+                _strings.masterBusSummary(
+                  gainDb: masterGainDb,
+                  pan: masterPan,
+                  muted: masterMuted,
+                  solo: masterSolo,
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1218,7 +1238,7 @@ class _AudioEnvelopeLoudnessStripState
                 children: [
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterGainMinusKey,
-                    label: '主总线 -3 dB',
+                    label: _strings.masterMinus3,
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb - 3.0,
@@ -1228,7 +1248,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterGainResetKey,
-                    label: '主总线 0 dB',
+                    label: _strings.masterZero,
                     active: masterGainDb == 0.0,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1238,7 +1258,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterGainPlusKey,
-                    label: '主总线 +3 dB',
+                    label: _strings.masterPlus3,
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb + 3.0,
@@ -1248,7 +1268,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterPanLeftKey,
-                    label: '声像 L',
+                    label: _strings.panLeft,
                     active: masterPan < 0,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1258,7 +1278,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterPanCenterKey,
-                    label: '声像 C',
+                    label: _strings.panCenter,
                     active: masterPan == 0.0,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1268,7 +1288,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterPanRightKey,
-                    label: '声像 R',
+                    label: _strings.panRight,
                     active: masterPan > 0,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1278,7 +1298,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterMuteKey,
-                    label: masterMuted ? '取消静音 M' : '主总线静音 M',
+                    label: masterMuted ? _strings.unmuteM : _strings.muteM,
                     active: masterMuted,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1288,7 +1308,7 @@ class _AudioEnvelopeLoudnessStripState
                   ),
                   _touchButton(
                     key: AudioEnvelopeLoudnessStrip.masterSoloKey,
-                    label: masterSolo ? '取消独奏 S' : '主总线独奏 S',
+                    label: masterSolo ? _strings.unsoloS : _strings.soloS,
                     active: masterSolo,
                     onPressed: () => _updateMasterBus(
                       document,
@@ -1321,7 +1341,7 @@ class _AudioEnvelopeLoudnessStripState
                       ),
                     ),
                     child: Text(
-                      _feedbackText!,
+                      _strings.localizeEnvelopeFeedback(_feedbackText!),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(
@@ -1344,7 +1364,7 @@ class _AudioEnvelopeLoudnessStripState
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _badge(
-                      '自定义淡入淡出时长：${(_customFadeMs / 1000).toStringAsFixed(1)}s',
+                      '${_strings.customFadeDurationPrefix}${(_customFadeMs / 1000).toStringAsFixed(1)}s',
                       key: AudioEnvelopeLoudnessStrip.customFadeValueKey,
                       colorToken: _palette.statusInfo,
                       liveRegion: true,
@@ -1365,7 +1385,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.applyCustomFadeInKey,
-                      label: '应用自定义淡入',
+                      label: _strings.applyCustomFadeIn,
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1376,7 +1396,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.applyCustomFadeOutKey,
-                      label: '应用自定义淡出',
+                      label: _strings.applyCustomFadeOut,
                       onPressed: () => _applyFadePreset(
                         document: document,
                         tracks: tracks,
@@ -1387,7 +1407,7 @@ class _AudioEnvelopeLoudnessStripState
                     ),
                     _touchButton(
                       key: AudioEnvelopeLoudnessStrip.applySymmetricFadeKey,
-                      label: '双端对称淡入淡出',
+                      label: _strings.applySymmetricFade,
                       onPressed: () => _applySymmetricFade(
                         document: document,
                         tracks: tracks,
