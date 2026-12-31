@@ -881,6 +881,7 @@ class _AgentTimelinePlanApprovalCardState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final err = result.error;
     final isConflict = err?.code == revisionConflict;
     final isReadOnly = isReadOnlyTimelinePlan(plan);
@@ -892,17 +893,17 @@ class _AgentTimelinePlanApprovalCardState
 
     final Color borderColor;
     if (isReadOnly && err == null) {
-      borderColor = const Color(EditingBayTokens.statusInfo);
+      borderColor = Color(palette.statusInfo);
     } else if (isApplied && !isUndone) {
-      borderColor = const Color(EditingBayTokens.statusOk);
+      borderColor = Color(palette.statusOk);
     } else if (isConflict) {
-      borderColor = const Color(EditingBayTokens.statusWarn);
+      borderColor = Color(palette.statusWarn);
     } else if (err != null) {
-      borderColor = const Color(EditingBayTokens.statusError);
+      borderColor = Color(palette.statusError);
     } else if (result.approvalRequired && !isRejected) {
-      borderColor = const Color(EditingBayTokens.accent);
+      borderColor = Color(palette.accent);
     } else {
-      borderColor = const Color(EditingBayTokens.hairline);
+      borderColor = Color(palette.hairline);
     }
 
     final (String statusLabel, Color statusColor) = _resolveStatusBadge(
@@ -927,7 +928,7 @@ class _AgentTimelinePlanApprovalCardState
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: borderColor, width: 1.2),
       ),
@@ -942,10 +943,10 @@ class _AgentTimelinePlanApprovalCardState
             children: [
               Text(
                 (plan.label != null && plan.label!.isNotEmpty) ? plan.label! : plan.planId,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                 ),
               ),
               _pill(statusLabel, statusColor),
@@ -953,24 +954,24 @@ class _AgentTimelinePlanApprovalCardState
                 result.noDocumentChange
                     ? 'r${result.baseRevision}'
                     : 'r${result.baseRevision} → r${result.predictedRevision}',
-                const Color(EditingBayTokens.statusInfo),
+                Color(palette.statusInfo),
               ),
               _pill(
                 '${plan.steps.length} 步',
-                const Color(EditingBayTokens.textSecondary),
+                Color(palette.textSecondary),
               ),
               for (final step in plan.steps)
                 if (step.capabilityId == 'timeline.clip.paste' &&
                     step.args['mode'] == 'overwrite')
                   _pill(
                     '覆盖粘贴 (overwrite)',
-                    const Color(EditingBayTokens.statusWarn),
+                    Color(palette.statusWarn),
                   )
                 else if (step.capabilityId == 'timeline.clip.paste' &&
                     step.args['mode'] == 'insert')
                   _pill(
                     '插入粘贴 (insert)',
-                    const Color(EditingBayTokens.statusWarn),
+                    Color(palette.statusWarn),
                   ),
             ],
           ),
@@ -1064,31 +1065,33 @@ class _AgentTimelinePlanApprovalCardState
     required bool hasError,
     bool isReadOnly = false,
   }) {
+    final palette = EditingBayPalette.of(context);
     if (isUndone) {
-      return ('已撤销', const Color(EditingBayTokens.statusInfo));
+      return ('已撤销', Color(palette.statusInfo));
     }
     if (isApplied) {
-      return ('已应用', const Color(EditingBayTokens.statusOk));
+      return ('已应用', Color(palette.statusOk));
     }
     if (isRejected) {
-      return ('已拒绝', const Color(EditingBayTokens.textSecondary));
+      return ('已拒绝', Color(palette.textSecondary));
     }
     if (isConflict) {
-      return ('版本冲突', const Color(EditingBayTokens.statusWarn));
+      return ('版本冲突', Color(palette.statusWarn));
     }
     if (hasError) {
-      return ('校验失败', const Color(EditingBayTokens.statusError));
+      return ('校验失败', Color(palette.statusError));
     }
     if (isReadOnly) {
-      return ('只读查询', const Color(EditingBayTokens.statusInfo));
+      return ('只读查询', Color(palette.statusInfo));
     }
     if (result.approvalRequired) {
-      return ('需确认审批', const Color(EditingBayTokens.statusWarn));
+      return ('需确认审批', Color(palette.statusWarn));
     }
-    return ('预演通过', const Color(EditingBayTokens.statusOk));
+    return ('预演通过', Color(palette.statusOk));
   }
 
   Widget _buildAudioAppendInlineSection(TimelinePlanStep step) {
+    final palette = EditingBayPalette.of(context);
     final asset = step.args['asset'] as Map?;
     final blob = step.args['blob'] as Map?;
     final targetTrackId = step.args['targetTrackId'] as String? ?? '';
@@ -1109,9 +1112,9 @@ class _AgentTimelinePlanApprovalCardState
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1119,31 +1122,31 @@ class _AgentTimelinePlanApprovalCardState
         children: [
           Text(
             '独立音频追加摘要：${asset?['name'] ?? ''} · 目标轨 $targetTrackId · 轨尾入点 $appendStartText · 时长 $durationText',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Blob: ${blob?['mime'] ?? ''} · ${blob?['bytes'] ?? '0'} B · 版权: userAttestation (verified: false)',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(palette.textSecondary),
             ),
           ),
           const SizedBox(height: 8),
           Material(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
               side: BorderSide(
                 color: Color(
                   attested
-                      ? EditingBayTokens.accent
-                      : EditingBayTokens.hairline,
+                      ? palette.accent
+                      : palette.hairline,
                 ),
               ),
             ),
@@ -1175,18 +1178,18 @@ class _AgentTimelinePlanApprovalCardState
                             size: 20,
                             color: Color(
                               attested
-                                  ? EditingBayTokens.accent
-                                  : EditingBayTokens.textSecondary,
+                                  ? palette.accent
+                                  : palette.textSecondary,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               agentAudioAppendRightsAttestationStatement,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(EditingBayTokens.textPrimary),
+                                color: Color(palette.textPrimary),
                               ),
                             ),
                           ),
@@ -1204,14 +1207,15 @@ class _AgentTimelinePlanApprovalCardState
   }
 
   Widget _buildReadOnlyQuerySection(List<TimelineStepResult> steps) {
+    final palette = EditingBayPalette.of(context);
     return Container(
       key: const Key('agent-readonly-query-result'),
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1225,6 +1229,7 @@ class _AgentTimelinePlanApprovalCardState
   }
 
   Widget _buildSingleReadOnlyStep(TimelineStepResult step) {
+    final palette = EditingBayPalette.of(context);
     final data = step.data!;
     if (step.capabilityId == 'timeline.query.capabilities') {
       final rawCaps = (data['capabilities'] as List? ?? const [])
@@ -1243,10 +1248,10 @@ class _AgentTimelinePlanApprovalCardState
         children: [
           Text(
             '时间线能力目录（共 ${rawCaps.length} 项）',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           const SizedBox(height: 6),
@@ -1259,21 +1264,21 @@ class _AgentTimelinePlanApprovalCardState
                 _pill(
                   '${state.label} (${grouped[state]!.length})',
                   state == AgentCapabilityDisplayState.conversationWired
-                      ? const Color(EditingBayTokens.statusOk)
+                      ? Color(palette.statusOk)
                       : (state == AgentCapabilityDisplayState.catalogOnly
-                            ? const Color(EditingBayTokens.statusInfo)
+                            ? Color(palette.statusInfo)
                             : (state == AgentCapabilityDisplayState.exempt
-                                  ? const Color(EditingBayTokens.statusWarn)
-                                  : const Color(EditingBayTokens.textSecondary))),
+                                  ? Color(palette.statusWarn)
+                                  : Color(palette.textSecondary))),
                 ),
                 Text(
                   grouped[state]!.take(6).join('、') +
                       (grouped[state]!.length > 6
                           ? ' …等 ${grouped[state]!.length} 项'
                           : ''),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 ),
               ],
@@ -1302,18 +1307,18 @@ class _AgentTimelinePlanApprovalCardState
         children: [
           Text(
             '片段详情：$clipId（$name）',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '轨道：$trackId（$trackKind） · 起点 $startStr · 时长 $durStr',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(palette.textSecondary),
             ),
           ),
         ],
@@ -1335,18 +1340,18 @@ class _AgentTimelinePlanApprovalCardState
       children: [
         Text(
           '时间线全貌（r${data['revision'] ?? result.baseRevision}）',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(EditingBayTokens.textPrimary),
+            color: Color(palette.textPrimary),
           ),
         ),
         const SizedBox(height: 4),
         Text(
           '轨道 ${tracks.length} 条 · 片段 $totalClips 个 · 播放头 $playheadStr · 选中 ${selectedClips.length} 个',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: Color(EditingBayTokens.textSecondary),
+            color: Color(palette.textSecondary),
           ),
         ),
       ],
@@ -1354,13 +1359,14 @@ class _AgentTimelinePlanApprovalCardState
   }
 
   Widget _buildDiffSection(TimelinePlanDiff diff) {
+    final palette = EditingBayPalette.of(context);
     final entities = <(String, Color, TimelineEntityDiff)>[
       for (final e in diff.added)
-        ('+新增', const Color(EditingBayTokens.statusOk), e),
+        ('+新增', Color(palette.statusOk), e),
       for (final e in diff.modified)
-        ('~修改', const Color(EditingBayTokens.statusInfo), e),
+        ('~修改', Color(palette.statusInfo), e),
       for (final e in diff.removed)
-        ('-移除', const Color(EditingBayTokens.statusWarn), e),
+        ('-移除', Color(palette.statusWarn), e),
     ];
     final shownEntities = entities.take(_maxInlineEntities).toList();
     final overflowCount = entities.length - shownEntities.length;
@@ -1369,9 +1375,9 @@ class _AgentTimelinePlanApprovalCardState
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1382,10 +1388,10 @@ class _AgentTimelinePlanApprovalCardState
                 ? diff.summary
                 : (diff.noDocumentChange ? '本次预演无时间线文档变更' : '时间线变更预演完成'),
             key: const Key('agent-diff-summary'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           const SizedBox(height: 8),
@@ -1395,18 +1401,18 @@ class _AgentTimelinePlanApprovalCardState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '受影响轨道：',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                 ),
               ),
               if (diff.affectedTrackIds.isEmpty)
-                _pill('无轨道变动', const Color(EditingBayTokens.textSecondary))
+                _pill('无轨道变动', Color(palette.textSecondary))
               else
                 for (final tid in diff.affectedTrackIds)
-                  _pill(tid, const Color(EditingBayTokens.accent)),
+                  _pill(tid, Color(palette.accent)),
             ],
           ),
           const SizedBox(height: 6),
@@ -1419,16 +1425,16 @@ class _AgentTimelinePlanApprovalCardState
                 diff.affectedRange != null
                     ? '时间范围：${formatRationalTimecode(diff.affectedRange!.start)} – ${formatRationalTimecode(diff.affectedRange!.end)}'
                     : '时间范围：无局部区间',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                 ),
               ),
               Text(
                 '总时长：${formatRationalTimecode(diff.durationBefore)} → ${formatRationalTimecode(diff.durationAfter)} (${formatRationalDelta(diff.durationDelta)})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                 ),
               ),
             ],
@@ -1439,9 +1445,9 @@ class _AgentTimelinePlanApprovalCardState
               spacing: 6,
               runSpacing: 6,
               children: [
-                _pill('新增 ${diff.added.length}', const Color(EditingBayTokens.statusOk)),
-                _pill('修改 ${diff.modified.length}', const Color(EditingBayTokens.statusInfo)),
-                _pill('移除 ${diff.removed.length}', const Color(EditingBayTokens.statusWarn)),
+                _pill('新增 ${diff.added.length}', Color(palette.statusOk)),
+                _pill('修改 ${diff.modified.length}', Color(palette.statusInfo)),
+                _pill('移除 ${diff.removed.length}', Color(palette.statusWarn)),
               ],
             ),
             const SizedBox(height: 6),
@@ -1466,9 +1472,9 @@ class _AgentTimelinePlanApprovalCardState
                         children: [
                           Text(
                             '${entity.entityType} ${entity.entityId}${entity.trackId != null ? ' · ${entity.trackId}' : ''}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Color(EditingBayTokens.textPrimary),
+                              color: Color(palette.textPrimary),
                             ),
                           ),
                           if (entity.entityType == 'marker')
@@ -1479,9 +1485,9 @@ class _AgentTimelinePlanApprovalCardState
                                 const SizedBox(height: 2),
                                 Text(
                                   detail,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Color(EditingBayTokens.textSecondary),
+                                    color: Color(palette.textSecondary),
                                   ),
                                 ),
                               ];
@@ -1495,9 +1501,9 @@ class _AgentTimelinePlanApprovalCardState
             if (overflowCount > 0)
               Text(
                 '其余 $overflowCount 项实体变更已折叠',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                 ),
               ),
           ],
@@ -1510,15 +1516,16 @@ class _AgentTimelinePlanApprovalCardState
     TimelineRouteError err, {
     required bool isConflict,
   }) {
+    final palette = EditingBayPalette.of(context);
     final accent = isConflict
-        ? const Color(EditingBayTokens.statusWarn)
-        : const Color(EditingBayTokens.statusError);
+        ? Color(palette.statusWarn)
+        : Color(palette.statusError);
     return Container(
       key: const Key('agent-structured-error'),
       width: double.infinity,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: accent, width: 1.2),
       ),
@@ -1533,18 +1540,18 @@ class _AgentTimelinePlanApprovalCardState
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surface),
+                color: Color(palette.surface),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(palette.statusWarn),
                 ),
               ),
               child: Text(
                 '时间线在预演后已被手动修改（当前最新修订：${err.currentRevision != null ? 'r${err.currentRevision}' : '已更新'}），为保护你的编辑已中止写入。请按最新修订重新预演后再确认。',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.statusWarn),
+                  color: Color(palette.statusWarn),
                 ),
               ),
             ),
@@ -1558,7 +1565,7 @@ class _AgentTimelinePlanApprovalCardState
                 key: const Key('agent-error-code'),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surface),
+                  color: Color(palette.surface),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: accent),
                 ),
@@ -1572,34 +1579,34 @@ class _AgentTimelinePlanApprovalCardState
                 ),
               ),
               if (err.stepId != null && err.stepId!.isNotEmpty)
-                _pill('步骤 ${err.stepId}', const Color(EditingBayTokens.textSecondary)),
+                _pill('步骤 ${err.stepId}', Color(palette.textSecondary)),
               if (err.path.isNotEmpty)
-                _pill(err.path, const Color(EditingBayTokens.statusInfo)),
+                _pill(err.path, Color(palette.statusInfo)),
               if (err.currentRevision != null)
-                _pill('最新 r${err.currentRevision}', const Color(EditingBayTokens.statusWarn)),
+                _pill('最新 r${err.currentRevision}', Color(palette.statusWarn)),
               _pill(
                 err.recoverable ? '可恢复' : '不可自动恢复',
                 err.recoverable
-                    ? const Color(EditingBayTokens.statusWarn)
-                    : const Color(EditingBayTokens.statusError),
+                    ? Color(palette.statusWarn)
+                    : Color(palette.statusError),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             err.message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           if (err.hint != null && err.hint!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               '建议：${err.hint}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
               ),
             ),
           ],
@@ -1609,10 +1616,11 @@ class _AgentTimelinePlanApprovalCardState
   }
 
   Widget _pill(String text, Color color) {
+    final palette = EditingBayPalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: color),
       ),
@@ -5604,15 +5612,16 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     if (entries.isEmpty) return const SizedBox.shrink();
-    final surface = const Color(EditingBayTokens.surface);
-    final surfaceRaised = const Color(EditingBayTokens.surfaceRaised);
-    final hairline = const Color(EditingBayTokens.hairline);
-    final textPrimary = const Color(EditingBayTokens.textPrimary);
-    final textSecondary = const Color(EditingBayTokens.textSecondary);
-    final statusOk = const Color(EditingBayTokens.statusOk);
-    final statusWarn = const Color(EditingBayTokens.statusWarn);
-    final statusError = const Color(EditingBayTokens.statusError);
+    final surface = Color(palette.surface);
+    final surfaceRaised = Color(palette.surfaceRaised);
+    final hairline = Color(palette.hairline);
+    final textPrimary = Color(palette.textPrimary);
+    final textSecondary = Color(palette.textSecondary);
+    final statusOk = Color(palette.statusOk);
+    final statusWarn = Color(palette.statusWarn);
+    final statusError = Color(palette.statusError);
 
     return Container(
       key: const Key('agent-applied-history-strip'),

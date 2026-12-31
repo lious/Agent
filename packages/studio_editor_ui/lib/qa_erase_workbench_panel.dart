@@ -173,56 +173,64 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
     EditingBayTokens.minTouch,
   );
 
-  ButtonStyle _secondaryButtonStyle() => OutlinedButton.styleFrom(
+  ButtonStyle _secondaryButtonStyle() {
+    final palette = EditingBayPalette.of(context);
+    return OutlinedButton.styleFrom(
     minimumSize: _touchSize,
     tapTargetSize: MaterialTapTargetSize.padded,
-    foregroundColor: const Color(EditingBayTokens.textPrimary),
-    side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+    foregroundColor: Color(palette.textPrimary),
+    side: BorderSide(color: Color(palette.hairline)),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
     ),
   );
 
-  ButtonStyle _primaryButtonStyle() => OutlinedButton.styleFrom(
+  }
+
+  ButtonStyle _primaryButtonStyle() {
+    final palette = EditingBayPalette.of(context);
+    return OutlinedButton.styleFrom(
     minimumSize: _touchSize,
     tapTargetSize: MaterialTapTargetSize.padded,
-    backgroundColor: const Color(EditingBayTokens.accent),
-    foregroundColor: const Color(EditingBayTokens.onAccent),
-    side: const BorderSide(color: Color(EditingBayTokens.accent)),
+    backgroundColor: Color(palette.accent),
+    foregroundColor: Color(palette.onAccent),
+    side: BorderSide(color: Color(palette.accent)),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
     ),
   );
+  }
 
   ({String label, Color tone}) _resolveStatusBadge(QaReport? report) {
+    final palette = EditingBayPalette.of(context);
     if (widget.qa.lastError != null || widget.erase.lastError != null) {
-      return (label: 'Refused', tone: const Color(EditingBayTokens.statusError));
+      return (label: 'Refused', tone: Color(palette.statusError));
     }
     if (widget.erase.engine.committed) {
       return (
         label: 'Erase committed',
-        tone: const Color(EditingBayTokens.statusOk),
+        tone: Color(palette.statusOk),
       );
     }
     if (widget.erase.engine.staged != null) {
       if (widget.erase.engine.reviewedSideBySide) {
         return (
           label: 'Erase reviewed',
-          tone: const Color(EditingBayTokens.statusInfo),
+          tone: Color(palette.statusInfo),
         );
       }
       return (
         label: 'Erase staged',
-        tone: const Color(EditingBayTokens.statusWarn),
+        tone: Color(palette.statusWarn),
       );
     }
     if (report != null) {
       return (
         label: 'QA · ${report.proposals.length} proposals',
-        tone: const Color(EditingBayTokens.statusInfo),
+        tone: Color(palette.statusInfo),
       );
     }
-    return (label: 'Idle', tone: const Color(EditingBayTokens.textSecondary));
+    return (label: 'Idle', tone: Color(palette.textSecondary));
   }
 
   Widget _buildSemanticFrame({
@@ -251,9 +259,10 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
     required String subtitle,
     required List<Widget> children,
   }) {
+    final palette = EditingBayPalette.of(context);
     return _buildSemanticFrame(
-      borderColor: const Color(EditingBayTokens.hairline),
-      surfaceColor: const Color(EditingBayTokens.surface),
+      borderColor: Color(palette.hairline),
+      surfaceColor: Color(palette.surface),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -261,16 +270,16 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
           children: [
             Text(
               heading,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(palette.textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -283,14 +292,15 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
   }
 
   Widget _buildProposalCard(QaFixProposal proposal) {
+    final palette = EditingBayPalette.of(context);
     final borderColor = proposal.mutatesLockedCaption
-        ? const Color(EditingBayTokens.statusWarn)
-        : const Color(EditingBayTokens.hairline);
+        ? Color(palette.statusWarn)
+        : Color(palette.hairline);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Material(
         key: Key('qa-proposal-${proposal.id}'),
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           side: BorderSide(color: borderColor),
@@ -303,8 +313,8 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
             children: [
               Text(
                 proposal.summary,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(palette.textPrimary),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -315,8 +325,8 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
                     : proposal.kind.name,
                 style: TextStyle(
                   color: proposal.mutatesLockedCaption
-                      ? const Color(EditingBayTokens.statusWarn)
-                      : const Color(EditingBayTokens.textSecondary),
+                      ? Color(palette.statusWarn)
+                      : Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -348,6 +358,7 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return AnimatedBuilder(
       animation: Listenable.merge([widget.qa, widget.erase]),
       builder: (context, _) {
@@ -367,10 +378,10 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('QA and erase workbench'),
+                Text('QA and erase workbench', style: TextStyle(color: Color(palette.textPrimary))),
                 Material(
                   key: const Key('qa-erase-status-badge'),
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
@@ -414,28 +425,28 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
               ),
               if (widget.qa.lastError != null)
                 _buildSemanticFrame(
-                  borderColor: const Color(EditingBayTokens.statusError),
-                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  borderColor: Color(palette.statusError),
+                  surfaceColor: Color(palette.surfaceRaised),
                   child: ListTile(
                     key: const Key('qa-error'),
                     title: Text(
                       widget.qa.lastError.toString(),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusError),
+                      style: TextStyle(
+                        color: Color(palette.statusError),
                       ),
                     ),
                   ),
                 ),
               if (widget.erase.lastError != null)
                 _buildSemanticFrame(
-                  borderColor: const Color(EditingBayTokens.statusError),
-                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                  borderColor: Color(palette.statusError),
+                  surfaceColor: Color(palette.surfaceRaised),
                   child: ListTile(
                     key: const Key('erase-error'),
                     title: Text(
                       widget.erase.lastError.toString(),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusError),
+                      style: TextStyle(
+                        color: Color(palette.statusError),
                       ),
                     ),
                   ),
@@ -551,15 +562,15 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
               if (eraseStaged != null)
                 _buildSemanticFrame(
                   borderColor: eraseReviewed
-                      ? const Color(EditingBayTokens.statusInfo)
-                      : const Color(EditingBayTokens.statusWarn),
-                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
+                      ? Color(palette.statusInfo)
+                      : Color(palette.statusWarn),
+                  surfaceColor: Color(palette.surfaceRaised),
                   child: ListTile(
                     key: const Key('erase-staged'),
                     title: Text(
                       'Staged ${eraseStaged.kind.name} ${eraseStaged.id}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                       ),
                     ),
                     subtitle: Text(
@@ -568,21 +579,21 @@ class _QaAndEraseWorkbenchPanelState extends State<QaAndEraseWorkbenchPanel> {
                           : 'Review required before accept',
                       style: TextStyle(
                         color: eraseReviewed
-                            ? const Color(EditingBayTokens.statusInfo)
-                            : const Color(EditingBayTokens.statusWarn),
+                            ? Color(palette.statusInfo)
+                            : Color(palette.statusWarn),
                       ),
                     ),
                   ),
                 ),
               if (eraseCommitted)
                 _buildSemanticFrame(
-                  borderColor: const Color(EditingBayTokens.statusOk),
-                  surfaceColor: const Color(EditingBayTokens.surfaceRaised),
-                  child: const ListTile(
-                    key: Key('erase-committed'),
+                  borderColor: Color(palette.statusOk),
+                  surfaceColor: Color(palette.surfaceRaised),
+                  child: ListTile(
+                    key: const Key('erase-committed'),
                     title: Text(
                       'Erase committed in one undoable transaction',
-                      style: TextStyle(color: Color(EditingBayTokens.statusOk)),
+                      style: TextStyle(color: Color(palette.statusOk)),
                     ),
                   ),
                 ),

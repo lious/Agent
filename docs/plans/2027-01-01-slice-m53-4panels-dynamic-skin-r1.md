@@ -64,3 +64,23 @@
 | 版本 | 日期 | 修改内容 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初稿：认领 Agent 审批差异卡 / 问答消除 / 剧本杀舞台演示 / 流式归档 4 面板共 188 处静态色 M47 动态皮肤清零，采纳 M52 复测建议直接使用 `palette.statusInfo` 并强化多强调色断言 |
+
+---
+
+## R2 编码实现与实测实证（2027-01-01）
+
+1. **纯 RED 实证**：在未改动任何 `lib/` 前新增 `packages/studio_editor_ui/test/workbench_agent_qa_play_archive_skin_m53_20270101_test.dart`（T1–T5），串行实跑 `M53_PURE_RED_EXIT_CODE=1`（`+2 -3`，T1 缺动态皮肤、T3 浅色残留 `darkPro` 静态色、T5 命中静态 `EditingBayTokens.*` 颜色）。
+2. **GREEN 实现（共 7 文件，含规划预检披露的 1 处预 M47 测试兼容同步）**：
+   - `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（82 处静态色清零，直接使用 `palette.statusInfo`）
+   - `packages/studio_editor_ui/lib/qa_erase_workbench_panel.dart`（37 处静态色清零 + 折叠头显式 `palette.textPrimary`）
+   - `packages/studio_editor_ui/lib/play_presentation_host.dart`（35 处静态色清零，含 `_buildSurfaceCard` 动态默认表面/边框色）
+   - `packages/studio_editor_ui/lib/streaming_archive_panel.dart`（34 处静态色清零，含 `_phaseBadgeColor` 直映 `palette.statusInfo` 及折叠按钮标题显式 `palette.textPrimary`）
+   - 合计 **188/188** 静态色清零至 `EditingBayPalette.of(context)`；采纳 `@音频` `@啾啾` 建议，T2 多强调色实渲断言覆盖 `emerald` / `amber` / `coral`。
+   - **诚实披露的 1 处预 M47 测试兼容同步（+7/-6）**：`packages/studio_editor_ui/test/qa_erase_workbench_panel_m17_20261225_test.dart` T5 原先在 M47 之前静态匹配源码字串 `EditingBayTokens.surface/surfaceRaised/accent/statusError/statusWarn/statusOk`，已同步校验 `EditingBayPalette.of(context)` 与 `palette.*`（保留 `EditingBayTokens.minTouch` 及 T1–T4 全部运行态断言不变）。
+3. **验证结果（限云端 Linux 静态检查与串行 Flutter 测试口径）**：
+   - `flutter analyze --no-pub` 6 文件：**`No issues found!`**；
+   - 8 文件串行回归（`--concurrency=1`：`m53` 5 + `qa_m17` 5 + `play_x16` 5 + `play_x36` 5 + `archive_x12` 5 + `archive_x33` 5 + `agent_ag9` 10 + `EditingBayTokens` 3）：**`43/43 All tests passed!`**。
+
+| 版本 | 日期 | 修改内容 |
+| --- | --- | --- |
+| R2 | 2027-01-01 | 完成纯 RED → GREEN 编码，清零 4 面板 188 处静态色（直映 `palette.statusInfo`，多强调色覆盖 `emerald`/`amber`/`coral`）并同步 M17 T5 动态令牌守卫，8 文件串行 `43/43` 全绿 |
