@@ -117,19 +117,19 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
     });
   }
 
-  (String, int) _statusBadgeSpec() {
+  (String, int) _statusBadgeSpec(EditingBayPalette palette) {
     final status = _status;
     final report = _report;
     if (status != null && status.contains(nerf3dgsRuntimeNotAvailable)) {
-      return ('运行时未开放', EditingBayTokens.statusWarn);
+      return ('运行时未开放', palette.statusWarn);
     }
     if ((report?.inspectionRefusalCode != null) || status != null) {
-      return ('检视拒绝', EditingBayTokens.statusError);
+      return ('检视拒绝', palette.statusError);
     }
     if (report != null) {
-      return ('已检视 · ${report.kind.name}', EditingBayTokens.statusOk);
+      return ('已检视 · ${report.kind.name}', palette.statusOk);
     }
-    return ('L1 就绪', EditingBayTokens.statusInfo);
+    return ('L1 就绪', palette.accent);
   }
 
   Widget _buildTierBadge({
@@ -162,14 +162,15 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
   }
 
   Widget _buildSectionCard({
+    required EditingBayPalette palette,
     required Widget child,
-    int borderToken = EditingBayTokens.hairline,
+    int? borderToken,
   }) {
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: BorderSide(color: Color(borderToken)),
+        side: BorderSide(color: Color(borderToken ?? palette.hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(padding: const EdgeInsets.all(12), child: child),
@@ -178,19 +179,20 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final report = _report;
-    final (badgeLabel, badgeToken) = _statusBadgeSpec();
+    final (badgeLabel, badgeToken) = _statusBadgeSpec(palette);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     final secondaryButtonStyle = OutlinedButton.styleFrom(
       minimumSize: _touch,
-      backgroundColor: const Color(EditingBayTokens.surface),
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      backgroundColor: Color(palette.surface),
+      foregroundColor: Color(palette.textPrimary),
+      side: BorderSide(color: Color(palette.hairline)),
     );
     final refusedActionStyle = OutlinedButton.styleFrom(
       minimumSize: _touch,
-      foregroundColor: const Color(EditingBayTokens.disabled),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      foregroundColor: Color(palette.disabled),
+      side: BorderSide(color: Color(palette.hairline)),
     );
     final statusIsRuntimeUnavailable =
         _status != null && _status!.contains(nerf3dgsRuntimeNotAvailable);
@@ -199,10 +201,10 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
       padding: const EdgeInsets.only(top: 16),
       child: Material(
         key: const Key('nerf3dgs-l1-panel'),
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: Color(palette.hairline)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -216,18 +218,18 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'NeRF / 3DGS 元数据检视（L1）',
                     key: Key('nerf3dgs-l1-title'),
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
                     ),
                   ),
                   Material(
                     key: const Key('nerf3dgs-l1-status-badge'),
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     shape: RoundedRectangleBorder(
                       borderRadius: radius,
                       side: BorderSide(color: Color(badgeToken)),
@@ -251,31 +253,31 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 '仅读取 PLY 头 / NeRF 清单的声明式元数据（格式、顶点数、高斯属性、包围盒、相机环）。'
                 '不加载权重、不联网、不渲染。',
                 key: Key('nerf3dgs-l1-scope'),
-                style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+                style: TextStyle(color: Color(palette.textSecondary)),
               ),
               const SizedBox(height: 10),
               EditingBayHonestyFrame(
                 child: ListTile(
                   key: const Key('nerf3dgs-l1-refusal-banner'),
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.block,
-                    color: Color(EditingBayTokens.statusWarn),
+                    color: Color(palette.statusWarn),
                   ),
-                  title: const Text(
+                  title: Text(
                     'NeRF/3DGS 运行时未开放 · $nerf3dgsRuntimeNotAvailable',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                     ),
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'L2 GPU 高斯溅射光栅 / 神经场推理尚未接入；上方 L0 为 3D 线框 / 受限 glTF 预览，'
                     '不是 NeRF/3DGS。nerfOr3dgsOpened = false。',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                     ),
                   ),
                 ),
@@ -288,28 +290,29 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l0'),
                     label: 'L0：3D 线框 / 受限 glTF 预览',
-                    backgroundToken: EditingBayTokens.surfaceRaised,
-                    foregroundToken: EditingBayTokens.textSecondary,
-                    borderToken: EditingBayTokens.hairline,
+                    backgroundToken: palette.surfaceRaised,
+                    foregroundToken: palette.textSecondary,
+                    borderToken: palette.hairline,
                   ),
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l1'),
                     label: 'L1：元数据检视（本面板）',
-                    backgroundToken: EditingBayTokens.accent,
-                    foregroundToken: EditingBayTokens.onAccent,
-                    borderToken: EditingBayTokens.accent,
+                    backgroundToken: palette.accent,
+                    foregroundToken: palette.onAccent,
+                    borderToken: palette.accent,
                   ),
                   _buildTierBadge(
                     key: const Key('nerf3dgs-l1-chip-l2'),
                     label: 'L2：GPU splat 光栅 · 未开放',
-                    backgroundToken: EditingBayTokens.surfaceRaised,
-                    foregroundToken: EditingBayTokens.statusWarn,
-                    borderToken: EditingBayTokens.statusWarn,
+                    backgroundToken: palette.surfaceRaised,
+                    foregroundToken: palette.statusWarn,
+                    borderToken: palette.statusWarn,
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               _buildSectionCard(
+      palette: palette,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -343,11 +346,11 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                           key: const Key('nerf3dgs-l1-inspect'),
                           style: FilledButton.styleFrom(
                             minimumSize: _touch,
-                            backgroundColor: const Color(
-                              EditingBayTokens.accent,
+                            backgroundColor: Color(
+                              palette.accent,
                             ),
-                            foregroundColor: const Color(
-                              EditingBayTokens.onAccent,
+                            foregroundColor: Color(
+                              palette.onAccent,
                             ),
                           ),
                           onPressed: _inspectPasted,
@@ -371,13 +374,13 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                       ],
                     ),
                     if (widget.headerTextPicker == null)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
                           '宿主未注入文件选择器：请在上方粘贴文本（Web 安全回退）。',
                           key: Key('nerf3dgs-l1-no-picker-hint'),
                           style: TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -391,6 +394,7 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
               ],
               const SizedBox(height: 10),
               _buildSectionCard(
+      palette: palette,
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -416,9 +420,10 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: _buildSectionCard(
+      palette: palette,
                     borderToken: statusIsRuntimeUnavailable
-                        ? EditingBayTokens.statusWarn
-                        : EditingBayTokens.statusError,
+                        ? palette.statusWarn
+                        : palette.statusError,
                     child: Semantics(
                       liveRegion: true,
                       child: Text(
@@ -427,8 +432,8 @@ class _Nerf3dgsL1InspectionPanelState extends State<Nerf3dgsL1InspectionPanel> {
                         style: TextStyle(
                           color: Color(
                             statusIsRuntimeUnavailable
-                                ? EditingBayTokens.statusWarn
-                                : EditingBayTokens.statusError,
+                                ? palette.statusWarn
+                                : palette.statusError,
                           ),
                         ),
                       ),
@@ -450,6 +455,7 @@ class _ReportView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final r = report;
     final rows = <String>[
       '来源：${r.sourceLabel}',
@@ -475,10 +481,10 @@ class _ReportView extends StatelessWidget {
       'nerfOr3dgsOpened：${r.nerfOr3dgsOpened}',
     ];
     final borderToken = r.inspectionRefusalCode == null
-        ? EditingBayTokens.hairline
-        : EditingBayTokens.statusError;
+        ? palette.hairline
+        : palette.statusError;
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         side: BorderSide(color: Color(borderToken)),
@@ -490,10 +496,10 @@ class _ReportView extends StatelessWidget {
           key: const Key('nerf3dgs-l1-report'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               '检视结果',
               style: TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+                color: Color(palette.textPrimary),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -504,8 +510,8 @@ class _ReportView extends StatelessWidget {
                 child: Text(
                   rows[i],
                   key: Key('nerf3dgs-l1-report-row-$i'),
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                   ),
                 ),
               ),
@@ -513,13 +519,13 @@ class _ReportView extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Material(
-                  color: const Color(EditingBayTokens.surface),
+                  color: Color(palette.surface),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.statusWarn),
+                    side: BorderSide(
+                      color: Color(palette.statusWarn),
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -529,18 +535,18 @@ class _ReportView extends StatelessWidget {
                       key: const Key('nerf3dgs-l1-report-warnings'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
+                        Text(
                           '提示：',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.statusWarn),
+                            color: Color(palette.statusWarn),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         for (final w in r.warnings)
                           Text(
                             '· $w',
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
                             ),
                           ),
                       ],

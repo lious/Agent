@@ -255,9 +255,10 @@ void main() {
 
       for (final requiredToken in const [
         'EditingBayTokens.minTouch',
-        'EditingBayTokens.surface',
-        'EditingBayTokens.surfaceRaised',
-        'EditingBayTokens.accent',
+        'EditingBayPalette.of(context)',
+        'palette.surface',
+        'palette.surfaceRaised',
+        'palette.accent',
       ]) {
         expect(code, contains(requiredToken), reason: 'missing $requiredToken');
       }

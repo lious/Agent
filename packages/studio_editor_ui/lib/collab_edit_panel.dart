@@ -541,21 +541,21 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
     });
   }
 
-  ButtonStyle _actionButtonStyle({bool primary = false}) {
+  ButtonStyle _actionButtonStyle(EditingBayPalette palette, {bool primary = false}) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
         EditingBayTokens.minTouch,
       ),
       backgroundColor: primary
-          ? const Color(EditingBayTokens.accent)
-          : const Color(EditingBayTokens.surface),
+          ? Color(palette.accent)
+          : Color(palette.surface),
       foregroundColor: primary
-          ? const Color(EditingBayTokens.onAccent)
-          : const Color(EditingBayTokens.textPrimary),
+          ? Color(palette.onAccent)
+          : Color(palette.textPrimary),
       side: BorderSide(
         color: Color(
-          primary ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          primary ? palette.accent : palette.hairline,
         ),
       ),
       shape: RoundedRectangleBorder(
@@ -565,22 +565,22 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
     );
   }
 
-  Widget _buildStatusBadge(List<ProposalRecord> conflicts) {
+  Widget _buildStatusBadge(EditingBayPalette palette, List<ProposalRecord> conflicts) {
     final String label;
     final int tone;
     if (conflicts.isNotEmpty) {
       label = '有冲突 ${conflicts.length}';
-      tone = EditingBayTokens.statusError;
+      tone = palette.statusError;
     } else if (widget.controller.holdsWriterLease) {
       label = '持有写租约';
-      tone = EditingBayTokens.statusOk;
+      tone = palette.statusOk;
     } else {
       label = '只读待租约';
-      tone = EditingBayTokens.statusWarn;
+      tone = palette.statusWarn;
     }
     return Material(
       key: const Key('collab-edit-status-badge'),
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         side: BorderSide(color: Color(tone)),
@@ -601,6 +601,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
   }
 
   Widget _buildFilterChip({
+    required EditingBayPalette palette,
     required Key chipKey,
     required String label,
     required bool selected,
@@ -609,13 +610,13 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
     return Material(
       key: chipKey,
       color: Color(
-        selected ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        selected ? palette.accent : palette.surfaceRaised,
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         side: BorderSide(
           color: Color(
-            selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+            selected ? palette.accent : palette.hairline,
           ),
         ),
       ),
@@ -635,8 +636,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 style: TextStyle(
                   color: Color(
                     selected
-                        ? EditingBayTokens.onAccent
-                        : EditingBayTokens.textPrimary,
+                        ? palette.onAccent
+                        : palette.textPrimary,
                   ),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -650,18 +651,19 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
   }
 
   Widget _buildCard({
+    required EditingBayPalette palette,
     Key? cardKey,
     required Widget child,
-    int borderColor = EditingBayTokens.hairline,
+    int? borderColor,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         key: cardKey,
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: BorderSide(color: Color(borderColor)),
+          side: BorderSide(color: Color(borderColor ?? palette.hairline)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -673,12 +675,14 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
   }
 
   Widget _buildActionRowCard({
+    required EditingBayPalette palette,
     required Key rowKey,
     required String title,
     String? subtitle,
     required Widget action,
   }) {
     return _buildCard(
+      palette: palette,
       cardKey: rowKey,
       child: Wrap(
         spacing: 12,
@@ -692,8 +696,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(palette.textPrimary),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -702,8 +706,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -718,6 +722,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
@@ -730,10 +735,10 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.collabConflict,
           child: Material(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+              side: BorderSide(color: Color(palette.hairline)),
             ),
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
@@ -744,13 +749,14 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Cross-device edit proposals'),
-                  _buildStatusBadge(conflicts),
+                  Text('Cross-device edit proposals', style: TextStyle(color: Color(palette.textPrimary))),
+                  _buildStatusBadge(palette, conflicts),
                 ],
               ),
               subtitle: Text(
                 'Device ${controller.deviceLabel} · revision ${controller.revision} · '
                 '${conflicts.length} conflict(s)',
+                style: TextStyle(color: Color(palette.textSecondary)),
               ),
               childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               children: [
@@ -759,6 +765,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                   child: Row(
                     children: [
                       _buildFilterChip(
+      palette: palette,
                         chipKey: const Key('collab-filter-all'),
                         label: '全部',
                         selected: _filter == CollabPanelFilter.all,
@@ -766,6 +773,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
+      palette: palette,
                         chipKey: const Key('collab-filter-conflicts'),
                         label: '冲突(${conflicts.length})',
                         selected: _filter == CollabPanelFilter.conflicts,
@@ -773,6 +781,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       ),
                       const SizedBox(width: 8),
                       _buildFilterChip(
+      palette: palette,
                         chipKey: const Key('collab-filter-sync'),
                         label: '状态与同步',
                         selected: _filter == CollabPanelFilter.sync,
@@ -781,7 +790,7 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       const SizedBox(width: 8),
                       OutlinedButton(
                         key: const Key('collab-copy-summary'),
-                        style: _actionButtonStyle(),
+                        style: _actionButtonStyle(palette, ),
                         onPressed: _copySummary,
                         child: const Text('复制协作摘要'),
                       ),
@@ -794,23 +803,23 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     alignment: Alignment.centerLeft,
                     child: Material(
                       key: const Key('collab-copied-badge'),
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.statusOk),
+                        side: BorderSide(
+                          color: Color(palette.statusOk),
                         ),
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: const Padding(
+                      child: Padding(
                         padding:
                             EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         child: Text(
                           '已复制协作摘要',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.statusOk),
+                            color: Color(palette.statusOk),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -822,14 +831,15 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 const SizedBox(height: 8),
                 if (showSyncSection) ...[
                   _buildCard(
+      palette: palette,
                     cardKey: const Key('collab-persistence-status'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           widget.persisted ? '协作账本已落盘（sidecar）' : '尚未持久（内存）',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -839,8 +849,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                           widget.usingMemoryPort
                               ? '当前绑定空工程夹具；工作区打开后应改绑当前工程'
                               : '已绑定当前工程端口',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -850,15 +860,16 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                   if (controller.truncatedCatchUpSnapshot != null ||
                       controller.truncatedCatchUpSnapshotRef != null)
                     _buildCard(
+      palette: palette,
                       cardKey: const Key('collab-truncated-snapshot-status'),
-                      borderColor: EditingBayTokens.statusWarn,
+                      borderColor: palette.statusWarn,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             '截断历史的快照',
                             style: TextStyle(
-                              color: Color(EditingBayTokens.statusWarn),
+                              color: Color(palette.statusWarn),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -868,8 +879,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                             controller.truncatedCatchUpSnapshot != null
                                 ? '这是截断前的协作状态，不是已应用的编辑。'
                                 : '正文尚未取回。这不是已应用的编辑。',
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 12,
                             ),
                           ),
@@ -877,14 +888,15 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                       ),
                     ),
                   _buildCard(
+      palette: palette,
                     cardKey: const Key('collab-sync-path'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           '同步路径',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -892,8 +904,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         const SizedBox(height: 2),
                         Text(
                           controller.syncPathLabel,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -901,11 +913,12 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     ),
                   ),
                   _buildActionRowCard(
+      palette: palette,
                     rowKey: const Key('collab-submit-local'),
                     title: '提交本机提案',
                     action: OutlinedButton(
                       key: const Key('collab-submit-button'),
-                      style: _actionButtonStyle(primary: true),
+                      style: _actionButtonStyle(palette, primary: true),
                       onPressed: () => controller.submitTitleProposal(
                         'Collaborative title ${controller.revision}',
                       ),
@@ -913,11 +926,12 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     ),
                   ),
                   _buildActionRowCard(
+      palette: palette,
                     rowKey: const Key('collab-receive-remote'),
                     title: '待接收远端提案: ${controller.remoteInbox.length}',
                     action: OutlinedButton(
                       key: const Key('collab-receive-button'),
-                      style: _actionButtonStyle(),
+                      style: _actionButtonStyle(palette, ),
                       onPressed: controller.remoteInbox.isEmpty &&
                               controller.catchUpFromPeer == null
                           ? null
@@ -926,13 +940,14 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     ),
                   ),
                   _buildActionRowCard(
+      palette: palette,
                     rowKey: const Key('collab-lease-status'),
                     title: controller.holdsWriterLease
                         ? 'Writer lease held by ${controller.deviceId}'
                         : 'Writer lease not held',
                     action: OutlinedButton(
                       key: const Key('collab-lease-toggle'),
-                      style: _actionButtonStyle(),
+                      style: _actionButtonStyle(palette, ),
                       onPressed: controller.holdsWriterLease
                           ? controller.releaseLease
                           : controller.acquireLease,
@@ -944,14 +959,15 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     ),
                   ),
                   _buildCard(
+      palette: palette,
                     cardKey: const Key('collab-revision'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Project revision ${controller.revision}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -959,8 +975,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         const SizedBox(height: 2),
                         Text(
                           'Manual editing available: ${controller.manualEditingAvailable}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -968,14 +984,15 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                     ),
                   ),
                   _buildCard(
+      palette: palette,
                     cardKey: const Key('collab-pending-count'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Pending proposals: ${controller.pending.length}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -983,8 +1000,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         const SizedBox(height: 2),
                         Text(
                           'Conflicts: ${conflicts.length}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -993,18 +1010,20 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                   ),
                   if (controller.lastError != null)
                     _buildCard(
+      palette: palette,
                       cardKey: const Key('collab-last-error'),
-                      borderColor: EditingBayTokens.statusError,
+                      borderColor: palette.statusError,
                       child: Text(
                         '${controller.lastError}',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusError),
+                        style: TextStyle(
+                          color: Color(palette.statusError),
                           fontSize: 12,
                         ),
                       ),
                     ),
                   if (controller.lastOutcome != null)
                     _buildCard(
+      palette: palette,
                       cardKey: const Key('collab-last-outcome'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1012,8 +1031,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                           Text(
                             'Last outcome: ${controller.lastOutcome!.kind.name}'
                             '${controller.lastOutcome!.code == null ? '' : ' (${controller.lastOutcome!.code})'}',
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                            style: TextStyle(
+                              color: Color(palette.textPrimary),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1021,8 +1040,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                           const SizedBox(height: 2),
                           Text(
                             controller.lastOutcome!.detail,
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            style: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 12,
                             ),
                           ),
@@ -1034,11 +1053,12 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                   if (_filter == CollabPanelFilter.conflicts &&
                       conflicts.isEmpty)
                     _buildCard(
+      palette: palette,
                       cardKey: const Key('collab-filter-empty'),
-                      child: const Text(
+                      child: Text(
                         '当前无待解决冲突，可切换「全部」或「状态与同步」查看会话状态。',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                         ),
                       ),
@@ -1054,14 +1074,15 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                 ],
                 if (showSyncSection && controller.auditTrail.isNotEmpty)
                   _buildCard(
+      palette: palette,
                     cardKey: const Key('collab-last-audit'),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Last audit: ${controller.auditTrail.last.kind}',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1069,8 +1090,8 @@ class _CollabEditPanelState extends State<CollabEditPanel> {
                         const SizedBox(height: 2),
                         Text(
                           controller.auditTrail.last.detail,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                             fontSize: 12,
                           ),
                         ),
@@ -1092,15 +1113,15 @@ class _ConflictRow extends StatelessWidget {
   final ProposalRecord record;
   final Future<void> Function(ResolutionStrategy strategy) onResolve;
 
-  ButtonStyle _resolveButtonStyle() {
+  ButtonStyle _resolveButtonStyle(EditingBayPalette palette) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
         EditingBayTokens.minTouch,
       ),
-      backgroundColor: const Color(EditingBayTokens.surface),
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      backgroundColor: Color(palette.surface),
+      foregroundColor: Color(palette.textPrimary),
+      side: BorderSide(color: Color(palette.hairline)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
@@ -1110,15 +1131,16 @@ class _ConflictRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final id = record.proposal.proposalId;
     final code = record.classification?.code ?? conflictUnresolved;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: Color(EditingBayTokens.statusError)),
+          side: BorderSide(color: Color(palette.statusError)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -1129,8 +1151,8 @@ class _ConflictRow extends StatelessWidget {
               Text(
                 key: Key('collab-conflict-row-$id'),
                 'Conflict $id · $code',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusError),
+                style: TextStyle(
+                  color: Color(palette.statusError),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1142,26 +1164,26 @@ class _ConflictRow extends StatelessWidget {
                 children: [
                   OutlinedButton(
                     key: Key('collab-accept-local-$id'),
-                    style: _resolveButtonStyle(),
+                    style: _resolveButtonStyle(palette),
                     onPressed: () => onResolve(ResolutionStrategy.acceptLocal),
                     child: const Text('Accept local'),
                   ),
                   OutlinedButton(
                     key: Key('collab-accept-remote-$id'),
-                    style: _resolveButtonStyle(),
+                    style: _resolveButtonStyle(palette),
                     onPressed: () => onResolve(ResolutionStrategy.acceptRemote),
                     child: const Text('Accept remote'),
                   ),
                   OutlinedButton(
                     key: Key('collab-rebase-$id'),
-                    style: _resolveButtonStyle(),
+                    style: _resolveButtonStyle(palette),
                     onPressed: () =>
                         onResolve(ResolutionStrategy.rebaseProposal),
                     child: const Text('Rebase'),
                   ),
                   OutlinedButton(
                     key: Key('collab-manual-merge-$id'),
-                    style: _resolveButtonStyle(),
+                    style: _resolveButtonStyle(palette),
                     onPressed: () => onResolve(ResolutionStrategy.manualMerge),
                     child: const Text('Manual merge'),
                   ),
