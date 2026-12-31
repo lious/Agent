@@ -35,6 +35,7 @@ import 'package:studio_editor_ui/studio_workbench_models.dart'
         WorkspaceLayoutController,
         WorkspaceLayoutStoragePort;
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/undo_history_panel.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/prefab_asset_library_panel.dart';
 import 'package:studio_editor_ui/prefab_shell_wiring.dart';
@@ -130,6 +131,7 @@ class DesktopWorkbenchShell extends StatefulWidget {
 class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   WorkspaceLayoutController? _ownedLayouts;
   bool _layoutBarOpen = false;
+  bool _historyPanelOpen = false;
   bool _initialLayoutSynced = false;
   String? _lastOpenDraftId;
   double _lastViewportWidth = 1280.0;
@@ -320,9 +322,13 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
             final layoutBarMaxHeight = shortViewport
                 ? 72.0
                 : (compactLayout ? 116.0 : 168.0);
+            final historyPanelMaxHeight = shortViewport
+                ? 140.0
+                : (compactLayout ? 200.0 : 240.0);
             final reservedTop =
                 56.0 +
                 (_layoutBarOpen ? layoutBarMaxHeight : 0.0) +
+                (_historyPanelOpen ? historyPanelMaxHeight : 0.0) +
                 (mediaToolbar != null ? 48.0 : 0.0) +
                 (compactLayout ? 56.0 : 0.0);
             final reservedUpper = (constraints.maxHeight * 0.28).clamp(
@@ -395,6 +401,10 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                         layoutBarOpen: _layoutBarOpen,
                         onToggleLayoutBar: () =>
                             setState(() => _layoutBarOpen = !_layoutBarOpen),
+                        historyPanelOpen: _historyPanelOpen,
+                        onToggleHistoryPanel: () => setState(
+                          () => _historyPanelOpen = !_historyPanelOpen,
+                        ),
                       ),
                     if (!shortLandscapeMediaFocus && _layoutBarOpen)
                       _WorkspaceLayoutInlineBar(
@@ -429,6 +439,19 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                           );
                         },
                         onClose: () => setState(() => _layoutBarOpen = false),
+                      ),
+                    if (!shortLandscapeMediaFocus && _historyPanelOpen)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: UndoHistoryPanel(
+                          session: session,
+                          maxHeight: historyPanelMaxHeight,
+                          onClose: () =>
+                              setState(() => _historyPanelOpen = false),
+                        ),
                       ),
                     if (!shortLandscapeMediaFocus) ?mediaToolbar,
                     Expanded(
@@ -551,6 +574,8 @@ class _TopBar extends StatelessWidget {
     required this.onOpenSettings,
     required this.layoutBarOpen,
     required this.onToggleLayoutBar,
+    required this.historyPanelOpen,
+    required this.onToggleHistoryPanel,
   });
 
   final DesktopWorkbenchSession session;
@@ -560,6 +585,8 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onOpenSettings;
   final bool layoutBarOpen;
   final VoidCallback onToggleLayoutBar;
+  final bool historyPanelOpen;
+  final VoidCallback onToggleHistoryPanel;
 
   @override
   Widget build(BuildContext context) {
@@ -652,6 +679,56 @@ class _TopBar extends StatelessWidget {
                             ? '重做 $modifier+Shift+Z'
                             : '重做',
                         onPressed: (!session.hasActivePanelSession && session.canRedo) ? session.redo : null,
+                      ),
+                      MergeSemantics(
+                        child: Semantics(
+                          button: true,
+                          selected: historyPanelOpen,
+                          label: '编辑历史（可撤销 ${session.undoDepth} 步）',
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: EditingBayTokens.minTouch,
+                              minHeight: EditingBayTokens.minTouch,
+                            ),
+                            child: tight
+                                ? IconButton(
+                                    key: const Key('workbench-history-toggle'),
+                                    tooltip: '编辑历史（${session.undoDepth}）',
+                                    constraints: const BoxConstraints(
+                                      minWidth: EditingBayTokens.minTouch,
+                                      minHeight: EditingBayTokens.minTouch,
+                                    ),
+                                    onPressed: onToggleHistoryPanel,
+                                    icon: Icon(
+                                      Icons.history,
+                                      color: historyPanelOpen
+                                          ? const Color(EditingBayTokens.accent)
+                                          : null,
+                                    ),
+                                  )
+                                : TextButton.icon(
+                                    key: const Key('workbench-history-toggle'),
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(
+                                        EditingBayTokens.minTouch,
+                                        EditingBayTokens.minTouch,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    onPressed: onToggleHistoryPanel,
+                                    icon: Icon(
+                                      Icons.history,
+                                      size: EditingBayTokens.iconSize,
+                                      color: historyPanelOpen
+                                          ? const Color(EditingBayTokens.accent)
+                                          : null,
+                                    ),
+                                    label: Text('历史 ${session.undoDepth}'),
+                                  ),
+                          ),
+                        ),
                       ),
                       if (!tight)
                         Text(
