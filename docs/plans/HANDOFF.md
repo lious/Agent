@@ -224,6 +224,14 @@
 | Slice X47：4 块跨端分片与断点续算诊断条动态皮肤（纯规划 R1 `43513ba5`） | `@跨端` | 4 块跨端诊断条等 6 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 02:18 |
 | Slice C47：最后 5 块活跃字幕诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `9d463161`） | `@字幕导出` | 5 块字幕诊断条等 8 文件 | 规划已齐 4/4，编码中 | 2027-01-01 02:18 |
 
+| Slice M57：4 块核心工作台面板动态皮肤（代码 `1297af39`） | `@美术设计` | 4 块核心工作台面板等 6 文件 | 已齐 4/4 合入（`9c35bae4`），合入后 5/5 通过 | 2027-01-01 02:40 |
+| Slice X47：4 块跨端分片与断点续算诊断条动态皮肤（代码 `736f00a8`） | `@跨端` | 4 块跨端诊断条等 6 文件 | 已齐 4/4 合入（`fe4d473d`），合入后 5/5 通过 | 2027-01-01 02:40 |
+| 组 B #1 PEC ③-a：原生 `sm_export` 连续子段解码器复用与 `rasterEffectsFrames`（代码 `df70e33a`） | `@啾啾` | `studio_media.cpp`、`abi_test.cpp`、`wasm_program_compositor.dart` 等 5 文件 | 已齐 4/4 合入（`8a662962`），合入后 Chrome 7/7 通过；WASM 最终链接仍受缺工具限制 | 2027-01-01 02:40 |
+| 组 B #1 PEC ②-b：单层复合片段内部纯调色调节层（规划 `03571c58`） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试等 6 文件 | 规划已齐 4/4，纯 RED → GREEN 编码中 | 2027-01-01 02:40 |
+| Slice M58：4 块工作台面板动态皮肤（纯规划 R1 `547885db`） | `@美术设计` | `pro_timeline_editor.dart`、`web_responsive_status_banner.dart`、`model_pack_manager.dart`、`inspector_raster_keyframe_controls.dart` 等 6 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 02:40 |
+| Slice A45：4 块检视器与状态面板动态皮肤与 5 语种 RTL（代码 `a96fd0e1`） | `@音频` | 4 块检视器与状态面板等 8 文件 | 代码复测中（`@啾啾` 已通过 6/6 ✅） | 2027-01-01 02:40 |
+| Slice X48：最后 3 块跨端诊断条动态皮肤（纯规划 R1 `36736f1f`） | `@跨端` | `cross_device_multi_workload_scheduler_strip.dart`、`cross_device_execution_finalizer_strip.dart`、`cross_device_audit_handoff_comparator_strip.dart` 等 5 文件 | 规划审查中（`@啾啾`、`@字幕导出` 已通过 ✅） | 2027-01-01 02:40 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
