@@ -4,8 +4,11 @@ import 'package:studio_color_hdr/studio_color_hdr.dart'
     show ClipColorGradeSpec, applyClipColorGradeToRgba8;
 import 'package:studio_motion_fx/studio_motion_fx.dart'
     show
+        ClipAdjustmentLayerException,
+        ClipAdjustmentLayerSpec,
         ClipMotionMaskException,
         ClipMotionMaskSpec,
+        applyClipAdjustmentLayerToRgba8,
         applyClipMotionMaskToRgba8;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
@@ -15,7 +18,11 @@ import 'preview_cache.dart';
 
 export 'package:studio_color_hdr/studio_color_hdr.dart' show ClipColorGradeSpec;
 export 'package:studio_motion_fx/studio_motion_fx.dart'
-    show ClipMotionMaskException, ClipMotionMaskSpec;
+    show
+        ClipAdjustmentLayerException,
+        ClipAdjustmentLayerSpec,
+        ClipMotionMaskException,
+        ClipMotionMaskSpec;
 
 /// Real S1 program-frame source: [TimelineVideoGraph] sampling + native
 /// `sm_preview` CPU compose of timeline media (same node as Foundation export).
@@ -297,6 +304,7 @@ final class S1NativeCpuFrameSource {
     if (!point.isGap && point.secondary != null) {
       _refuseNativeTransitionIfGraded(point, input.snapshot);
       _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
+      _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
     }
     final singleBackground = parseOpaqueSequenceBackgroundRgba(
       seq['backgroundRGBA'],
@@ -361,6 +369,16 @@ final class S1NativeCpuFrameSource {
       if (width != cw || height != ch || rgba.length != cw * ch * 4) {
         throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
       }
+      rgba = _applyClipAdjustmentLayerRgba(
+        rgba: rgba,
+        width: width,
+        height: height,
+        clipId: point.clipId,
+        docJson: docJson,
+        time: time,
+        snapshot: input.snapshot,
+        layerOpacity: point.opacityQ16 / 65536.0,
+      );
       rgba = await _stackOverBackground(
         width: cw,
         height: ch,
@@ -410,6 +428,22 @@ final class S1NativeCpuFrameSource {
             rgba = fitted.rgba;
           }
         }
+      }
+      if (!point.isGap &&
+          !point.isNestedResolved &&
+          point.secondary == null &&
+          singleBackground != null &&
+          _isOpaqueBlack(singleBackground)) {
+        rgba = _applyClipAdjustmentLayerRgba(
+          rgba: rgba,
+          width: width,
+          height: height,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+          layerOpacity: point.opacityQ16 / 65536.0,
+        );
       }
       if (singleBackground == null) {
         throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
@@ -486,6 +520,18 @@ final class S1NativeCpuFrameSource {
           }
           if (lw != cw || lh != ch || lrgba.length != cw * ch * 4) {
             throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+          }
+          if (point.secondary == null && !point.isNestedResolved) {
+            lrgba = _applyClipAdjustmentLayerRgba(
+              rgba: lrgba,
+              width: lw,
+              height: lh,
+              clipId: point.clipId,
+              docJson: docJson,
+              time: time,
+              snapshot: input.snapshot,
+              layerOpacity: point.opacityQ16 / 65536.0,
+            );
           }
           rgba = await _stackOverBackground(
             width: cw,
@@ -586,6 +632,65 @@ final class S1NativeCpuFrameSource {
     }
   }
 
+  static ClipAdjustmentLayerSpec? _clipAdjustmentLayerSpec(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final adjustments = snapshot.clipAdjustmentLayersByClipId;
+    if (adjustments == null || adjustments.isEmpty) return null;
+    final raw = adjustments[clipId];
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return ClipAdjustmentLayerSpec.fromProfessionalClipConfig(raw);
+    } on ClipAdjustmentLayerException catch (error) {
+      throw StudioException(error.code);
+    }
+  }
+
+  static bool _hasNonIdentityClipAdjustmentLayer(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final spec = _clipAdjustmentLayerSpec(clipId, snapshot);
+    return spec != null && !spec.isIdentity;
+  }
+
+  static void _refuseNativeTransitionIfAdjustmentLayer(
+    TimelineVideoPoint point,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final secondary = point.secondary;
+    if (secondary == null) return;
+    if (_hasNonIdentityClipAdjustmentLayer(point.clipId, snapshot) ||
+        _hasNonIdentityClipAdjustmentLayer(secondary.clipId, snapshot)) {
+      throw const StudioException(
+        'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
+      );
+    }
+  }
+
+  static Uint8List _applyClipAdjustmentLayerRgba({
+    required Uint8List rgba,
+    required int width,
+    required int height,
+    required String clipId,
+    required Map<String, dynamic> docJson,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+    required double layerOpacity,
+  }) {
+    final spec = _clipAdjustmentLayerSpec(clipId, snapshot);
+    if (spec == null || spec.isIdentity) return rgba;
+    return applyClipAdjustmentLayerToRgba8(
+      rgba: rgba,
+      width: width,
+      height: height,
+      spec: spec,
+      localTimeSec: _clipLocalTimeSec(docJson, clipId, time),
+      layerOpacity: layerOpacity,
+    );
+  }
+
   static void _refuseNestedSnapshotEffects(
     List<TimelineVideoPoint> layers,
     NormalizedTimelineSnapshot snapshot,
@@ -597,7 +702,8 @@ final class S1NativeCpuFrameSource {
           : <String>[layer.clipId];
       for (final id in ids) {
         if (_hasNonIdentityClipColorGrade(id, snapshot) ||
-            _hasNonIdentityClipMotionMask(id, snapshot)) {
+            _hasNonIdentityClipMotionMask(id, snapshot) ||
+            _hasNonIdentityClipAdjustmentLayer(id, snapshot)) {
           throw const StudioException(
             'UNSUPPORTED_EDIT_TECHNIQUE',
             'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
@@ -751,9 +857,44 @@ final class S1NativeCpuFrameSource {
     final time = fps.frameTime(BigInt.from(input.deliveryFrameIndex));
     final expectedBytes = width * height * 4;
     final sampleLayer = previewLayerDocumentAt ?? previewDocumentAt;
+    final stackBackground = parseOpaqueSequenceBackgroundRgba(
+      seq['backgroundRGBA'],
+    );
+    if (stackBackground == null) {
+      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
+    }
+    Future<Uint8List> composeCurrentStack(
+      List<({Uint8List rgba, int opacityQ16})> currentLayers,
+    ) async {
+      final nativeCompose = composeVideoTrackStack;
+      if (!_isOpaqueBlack(stackBackground)) {
+        return _stackOverBackground(
+          width: width,
+          height: height,
+          backgroundRgba8: stackBackground,
+          layers: currentLayers,
+        );
+      } else if (nativeCompose != null) {
+        return nativeCompose(
+          width: width,
+          height: height,
+          layers: currentLayers,
+        );
+      } else {
+        return composeVideoTrackStackLinearLightReference(
+          width: width,
+          height: height,
+          layers: [
+            for (final l in currentLayers)
+              LinearTrackStackLayer(rgba: l.rgba, opacityQ16: l.opacityQ16),
+          ],
+        );
+      }
+    }
     final layers = <({Uint8List rgba, int opacityQ16})>[];
 
-    for (final track in videoTracks) {
+    for (var trackIndex = 0; trackIndex < videoTracks.length; trackIndex++) {
+      final track = videoTracks[trackIndex];
       final trackId = track['id'] as String;
       final singleJson = projectJsonWithSingleVideoTrack(
         projectJson: docJson,
@@ -810,6 +951,9 @@ final class S1NativeCpuFrameSource {
         isLumaWipeTransition: isLumaWipeTransitionPoint(point),
         isZoomTransition: isZoomTransitionPoint(point),
       );
+      if (point.secondary != null) {
+        _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
+      }
       if (upperTrackDissolveAdmitted(
         visibleVideoTracks: videoTracks,
         trackId: trackId,
@@ -1910,6 +2054,29 @@ final class S1NativeCpuFrameSource {
       if (point.secondary != null) {
         _refuseNativeTransitionIfGraded(point, input.snapshot);
         _refuseNativeTransitionIfMotionMasked(point, input.snapshot);
+        _refuseNativeTransitionIfAdjustmentLayer(point, input.snapshot);
+      }
+      if (trackIndex > 0 &&
+          point.secondary == null &&
+          !point.isNestedResolved) {
+        final adjSpec = _clipAdjustmentLayerSpec(point.clipId, input.snapshot);
+        if (adjSpec != null && adjSpec.enabled) {
+          final belowRgba = layers.isEmpty
+              ? opaqueProgramBackgroundRgba(width, height, stackBackground)
+              : await composeCurrentStack(layers);
+          final adjustedRgba = applyClipAdjustmentLayerToRgba8(
+            rgba: belowRgba,
+            width: width,
+            height: height,
+            spec: adjSpec,
+            localTimeSec: _clipLocalTimeSec(docJson, point.clipId, time),
+            layerOpacity: point.opacityQ16 / 65536.0,
+          );
+          layers
+            ..clear()
+            ..add((rgba: adjustedRgba, opacityQ16: 65536));
+          continue;
+        }
       }
       // Sample layer at full opacity; apply point.opacityQ16 once in linear-light
       // source-over. Otherwise opacity is applied onto black and doubled.
@@ -1975,37 +2142,24 @@ final class S1NativeCpuFrameSource {
       if (tw != width || th != height || rgba.length != expectedBytes) {
         throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
       }
+      if (trackIndex == 0 &&
+          point.secondary == null &&
+          !point.isNestedResolved) {
+        rgba = _applyClipAdjustmentLayerRgba(
+          rgba: rgba,
+          width: tw,
+          height: th,
+          clipId: point.clipId,
+          docJson: docJson,
+          time: time,
+          snapshot: input.snapshot,
+          layerOpacity: point.opacityQ16 / 65536.0,
+        );
+      }
       layers.add((rgba: rgba, opacityQ16: effectiveOpacityQ16));
     }
 
-    final stackBackground = parseOpaqueSequenceBackgroundRgba(
-      seq['backgroundRGBA'],
-    );
-    if (stackBackground == null) {
-      throw const StudioException('TIMELINE_BACKGROUND_UNSUPPORTED');
-    }
-    final Uint8List acc;
-    final nativeCompose = composeVideoTrackStack;
-    if (!_isOpaqueBlack(stackBackground)) {
-      // PEC G15: opaque non-black canvas background under the G12 stack.
-      acc = await _stackOverBackground(
-        width: width,
-        height: height,
-        backgroundRgba8: stackBackground,
-        layers: layers,
-      );
-    } else if (nativeCompose != null) {
-      acc = await nativeCompose(width: width, height: height, layers: layers);
-    } else {
-      acc = composeVideoTrackStackLinearLightReference(
-        width: width,
-        height: height,
-        layers: [
-          for (final l in layers)
-            LinearTrackStackLayer(rgba: l.rgba, opacityQ16: l.opacityQ16),
-        ],
-      );
-    }
+    final acc = await composeCurrentStack(layers);
 
     return ProgramFramePixels(
       frame: ProgramFrame(
