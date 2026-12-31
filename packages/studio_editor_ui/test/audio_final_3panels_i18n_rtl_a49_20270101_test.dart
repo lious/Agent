@@ -177,17 +177,20 @@ void main() {
       await tester.pumpWidget(_wrapWithLocale(session, store: localeStore));
       await tester.pumpAndSettle();
 
+      // Trigger feedback ONCE in zh-CN, then hot-switch all 5 locales WITHOUT re-tapping
+      final zeroBtn = find.byKey(AudioEnvelopeLoudnessStrip.masterGainResetKey);
+      await tester.ensureVisible(zeroBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(zeroBtn);
+      await tester.pumpAndSettle();
+      expect(
+        _allVisibleTexts(tester).any((s) => s.contains('主总线增益已归零 0.0 dB')),
+        isTrue,
+      );
+
       for (final loc in StudioUiLocale.values) {
         localeStore.selectLocale(loc);
         await tester.pumpAndSettle();
-
-        final zeroBtn = find.byKey(AudioEnvelopeLoudnessStrip.masterGainResetKey);
-        if (zeroBtn.evaluate().isNotEmpty) {
-          await tester.ensureVisible(zeroBtn);
-          await tester.pumpAndSettle();
-          await tester.tap(zeroBtn);
-          await tester.pumpAndSettle();
-        }
 
         final texts = _allVisibleTexts(tester);
         if (loc == StudioUiLocale.en ||

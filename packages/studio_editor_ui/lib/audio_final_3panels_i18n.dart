@@ -339,6 +339,16 @@ class AudioFinal3PanelsI18n {
         ar: 'فشل التشخيص المحلي بلغة Dart: $detail',
       );
 
+  static bool isBackendNoChange(String message) => message.contains('（无变化）');
+
+  String get noChangeSuffix => _pick(
+        zh: '（无变化）',
+        en: ' (no change)',
+        ja: '（変更なし）',
+        es: ' (sin cambios)',
+        ar: ' (بدون تغيير)',
+      );
+
   String normalizeOutcomeMessage(String raw) {
     if (locale == StudioUiLocale.zhHans) return raw;
     final noChange = _pick(

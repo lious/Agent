@@ -271,6 +271,7 @@ class _AudioEnvelopeLoudnessStripState
     extends State<AudioEnvelopeLoudnessStrip> {
   String? _selectedTrackId;
   String? _feedbackText;
+  String Function(AudioFinal3PanelsI18n)? _feedbackResolver;
   bool _feedbackIsError = false;
   bool _copiedSummary = false;
   EditingBayPalette _palette = EditingBayPalette.resolve(skinMode: EditingBaySkinMode.darkPro, accentPreset: EditingBayAccentPreset.iceBlue);
@@ -318,12 +319,28 @@ class _AudioEnvelopeLoudnessStripState
     }
   }
 
-  void _setFeedback(String message, {bool isError = false}) {
+  void _setFeedback(
+    String message, {
+    bool isError = false,
+    String Function(AudioFinal3PanelsI18n)? resolver,
+  }) {
     setState(() {
       _feedbackText = message;
+      _feedbackResolver = resolver;
       _feedbackIsError = isError;
       _copiedSummary = false;
     });
+  }
+
+  void _setLocalizedFeedback(
+    String Function(AudioFinal3PanelsI18n) resolver, {
+    bool isError = false,
+  }) {
+    _setFeedback(
+      resolver(AudioFinal3PanelsI18n.of(context)),
+      isError: isError,
+      resolver: resolver,
+    );
   }
 
   List<Map<String, dynamic>> _tracks(doc.ProjectDocument document) {
@@ -474,15 +491,25 @@ class _AudioEnvelopeLoudnessStripState
 
   bool _applyAtomicOperation(
     doc.EditOperation operation, {
-    required String okMessage,
+    required String Function(AudioFinal3PanelsI18n) okMessageBuilder,
     required String idPrefix,
   }) {
+    final currentI18n = AudioFinal3PanelsI18n.of(context);
     final outcome = widget.controller.applyDocumentEditOperation(
       operation,
-      okMessage: okMessage,
+      okMessage: okMessageBuilder(currentI18n),
       idPrefix: idPrefix,
     );
-    _setFeedback(outcome.message, isError: !outcome.ok);
+    final isNoChange = outcome.ok && AudioFinal3PanelsI18n.isBackendNoChange(outcome.message);
+    _setFeedback(
+      outcome.message,
+      isError: !outcome.ok,
+      resolver: outcome.ok
+          ? (a49) => isNoChange
+              ? '${okMessageBuilder(a49)}${a49.noChangeSuffix}'
+              : okMessageBuilder(a49)
+          : null,
+    );
     return outcome.ok;
   }
 
@@ -521,37 +548,25 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).fadeUnsupportedTrack(kind),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).fadeAmbiguous(resolved.selectedAudioClipCount),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).fadeTrackLocked,
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).fadeNoClip, isError: true);
+      _setLocalizedFeedback((a49) => a49.fadeNoClip, isError: true);
       return;
     }
     if (_isManualGainLocked(clip)) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).fadeClipGainLocked,
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.fadeClipGainLocked, isError: true);
       return;
     }
     final clipId = clip['id'] as String;
@@ -600,12 +615,12 @@ class _AudioEnvelopeLoudnessStripState
         if (t1 != t0) (time: t1, valueDb: v1, interpolation: 'linear'),
       ],
     )) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).fadeAlreadyApplied(label), isError: false);
+      _setLocalizedFeedback((i18n) => i18n.fadeAlreadyApplied(i18n.fadeLabel(isFadeIn: isFadeIn, secText: (durationMs / 1000).toStringAsFixed(1))), isError: false);
       return;
     }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: AudioFinal3PanelsI18n.of(context).fadeAppliedOk(label),
+      okMessageBuilder: (i18n) => i18n.fadeAppliedOk(i18n.fadeLabel(isFadeIn: isFadeIn, secText: (durationMs / 1000).toStringAsFixed(1))),
       idPrefix: isFadeIn ? 'a6-fade-in' : 'a6-fade-out',
     );
   }
@@ -624,10 +639,7 @@ class _AudioEnvelopeLoudnessStripState
       AudioEnvelopeLoudnessStrip.customFadeMaxMs,
     );
     if (next == _customFadeMs) {
-      final edgeLabel = AudioFinal3PanelsI18n.of(context).fadeDurationBound(
-        isMin: next == AudioEnvelopeLoudnessStrip.customFadeMinMs,
-      );
-      _setFeedback(edgeLabel, isError: false);
+_setLocalizedFeedback((a49) => a49.fadeDurationBound(isMin: next == AudioEnvelopeLoudnessStrip.customFadeMinMs), isError: false);
       return;
     }
     setState(() {
@@ -643,37 +655,25 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).symFadeUnsupportedTrack(kind),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).symFadeAmbiguous(resolved.selectedAudioClipCount),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).symFadeTrackLocked,
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).symFadeNoClip, isError: true);
+      _setLocalizedFeedback((a49) => a49.symFadeNoClip, isError: true);
       return;
     }
     if (_isManualGainLocked(clip)) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).symFadeClipGainLocked,
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.symFadeClipGainLocked, isError: true);
       return;
     }
     final clipId = clip['id'] as String;
@@ -689,7 +689,7 @@ class _AudioEnvelopeLoudnessStripState
       fadeOut: reqFade,
     );
     if (plan.points.isEmpty) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).symFadeClipTooShort, isError: true);
+      _setLocalizedFeedback((a49) => a49.symFadeClipTooShort, isError: true);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -703,7 +703,6 @@ class _AudioEnvelopeLoudnessStripState
     ];
     final secLabel = '${(_customFadeMs / 1000).toStringAsFixed(1)}s';
     final a49 = AudioFinal3PanelsI18n.of(context);
-    final clampNote = plan.clampedForOverlap ? a49.symFadeClampNote : '';
     final label = a49.symFadeLabel(secLabel);
     if (!_hasFadeNetChange(
       _gainKeyframes(document, clipId),
@@ -712,12 +711,12 @@ class _AudioEnvelopeLoudnessStripState
           (time: pt.localTime, valueDb: pt.valueDb, interpolation: 'linear'),
       ],
     )) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).fadeAlreadyApplied(label), isError: false);
+      _setLocalizedFeedback((i18n) => i18n.fadeAlreadyApplied(i18n.symFadeLabel(secLabel)), isError: false);
       return;
     }
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: a49.symFadeAppliedOk(label, clampNote),
+      okMessageBuilder: (i18n) => i18n.symFadeAppliedOk(i18n.symFadeLabel(secLabel), plan.clampedForOverlap ? i18n.symFadeClampNote : ''),
       idPrefix: 'a36-symmetric-fade',
     );
   }
@@ -729,36 +728,27 @@ class _AudioEnvelopeLoudnessStripState
   }) {
     final kind = track['kind'] as String? ?? '';
     if (kind != 'audio') {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).clearUnsupportedTrack(kind),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearUnsupportedTrack(kind), isError: true);
       return;
     }
     final resolved = _resolveAudioTarget(tracks, track);
     if (resolved.ambiguousSelection) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).clearAmbiguous(resolved.selectedAudioClipCount),
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearAmbiguous(resolved.selectedAudioClipCount), isError: true);
       return;
     }
     if (resolved.effectiveTrack['locked'] == true) {
-      _setFeedback(
-        AudioFinal3PanelsI18n.of(context).clearTrackLocked,
-        isError: true,
-      );
+_setLocalizedFeedback((a49) => a49.clearTrackLocked, isError: true);
       return;
     }
     final clip = resolved.clip;
     if (clip == null) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).clearNoClip, isError: false);
+      _setLocalizedFeedback((a49) => a49.clearNoClip, isError: false);
       return;
     }
     final clipId = clip['id'] as String;
     final keyframes = _gainKeyframes(document, clipId);
     if (keyframes.isEmpty) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).clearNoKeyframes, isError: false);
+      _setLocalizedFeedback((a49) => a49.clearNoKeyframes, isError: false);
       return;
     }
     final ops = <doc.EditOperation>[
@@ -772,7 +762,7 @@ class _AudioEnvelopeLoudnessStripState
     ];
     _applyAtomicOperation(
       doc.CompoundEditOperation(ops, label: AudioFinal3PanelsI18n.of(context).clearOpLabel),
-      okMessage: AudioFinal3PanelsI18n.of(context).clearOk(ops.length),
+      okMessageBuilder: (a49) => a49.clearOk(ops.length),
       idPrefix: 'a6-clear-env',
     );
   }
@@ -783,11 +773,11 @@ class _AudioEnvelopeLoudnessStripState
     double? pan,
     bool? muted,
     bool? solo,
-    required String okMessage,
+    required String Function(AudioFinal3PanelsI18n) okMessageBuilder,
   }) {
     final bus = _masterBus(document);
     if (bus == null) {
-      _setFeedback(AudioFinal3PanelsI18n.of(context).masterBusMissing, isError: true);
+      _setLocalizedFeedback((a49) => a49.masterBusMissing, isError: true);
       return;
     }
     final nextGain = (gainDb ?? (bus['gainDb'] as num).toDouble())
@@ -802,7 +792,7 @@ class _AudioEnvelopeLoudnessStripState
         muted: nextMuted,
         solo: nextSolo,
       ),
-      okMessage: okMessage,
+      okMessageBuilder: okMessageBuilder,
       idPrefix: 'a6-master',
     );
   }
@@ -1257,8 +1247,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb - 3.0,
-                      okMessage:
-                          AudioFinal3PanelsI18n.of(context).masterGainAdjusted((masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
+                      okMessageBuilder: (a49) => a49.masterGainAdjusted((masterGainDb - 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
                     ),
                   ),
                   _touchButton(
@@ -1268,7 +1257,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: 0.0,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterGainResetZero,
+                      okMessageBuilder: (a49) => a49.masterGainResetZero,
                     ),
                   ),
                   _touchButton(
@@ -1277,8 +1266,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       gainDb: masterGainDb + 3.0,
-                      okMessage:
-                          AudioFinal3PanelsI18n.of(context).masterGainAdjusted((masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
+                      okMessageBuilder: (a49) => a49.masterGainAdjusted((masterGainDb + 3.0).clamp(-96.0, 12.0).toStringAsFixed(1)),
                     ),
                   ),
                   _touchButton(
@@ -1288,7 +1276,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: -0.5,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterPanLeft,
+                      okMessageBuilder: (a49) => a49.masterPanLeft,
                     ),
                   ),
                   _touchButton(
@@ -1298,7 +1286,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: 0.0,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterPanCenter,
+                      okMessageBuilder: (a49) => a49.masterPanCenter,
                     ),
                   ),
                   _touchButton(
@@ -1308,7 +1296,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       pan: 0.5,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterPanRight,
+                      okMessageBuilder: (a49) => a49.masterPanRight,
                     ),
                   ),
                   _touchButton(
@@ -1318,7 +1306,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       muted: !masterMuted,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterMuteToggled(muted: !masterMuted),
+                      okMessageBuilder: (a49) => a49.masterMuteToggled(muted: !masterMuted),
                     ),
                   ),
                   _touchButton(
@@ -1328,7 +1316,7 @@ class _AudioEnvelopeLoudnessStripState
                     onPressed: () => _updateMasterBus(
                       document,
                       solo: !masterSolo,
-                      okMessage: AudioFinal3PanelsI18n.of(context).masterSoloToggled(solo: !masterSolo),
+                      okMessageBuilder: (a49) => a49.masterSoloToggled(solo: !masterSolo),
                     ),
                   ),
                 ],
@@ -1356,7 +1344,9 @@ class _AudioEnvelopeLoudnessStripState
                       ),
                     ),
                     child: Text(
-                      AudioFinal3PanelsI18n.of(context).normalizeOutcomeMessage(_feedbackText!),
+                      _feedbackResolver != null
+                          ? _feedbackResolver!(AudioFinal3PanelsI18n.of(context))
+                          : _strings.localizeEnvelopeFeedback(_feedbackText!),
                       style: TextStyle(
                         fontSize: 12,
                         color: Color(

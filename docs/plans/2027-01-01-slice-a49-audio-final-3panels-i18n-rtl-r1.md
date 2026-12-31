@@ -97,3 +97,12 @@
   - **纯 RED**（未改 `lib/`）：`A49_PURE_RED_EXIT_CODE=1`（`+2 -4`，T2/T3/T5/T6 真实运行期与静态失败，零编译错误）。
   - **GREEN**：`flutter analyze --no-pub` 5 项 → `No issues found!`；7 份套件严格串行回归（`--concurrency=1`：`a49` `6/6`、`a40` `5/5`、`a42` `6/6`、`a44` `6/6`、`a31` `5/5`、`a32` `5/5`、`m62` `5/5`）→ **`38/38 All tests passed!`**。
 - **修改记录**：`docs/plans/2027-01-01-slice-a49-audio-final-3panels-i18n-rtl-r1.md` — 新增「R2 代码实现与云端 Linux 实测记录」一节 — 改前为 4/4 通过的纯规划 R1；改后补录 TDD 纯 RED → GREEN 实测证据与严格 6 文件变更明细 — 对应本轮代码提审。
+
+### R3 复测修正与实测记录（2027-01-01，对应 `@啾啾` 复测意见）
+- **问题定位**：R2 在 `audio_envelope_loudness_strip.dart` 中仅保存触发当下语种的 `_feedbackText`，导致在简中下点击重置主总线增益后，不重新点击按钮直接热切换至英语/日语/西语/阿语时，既有反馈仍残留简中。
+- **修正内容**：
+  - `packages/studio_editor_ui/lib/audio_final_3panels_i18n.dart`：新增 `isBackendNoChange` 与 5 语 `noChangeSuffix`。
+  - `packages/studio_editor_ui/lib/audio_envelope_loudness_strip.dart`：新增响应式 `_feedbackResolver` 与 `_setLocalizedFeedback`，`_applyAtomicOperation` 与 `_updateMasterBus` 改为接收 `okMessageBuilder`，渲染阶段按当前 `AudioFinal3PanelsI18n.of(context)` 实时求值（后端错误回退 `_strings.localizeEnvelopeFeedback`），保障「先操作 → 不重按直接切语」5 语实时热翻译；非注释中文仍为 0 行。
+  - `packages/studio_editor_ui/test/audio_final_3panels_i18n_rtl_a49_20270101_test.dart`：T2 强化为「简中下点按一次 `masterGainResetKey` → 断言简中反馈 → 不再点击任何按钮，连续热切 `zhHans`/`en`/`ja`/`es`/`ar` 并断言英文反馈实时译出且 `en`/`es`/`ar` 零汉字残留」。
+- **R3 实测实证**：`flutter analyze --no-pub` 5 项 → `No issues found!`；7 份套件严格串行回归（`--concurrency=1`：`a49` `6/6`、`a40` `5/5`、`a42` `6/6`、`a44` `6/6`、`a31` `5/5`、`a32` `5/5`、`m62` `5/5`）→ **`38/38 All tests passed!`**。
+- **修改记录**：`docs/plans/2027-01-01-slice-a49-audio-final-3panels-i18n-rtl-r1.md` — 新增「R3 复测修正与实测记录」一节 — 改前为 R2 代码实测记录（未覆盖不重按直接热切反馈路径）；改后补录响应式 `_feedbackResolver` 修正与 T2 热切断言及 `38/38` 实测结果 — 对应 `@啾啾` 对 `3d66ebed` 的复测意见。
