@@ -11,7 +11,8 @@ import 'package:studio_motion_fx/studio_motion_fx.dart'
         ClipRetimeException,
         ClipRetimeSpec,
         applyClipAdjustmentLayerToRgba8,
-        applyClipMotionMaskToRgba8;
+        applyClipMotionMaskToRgba8,
+        blendClipAdjustmentLayerRgba8;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_interchange/studio_interchange.dart' show fitProgramRgbaIntoOutput;
@@ -635,12 +636,32 @@ final class S1NativeCpuFrameSource {
     return spec != null && !spec.isIdentity;
   }
 
+  static ClipColorGradeSpec? _effectiveClipColorGradeSpec(
+    String clipId,
+    NormalizedTimelineSnapshot snapshot, {
+    ClipAdjustmentLayerSpec? adjustmentSpec,
+  }) {
+    final grades = snapshot.clipColorGradesByClipId;
+    if (grades == null || grades.isEmpty) return null;
+    final raw = grades[clipId];
+    if (raw == null || raw.isEmpty) return null;
+    final adj = adjustmentSpec ?? _clipAdjustmentLayerSpec(clipId, snapshot);
+    if (adj != null &&
+        adj.enabled &&
+        adj.exposureStops.abs() > 1e-9 &&
+        raw.containsKey('lift')) {
+      final filtered = Map<String, dynamic>.from(raw)..remove('lift');
+      return ClipColorGradeSpec.fromProfessionalClipConfig(filtered);
+    }
+    return ClipColorGradeSpec.fromProfessionalClipConfig(raw);
+  }
+
   static Uint8List _gradeClipRgba(
     Uint8List rgba,
     String clipId,
     NormalizedTimelineSnapshot snapshot,
   ) {
-    final spec = _clipColorGradeSpec(clipId, snapshot);
+    final spec = _effectiveClipColorGradeSpec(clipId, snapshot);
     if (spec == null || spec.isIdentity) return rgba;
     return applyClipColorGradeToRgba8(rgba, spec);
   }
@@ -1004,7 +1025,14 @@ final class S1NativeCpuFrameSource {
     NormalizedTimelineSnapshot snapshot,
   ) {
     final spec = _clipAdjustmentLayerSpec(clipId, snapshot);
-    return spec != null && !spec.isIdentity;
+    if (spec == null || !spec.enabled) return false;
+    if (!spec.isIdentity) return true;
+    final gradeSpec = _effectiveClipColorGradeSpec(
+      clipId,
+      snapshot,
+      adjustmentSpec: spec,
+    );
+    return gradeSpec != null && !gradeSpec.isIdentity;
   }
 
   static void _refuseNativeTransitionIfAdjustmentLayer(
@@ -1013,12 +1041,63 @@ final class S1NativeCpuFrameSource {
   ) {
     final secondary = point.secondary;
     if (secondary == null) return;
-    if (_hasNonIdentityClipAdjustmentLayer(point.clipId, snapshot) ||
-        _hasNonIdentityClipAdjustmentLayer(secondary.clipId, snapshot)) {
+    final left = _hasNonIdentityClipAdjustmentLayer(point.clipId, snapshot);
+    final right = _hasNonIdentityClipAdjustmentLayer(
+      secondary.clipId,
+      snapshot,
+    );
+    if (left || right) {
       throw const StudioException(
         'CLIP_ADJUSTMENT_LAYER_TRANSITION_UNSUPPORTED',
       );
     }
+  }
+
+  static Uint8List _applyUpperAdjustmentLayerStackRgba({
+    required Uint8List belowRgba,
+    required int width,
+    required int height,
+    required String clipId,
+    required Map<String, dynamic> docJson,
+    required Q time,
+    required NormalizedTimelineSnapshot snapshot,
+    required ClipAdjustmentLayerSpec adjSpec,
+    required double layerOpacity,
+  }) {
+    final localTimeSec = _clipLocalTimeSec(docJson, clipId, time);
+    var currentRgba = belowRgba;
+    final gradeSpec = _effectiveClipColorGradeSpec(
+      clipId,
+      snapshot,
+      adjustmentSpec: adjSpec,
+    );
+    if (gradeSpec != null && !gradeSpec.isIdentity) {
+      // Stage A: validate & apply full 6-stage color grade BEFORE any
+      // zero-opacity / zero-intensity skip so malformed .cube LUTs remain
+      // fail-closed with CLIP_COLOR_GRADE_LUT_INVALID.
+      final gradedRgba = applyClipColorGradeToRgba8(belowRgba, gradeSpec);
+      currentRgba = blendClipAdjustmentLayerRgba8(
+        baseRgba: belowRgba,
+        targetRgba: gradedRgba,
+        width: width,
+        height: height,
+        spec: adjSpec,
+        localTimeSec: localTimeSec,
+        layerOpacity: layerOpacity,
+      );
+    }
+    // Stage B: color.exposure (0-LSB identical to existing exposure-only path).
+    if (adjSpec.exposureStops.abs() > 1e-9) {
+      currentRgba = applyClipAdjustmentLayerToRgba8(
+        rgba: currentRgba,
+        width: width,
+        height: height,
+        spec: adjSpec,
+        localTimeSec: localTimeSec,
+        layerOpacity: layerOpacity,
+      );
+    }
+    return currentRgba;
   }
 
   static Uint8List _applyClipAdjustmentLayerRgba({
@@ -1602,12 +1681,15 @@ final class S1NativeCpuFrameSource {
           final belowRgba = layers.isEmpty
               ? opaqueProgramBackgroundRgba(width, height, stackBackground)
               : await composeCurrentStack(layers);
-          final adjustedRgba = applyClipAdjustmentLayerToRgba8(
-            rgba: belowRgba,
+          final adjustedRgba = _applyUpperAdjustmentLayerStackRgba(
+            belowRgba: belowRgba,
             width: width,
             height: height,
-            spec: adjSpec,
-            localTimeSec: _clipLocalTimeSec(docJson, point.clipId, time),
+            clipId: point.clipId,
+            docJson: docJson,
+            time: time,
+            snapshot: input.snapshot,
+            adjSpec: adjSpec,
             layerOpacity: point.opacityQ16 / 65536.0,
           );
           layers
