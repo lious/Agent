@@ -215,6 +215,285 @@ Future<SourcePreviewFrame> wasmPreviewDocumentAt({
   }
 }
 
+const int _maxWebExportRasterSplitSubSegmentsPerSegment = 32;
+const int _maxWebExportRasterSplitTotalSubSegments = 64;
+
+const List<String> _webExportTransitionProgressFields = [
+  'mixFramesQ16',
+  'lumaWipe',
+  'push',
+  'slide',
+  'wipe',
+  'dipToColor',
+  'irisWipe',
+  'clockWipe',
+  'zoom',
+];
+
+bool _isWebExportTransitionSegment(Map<String, dynamic> seg) =>
+    seg.containsKey('secondary') ||
+    _webExportTransitionProgressFields.any(seg.containsKey);
+
+/// Recursive field equality for rasterEffects maps (null == absent effect).
+bool _webExportRasterEffectsEqual(Object? a, Object? b) {
+  if (a == null || b == null) return a == null && b == null;
+  if (a is! Map || b is! Map) return false;
+  if (a.length != b.length) return false;
+  for (final key in a.keys) {
+    if (!b.containsKey(key)) return false;
+    final av = a[key];
+    final bv = b[key];
+    if (av is Map && bv is Map) {
+      if (av.length != bv.length) return false;
+      for (final inner in av.keys) {
+        if (!bv.containsKey(inner) || av[inner] != bv[inner]) return false;
+      }
+    } else if (av is Map || bv is Map || av != bv) {
+      return false;
+    }
+  }
+  return true;
+}
+
+Map<String, dynamic> _withWebExportRasterEffects(
+  Map<String, dynamic> source,
+  Object? raster,
+) {
+  final copy = Map<String, dynamic>.from(source);
+  if (raster == null) {
+    copy.remove('rasterEffects');
+  } else {
+    copy['rasterEffects'] = raster;
+  }
+  return copy;
+}
+
+/// Group B #1 PEC: expand compiled Web export segments so keyframed crop /
+/// colorBasic follow the per-frame preview sampling instead of freezing the
+/// segment's first-frame rasterEffects. Runs after single-segment padding and
+/// the gap / duration checks, before the monitor compose and export host.
+List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
+  required TimelineVideoGraph graph,
+  required Map<String, dynamic> json,
+  required List<Map<String, dynamic>> clips,
+  required List<Map<String, dynamic>> segments,
+  required List<int> compiledFrameCounts,
+  required int fpsNum,
+  required int fpsDen,
+}) {
+  final animated = clips.any(
+    (clip) => clip['enabled'] != false && clipHasAnimatedRaster(json, clip),
+  );
+  if (!animated) return segments;
+
+  final seqRate = (json['sequences'] as List).first as Map;
+  final rate = seqRate['frameRate'] as Map;
+  final sequenceRate = FrameRate(
+    (rate['n'] as num).toInt(),
+    (rate['d'] as num).toInt(),
+  );
+  final outputRate = FrameRate(fpsNum, fpsDen);
+
+  final out = <Map<String, dynamic>>[];
+  var splitTotal = 0;
+
+  for (var s = 0; s < segments.length; s++) {
+    final seg = segments[s];
+    final start = seg['startFrame'] as int;
+    final count = seg['frameCount'] as int;
+    final original = s < compiledFrameCounts.length
+        ? compiledFrameCounts[s]
+        : count;
+    final sampledCount = original < count ? original : count;
+
+    if (_isWebExportTransitionSegment(seg)) {
+      Object? primary;
+      Object? secondaryRaster;
+      String? primaryClip;
+      String? secondaryClip;
+      var primaryVaries = false;
+      var secondaryVaries = false;
+      for (var f = 0; f < sampledCount; f++) {
+        final layers = graph.sampleLayersAt(
+          sequenceRate.frameTime(BigInt.from(start + f)),
+        );
+        if (layers.length != 1 ||
+            layers.first.isBackground ||
+            layers.first.secondary == null) {
+          throw StudioException(
+            'DISSOLVE_RECIPE_FIELDS',
+            'transition segment at frame $start sampled a non-transition layer at frame ${start + f}',
+          );
+        }
+        final point = layers.first;
+        final sec = point.secondary!;
+        if (f == 0) {
+          primary = point.rasterEffects;
+          secondaryRaster = sec.rasterEffects;
+          primaryClip = point.clipId;
+          secondaryClip = sec.clipId;
+          continue;
+        }
+        if (point.clipId != primaryClip || sec.clipId != secondaryClip) {
+          throw StudioException(
+            'DISSOLVE_RECIPE_FIELDS',
+            'transition segment at frame $start changed clips at frame ${start + f}',
+          );
+        }
+        if (!_webExportRasterEffectsEqual(point.rasterEffects, primary)) {
+          primaryVaries = true;
+        }
+        if (!_webExportRasterEffectsEqual(sec.rasterEffects, secondaryRaster)) {
+          secondaryVaries = true;
+        }
+      }
+      if (primaryVaries || secondaryVaries) {
+        final side = primaryVaries && secondaryVaries
+            ? 'primary and secondary'
+            : primaryVaries
+            ? 'primary'
+            : 'secondary';
+        throw StudioException(
+          'WEB_EXPORT_TRANSITION_RASTER_KEYFRAMES_UNSUPPORTED',
+          'raster keyframes vary on the $side side inside transition frames [$start, ${start + count})',
+        );
+      }
+      if (sampledCount == 0) {
+        out.add(seg);
+        continue;
+      }
+      final primarySame = _webExportRasterEffectsEqual(
+        primary,
+        seg['rasterEffects'],
+      );
+      final rawSecondary = seg['secondary'];
+      final secondarySame =
+          rawSecondary is! Map ||
+          _webExportRasterEffectsEqual(
+            secondaryRaster,
+            rawSecondary['rasterEffects'],
+          );
+      if (primarySame && secondarySame) {
+        out.add(seg);
+        continue;
+      }
+      final copy = primarySame
+          ? Map<String, dynamic>.from(seg)
+          : _withWebExportRasterEffects(seg, primary);
+      if (!secondarySame) {
+        copy['secondary'] = _withWebExportRasterEffects(
+          Map<String, dynamic>.from(rawSecondary),
+          secondaryRaster,
+        );
+      }
+      out.add(copy);
+      continue;
+    }
+
+    // Normal segment: sample each original frame, reuse the last original
+    // sample for padded frames, and coalesce consecutive equal values.
+    final values = <Object?>[];
+    String? clipId;
+    Object? lastOriginal;
+    for (var f = 0; f < count; f++) {
+      if (f >= sampledCount && sampledCount > 0) {
+        values.add(lastOriginal);
+        continue;
+      }
+      final layers = graph.sampleLayersAt(
+        sequenceRate.frameTime(BigInt.from(start + f)),
+      );
+      if (layers.length != 1 ||
+          layers.first.isBackground ||
+          layers.first.isGap ||
+          layers.first.secondary != null) {
+        throw StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'WEB_EXPORT_RASTER_KEYFRAMES_SAMPLE_MISMATCH at frame ${start + f}',
+        );
+      }
+      final point = layers.first;
+      if (clipId != null && point.clipId != clipId) {
+        throw StudioException(
+          'UNSUPPORTED_EDIT_TECHNIQUE',
+          'WEB_EXPORT_RASTER_KEYFRAMES_SAMPLE_MISMATCH at frame ${start + f}',
+        );
+      }
+      clipId = point.clipId;
+      lastOriginal = point.rasterEffects;
+      values.add(lastOriginal);
+    }
+
+    final runs = <List<int>>[]; // [a, b)
+    for (var f = 0; f < values.length; f++) {
+      if (runs.isNotEmpty &&
+          _webExportRasterEffectsEqual(values[f], values[runs.last[0]])) {
+        runs.last[1] = f + 1;
+      } else {
+        runs.add([f, f + 1]);
+      }
+    }
+
+    if (runs.length <= 1) {
+      if (runs.isEmpty ||
+          _webExportRasterEffectsEqual(values[0], seg['rasterEffects'])) {
+        out.add(seg);
+      } else {
+        out.add(_withWebExportRasterEffects(seg, values[0]));
+      }
+      continue;
+    }
+
+    if (runs.length > _maxWebExportRasterSplitSubSegmentsPerSegment) {
+      throw StudioException(
+        'WEB_EXPORT_RASTER_KEYFRAMES_DENSE_UNSUPPORTED',
+        'segment at frame $start splits into ${runs.length} raster sub-segments (limit $_maxWebExportRasterSplitSubSegmentsPerSegment)',
+      );
+    }
+    splitTotal += runs.length;
+    if (splitTotal > _maxWebExportRasterSplitTotalSubSegments) {
+      throw StudioException(
+        'WEB_EXPORT_RASTER_KEYFRAMES_DENSE_UNSUPPORTED',
+        'raster keyframe splits total $splitTotal sub-segments (limit $_maxWebExportRasterSplitTotalSubSegments)',
+      );
+    }
+
+    for (final run in runs) {
+      final a = run[0];
+      final b = run[1];
+      final sub = _withWebExportRasterEffects(seg, values[a]);
+      sub['startFrame'] = start + a;
+      sub['frameCount'] = b - a;
+      if (a > 0 && seg['sourceStart'] != null) {
+        sub['sourceStart'] =
+            (Q.fromJson(seg['sourceStart']) +
+                    outputRate.frameTime(BigInt.from(a)))
+                .toJson();
+      }
+      for (final key in const ['opacityFramesQ16', 'transformFrames']) {
+        final arr = seg[key];
+        if (arr is List) {
+          sub[key] = arr.sublist(a, b > arr.length ? arr.length : b);
+        }
+      }
+      out.add(sub);
+    }
+  }
+
+  if (out.length > 10000) {
+    throw StudioException(
+      'SEGMENT_LIMIT',
+      'raster keyframe split produced ${out.length} segments (limit 10000)',
+    );
+  }
+  return out;
+}
+
+/// Exposes the export splitter to tests that need to exercise the segment
+/// limit with precompiled segments.
+const splitWebExportRasterKeyframeSegmentsForTesting =
+    _splitWebExportRasterKeyframeSegments;
+
 /// Register wasm `sm_export` encode path for Web (replaces IO stub refusal).
 ///
 /// Gaps (honest refuse, same codes as product where possible):
@@ -421,6 +700,9 @@ void registerWasmEncodeS1Override({
       }
       lastEnd = begin + length;
     }
+    final compiledFrameCounts = [
+      for (final seg in segments) seg['frameCount'] as int,
+    ];
     if (lastEnd < frameCount && segments.length == 1) {
       // Single clip shorter than sequence padding — extend encode length only
       // when the clip starts at 0 (common workbench pad-to-ruler case).
@@ -441,6 +723,15 @@ void registerWasmEncodeS1Override({
     if (lastEnd < frameCount) {
       throw const StudioException('WEB_WASM_EXPORT_DURATION_SHORT');
     }
+    final exportSegments = _splitWebExportRasterKeyframeSegments(
+      graph: graph,
+      json: json,
+      clips: clips,
+      segments: segments,
+      compiledFrameCounts: compiledFrameCounts,
+      fpsNum: fpsNum,
+      fpsDen: fpsDen,
+    );
 
     // Monitor path: composePixels for delivery frame 0 (same S1 native source).
     final monitor = await compositor.composePixels(
@@ -469,7 +760,7 @@ void registerWasmEncodeS1Override({
         'fps': {'n': fpsNum, 'd': fpsDen},
         'frameCount': lastEnd,
         'captureFrames': captures,
-        'segments': segments,
+        'segments': exportSegments,
       };
       final value = media.exportProgram(recipe);
       final mp4 = _readMemfsFile(virtOut);
