@@ -338,3 +338,32 @@ abstract final class LocalAiBackgroundExecutorRegistry {
 | 版本 | 日期 | 修改人 | 修改前 | 修改后 | 对应要求 |
 | --- | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@啾啾` | 无本切片规划；五类本地 AI 任务只在枚举或失效规则中声明，未进入统一后台队列 | 基于 `33ffbe5d` 核对五类未入队任务、参数未转发与分轨只保留首条的代码证据，提出旁路控制器、桌面适配器与内联面板方案，列出文件边界、T1–T8、串行回归与后续路线 | 组 A #4 后台任务中心；用户要求后台任务对齐剪映，多个效果叠加时前面的效果变化后下游任务重新执行 |
+
+| R2 | 2026-12-31 | `@啾啾` | R1 已获字幕导出、音频、跨端、美术设计 4/4 同意，尚未编码 | 在合并远端 `9ac53832` 后的 `e725a755` 上完成组 A #4 编码与定向验证。新增 `local_ai_background_tasks.dart`、`local_ai_background_task_panel.dart`、`local_ai_background_task_i18n.dart`，在 `professional_workbench_panels.dart` 的 `phase6SilenceAndTextWidgets` 之后挂载面板；新增桌面适配器 `linux_local_ai_background_executor.dart`，并在 `main.dart` 的 `onWorkbenchSessionBound` 登记。五类任务进入共享调度器；参数转发到 `EditorAiActionRequest.params`；人声分轨直接读取 HTDemucs 的全部 `stemPaths`；上游效果变化后下游过期，超分在依赖的擦除完成后重新解析输入；添加结果合并为一步撤销。面板可见文案含状态、错误、空列表和上游名称，覆盖 zh-CN/en/ja/es/ar，阿拉伯语 RTL，颜色取 `EditingBayPalette`。 | 已批准的组 A #4 R1；实现前审查 4/4 |
+
+### R2 实现与验证记录
+
+- 基线：分支 `jiujiu/next-functional-gap-r1-20261231`，已合并 `origin/feat/studio-foundation-20261125`（`9ac53832`），合并提交 `e725a755`。未 rebase，未 force-push，未推送。
+- UI RED：`packages/studio_editor_ui/test/group_a4_local_ai_background_tasks_20261231_test.dart` 先对可编译的临时桩运行，`EXIT=1`，8 条均在断言上失败（例如 `Expected: not null / Actual: <null>`、缺少「后台处理」），不是缺库编译失败。偏差：R1 写的是 RED 只新增测试文件；为让失败落在断言上，当时放入了临时桩，随后用正式实现替换。
+- 桌面 RED：`apps/studio_demo/test/linux_local_ai_background_executor_20261231_test.dart` 先对返回 `STUB` 的可编译桩运行，`EXIT=1`，D1–D5 共 5 条断言失败（`Expected: true / Actual: <false>`，`Expected: 'STEM_OUTPUT_EMPTY' / Actual: 'STUB'`，`Expected: 'MODEL_PACK_MISSING' / Actual: 'STUB'`）。同样使用了临时桩，不是缺文件编译失败。
+- 实现中的修正：超分在提交时若擦除尚未完成，会记下源画面指纹，擦除完成后被标成过期。改为任务真正执行时、依赖完成后再解析上游，并在超分提交时把仍在排队或运行的同片段擦除任务写入 `dependsOn`；任一本地 AI 完成后再次核对下游。T1 的门闩原先在串行调度下只释放了已经开始的任务，测试改为持续释放直到全部结束。上游名称改为稳定代码，由 5 语种目录显示。
+- GREEN：UI 切片 `EXIT=0`，`+8`，All tests passed。桌面适配器 `EXIT=0`，`+5`，All tests passed。桌面测试使用注入的假运行时、假分轨和假时长探测，不调用付费接口，不下载大模型权重。
+- 静态检查：`flutter analyze --no-pub`。`packages/studio_editor_ui` 5 个文件仅有 `professional_workbench_panels.dart` 原有 3 条 info（1069、1087、1142），新增文件无问题。`apps/studio_demo` 3 个文件仅有 `main.dart` 原有 3 条 info，新增执行器与测试无问题。analyze 因 info 退出码为 1。
+- 串行回归（`--concurrency=1 --timeout=30s`，一次一个进程）全部 `EXIT=0`：
+  - `group_a4_local_ai_background_tasks_20261231_test.dart` +8
+  - `linux_local_ai_background_executor_20261231_test.dart` +5
+  - `group_a_effect_dependency_cascade_20261231_test.dart` +5
+  - `group_a_background_auto_rerun_20261231_test.dart` +12
+  - `group_a_local_ai_source_fingerprint_guard_20261230_test.dart` +13
+  - `group_a_local_ai_relative_media_paths_20261231_test.dart` +13
+  - `background_task_b3_task_center_test.dart` +4
+  - `background_task_center_panel_m37_20261226_test.dart` +5
+  - `full_app_i18n_slice3_undo_export_taskcenter_20261231_test.dart` +6
+  - `ai_workbench_actions_m35_20261226_test.dart` +5
+  - `background_scheduler_test.dart` +22
+  - `group_a_step3_t20_t21_t22_scheduler_20261228_test.dart` +11
+  - `linux_ai_action_runner_test.dart` +9
+- 红线：3 个新增 UI 文件没有 `dart:io`/`dart:ffi`/`dart:isolate`/`dart:html`、`package:flutter/material.dart`、`Color(0x`、`DateTime.now`、`Timer.`、模态对话框、`剪映式`。`EditingBayTokens` 只用于 `minTouch` 与 `cardRadius`，颜色来自 `EditingBayPalette`。注释中出现的 “dart:io” 字样是说明文字，不是导入。
+- 未改 `linux_ai_action_runner.dart` 的 `_separate`。R1 5.2 提到可同时保留旧入口的 `artifactPath` 兼容；本刀文件边界不含该文件，全部分轨由新适配器直接读取运行时结果。
+- 调度器任务元数据仍写入中文 `titleZh`，与既有后台任务记录一致。任务中心对非中文语言若目录没有对应条目，可能仍显示该中文标题。本刀未改任务中心文件。
+- 未做真机、付费接口、商店发行或六端全量验收，也不把这些标成通过。未合入 main。

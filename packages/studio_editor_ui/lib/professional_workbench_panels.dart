@@ -11,6 +11,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_workbench_controller.dart';
+import 'local_ai_background_task_panel.dart';
 import 'workbench_session.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'compact_workbench_drawer.dart';
@@ -534,6 +535,7 @@ class ProfessionalInspector extends StatelessWidget {
                 data: captionDeliveryDiagnostics,
               ),
               ...phase6SilenceAndTextWidgets(c),
+              LocalAiBackgroundTaskPanel(controller: c),
               ...phase8CaptionAiWidgets(c),
               ...phase9CaptionTranslateWidgets(c),
               ...phase11CaptionQaWidgets(c),
