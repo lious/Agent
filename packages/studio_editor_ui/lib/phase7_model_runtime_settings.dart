@@ -108,6 +108,7 @@ class _Phase7ModelRuntimeSettingsCardState
   late final runtime.ModelCatalog _catalog = runtime.ModelCatalog.official();
 
   Widget _buildSectionCard({
+    required EditingBayPalette palette,
     required Key key,
     required String heading,
     required List<Widget> children,
@@ -116,12 +117,12 @@ class _Phase7ModelRuntimeSettingsCardState
       width: double.infinity,
       child: Material(
         key: key,
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(
-            color: Color(EditingBayTokens.hairline),
+          side: BorderSide(
+            color: Color(palette.hairline),
           ),
         ),
         child: Padding(
@@ -131,10 +132,10 @@ class _Phase7ModelRuntimeSettingsCardState
         children: [
           Text(
             heading,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
             ),
           ),
           const SizedBox(height: 8),
@@ -148,6 +149,7 @@ class _Phase7ModelRuntimeSettingsCardState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final platform = studioPlatformForUx(widget.profile.kind);
     final device = buildDefaultDeviceProfile(
       platform,
@@ -197,26 +199,26 @@ class _Phase7ModelRuntimeSettingsCardState
       return '${d.availability.name} · $backend · $variant$offload\n${d.reasonZh}';
     }
 
-    const bodyStyle = TextStyle(
+    final bodyStyle = TextStyle(
       fontSize: 12,
-      color: Color(EditingBayTokens.textSecondary),
+      color: Color(palette.textSecondary),
     );
-    const labelStyle = TextStyle(
+    final labelStyle = TextStyle(
       fontSize: 12,
       fontWeight: FontWeight.w600,
-      color: Color(EditingBayTokens.textPrimary),
+      color: Color(palette.textPrimary),
     );
 
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Material(
         key: const Key('p7-model-runtime-settings'),
-        color: const Color(EditingBayTokens.surface),
+        color: Color(palette.surface),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(
-            color: Color(EditingBayTokens.hairline),
+          side: BorderSide(
+            color: Color(palette.hairline),
           ),
         ),
         child: Padding(
@@ -224,13 +226,13 @@ class _Phase7ModelRuntimeSettingsCardState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 '本地模型与跨端算力路由',
                 key: Key('p7-model-runtime-title'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                 ),
               ),
               const SizedBox(height: 8),
@@ -244,15 +246,15 @@ class _Phase7ModelRuntimeSettingsCardState
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.statusInfo),
+                      color: Color(palette.statusInfo),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     '说明：此处展示 7.03/8.03/9.04 决策与调度契约；不下载权重，不声称真机 CoreML/DirectML/NNAPI 或多设备网络传输已验证。',
                     style: bodyStyle,
                   ),
@@ -260,6 +262,7 @@ class _Phase7ModelRuntimeSettingsCardState
               ),
               const SizedBox(height: 12),
               _buildSectionCard(
+                  palette: palette,
                 key: const Key('p7-model-runtime-platform-card'),
                 heading: '运行平台与同伴模拟',
                 children: [
@@ -276,15 +279,15 @@ class _Phase7ModelRuntimeSettingsCardState
                     child: SwitchListTile(
                       key: const Key('p7-model-runtime-simulate-peer'),
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
+                      title: Text(
                         '模拟在线桌面同伴（remotePeerOffload）',
                         style: labelStyle,
                       ),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'Web 或资源不足时可查看跨端卸载路由；关闭后展示无同伴诚实降级。',
                         style: bodyStyle,
                       ),
-                      activeThumbColor: const Color(EditingBayTokens.accent),
+                      activeThumbColor: Color(palette.accent),
                       value: _simulatePeer,
                       onChanged: (v) => setState(() => _simulatePeer = v),
                     ),
@@ -293,10 +296,11 @@ class _Phase7ModelRuntimeSettingsCardState
               ),
               const SizedBox(height: 10),
               _buildSectionCard(
+                  palette: palette,
                 key: const Key('p7-model-runtime-routing-card'),
                 heading: '算力路由推荐（ASR / 视觉追踪）',
                 children: [
-                  const Text('ASR 推荐路由', style: labelStyle),
+                  Text('ASR 推荐路由', style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-asr'),
@@ -304,7 +308,7 @@ class _Phase7ModelRuntimeSettingsCardState
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 8),
-                  const Text('视觉追踪推荐路由', style: labelStyle),
+                  Text('视觉追踪推荐路由', style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-vision'),
@@ -315,10 +319,11 @@ class _Phase7ModelRuntimeSettingsCardState
               ),
               const SizedBox(height: 10),
               _buildSectionCard(
+                  palette: palette,
                 key: const Key('p7-model-runtime-cache-card'),
                 heading: '缓存预算 LRU、下载规划与租约（8.03）',
                 children: [
-                  const Text('磁盘预算 LRU 淘汰预览', style: labelStyle),
+                  Text('磁盘预算 LRU 淘汰预览', style: labelStyle),
                   const SizedBox(height: 4),
                   Text(
                     key: const Key('p7-model-runtime-lru'),
@@ -330,7 +335,7 @@ class _Phase7ModelRuntimeSettingsCardState
                     style: bodyStyle,
                   ),
                   const SizedBox(height: 8),
-                  const Text('断点校验下载规划（8.03）', style: labelStyle),
+                  Text('断点校验下载规划（8.03）', style: labelStyle),
                   const SizedBox(height: 4),
                   Builder(
                     builder: (context) {
@@ -349,7 +354,7 @@ class _Phase7ModelRuntimeSettingsCardState
                     },
                   ),
                   const SizedBox(height: 8),
-                  const Text('同会话跨端卸载租约（8.03）', style: labelStyle),
+                  Text('同会话跨端卸载租约（8.03）', style: labelStyle),
                   const SizedBox(height: 4),
                   Builder(
                     builder: (context) {
@@ -388,6 +393,7 @@ class _Phase7ModelRuntimeSettingsCardState
               ),
               const SizedBox(height: 10),
               _buildSectionCard(
+                  palette: palette,
                 key: const Key('p7-model-runtime-handoff-card'),
                 heading: '跨端断点接力状态（9.04）',
                 children: [
@@ -398,11 +404,11 @@ class _Phase7ModelRuntimeSettingsCardState
                       FilterChip(
                         key: const Key('p9-handoff-simulate-peer'),
                         materialTapTargetSize: MaterialTapTargetSize.padded,
-                        backgroundColor: const Color(EditingBayTokens.surface),
-                        selectedColor: const Color(EditingBayTokens.accent),
-                        checkmarkColor: const Color(EditingBayTokens.onAccent),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        backgroundColor: Color(palette.surface),
+                        selectedColor: Color(palette.accent),
+                        checkmarkColor: Color(palette.onAccent),
+                        side: BorderSide(
+                          color: Color(palette.hairline),
                         ),
                         label: Text(
                           _handoffSimulatePeer ? '模拟在线同伴：开' : '模拟在线同伴：关',
@@ -410,8 +416,8 @@ class _Phase7ModelRuntimeSettingsCardState
                             fontSize: 12,
                             color: Color(
                               _handoffSimulatePeer
-                                  ? EditingBayTokens.onAccent
-                                  : EditingBayTokens.textPrimary,
+                                  ? palette.onAccent
+                                  : palette.textPrimary,
                             ),
                           ),
                         ),
@@ -430,11 +436,11 @@ class _Phase7ModelRuntimeSettingsCardState
                             EditingBayTokens.minTouch,
                             EditingBayTokens.minTouch,
                           ),
-                          foregroundColor: const Color(
-                            EditingBayTokens.textPrimary,
+                          foregroundColor: Color(
+                            palette.textPrimary,
                           ),
-                          side: const BorderSide(
-                            color: Color(EditingBayTokens.hairline),
+                          side: BorderSide(
+                            color: Color(palette.hairline),
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(

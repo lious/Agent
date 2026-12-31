@@ -96,7 +96,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
 
   final EditorComplianceController controller;
 
-  static ButtonStyle _panelActionStyle({required bool active}) {
+  static ButtonStyle _panelActionStyle(EditingBayPalette palette, {required bool active}) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -105,14 +105,14 @@ class ReleaseCompliancePanel extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? palette.accent : palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? palette.onAccent : palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? palette.accent : palette.hairline,
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -120,15 +120,17 @@ class ReleaseCompliancePanel extends StatelessWidget {
   }
 
   static Widget _framedSection({
+    required EditingBayPalette palette,
     required Widget child,
-    int borderToken = EditingBayTokens.hairline,
+    int? borderToken,
   }) {
+    final resolvedBorder = borderToken ?? palette.hairline;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: Color(borderToken)),
+          side: BorderSide(color: Color(resolvedBorder)),
           borderRadius: BorderRadius.circular(10),
         ),
         clipBehavior: Clip.antiAlias,
@@ -138,6 +140,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
   }
 
   static Widget _summaryBadge({
+    required EditingBayPalette palette,
     required String regionLabel,
     required ManifestConsistencyReport? report,
   }) {
@@ -145,10 +148,10 @@ class ReleaseCompliancePanel extends StatelessWidget {
         ? 'No preflight'
         : (report.consistent ? 'Consistent' : 'Inconsistent');
     final statusToken = report == null
-        ? EditingBayTokens.statusWarn
+        ? palette.statusWarn
         : (report.consistent
-              ? EditingBayTokens.statusOk
-              : EditingBayTokens.statusError);
+              ? palette.statusOk
+              : palette.statusError);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Align(
@@ -156,7 +159,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
         child: DecoratedBox(
           key: const Key('compliance-active-summary-badge'),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surfaceRaised),
+            color: Color(palette.surfaceRaised),
             border: Border.all(color: Color(statusToken)),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -164,8 +167,8 @@ class ReleaseCompliancePanel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Text(
               'Active: $regionLabel · Preflight: $statusText',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -178,6 +181,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -208,8 +212,9 @@ class ReleaseCompliancePanel extends StatelessWidget {
                   ),
                 ),
               ),
-              _summaryBadge(regionLabel: policy.label, report: report),
+              _summaryBadge(palette: palette, regionLabel: policy.label, report: report),
               _framedSection(
+                  palette: palette,
                 child: ListTile(
                   key: const Key('compliance-region-policy'),
                   title: Text('Region: ${policy.label}'),
@@ -234,6 +239,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
                         OutlinedButton(
                           key: Key('compliance-region-${region.name}'),
                           style: _panelActionStyle(
+                    palette,
                             active: controller.region == region,
                           ),
                           onPressed: () => controller.selectRegion(region),
@@ -244,6 +250,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
                 ),
               ),
               _framedSection(
+                  palette: palette,
                 child: SwitchListTile(
                   key: const Key('compliance-crash-opt-in'),
                   title: const Text('Crash telemetry opt-in'),
@@ -258,7 +265,8 @@ class ReleaseCompliancePanel extends StatelessWidget {
               ),
               if (controller.lastRedactionPreview != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusInfo,
+                  palette: palette,
+                  borderToken: palette.statusInfo,
                   child: ListTile(
                     key: const Key('compliance-redaction-preview'),
                     title: const Text('Redacted preview'),
@@ -267,9 +275,10 @@ class ReleaseCompliancePanel extends StatelessWidget {
                 ),
               if (report != null)
                 _framedSection(
+                  palette: palette,
                   borderToken: report.consistent
-                      ? EditingBayTokens.statusOk
-                      : EditingBayTokens.statusError,
+                      ? palette.statusOk
+                      : palette.statusError,
                   child: ListTile(
                     key: const Key('compliance-preflight-result'),
                     title: Text(
@@ -287,7 +296,8 @@ class ReleaseCompliancePanel extends StatelessWidget {
                 ),
               if (controller.lastError != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusError,
+                  palette: palette,
+                  borderToken: palette.statusError,
                   child: ListTile(
                     key: const Key('compliance-last-error'),
                     title: Text('${controller.lastError}'),
@@ -303,7 +313,7 @@ class ReleaseCompliancePanel extends StatelessWidget {
                     children: [
                       OutlinedButton(
                         key: const Key('compliance-run-preflight'),
-                        style: _panelActionStyle(active: true),
+                        style: _panelActionStyle(palette, active: true),
                         onPressed: () {
                           try {
                             controller.runPreflight();
@@ -313,25 +323,25 @@ class ReleaseCompliancePanel extends StatelessWidget {
                       ),
                       OutlinedButton(
                         key: const Key('compliance-mark-store-pass'),
-                        style: _panelActionStyle(active: false),
+                        style: _panelActionStyle(palette, active: false),
                         onPressed: controller.tryMarkStoreReviewPassed,
                         child: const Text('Mark store review passed'),
                       ),
                       OutlinedButton(
                         key: const Key('compliance-preview-redaction'),
-                        style: _panelActionStyle(active: false),
+                        style: _panelActionStyle(palette, active: false),
                         onPressed: () => controller.previewRedaction(),
                         child: const Text('Preview redaction'),
                       ),
                       OutlinedButton(
                         key: const Key('compliance-request-export'),
-                        style: _panelActionStyle(active: false),
+                        style: _panelActionStyle(palette, active: false),
                         onPressed: controller.requestExport,
                         child: const Text('Export my data'),
                       ),
                       OutlinedButton(
                         key: const Key('compliance-request-deletion'),
-                        style: _panelActionStyle(active: false),
+                        style: _panelActionStyle(palette, active: false),
                         onPressed: controller.requestDeletion,
                         child: const Text('Delete my data'),
                       ),
