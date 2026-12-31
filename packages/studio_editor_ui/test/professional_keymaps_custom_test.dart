@@ -465,9 +465,34 @@ void main() {
     expect(await action(t, c, LogicalKeyboardKey.space, linux), 'playPause');
 
     await pumpPanel(t, c);
-    expect(professionalActionConnected('copy'), isFalse);
+    expect(professionalActionConnected('copy'), isTrue);
+    expect(professionalActionConnected('paste'), isTrue);
+    expect(professionalActionConnected('gotoPrevMarker'), isTrue);
+    expect(professionalActionConnected('gotoNextMarker'), isTrue);
+    expect(professionalActionConnected('insertEdit'), isFalse);
+    expect(professionalActionConnected('overwriteEdit'), isFalse);
     expect(professionalActionConnected('playPause'), isTrue);
     expect(find.text('未接入执行器'), findsWidgets);
+    for (final action in ['insertEdit', 'overwriteEdit']) {
+      final row = find.byKey(Key('pro-keymap-row-$action-global'));
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('未接入执行器')),
+        findsOneWidget,
+      );
+    }
+    for (final action in ['copy', 'paste', 'gotoPrevMarker', 'gotoNextMarker']) {
+      final rows = find.byWidgetPredicate((widget) {
+        final key = widget.key;
+        return key is ValueKey<String> &&
+            key.value.startsWith('pro-keymap-row-$action-');
+      });
+      expect(rows, findsWidgets);
+      expect(
+        find.descendant(of: rows, matching: find.text('未接入执行器')),
+        findsNothing,
+      );
+    }
     await pumpShell(t, s);
     final state = t.state<StudioDesktopShellAppState>(
       find.byType(StudioDesktopShellApp),

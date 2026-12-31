@@ -1107,6 +1107,10 @@ playHost = null;
         return KeyEventResult.handled;
       }
       final shortcut = professionalShortcut(action);
+      if (_isWorkbenchEditingShortcut(shortcut) &&
+          route != StudioDesktopRoute.workbench) {
+        return KeyEventResult.ignored;
+      }
       if (shortcut != null) {
         session.handleShortcut(shortcut);
       } else {
@@ -1120,6 +1124,11 @@ playHost = null;
       textFieldFocused: isTextEditingFocus(),
     );
     if (id == null) return KeyEventResult.ignored;
+    if (_isWorkbenchEditingShortcut(id) &&
+        (route != StudioDesktopRoute.workbench ||
+            professionalKeymapTakesOver(session.professional.data))) {
+      return KeyEventResult.ignored;
+    }
     if (id == DesktopShortcutId.newDraft) {
       handleHubAction(StudioFeatureEntry.newVideoProject);
       return KeyEventResult.handled;
@@ -1127,6 +1136,12 @@ playHost = null;
     session.handleShortcut(id);
     return KeyEventResult.handled;
   }
+
+  bool _isWorkbenchEditingShortcut(DesktopShortcutId? id) =>
+      id == DesktopShortcutId.copy ||
+      id == DesktopShortcutId.paste ||
+      id == DesktopShortcutId.gotoPrevMarker ||
+      id == DesktopShortcutId.gotoNextMarker;
 
   KeyEventResult dispatchKeyForTest(KeyEvent event) => onKey(_focus, event);
 

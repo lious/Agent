@@ -53,6 +53,10 @@ enum DesktopShortcutId {
   zoomOut,
   zoomFit,
   toggleCheatsheet,
+  copy,
+  paste,
+  gotoPrevMarker,
+  gotoNextMarker,
 }
 
 /// Returns true when the platform's primary modifier is Command/Meta.
@@ -303,6 +307,30 @@ const officialDesktopShortcutSpecs = <DesktopShortcutSpec>[
     macHint: '? or ⌘/',
     linuxHint: '? or Ctrl+/',
   ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.copy,
+    label: '复制选中片段',
+    macHint: '⌘C',
+    linuxHint: 'Ctrl+C',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.paste,
+    label: '在播放头粘贴片段',
+    macHint: '⌘V',
+    linuxHint: 'Ctrl+V',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.gotoPrevMarker,
+    label: '上一个标记',
+    macHint: '⌥M',
+    linuxHint: 'Alt+M',
+  ),
+  DesktopShortcutSpec(
+    id: DesktopShortcutId.gotoNextMarker,
+    label: '下一个标记',
+    macHint: '⇧M',
+    linuxHint: 'Shift+M',
+  ),
 ];
 
 /// Maps a key event to a [DesktopShortcutId] without performing it.
@@ -351,6 +379,8 @@ final class DesktopKeyRouter {
     DesktopShortcutId.trimOutToHead,
     DesktopShortcutId.splitAll,
     DesktopShortcutId.toggleCheatsheet, // bare ?
+    DesktopShortcutId.gotoPrevMarker,
+    DesktopShortcutId.gotoNextMarker,
   };
 
   /// Modifier shortcuts that would steal text-editing (undo / select all).
@@ -366,6 +396,10 @@ final class DesktopKeyRouter {
     DesktopShortcutId.trimInToHead,
     DesktopShortcutId.trimOutToHead,
     DesktopShortcutId.splitAll,
+    DesktopShortcutId.copy,
+    DesktopShortcutId.paste,
+    DesktopShortcutId.gotoPrevMarker,
+    DesktopShortcutId.gotoNextMarker,
   };
 
   DesktopShortcutId? resolve({
@@ -374,6 +408,7 @@ final class DesktopKeyRouter {
     bool shift = false,
     bool primaryModifier = false,
     bool control = false,
+    bool alt = false,
     bool textFieldFocused = false,
     bool isRepeat = false,
   }) {
@@ -383,6 +418,7 @@ final class DesktopKeyRouter {
       shift: shift,
       primaryModifier: primaryModifier,
       control: control,
+      alt: alt,
     );
     if (id == null) return null;
     if (isRepeat && !_repeats.contains(id)) return null;
@@ -416,12 +452,19 @@ final class DesktopKeyRouter {
         keys.contains(LogicalKeyboardKey.control) ||
         keys.contains(LogicalKeyboardKey.controlLeft) ||
         keys.contains(LogicalKeyboardKey.controlRight);
+    if (meta &&
+        control &&
+        (event.logicalKey == LogicalKeyboardKey.keyC ||
+            event.logicalKey == LogicalKeyboardKey.keyV)) {
+      return null;
+    }
     return resolve(
       key: event.logicalKey,
       platform: platform,
       shift: shift,
       primaryModifier: usesMetaModifier(platform) ? meta : control,
       control: control,
+      alt: HardwareKeyboard.instance.isAltPressed,
       textFieldFocused: textFieldFocused,
       isRepeat: event is KeyRepeatEvent,
     );
@@ -444,10 +487,17 @@ final class DesktopKeyRouter {
     required bool shift,
     required bool primaryModifier,
     required bool control,
+    bool alt = false,
   }) {
     if (key == LogicalKeyboardKey.escape) return DesktopShortcutId.escape;
 
     if (primaryModifier) {
+      if (key == LogicalKeyboardKey.keyC) {
+        return shift || alt ? null : DesktopShortcutId.copy;
+      }
+      if (key == LogicalKeyboardKey.keyV) {
+        return shift || alt ? null : DesktopShortcutId.paste;
+      }
       if (key == LogicalKeyboardKey.keyZ) {
         return shift ? DesktopShortcutId.redo : DesktopShortcutId.undo;
       }
@@ -511,7 +561,12 @@ final class DesktopKeyRouter {
     if (key == LogicalKeyboardKey.keyI) return DesktopShortcutId.markIn;
     if (key == LogicalKeyboardKey.keyO) return DesktopShortcutId.markOut;
     if (key == LogicalKeyboardKey.keyN) return DesktopShortcutId.toggleSnapping;
-    if (key == LogicalKeyboardKey.keyM) return DesktopShortcutId.toggleMarker;
+    if (key == LogicalKeyboardKey.keyM) {
+      if (alt && shift) return null;
+      if (alt) return DesktopShortcutId.gotoPrevMarker;
+      if (shift) return DesktopShortcutId.gotoNextMarker;
+      return DesktopShortcutId.toggleMarker;
+    }
     if (key == LogicalKeyboardKey.bracketLeft) {
       return DesktopShortcutId.trimInToHead;
     }

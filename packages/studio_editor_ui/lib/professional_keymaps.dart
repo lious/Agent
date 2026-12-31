@@ -830,6 +830,10 @@ DesktopShortcutId? professionalShortcut(String action) => switch (action) {
   'rippleTrimIn' => DesktopShortcutId.trimInToHead,
   'rippleTrimOut' => DesktopShortcutId.trimOutToHead,
   'saveProject' => DesktopShortcutId.save,
+  'copy' => DesktopShortcutId.copy,
+  'paste' => DesktopShortcutId.paste,
+  'gotoPrevMarker' => DesktopShortcutId.gotoPrevMarker,
+  'gotoNextMarker' => DesktopShortcutId.gotoNextMarker,
   _ => DesktopShortcutId.values.where((id) => id.name == action).firstOrNull,
 };
 
