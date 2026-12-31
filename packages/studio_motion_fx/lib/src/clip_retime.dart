@@ -23,7 +23,11 @@ final class ClipRetimeException implements Exception {
 /// `NormalizedTimelineSnapshot.clipRetimeByClipId`.
 ///
 /// Legacy keys `reverse` and `freeze` are intentionally ignored here.
-const Set<String> clipRetimeWhitelistKeys = {'pecReverse', 'pecFreeze'};
+const Set<String> clipRetimeWhitelistKeys = {
+  'pecReverse',
+  'pecFreeze',
+  'preservePitch',
+};
 
 Object? _deepCopyJsonValue(Object? value) {
   if (value == null || value is bool || value is num || value is String) {
@@ -64,7 +68,9 @@ Map<String, Map<String, dynamic>>? extractClipRetimeByClipId(
         value.containsKey('pecReverse') && value['pecReverse'] != false;
     final hasFreeze =
         value.containsKey('pecFreeze') && value['pecFreeze'] != false;
-    if (!hasReverse && !hasFreeze) continue;
+    final hasPreservePitch =
+        value.containsKey('preservePitch') && value['preservePitch'] != false;
+    if (!hasReverse && !hasFreeze && !hasPreservePitch) continue;
 
     final copy = <String, dynamic>{};
     for (final field in clipRetimeWhitelistKeys) {
@@ -167,3 +173,25 @@ final class ClipRetimeSpec {
 /// Convenience parser matching [ClipRetimeSpec.fromProfessionalClipConfig].
 ClipRetimeSpec parseClipRetimeSpec(Object? raw) =>
     ClipRetimeSpec.fromProfessionalClipConfig(raw);
+
+/// Parse the per-clip `preservePitch` flag from a professional clip config map.
+///
+/// Missing or `false` returns `false`; `true` returns `true`. Any non-bool
+/// value (or non-Map non-null config) fails closed with [ClipRetimeException]
+/// ([clipRetimeInvalidCode]).
+bool parseClipPreservePitch(Object? raw) {
+  if (raw == null) return false;
+  if (raw is! Map) {
+    throw const ClipRetimeException(
+      clipRetimeInvalidCode,
+      'clip retime config must be a Map',
+    );
+  }
+  if (!raw.containsKey('preservePitch')) return false;
+  final value = raw['preservePitch'];
+  if (value is bool) return value;
+  throw const ClipRetimeException(
+    clipRetimeInvalidCode,
+    'preservePitch must be a bool',
+  );
+}
