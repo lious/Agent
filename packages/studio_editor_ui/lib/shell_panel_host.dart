@@ -557,11 +557,12 @@ class _CollapsibleCrossDeviceHandoffMountState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -586,20 +587,20 @@ class _CollapsibleCrossDeviceHandoffMountState
                   ),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           '同会话跨端算力与工程打包交接（X2）',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(palette.textPrimary),
                           ),
                         ),
                       ),
                       Icon(
                         _expanded ? Icons.expand_less : Icons.expand_more,
                         size: 18,
-                        color: const Color(EditingBayTokens.textSecondary),
+                        color: Color(palette.textSecondary),
                       ),
                     ],
                   ),

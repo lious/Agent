@@ -153,17 +153,38 @@ final class MotionLanguagePolicy {
 final class MotionLanguageLegend {
   const MotionLanguageLegend._();
 
-  static int colorForChannel(AdmittedKeyframeChannel channel) =>
-      switch (channel) {
-        AdmittedKeyframeChannel.opacity => EditingBayTokens.accent,
-        AdmittedKeyframeChannel.transform2d => EditingBayTokens.statusOk,
-        AdmittedKeyframeChannel.gain => EditingBayTokens.statusWarn,
-      };
+  static int colorForChannel(
+    AdmittedKeyframeChannel channel, {
+    EditingBayPalette? palette,
+  }) {
+    final resolved =
+        palette ??
+        EditingBayPalette.resolve(
+          skinMode: EditingBaySkinMode.darkPro,
+          accentPreset: EditingBayAccentPreset.iceBlue,
+        );
+    return switch (channel) {
+      AdmittedKeyframeChannel.opacity => resolved.accent,
+      AdmittedKeyframeChannel.transform2d => resolved.statusOk,
+      AdmittedKeyframeChannel.gain => resolved.statusWarn,
+    };
+  }
 
-  static int colorForTransition(AdmittedTransitionKind kind) => switch (kind) {
-    AdmittedTransitionKind.dissolve => EditingBayTokens.statusInfo,
-    AdmittedTransitionKind.incomingLuma => 0xFFD4A0FF,
-  };
+  static int colorForTransition(
+    AdmittedTransitionKind kind, {
+    EditingBayPalette? palette,
+  }) {
+    final resolved =
+        palette ??
+        EditingBayPalette.resolve(
+          skinMode: EditingBaySkinMode.darkPro,
+          accentPreset: EditingBayAccentPreset.iceBlue,
+        );
+    return switch (kind) {
+      AdmittedTransitionKind.dissolve => resolved.statusInfo,
+      AdmittedTransitionKind.incomingLuma => 0xFFD4A0FF,
+    };
+  }
 
   /// incomingLuma purple on the dark surface still needs AA text nearby;
   /// the legend always prints [AdmittedTransitionKind.label].

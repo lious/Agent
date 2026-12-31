@@ -64,6 +64,7 @@ class KeyframeCurveMiniGraph extends StatelessWidget {
           width: double.infinity,
           child: CustomPaint(
             painter: KeyframeCurvePainter(
+            palette: EditingBayPalette.of(context),
               marks: filtered,
               startSeconds: startSeconds,
               endSeconds: endSeconds,
@@ -113,6 +114,7 @@ class KeyframeCurvePainter extends CustomPainter {
     required this.color,
     required this.shape,
     required this.axis,
+    this.palette,
   });
 
   final List<AdmittedKeyframeMark> marks;
@@ -120,6 +122,7 @@ class KeyframeCurvePainter extends CustomPainter {
   final double minValue, maxValue, currentValue;
   final Color color, axis;
   final String shape;
+  final EditingBayPalette? palette;
 
   double _x(double time, Size size) {
     final span = endSeconds - startSeconds;
@@ -136,12 +139,18 @@ class KeyframeCurvePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final resolvedPalette =
+        palette ??
+        EditingBayPalette.resolve(
+          skinMode: EditingBaySkinMode.darkPro,
+          accentPreset: EditingBayAccentPreset.iceBlue,
+        );
     final grid = Paint()
       ..color = axis.withValues(alpha: 0.35)
       ..strokeWidth = 1;
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(EditingBayTokens.canvas).withValues(alpha: 0.35),
+      Paint()..color = Color(resolvedPalette.canvas).withValues(alpha: 0.35),
     );
     for (var i = 1; i < 4; i++) {
       final y = size.height * (i / 4);
@@ -205,13 +214,13 @@ class KeyframeCurvePainter extends CustomPainter {
       Offset(playX, 0),
       Offset(playX, size.height),
       Paint()
-        ..color = const Color(EditingBayTokens.statusError)
+        ..color = Color(resolvedPalette.statusError)
         ..strokeWidth = 1.5,
     );
     canvas.drawCircle(
       Offset(playX, _y(currentValue, size)),
       3.5,
-      Paint()..color = const Color(EditingBayTokens.statusError),
+      Paint()..color = Color(resolvedPalette.statusError),
     );
   }
 
@@ -231,6 +240,7 @@ class LiveGainMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final t = ((gainDb + 24) / 36).clamp(0.0, 1.0).toDouble();
     return Semantics(
       label: 'Live gain ${gainDb.toStringAsFixed(1)} dB',
@@ -247,7 +257,7 @@ class LiveGainMeter extends StatelessWidget {
                   widthFactor: 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Color(EditingBayTokens.statusWarn),
+                      color: Color(palette.statusWarn),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
