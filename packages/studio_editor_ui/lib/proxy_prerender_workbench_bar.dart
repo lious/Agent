@@ -211,48 +211,55 @@ class SmartPreRenderStatusBar extends StatelessWidget {
             ? '当前无预渲染区段'
             : '智能预渲染：绿 $valid 已缓存 · 红 $stale 脏区');
 
-    final counters = isEmptySegments
-        ? Text(
+    final counters = Wrap(
+      spacing: 8,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (isEmptySegments)
+          Text(
             '当前无预渲染区段',
-            key: Key('smart-prerender-empty-state'),
+            key: const Key('smart-prerender-empty-state'),
             style: TextStyle(
               color: Color(palette.textSecondary),
               fontSize: 12,
             ),
-          )
-        : Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.bolt,
-          size: 18,
-          color: Color(palette.statusOk),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          key: const Key('smart-prerender-valid-count'),
-          '绿 $valid',
-          style: TextStyle(
-            color: Color(palette.statusOk),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
           ),
-        ),
-        const SizedBox(width: 12),
-        Icon(
-          Icons.warning_amber,
-          size: 18,
-          color: Color(palette.statusError),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          key: const Key('smart-prerender-stale-count'),
-          '红 $stale',
-          style: TextStyle(
-            color: Color(palette.statusError),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.bolt,
+              size: 18,
+              color: Color(palette.statusOk),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              key: const Key('smart-prerender-valid-count'),
+              '绿 $valid',
+              style: TextStyle(
+                color: Color(palette.statusOk),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icon(
+              Icons.warning_amber,
+              size: 18,
+              color: Color(palette.statusError),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              key: const Key('smart-prerender-stale-count'),
+              '红 $stale',
+              style: TextStyle(
+                color: Color(palette.statusError),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -315,7 +322,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
                       liveRegion: true,
                       child: Row(
                         children: [
-                          counters,
+                          Flexible(child: counters),
                           const SizedBox(width: 10),
                           Expanded(child: noteText),
                         ],
@@ -334,7 +341,7 @@ class SmartPreRenderStatusBar extends StatelessWidget {
                       liveRegion: true,
                       child: Row(
                         children: [
-                          counters,
+                          Flexible(child: counters),
                           const SizedBox(width: 12),
                           Expanded(child: noteText),
                         ],

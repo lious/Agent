@@ -90,3 +90,20 @@
 | 版本 | 日期（UTC+8） | 修改人 | 摘要 |
 | --- | --- | --- | --- |
 | R1 | 2026-12-31 23:45 | `@美术设计` | 初版纯规划 R1：优先修复 M51 披露的 `SmartPreRenderStatusBar` 空态计数兼容回归（兼顾 `m38`/`ui_batch53`/`d7`），并全量清零 `collab_edit_panel.dart`（49）、`nerf_3dgs_l1_inspection_panel.dart`（44）、`live_transition_preview.dart`（34）共 127 处静态色至 `EditingBayPalette.of(context)`，确立严格 6 文件零冲突边界与 T1–T5 验收方案，提请 4/4 独立只读审查。 |
+
+---
+
+## R2 编码实现与实测实证（2026-12-31）
+
+1. **纯 RED 实证**：在未改动任何 `lib/` 前新增 `packages/studio_editor_ui/test/workbench_prerender_collab_3d_transition_skin_m52_20261231_test.dart`（T1–T5），串行实跑 `M52_PURE_RED_EXIT_CODE=1`（`+1 -4`，T1 空态缺 `smart-prerender-valid-count`、T2 缺动态皮肤、T3 浅色残留 `darkPro` 静态色、T5 命中静态 `EditingBayTokens.*` 颜色）。
+2. **GREEN 实现（共 7 文件，含 1 处预 M47 测试兼容同步）**：
+   - `packages/studio_editor_ui/lib/proxy_prerender_workbench_bar.dart`：`SmartPreRenderStatusBar` 改用 `Flexible(child: Wrap(...))` 在空态同时展示 `smart-prerender-empty-state` 与 `Icons.bolt`/`smart-prerender-valid-count`、`Icons.warning_amber`/`smart-prerender-stale-count`，同时闭合 `m38`、`ui_batch53` 与 `capability_d7` 三份测试。
+   - `packages/studio_editor_ui/lib/collab_edit_panel.dart`（49 处静态色清零 + 折叠头标题/副标题显式接入 `palette.textPrimary`/`textSecondary`）、`packages/studio_editor_ui/lib/nerf_3dgs_l1_inspection_panel.dart`（44 处静态色清零，含 `statusInfo` → `palette.accent`）、`packages/studio_editor_ui/lib/live_transition_preview.dart`（34 处静态色清零，含 `statusInfo` → `palette.accent`），合计 **127/127** 静态色清零至 `EditingBayPalette.of(context)`。
+   - `packages/studio_editor_ui/test/nerf_3dgs_l1_inspection_panel_m18_20261225_test.dart`（诚实披露的 1 处预 M47 静态串守卫同步，+4/-3）：将 T5 静态源码字串断言从 `EditingBayTokens.surface/surfaceRaised/accent` 同步为 `EditingBayPalette.of(context)` + `palette.surface/surfaceRaised/accent`，保持 `EditingBayTokens.minTouch` 及全部其余断言不变。
+3. **验证结果（限云端 Linux 静态检查与串行 Flutter 测试口径）**：
+   - `flutter analyze --no-pub` 6 文件：**`No issues found!`**；
+   - 10 文件串行回归（`--concurrency=1`：`m52` 5 + `m38` 5 + `ui_batch53` 2 + `capability_d7` 11 + `m51` 5 + `collab_edit_panel` 2 + `collab_x15` 5 + `nerf_m18` 5 + `live_transition_m32` 5 + `EditingBayTokens` 3）：**`48/48 All tests passed!`**。
+
+| 版本 | 日期 | 修改内容 |
+| --- | --- | --- |
+| R2 | 2026-12-31 | 完成纯 RED → GREEN 编码、闭合 `m38`/`ui_batch53` 空态基线回归、清零 3 面板 127 处静态色并同步 M18 T5 动态令牌守卫，10 文件串行 `48/48` 全绿 |

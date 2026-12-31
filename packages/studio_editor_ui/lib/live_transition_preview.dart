@@ -100,14 +100,18 @@ class LiveTransitionPreviewControls extends StatelessWidget {
 
   final StudioWorkbenchController controller;
 
-  Widget _sectionCard({required Key key, required Widget child}) {
+  Widget _sectionCard({
+    required EditingBayPalette palette,
+    required Key key,
+    required Widget child,
+  }) {
     return Material(
       key: key,
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: Padding(padding: const EdgeInsets.all(10), child: child),
     );
@@ -115,6 +119,7 @@ class LiveTransitionPreviewControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final kind = controller.effectiveTransitionKind;
     final progress = controller.effectiveTransitionProgress.clamp(0.0, 1.0);
     final softness = controller.lumaSoftness.clamp(0.001, 0.5);
@@ -125,10 +130,10 @@ class LiveTransitionPreviewControls extends StatelessWidget {
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      foregroundColor: const Color(EditingBayTokens.textPrimary),
+      foregroundColor: Color(palette.textPrimary),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
     );
     final primaryButtonStyle = TextButton.styleFrom(
@@ -138,8 +143,8 @@ class LiveTransitionPreviewControls extends StatelessWidget {
       ),
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      backgroundColor: const Color(EditingBayTokens.accent),
-      foregroundColor: const Color(EditingBayTokens.onAccent),
+      backgroundColor: Color(palette.accent),
+      foregroundColor: Color(palette.onAccent),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
       ),
@@ -147,11 +152,11 @@ class LiveTransitionPreviewControls extends StatelessWidget {
 
     return Material(
       key: const Key('live-transition-controls-panel'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -164,22 +169,22 @@ class LiveTransitionPreviewControls extends StatelessWidget {
               liveRegion: true,
               child: Material(
                 key: const Key('live-transition-honesty-badge'),
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
-                  side: const BorderSide(
-                    color: Color(EditingBayTokens.statusInfo),
+                  side: BorderSide(
+                    color: Color(palette.accent),
                   ),
                 ),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: Text(
                     '仅限已准入叠化与亮度转场实时预览；未准入技法显式拒绝且不回退。',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                       fontSize: 12,
                     ),
                   ),
@@ -188,6 +193,7 @@ class LiveTransitionPreviewControls extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             _sectionCard(
+      palette: palette,
               key: const Key('live-transition-kind-card'),
               child: Wrap(
                 spacing: 8,
@@ -202,16 +208,16 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                     ),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     visualDensity: VisualDensity.standard,
-                    selectedColor: const Color(EditingBayTokens.accent),
-                    backgroundColor: const Color(EditingBayTokens.surface),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.hairline),
+                    selectedColor: Color(palette.accent),
+                    backgroundColor: Color(palette.surface),
+                    side: BorderSide(
+                      color: Color(palette.hairline),
                     ),
                     labelStyle: TextStyle(
                       color: Color(
                         kind == AdmittedTransitionKind.dissolve
-                            ? EditingBayTokens.onAccent
-                            : EditingBayTokens.textPrimary,
+                            ? palette.onAccent
+                            : palette.textPrimary,
                       ),
                     ),
                   ),
@@ -224,16 +230,16 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                     ),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     visualDensity: VisualDensity.standard,
-                    selectedColor: const Color(EditingBayTokens.accent),
-                    backgroundColor: const Color(EditingBayTokens.surface),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.hairline),
+                    selectedColor: Color(palette.accent),
+                    backgroundColor: Color(palette.surface),
+                    side: BorderSide(
+                      color: Color(palette.hairline),
                     ),
                     labelStyle: TextStyle(
                       color: Color(
                         kind == AdmittedTransitionKind.incomingLuma
-                            ? EditingBayTokens.onAccent
-                            : EditingBayTokens.textPrimary,
+                            ? palette.onAccent
+                            : palette.textPrimary,
                       ),
                     ),
                   ),
@@ -242,17 +248,18 @@ class LiveTransitionPreviewControls extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             _sectionCard(
+      palette: palette,
               key: const Key('live-transition-playback-card'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Progress',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                            color: Color(palette.textPrimary),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -260,8 +267,8 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                       Text(
                         'p=${progress.toStringAsFixed(2)}',
                         key: const Key('live-transition-progress-label'),
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                        style: TextStyle(
+                          color: Color(palette.textSecondary),
                         ),
                       ),
                     ],
@@ -271,8 +278,8 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                     value: progress,
                     min: 0,
                     max: 1,
-                    activeColor: const Color(EditingBayTokens.accent),
-                    inactiveColor: const Color(EditingBayTokens.hairline),
+                    activeColor: Color(palette.accent),
+                    inactiveColor: Color(palette.hairline),
                     onChanged: controller.setTransitionProgress,
                   ),
                   Wrap(
@@ -305,17 +312,18 @@ class LiveTransitionPreviewControls extends StatelessWidget {
             if (kind == AdmittedTransitionKind.incomingLuma) ...[
               const SizedBox(height: 8),
               _sectionCard(
+      palette: palette,
                 key: const Key('live-transition-luma-card'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Softness',
                             style: TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                              color: Color(palette.textPrimary),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -323,8 +331,8 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                         Text(
                           softness.toStringAsFixed(3),
                           key: const Key('live-transition-softness-label'),
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textSecondary),
+                          style: TextStyle(
+                            color: Color(palette.textSecondary),
                           ),
                         ),
                       ],
@@ -334,8 +342,8 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                       value: softness,
                       min: 0.001,
                       max: 0.5,
-                      activeColor: const Color(EditingBayTokens.accent),
-                      inactiveColor: const Color(EditingBayTokens.hairline),
+                      activeColor: Color(palette.accent),
+                      inactiveColor: Color(palette.hairline),
                       onChanged: controller.setLumaSoftness,
                     ),
                     Wrap(
@@ -349,18 +357,18 @@ class LiveTransitionPreviewControls extends StatelessWidget {
                           onSelected: controller.setLumaInvert,
                           materialTapTargetSize: MaterialTapTargetSize.padded,
                           visualDensity: VisualDensity.standard,
-                          selectedColor: const Color(EditingBayTokens.accent),
-                          backgroundColor: const Color(
-                            EditingBayTokens.surface,
+                          selectedColor: Color(palette.accent),
+                          backgroundColor: Color(
+                            palette.surface,
                           ),
-                          side: const BorderSide(
-                            color: Color(EditingBayTokens.hairline),
+                          side: BorderSide(
+                            color: Color(palette.hairline),
                           ),
                           labelStyle: TextStyle(
                             color: Color(
                               controller.lumaInvert
-                                  ? EditingBayTokens.onAccent
-                                  : EditingBayTokens.textPrimary,
+                                  ? palette.onAccent
+                                  : palette.textPrimary,
                             ),
                           ),
                         ),
