@@ -59,3 +59,14 @@
 2. **向后兼容自审**：无 `WorkbenchLocaleScope` 时默认 `StudioLocale.zhHans` 且完全保留既有中文文案与全部公开 `Key`，确保 8 份既有测试零改动全绿。
 3. **窄屏阿语溢出风险自审**：已借鉴 X50 T4 经验，将 390px 阿语 RTL 纳入 T4 强断言，发现按钮 `Row` 溢出即时改为 `softWrap: true` / `Wrap`。
 4. **自审结论**：无未决问题，提请 `@啾啾` `@字幕导出` `@音频` `@美术设计` 4/4 只读审查；齐 4/4 后按严格纯 RED → GREEN 推进。
+
+## 8. R2 实施与云端 Linux 串行实测记录（2027-01-01）
+
+- **纯 RED 验证**（未改 `lib/` 前仅新增 `test/cross_device_final_4strips_5locale_rtl_i18n_x51_20270101_test.dart`）：`X51_PURE_RED_EXIT_CODE=1`（零编译错误，T2/T3/T5/T6 真实运行期断言失败）。
+- **实现变更**：
+  1. 新增 `packages/studio_editor_ui/lib/cross_device_final_4strips_i18n.dart`（264 项 5 语 `zhHans`/`en`/`ja`/`es`/`ar` 强类型文案表，无 `WorkbenchLocaleScope` 默认简体中文；同步保留 `zhHansDirectRtcLockLabel`/`zhHansLinuxScopeLockLabel` 常量以 100% 兼容既有公开静态常量 `CrossDeviceFleetDiagnosticsStrip.directRtcLockLabel`/`linuxScopeLockLabel`）。
+  2. 完成最后 4 份跨端条全部 265 处硬编码中文代码行清零（零残留非注释中文代码行），补齐 4 处仅包裹纯技术标识（`sessionId`/`manifestSha256`）的 LTR 守卫（`x51_scheduler_technical_ltr`、`x51_finalizer_technical_ltr`、`x51_comparator_technical_ltr`、`x51_fleet_technical_ltr`），并在 `comparator` 改为 build 期按当前语种格式化 Fail-Closed 错误提示。
+  3. 顺带修复 T4 在 390px 阿拉伯语 RTL 下捕获的 `cross_device_fleet_diagnostics_strip.dart` 折叠按钮 `Row` 19px 溢出（将折叠文案 `Text` 包入 `Flexible`）。
+- **静态分析**：`flutter analyze --no-pub` 6 项 → `No issues found!`。
+- **串行回归**（`flutter test --no-pub --concurrency=1`）：`x51`（`6/6`）+ `x45`/`x48` + 4 条全部 11 份既有基础/剪映对齐/协调/执行/处置测试共 **14 份套件** → **`61/61 All tests passed!`**，零既有测试改动。
+- **边界声明**：仅限云端 Linux 静态检查与串行 Flutter 测试口径；不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、六端全量完成或直接 RTC 可用（`directRtcAvailable == false` 保持不变）。

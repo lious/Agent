@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_final_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
@@ -78,6 +79,8 @@ class CrossDeviceMultiWorkloadSchedulerStrip extends StatefulWidget {
 class _CrossDeviceMultiWorkloadSchedulerStripState
     extends State<CrossDeviceMultiWorkloadSchedulerStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceFinal4StripsStrings get _strings =>
+      CrossDeviceFinal4StripsStrings.of(context);
   Color get _surfaceColor => Color(_palette.canvas);
   Color get _cardColor => Color(_palette.surface);
   Color get _raisedColor => Color(_palette.surfaceRaised);
@@ -164,17 +167,17 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
     ComputeSessionMultiWorkloadSchedule schedule,
   ) {
     if (schedule.localRole == ComputeSessionRole.standalone) {
-      return ('单机本地', _accentWarn);
+      return (_strings.schedStatusLocal, _accentWarn);
     }
     if (schedule.totalRemoteChunkCount > 0 &&
         schedule.totalLocalFallbackChunkCount == 0) {
-      return ('全远端并行', _accentReady);
+      return (_strings.schedStatusRemote, _accentReady);
     }
     if (schedule.totalRemoteChunkCount > 0 &&
         schedule.totalLocalFallbackChunkCount > 0) {
-      return ('混合调度', _accentInfo);
+      return (_strings.schedStatusHybrid, _accentInfo);
     }
-    return ('单机本地', _accentWarn);
+    return (_strings.schedStatusLocal, _accentWarn);
   }
 
   Color _priorityColor(ComputeWorkloadPriority priority) {
@@ -211,19 +214,19 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '跨端多作业优先级与全局槽位调度 · 输入校验失败（Fail-Closed）',
+                  _strings.schedFailClosedTitle,
                   style: TextStyle(
                     color: _accentBlock,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
                 ),
-                _statusBadge(label: '校验阻断', color: _accentBlock),
+                _statusBadge(label: _strings.statusBlockedShort, color: _accentBlock),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              error ?? '未知校验错误',
+              error ?? _strings.unknownValidationError,
               style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
@@ -256,7 +259,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '跨端多作业优先级与全局槽位调度（studio.computeSessionMultiWorkloadSchedule.v1）',
+                _strings.schedTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
@@ -277,7 +280,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                   border: Border.all(color: _accentInfo),
                 ),
                 child: Text(
-                  '角色 ${schedule.localRole.name}',
+                  '${_strings.schedRolePrefix}${schedule.localRole.name}',
                   style: TextStyle(
                     color: _accentInfo,
                     fontWeight: FontWeight.w700,
@@ -287,7 +290,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
               ),
               _actionButton(
                 key: const Key('xd10_multi_copy_summary'),
-                label: '复制调度摘要',
+                label: _strings.schedCopySummary,
                 onTap: () => _copySummary(schedule),
               ),
               if (_copiedSummary)
@@ -305,7 +308,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                     border: Border.all(color: _accentReady),
                   ),
                   child: Text(
-                    '已复制确定性调度摘要',
+                    _strings.schedCopiedSummary,
                     style: TextStyle(
                       color: _accentReady,
                       fontWeight: FontWeight.w700,
@@ -322,13 +325,13 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             runSpacing: 6,
             children: [
               _honestyBadge(
-                '直接 RTC 不可用 (directRtcAvailable=${schedule.directRtcAvailable})',
+                '${_strings.schedDirectRtcPrefix}${schedule.directRtcAvailable})',
               ),
               _honestyBadge(
-                schedule.verifiedOnLinuxOnly ? '仅云端 Linux 验证' : '非仅云端 Linux 验证',
+                schedule.verifiedOnLinuxOnly ? _strings.schedLinuxOnly : _strings.schedNonLinuxOnly,
               ),
               _honestyBadge(
-                schedule.sixPlatformHardwareVerified ? '六端真机已验收' : '六端真机未验收',
+                schedule.sixPlatformHardwareVerified ? _strings.schedSixPlatVerified : _strings.schedSixPlatUnverified,
               ),
             ],
           ),
@@ -345,13 +348,27 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '会话 ${schedule.sessionId} · 当前角色 ${schedule.localRole.name}',
-                  style: TextStyle(
-                    color: _textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      _strings.sessionLabel,
+                      style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                    Directionality(
+                      key: const Key('x51_scheduler_technical_ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        schedule.sessionId,
+                        style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
+                    ),
+                    Text(
+                      '· ${_strings.schedCurrentRolePrefix}${schedule.localRole.name}',
+                      style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w600, fontSize: 12),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -360,25 +377,25 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                   children: [
                     _metricPill(
                       key: const Key('xd10_multi_count_workloads'),
-                      label: '作业总数',
+                      label: _strings.schedKpiWorkloads,
                       value: '${schedule.totalWorkloadCount}',
                       color: _accentInfo,
                     ),
                     _metricPill(
                       key: const Key('xd10_multi_count_chunks'),
-                      label: '分片总数',
+                      label: _strings.schedKpiChunks,
                       value: '${schedule.totalChunkCount}',
                       color: _textPrimary,
                     ),
                     _metricPill(
                       key: const Key('xd10_multi_count_remote'),
-                      label: '远端分发',
+                      label: _strings.schedKpiRemote,
                       value: '${schedule.totalRemoteChunkCount}',
                       color: _accentReady,
                     ),
                     _metricPill(
                       key: const Key('xd10_multi_count_local'),
-                      label: '本地回落',
+                      label: _strings.schedKpiLocal,
                       value: '${schedule.totalLocalFallbackChunkCount}',
                       color: _accentWarn,
                     ),
@@ -387,13 +404,13 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 const SizedBox(height: 8),
                 Text(
                   sortedPeerIds.isEmpty
-                      ? '节点槽位占用：无'
-                      : '节点槽位占用：${sortedPeerIds.map((id) => '$id=${schedule.peerSlotUsageByPeerId[id]}').join(' · ')}',
+                      ? _strings.schedSlotUsageNone
+                      : '${_strings.schedSlotUsagePrefix}${sortedPeerIds.map((id) => '$id=${schedule.peerSlotUsageByPeerId[id]}').join(' · ')}',
                   style: TextStyle(color: _textSecondary, fontSize: 11),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '调度摘要 scheduleSha256（64-hex）',
+                  _strings.schedShaLabel,
                   style: TextStyle(
                     color: _textSecondary,
                     fontWeight: FontWeight.w600,
@@ -417,13 +434,13 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             children: [
               _touchChip(
                 key: const Key('xd10_multi_role_coordinator'),
-                label: '协同调度 (coordinator)',
+                label: _strings.schedRoleCoordinatorBtn,
                 selected: _localRole == ComputeSessionRole.coordinator,
                 onTap: () => _selectRole(ComputeSessionRole.coordinator),
               ),
               _touchChip(
                 key: const Key('xd10_multi_role_standalone'),
-                label: '单机回落 (standalone)',
+                label: _strings.schedRoleStandaloneBtn,
                 selected: _localRole == ComputeSessionRole.standalone,
                 onTap: () => _selectRole(ComputeSessionRole.standalone),
               ),
@@ -437,7 +454,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
             children: [
               _touchChip(
                 key: const Key('xd10_multi_filter_all'),
-                label: '全部 (${schedule.scheduledWorkloads.length})',
+                label: '${_strings.allWord} (${schedule.scheduledWorkloads.length})',
                 selected: _priorityFilter == null,
                 onTap: () => _selectPriorityFilter(null),
               ),
@@ -468,7 +485,7 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
                 border: Border.all(color: _borderColor),
               ),
               child: Text(
-                '当前优先级筛选条件下无调度作业。',
+                _strings.schedFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             )
@@ -534,8 +551,8 @@ class _CrossDeviceMultiWorkloadSchedulerStripState
           ),
           const SizedBox(height: 6),
           Text(
-            '提交序 #${entry.submissionOrder} · 总分片 $totalChunks · '
-            '远端分发 ${entry.remoteChunkCount} · 本地回落 ${entry.localFallbackChunkCount}',
+            '${_strings.schedOrderPrefix}${entry.submissionOrder} · ${_strings.schedTotalChunksPrefix}$totalChunks · '
+            '${_strings.schedKpiRemote} ${entry.remoteChunkCount} · ${_strings.schedKpiLocal} ${entry.localFallbackChunkCount}',
             style: TextStyle(color: _textSecondary, fontSize: 11),
           ),
         ],

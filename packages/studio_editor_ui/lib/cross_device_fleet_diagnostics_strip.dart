@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_final_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_state_view.dart';
 import 'package:studio_peer_ui/compute_session_diagnostics_fleet_aggregator.dart';
@@ -174,8 +175,10 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
     return lines.join('\n');
   }
 
-  static const String directRtcLockLabel = '直接 RTC 不可用（托管网络策略）';
-  static const String linuxScopeLockLabel = '仅限云端 Linux 本机验证';
+  static const String directRtcLockLabel =
+      CrossDeviceFinal4StripsStrings.zhHansDirectRtcLockLabel;
+  static const String linuxScopeLockLabel =
+      CrossDeviceFinal4StripsStrings.zhHansLinuxScopeLockLabel;
 
   final ComputeSessionDiagnosticsFleetSummary? summary;
   final bool initiallyExpanded;
@@ -206,6 +209,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
 class _CrossDeviceFleetDiagnosticsStripState
     extends State<CrossDeviceFleetDiagnosticsStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceFinal4StripsStrings get _strings =>
+      CrossDeviceFinal4StripsStrings.of(context);
 
   static const ComputeSessionDiagnosticsFleetRemediationPlanner _planner =
       ComputeSessionDiagnosticsFleetRemediationPlanner();
@@ -349,17 +354,17 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     return switch (liveness) {
       ComputePeerDiagnosticsLiveness.fresh => (
-        '在线',
+        _strings.flOnline,
         Color(_palette.statusOk),
         Icons.check_circle_outline,
       ),
       ComputePeerDiagnosticsLiveness.stale => (
-        '已过期',
+        _strings.flStale,
         Color(_palette.statusWarn),
         Icons.schedule_outlined,
       ),
       ComputePeerDiagnosticsLiveness.clockSkewed => (
-        '时钟偏移',
+        _strings.flClockSkew,
         Color(_palette.statusError),
         Icons.warning_amber_outlined,
       ),
@@ -371,22 +376,22 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     return switch (readiness) {
       ComputeFleetRemediationReadiness.idle => (
-        '空闲（无节点）',
+        _strings.flIdle,
         Color(_palette.textSecondary),
         Icons.hourglass_empty_outlined,
       ),
       ComputeFleetRemediationReadiness.ready => (
-        '就绪（无需处置）',
+        _strings.flReadyNoAction,
         Color(_palette.statusOk),
         Icons.verified_outlined,
       ),
       ComputeFleetRemediationReadiness.actionRequired => (
-        '需要处置',
+        _strings.flActionRequired,
         Color(_palette.statusWarn),
         Icons.build_circle_outlined,
       ),
       ComputeFleetRemediationReadiness.blockedByPolicy => (
-        '策略阻断（fail-closed）',
+        _strings.flPolicyBlocked,
         Color(_palette.statusError),
         Icons.gpp_bad_outlined,
       ),
@@ -398,17 +403,17 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     return switch (severity) {
       ComputeFleetRemediationSeverity.critical => (
-        '严重',
+        _strings.flSeverityCritical,
         Color(_palette.statusError),
         Icons.error_outline,
       ),
       ComputeFleetRemediationSeverity.warning => (
-        '警告',
+        _strings.flSeverityWarning,
         Color(_palette.statusWarn),
         Icons.warning_amber_outlined,
       ),
       ComputeFleetRemediationSeverity.info => (
-        '提示',
+        _strings.flSeverityInfo,
         Color(_palette.statusInfo),
         Icons.info_outline,
       ),
@@ -417,10 +422,10 @@ class _CrossDeviceFleetDiagnosticsStripState
 
   String _actionKindLabel(ComputeFleetRemediationActionKind kind) {
     return switch (kind) {
-      ComputeFleetRemediationActionKind.quarantinePolicyViolator => '隔离策略违例节点',
-      ComputeFleetRemediationActionKind.rebuildReceiver => '重建远端接收器',
-      ComputeFleetRemediationActionKind.resyncPeerClock => '重新校准节点时钟',
-      ComputeFleetRemediationActionKind.evictOrProbeStalePeer => '探测或驱逐过期节点',
+      ComputeFleetRemediationActionKind.quarantinePolicyViolator => _strings.flActQuarantine,
+      ComputeFleetRemediationActionKind.rebuildReceiver => _strings.flActRebuildReceiver,
+      ComputeFleetRemediationActionKind.resyncPeerClock => _strings.flActResyncClock,
+      ComputeFleetRemediationActionKind.evictOrProbeStalePeer => _strings.flActEvictStale,
     };
   }
 
@@ -428,19 +433,19 @@ class _CrossDeviceFleetDiagnosticsStripState
     final String label;
     final Color color;
     if (s == null) {
-      label = '状态：暂无集群摘要';
+      label = _strings.flLiveNoSummary;
       color = Color(_palette.textSecondary);
     } else if (s.policyViolationCount > 0) {
-      label = '状态：策略违例阻断';
+      label = _strings.flLivePolicyBlocked;
       color = Color(_palette.statusError);
     } else if (s.fleetHealth == ComputeSessionFleetHealth.degraded) {
-      label = '状态：集群降级';
+      label = _strings.flLiveDegraded;
       color = Color(_palette.statusWarn);
     } else if (s.fleetHealth == ComputeSessionFleetHealth.healthy) {
-      label = '状态：集群健康';
+      label = _strings.flLiveHealthy;
       color = Color(_palette.statusOk);
     } else {
-      label = '状态：集群空载';
+      label = _strings.flLiveEmpty;
       color = Color(_palette.textSecondary);
     }
     return Semantics(
@@ -483,7 +488,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
               child: Text(
-                '复制集群摘要',
+                _strings.flCopySummary,
                 style: TextStyle(
                   color: _copiedSummary
                       ? Color(_palette.onAccent)
@@ -690,7 +695,7 @@ class _CrossDeviceFleetDiagnosticsStripState
   Widget _buildRemediationActionRow(ComputeFleetRemediationAction action) {
     final (sevLabel, sevColor, sevIcon) = _severityMeta(action.severity);
     final scopeLabel =
-        action.targetPeerId == null ? '会话级' : '节点: ${action.targetPeerId}';
+        action.targetPeerId == null ? _strings.flSessionLevel : '${_strings.flPeerColonPrefix}${action.targetPeerId}';
     final onSelect = widget.onSelectAction;
 
     return Container(
@@ -790,7 +795,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                     ),
                   ),
                   child: Text(
-                    '选择处置',
+                    _strings.flSelectAction,
                     style: TextStyle(
                       color: Color(_palette.accent),
                       fontSize: 12,
@@ -850,7 +855,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '车队处置计划',
+                _strings.flRemPlanTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -864,13 +869,13 @@ class _CrossDeviceFleetDiagnosticsStripState
               ),
               if (standaloneView)
                 _badge(
-                  label: '仅处置计划视图',
+                  label: _strings.flRemPlanOnly,
                   color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (digestMismatch)
                 _badge(
-                  label: '摘要不匹配（非当前车队快照）',
+                  label: _strings.flDigestMismatchFleet,
                   color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
@@ -881,10 +886,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             spacing: 6,
             runSpacing: 6,
             children: [
-              _metricPill('严重: ${plan.criticalActionCount}'),
-              _metricPill('警告: ${plan.warningActionCount}'),
-              _metricPill('总动作: ${plan.totalActionCount}'),
-              _metricPill('计划摘要 ${_shortDigest(plan.planDigest)}'),
+              _metricPill('${_strings.flCritColonPrefix}${plan.criticalActionCount}'),
+              _metricPill('${_strings.flWarnColonPrefix}${plan.warningActionCount}'),
+              _metricPill('${_strings.flTotalActPrefix}${plan.totalActionCount}'),
+              _metricPill('${_strings.flPlanDigestPrefix}${_shortDigest(plan.planDigest)}'),
             ],
           ),
           if (plan.actions.isNotEmpty) ...[
@@ -932,16 +937,16 @@ class _CrossDeviceFleetDiagnosticsStripState
                         color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      Flexible(child: Text(
                         _remediationExpanded
-                            ? '收起处置动作（${plan.actions.length}）'
-                            : '展开处置动作（${plan.actions.length}）',
+                            ? '${_strings.flCollapseRemPrefix}${plan.actions.length}${_strings.flCloseParen}'
+                            : '${_strings.flExpandRemPrefix}${plan.actions.length}${_strings.flCloseParen}',
                         style: TextStyle(
                           color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),
@@ -958,7 +963,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip
                         .remediationFilterAllKey,
-                    label: '全部（${plan.actions.length}）',
+                    label: '${_strings.allWord}${_strings.flOpenParen}${plan.actions.length}${_strings.flCloseParen}',
                     selected:
                         _remediationFilter == _RemediationSeverityFilter.all,
                     onTap: () => setState(
@@ -968,7 +973,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip
                         .remediationFilterCriticalKey,
-                    label: '严重（${criticalActions.length}）',
+                    label: '${_strings.flSeverityCritical}${_strings.flOpenParen}${criticalActions.length}${_strings.flCloseParen}',
                     selected: _remediationFilter ==
                         _RemediationSeverityFilter.critical,
                     onTap: () => setState(
@@ -979,7 +984,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip
                         .remediationFilterWarningKey,
-                    label: '警告（${warningActions.length}）',
+                    label: '${_strings.flSeverityWarning}${_strings.flOpenParen}${warningActions.length}${_strings.flCloseParen}',
                     selected: _remediationFilter ==
                         _RemediationSeverityFilter.warning,
                     onTap: () => setState(
@@ -990,11 +995,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ],
               ),
               if (visibleActions.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: WorkbenchStateView.empty(
-                    title: '当前筛选无匹配处置动作',
-                    detail: '可切换至「全部」查看其余确定性处置项',
+                    title: _strings.flRemFilterEmptyTitle,
+                    detail: _strings.flRemFilterEmptyDetail,
                     compact: true,
                   ),
                 )
@@ -1018,27 +1023,27 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     return switch (outcome) {
       ComputeRemediationActionOutcome.applied => (
-        '已执行',
+        _strings.flOutcomeApplied,
         Color(_palette.statusOk),
         Icons.check_circle_outline,
       ),
       ComputeRemediationActionOutcome.skippedAlreadyApplied => (
-        '已跳过（重复）',
+        _strings.flOutcomeSkipped,
         Color(_palette.textSecondary),
         Icons.fast_forward_outlined,
       ),
       ComputeRemediationActionOutcome.deferred => (
-        '已延后',
+        _strings.flOutcomeDeferred,
         Color(_palette.statusWarn),
         Icons.schedule_outlined,
       ),
       ComputeRemediationActionOutcome.advisoryOnly => (
-        '仅建议',
+        _strings.flOutcomeAdvisory,
         Color(_palette.statusInfo),
         Icons.info_outline,
       ),
       ComputeRemediationActionOutcome.requiresSessionRebuild => (
-        '需重建接收器',
+        _strings.flOutcomeRebuild,
         Color(_palette.statusError),
         Icons.restart_alt_outlined,
       ),
@@ -1056,7 +1061,7 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     final (outLabel, outColor, outIcon) = _outcomeMeta(record.outcome);
     final scopeLabel =
-        record.targetPeerId == null ? '会话级' : '节点: ${record.targetPeerId}';
+        record.targetPeerId == null ? _strings.flSessionLevel : '${_strings.flPeerColonPrefix}${record.targetPeerId}';
 
     return Container(
       margin: const EdgeInsets.only(top: 6),
@@ -1104,11 +1109,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              if (record.evictedFromReceiver) _metricPill('已从接收器驱逐'),
-              if (record.replayWatermarkPreserved) _metricPill('保留防重放水位'),
+              if (record.evictedFromReceiver) _metricPill(_strings.flEvictedFromReceiver),
+              if (record.replayWatermarkPreserved) _metricPill(_strings.flReplayWatermark),
               if (record.quarantined)
                 _badge(
-                  label: '已隔离',
+                  label: _strings.flQuarantinedBadge,
                   color: Color(_palette.statusError),
                   icon: Icons.gpp_bad_outlined,
                 ),
@@ -1161,7 +1166,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '处置执行报告',
+                _strings.flExecReportTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -1170,25 +1175,25 @@ class _CrossDeviceFleetDiagnosticsStripState
               ),
               if (report.requiresRebuildCount > 0)
                 _badge(
-                  label: '需要重建会话接收器',
+                  label: _strings.flNeedRebuildReceiver,
                   color: Color(_palette.statusError),
                   icon: Icons.restart_alt_outlined,
                 ),
               if (standaloneView)
                 _badge(
-                  label: '仅执行报告视图',
+                  label: _strings.flExecReportOnly,
                   color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (planDigestMismatch)
                 _badge(
-                  label: '计划摘要不匹配（非当前处置计划）',
+                  label: _strings.flPlanDigestMismatch,
                   color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (summaryDigestMismatch)
                 _badge(
-                  label: '摘要不匹配（非当前车队快照）',
+                  label: _strings.flDigestMismatchFleet,
                   color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
@@ -1199,15 +1204,15 @@ class _CrossDeviceFleetDiagnosticsStripState
             spacing: 6,
             runSpacing: 6,
             children: [
-              _metricPill('已执行: ${report.appliedCount}'),
-              _metricPill('已跳过: ${report.skippedCount}'),
-              _metricPill('已延后: ${report.deferredCount}'),
-              _metricPill('仅建议: ${report.advisoryCount}'),
-              _metricPill('需重建: ${report.requiresRebuildCount}'),
+              _metricPill('${_strings.flAppliedColon}${report.appliedCount}'),
+              _metricPill('${_strings.flSkippedColon}${report.skippedCount}'),
+              _metricPill('${_strings.flDeferredColon}${report.deferredCount}'),
+              _metricPill('${_strings.flAdvisoryColon}${report.advisoryCount}'),
+              _metricPill('${_strings.flNeedRebuildColon}${report.requiresRebuildCount}'),
               _metricPill(
-                '自动驱逐过期: ${report.allowAutoEvictStale ? '开启' : '关闭'}',
+                '${_strings.flAutoEvictPrefix}${report.allowAutoEvictStale ? _strings.flToggleOn : _strings.flToggleOff}',
               ),
-              _metricPill('报告摘要 ${_shortDigest(report.reportDigest)}'),
+              _metricPill('${_strings.flReportDigestPrefix}${_shortDigest(report.reportDigest)}'),
             ],
           ),
           if (report.quarantinedPeerIds.isNotEmpty) ...[
@@ -1218,7 +1223,7 @@ class _CrossDeviceFleetDiagnosticsStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '隔离节点清单',
+                  _strings.flQuarantineListTitle,
                   style: TextStyle(
                     color: Color(_palette.textSecondary),
                     fontSize: 11,
@@ -1228,7 +1233,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                 for (final peerId in report.quarantinedPeerIds) ...[
                   _metricPill(peerId),
                   _badge(
-                    label: '已隔离',
+                    label: _strings.flQuarantinedBadge,
                     color: Color(_palette.statusError),
                     icon: Icons.gpp_bad_outlined,
                   ),
@@ -1259,7 +1264,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                             ),
                           ),
                           child: Text(
-                            '解除隔离',
+                            _strings.flReleaseQuarantine,
                             style: TextStyle(
                               color: Color(_palette.accent),
                               fontSize: 12,
@@ -1318,16 +1323,16 @@ class _CrossDeviceFleetDiagnosticsStripState
                         color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      Flexible(child: Text(
                         _executionExpanded
-                            ? '收起执行明细（${report.records.length}）'
-                            : '展开执行明细（${report.records.length}）',
+                            ? '${_strings.flCollapseExecPrefix}${report.records.length}${_strings.flCloseParen}'
+                            : '${_strings.flExpandExecPrefix}${report.records.length}${_strings.flCloseParen}',
                         style: TextStyle(
                           color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),
@@ -1343,7 +1348,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                 children: [
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip.executionFilterAllKey,
-                    label: '全部（${report.records.length}）',
+                    label: '${_strings.allWord}${_strings.flOpenParen}${report.records.length}${_strings.flCloseParen}',
                     selected: _executionFilter == _ExecutionOutcomeFilter.all,
                     onTap: () => setState(
                       () => _executionFilter = _ExecutionOutcomeFilter.all,
@@ -1352,7 +1357,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip
                         .executionFilterAppliedKey,
-                    label: '已执行（${appliedRecords.length}）',
+                    label: '${_strings.flOutcomeApplied}${_strings.flOpenParen}${appliedRecords.length}${_strings.flCloseParen}',
                     selected:
                         _executionFilter == _ExecutionOutcomeFilter.applied,
                     onTap: () => setState(
@@ -1362,7 +1367,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip
                         .executionFilterPendingKey,
-                    label: '待处理（${pendingRecords.length}）',
+                    label: '${_strings.flPendingWord}${_strings.flOpenParen}${pendingRecords.length}${_strings.flCloseParen}',
                     selected:
                         _executionFilter == _ExecutionOutcomeFilter.pending,
                     onTap: () => setState(
@@ -1372,11 +1377,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ],
               ),
               if (visibleRecords.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: WorkbenchStateView.empty(
-                    title: '当前筛选无匹配执行记录',
-                    detail: '可切换至「全部」查看其余确定性执行明细',
+                    title: _strings.flExecFilterEmptyTitle,
+                    detail: _strings.flExecFilterEmptyDetail,
                     compact: true,
                   ),
                 )
@@ -1398,8 +1403,8 @@ class _CrossDeviceFleetDiagnosticsStripState
 
   String _syncTriggerLabel(ComputeCoordinatorOfflineTrigger trigger) {
     return switch (trigger) {
-      ComputeCoordinatorOfflineTrigger.quarantined => '隔离触发',
-      ComputeCoordinatorOfflineTrigger.evictedStale => '过期驱逐',
+      ComputeCoordinatorOfflineTrigger.quarantined => _strings.flTrigQuarantined,
+      ComputeCoordinatorOfflineTrigger.evictedStale => _strings.flTrigEvictedStale,
     };
   }
 
@@ -1408,22 +1413,22 @@ class _CrossDeviceFleetDiagnosticsStripState
   ) {
     return switch (outcome) {
       ComputeCoordinatorSyncOutcome.markedOfflineAndRebalanced => (
-        '已下线并重平衡',
+        _strings.flSyncOfflinedRebalanced,
         Color(_palette.statusOk),
         Icons.swap_horiz_outlined,
       ),
       ComputeCoordinatorSyncOutcome.markedOfflineNoActiveJobs => (
-        '已下线（无在途作业）',
+        _strings.flSyncOfflinedNoInflight,
         Color(_palette.statusInfo),
         Icons.power_settings_new_outlined,
       ),
       ComputeCoordinatorSyncOutcome.alreadyOffline => (
-        '原本已离线',
+        _strings.flSyncAlreadyOffline,
         Color(_palette.textSecondary),
         Icons.cloud_off_outlined,
       ),
       ComputeCoordinatorSyncOutcome.peerNotInCoordinator => (
-        '调度器未登记',
+        _strings.flSyncUnknownPeer,
         Color(_palette.statusWarn),
         Icons.help_outline,
       ),
@@ -1525,13 +1530,13 @@ class _CrossDeviceFleetDiagnosticsStripState
                 for (final jobId in record.rebalancedJobIds)
                   _buildSyncJobChip(
                     jobId: jobId,
-                    prefix: '重平衡',
+                    prefix: _strings.flRebalanceWord,
                     accentColor: Color(_palette.statusOk),
                   ),
                 for (final jobId in record.fallbackToLocalJobIds)
                   _buildSyncJobChip(
                     jobId: jobId,
-                    prefix: '本地回退',
+                    prefix: _strings.flLocalFallbackWord,
                     accentColor: Color(_palette.statusWarn),
                   ),
               ],
@@ -1583,7 +1588,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '调度器同步结果',
+                _strings.flSyncTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -1592,31 +1597,31 @@ class _CrossDeviceFleetDiagnosticsStripState
               ),
               if (standaloneView)
                 _badge(
-                  label: '仅调度同步视图',
+                  label: _strings.flSyncOnlyView,
                   color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (syncReport.sessionRebuildRequired)
                 _badge(
-                  label: '调度会话需重建（未静默清空）',
+                  label: _strings.flSyncNeedRebuild,
                   color: Color(_palette.statusError),
                   icon: Icons.restart_alt_outlined,
                 ),
               if (reportDigestMismatch)
                 _badge(
-                  label: '执行报告摘要不匹配（非当前执行报告）',
+                  label: _strings.flExecReportMismatch,
                   color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (planDigestMismatch)
                 _badge(
-                  label: '计划摘要不匹配（非当前处置计划）',
+                  label: _strings.flPlanDigestMismatch,
                   color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (summaryDigestMismatch)
                 _badge(
-                  label: '摘要不匹配（非当前车队快照）',
+                  label: _strings.flDigestMismatchFleet,
                   color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
@@ -1627,15 +1632,15 @@ class _CrossDeviceFleetDiagnosticsStripState
             spacing: 6,
             runSpacing: 6,
             children: [
-              _metricPill('新下线: ${syncReport.offlinedPeerCount}'),
-              _metricPill('已离线: ${syncReport.alreadyOfflinePeerCount}'),
-              _metricPill('未注册: ${syncReport.unknownPeerCount}'),
-              _metricPill('重平衡作业: ${syncReport.totalRebalancedJobCount}'),
-              _metricPill('本地回退: ${syncReport.totalLocalFallbackJobCount}'),
-              _metricPill('同步摘要 ${_shortDigest(syncReport.syncDigest)}'),
+              _metricPill('${_strings.flNewOfflineColon}${syncReport.offlinedPeerCount}'),
+              _metricPill('${_strings.flAlreadyOfflineColon}${syncReport.alreadyOfflinePeerCount}'),
+              _metricPill('${_strings.flUnknownColon}${syncReport.unknownPeerCount}'),
+              _metricPill('${_strings.flRebalancedJobsColon}${syncReport.totalRebalancedJobCount}'),
+              _metricPill('${_strings.flLocalFallbackJobsColon}${syncReport.totalLocalFallbackJobCount}'),
+              _metricPill('${_strings.flSyncDigestPrefix}${_shortDigest(syncReport.syncDigest)}'),
               if (syncReport.activeQuarantinedPeerIds.isNotEmpty)
                 _metricPill(
-                  '生效隔离节点: ${syncReport.activeQuarantinedPeerIds.join(', ')}',
+                  '${_strings.flActiveQuarantinedColon}${syncReport.activeQuarantinedPeerIds.join(', ')}',
                 ),
             ],
           ),
@@ -1684,16 +1689,16 @@ class _CrossDeviceFleetDiagnosticsStripState
                         color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
-                      Text(
+                      Flexible(child: Text(
                         _syncExpanded
-                            ? '收起调度同步明细（${syncReport.records.length}）'
-                            : '展开调度同步明细（${syncReport.records.length}）',
+                            ? '${_strings.flCollapseSyncPrefix}${syncReport.records.length}${_strings.flCloseParen}'
+                            : '${_strings.flExpandSyncPrefix}${syncReport.records.length}${_strings.flCloseParen}',
                         style: TextStyle(
                           color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
-                      ),
+                      )),
                     ],
                   ),
                 ),
@@ -1709,7 +1714,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                 children: [
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip.syncFilterAllKey,
-                    label: '全部（${syncReport.records.length}）',
+                    label: '${_strings.allWord}${_strings.flOpenParen}${syncReport.records.length}${_strings.flCloseParen}',
                     selected: _syncFilter == _SyncRecordFilter.all,
                     onTap: () => setState(
                       () => _syncFilter = _SyncRecordFilter.all,
@@ -1718,7 +1723,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _filterButton(
                     key:
                         CrossDeviceFleetDiagnosticsStrip.syncFilterRebalancedKey,
-                    label: '含重平衡（${rebalancedRecords.length}）',
+                    label: '${_strings.flWithRebalanced}${_strings.flOpenParen}${rebalancedRecords.length}${_strings.flCloseParen}',
                     selected: _syncFilter == _SyncRecordFilter.rebalanced,
                     onTap: () => setState(
                       () => _syncFilter = _SyncRecordFilter.rebalanced,
@@ -1726,7 +1731,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   ),
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip.syncFilterFallbackKey,
-                    label: '含本地回退（${fallbackRecords.length}）',
+                    label: '${_strings.flWithFallback}${_strings.flOpenParen}${fallbackRecords.length}${_strings.flCloseParen}',
                     selected: _syncFilter == _SyncRecordFilter.fallback,
                     onTap: () => setState(
                       () => _syncFilter = _SyncRecordFilter.fallback,
@@ -1735,11 +1740,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ],
               ),
               if (visibleRecords.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: WorkbenchStateView.empty(
-                    title: '当前筛选无匹配同步记录',
-                    detail: '可切换至「全部」查看其余确定性节点同步明细',
+                    title: _strings.flSyncFilterEmptyTitle,
+                    detail: _strings.flSyncFilterEmptyDetail,
                     compact: true,
                   ),
                 )
@@ -1811,7 +1816,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '多端诊断车队摘要',
+                _strings.flFleetTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 13,
@@ -1819,12 +1824,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               ),
               _badge(
-                label: CrossDeviceFleetDiagnosticsStrip.directRtcLockLabel,
+                label: _strings.honestyDirectRtcUnavailable,
                 color: Color(_palette.statusWarn),
                 icon: Icons.lock_outline,
               ),
               _badge(
-                label: CrossDeviceFleetDiagnosticsStrip.linuxScopeLockLabel,
+                label: _strings.honestyLinuxOnlyLocal,
                 color: Color(_palette.statusInfo),
                 icon: Icons.verified_outlined,
               ),
@@ -1835,7 +1840,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   key: CrossDeviceFleetDiagnosticsStrip.copiedBadgeKey,
                   liveRegion: true,
                   child: _badge(
-                    label: '已复制集群摘要',
+                    label: _strings.flCopiedSummary,
                     color: Color(_palette.statusOk),
                     icon: Icons.check_circle_outline,
                   ),
@@ -1852,9 +1857,9 @@ class _CrossDeviceFleetDiagnosticsStripState
               widget.auditTrail == null &&
               widget.wireMesh == null &&
               widget.chaosReport == null)
-            const WorkbenchStateView.empty(
-              title: '暂无多端车队诊断摘要',
-              detail: '尚未接收到远端节点诊断信封；未伪造任何在线节点或心跳数据',
+            WorkbenchStateView.empty(
+              title: _strings.flNoSummaryTitle,
+              detail: _strings.flNoSummaryDetail,
               compact: true,
             )
           else if (!isSummaryEmpty) ...[
@@ -1865,13 +1870,13 @@ class _CrossDeviceFleetDiagnosticsStripState
               children: [
                 if (s.fleetHealth == ComputeSessionFleetHealth.healthy)
                   _badge(
-                    label: '正常',
+                    label: _strings.flHealthNormal,
                     color: Color(_palette.statusOk),
                     icon: Icons.check_circle_outline,
                   )
                 else
                   _badge(
-                    label: '降级',
+                    label: _strings.flHealthDegraded,
                     color: Color(_palette.statusError),
                     icon: Icons.error_outline,
                   ),
@@ -1883,12 +1888,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                   ),
                 if (s.policyViolationCount > 0)
                   _badge(
-                    label: '违例节点: ${s.policyViolationCount}',
+                    label: '${_strings.flViolatorsColon}${s.policyViolationCount}',
                     color: Color(_palette.statusError),
                   ),
                 if (s.receiverClosed)
                   _badge(
-                    label: '接收器已关闭',
+                    label: _strings.flReceiverClosed,
                     color: Color(_palette.statusWarn),
                     icon: Icons.portable_wifi_off_outlined,
                   ),
@@ -1899,12 +1904,16 @@ class _CrossDeviceFleetDiagnosticsStripState
               spacing: 6,
               runSpacing: 6,
               children: [
-                _metricPill('会话 ${s.sessionId}'),
+                Directionality(
+            key: const Key('x51_fleet_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: _metricPill(s.sessionId),
+          ),
                 _metricPill(
-                  '节点 ${s.totalPeerCount}（在线 ${s.freshPeerCount} / 过期 ${s.stalePeerCount} / 偏移 ${s.clockSkewedPeerCount}）',
+                  '${_strings.flNodesPrefix}${s.totalPeerCount}${_strings.flOpenParen}${_strings.flOnline} ${s.freshPeerCount} / ${_strings.flStale} ${s.stalePeerCount} / ${_strings.flClockSkew} ${s.clockSkewedPeerCount}${_strings.flCloseParen}',
                 ),
                 _metricPill(
-                  '信封 接收 ${s.acceptedEnvelopeCount} / 拒绝 ${s.rejectedEnvelopeCount}',
+                  '${_strings.flEnvelopesPrefix}${s.acceptedEnvelopeCount}${_strings.flRejectedSlash}${s.rejectedEnvelopeCount}',
                 ),
                 _metricPill('SHA-256 ${_shortDigest(s.summaryDigest)}'),
               ],
@@ -1955,8 +1964,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                       const SizedBox(width: 6),
                       Text(
                         _expanded
-                            ? '收起节点明细（${s.peers.length}）'
-                            : '展开节点明细（${s.peers.length}）',
+                            ? '${_strings.flCollapsePeersPrefix}${s.peers.length}${_strings.flCloseParen}'
+                            : '${_strings.flExpandPeersPrefix}${s.peers.length}${_strings.flCloseParen}',
                         style: TextStyle(
                           color: Color(_palette.textPrimary),
                           fontSize: 12,
@@ -1978,13 +1987,13 @@ class _CrossDeviceFleetDiagnosticsStripState
                 children: [
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip.filterAllKey,
-                    label: '全部（${s.peers.length}）',
+                    label: '${_strings.allWord}${_strings.flOpenParen}${s.peers.length}${_strings.flCloseParen}',
                     selected: _filter == _FleetPeerFilter.all,
                     onTap: () => setState(() => _filter = _FleetPeerFilter.all),
                   ),
                   _filterButton(
                     key: CrossDeviceFleetDiagnosticsStrip.filterAnomalyKey,
-                    label: '异常（${s.peers.where(_isAnomaly).length}）',
+                    label: '${_strings.flAnomalyWord}${_strings.flOpenParen}${s.peers.where(_isAnomaly).length}${_strings.flCloseParen}',
                     selected: _filter == _FleetPeerFilter.anomalies,
                     onTap: () =>
                         setState(() => _filter = _FleetPeerFilter.anomalies),
@@ -1997,11 +2006,11 @@ class _CrossDeviceFleetDiagnosticsStripState
                       ? s.peers
                       : s.peers.where(_isAnomaly).toList(growable: false);
                   if (visible.isEmpty) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.only(top: 8),
                       child: WorkbenchStateView.empty(
-                        title: '当前筛选无异常节点',
-                        detail: '车队内所有节点均处于在线且合规状态',
+                        title: _strings.flNoAnomalyTitle,
+                        detail: _strings.flNoAnomalyDetail,
                         compact: true,
                       ),
                     );
@@ -2085,7 +2094,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '控制循环与传输桥',
+                _strings.flTransportTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -2094,7 +2103,7 @@ class _CrossDeviceFleetDiagnosticsStripState
               ),
               if (bridge != null)
                 _badge(
-                  label: bridge.isClosed ? '桥接已关闭' : '桥接运行中',
+                  label: bridge.isClosed ? _strings.flBridgeClosed : _strings.flBridgeRunning,
                   color: Color(
                     bridge.isClosed
                         ? _palette.statusError
@@ -2107,7 +2116,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                 ),
               if (snapshot != null)
                 _badge(
-                  label: snapshot.receiverClosed ? '接收端已关闭' : '接收端正常',
+                  label: snapshot.receiverClosed ? _strings.flRxClosed : _strings.flRxHealthy,
                   color: Color(
                     snapshot.receiverClosed
                         ? _palette.statusError
@@ -2141,7 +2150,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                       _copiedSummary = false;
                     });
                   },
-                  child: Text(_transportExpanded ? '收起传输桥' : '展开传输桥'),
+                  child: Text(_transportExpanded ? _strings.flCollapseTransport : _strings.flExpandTransport),
                 ),
               ),
   ),
@@ -2154,7 +2163,7 @@ class _CrossDeviceFleetDiagnosticsStripState
               Padding(
                 padding: EdgeInsets.only(bottom: 6),
                 child: Text(
-                  '尚无控制循环快照（等待首次 runCycle；不伪造快照数据）',
+                  _strings.flNoLoopSnapshot,
                   style: TextStyle(
                     color: Color(_palette.textSecondary),
                     fontSize: 12,
@@ -2170,7 +2179,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   children: [
                     _metricPill('Cycle #${snapshot.cycleSequence}'),
                     _metricPill('Gen #${snapshot.receiverGeneration}'),
-                    _metricPill('隔离节点 ${quarantined.length}'),
+                    _metricPill('${_strings.flQuarantinedCountPrefix}${quarantined.length}'),
                     _metricPill(
                       'Loop ${_shortDigest(snapshot.loopDigest)}',
                     ),
@@ -2182,14 +2191,14 @@ class _CrossDeviceFleetDiagnosticsStripState
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _metricPill('本端 ${bridge.localPeerId}'),
-                  _metricPill('已发帧 ${bridge.publishedFrameCount}'),
-                  _metricPill('入站接收 ${bridge.acceptedInboundFrameCount}'),
-                  _metricPill('入站拒绝 ${bridge.rejectedInboundFrameCount}'),
-                  _metricPill('入站流数 ${bridge.attachedInboundStreamCount}'),
+                  _metricPill('${_strings.flLocalPeerPrefix}${bridge.localPeerId}'),
+                  _metricPill('${_strings.flPublishedFramesPrefix}${bridge.publishedFrameCount}'),
+                  _metricPill('${_strings.flInboundAcceptedPrefix}${bridge.acceptedInboundFrameCount}'),
+                  _metricPill('${_strings.flInboundRejectedPrefix}${bridge.rejectedInboundFrameCount}'),
+                  _metricPill('${_strings.flInboundStreamsPrefix}${bridge.attachedInboundStreamCount}'),
                   if (decodeError != null)
                     _badge(
-                      label: '最近拒绝: $decodeError',
+                      label: '${_strings.flLastRejectColon}$decodeError',
                       color: Color(_palette.statusWarn),
                       icon: Icons.warning_amber_outlined,
                     ),
@@ -2209,7 +2218,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   trail.nonMonotonicCycleCount > 0)
             ? Color(_palette.statusWarn)
             : Color(_palette.statusOk);
-    final statusLabel = trail.isClosed ? '已关闭' : '记录中';
+    final statusLabel = trail.isClosed ? _strings.flClosedWord : _strings.flRecordingWord;
 
     return Container(
       key: CrossDeviceFleetDiagnosticsStrip.auditTrailSectionKey,
@@ -2230,7 +2239,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '车队审计历史时间线',
+                _strings.flAuditTrailTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -2247,16 +2256,16 @@ class _CrossDeviceFleetDiagnosticsStripState
               _metricPill('${entries.length} / ${trail.maxEntries}'),
               _metricPill('Trail ${_shortDigest(trail.trailDigest)}'),
               if (trail.evictedCount > 0)
-                _metricPill('已淘汰 ${trail.evictedCount}'),
+                _metricPill('${_strings.flEvictedPrefix}${trail.evictedCount}'),
               if (trail.rejectedSessionMismatchCount > 0)
                 _badge(
-                  label: '跨会话拒绝 ${trail.rejectedSessionMismatchCount}',
+                  label: '${_strings.flCrossSessionRejectPrefix}${trail.rejectedSessionMismatchCount}',
                   color: Color(_palette.statusWarn),
                   icon: Icons.warning_amber_outlined,
                 ),
               if (trail.nonMonotonicCycleCount > 0)
                 _badge(
-                  label: '乱序周期 ${trail.nonMonotonicCycleCount}',
+                  label: '${_strings.flNonMonotonicCyclesPrefix}${trail.nonMonotonicCycleCount}',
                   color: Color(_palette.statusWarn),
                   icon: Icons.swap_vert_outlined,
                 ),
@@ -2288,7 +2297,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                     size: 16,
                   ),
                   label: Text(
-                    _auditTrailExpanded ? '收起审计历史' : '展开审计历史',
+                    _auditTrailExpanded ? _strings.flCollapseAudit : _strings.flExpandAudit,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -2298,11 +2307,11 @@ class _CrossDeviceFleetDiagnosticsStripState
             ],
           ),
           if (_auditTrailExpanded) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (entries.isEmpty)
-              const WorkbenchStateView.empty(
-                title: '暂无审计周期记录',
-                detail: '尚未录得车队控制循环快照；未伪造任何历史周期',
+              WorkbenchStateView.empty(
+                title: _strings.flNoAuditTitle,
+                detail: _strings.flNoAuditDetail,
                 compact: true,
               )
             else
@@ -2334,37 +2343,37 @@ class _CrossDeviceFleetDiagnosticsStripState
                           ),
                           if (entry.delta.isBaseline)
                             _badge(
-                              label: '基线',
+                              label: _strings.flBaselineWord,
                               color: Color(_palette.statusInfo),
                               icon: Icons.flag_outlined,
                             ),
                           if (!entry.delta.cycleSequenceMonotonic)
                             _badge(
-                              label: '非单调',
+                              label: _strings.flNonMonotonicWord,
                               color: Color(_palette.statusWarn),
                               icon: Icons.warning_amber_outlined,
                             ),
                           if (entry.delta.newlyQuarantinedPeerIds.isNotEmpty)
                             _badge(
                               label:
-                                  '新增隔离 ${entry.delta.newlyQuarantinedPeerIds.join(", ")}',
+                                  '${_strings.flNewlyQuarantinedPrefix}${entry.delta.newlyQuarantinedPeerIds.join(", ")}',
                               color: Color(_palette.statusError),
                               icon: Icons.block_outlined,
                             ),
                           if (entry.delta.clearedQuarantinedPeerIds.isNotEmpty)
                             _badge(
                               label:
-                                  '解除隔离 ${entry.delta.clearedQuarantinedPeerIds.join(", ")}',
+                                  '${_strings.flClearedQuarantinedPrefix}${entry.delta.clearedQuarantinedPeerIds.join(", ")}',
                               color: Color(_palette.statusOk),
                               icon: Icons.verified_outlined,
                             ),
                           if (entry.delta.remediationActionCountDelta != 0)
                             _metricPill(
-                              '动作差 ${entry.delta.remediationActionCountDelta > 0 ? "+" : ""}${entry.delta.remediationActionCountDelta}',
+                              '${_strings.flActionDeltaPrefix}${entry.delta.remediationActionCountDelta > 0 ? "+" : ""}${entry.delta.remediationActionCountDelta}',
                             ),
                           if (entry.delta.receiverClosedTransition)
                             _badge(
-                              label: '接收端关闭跃迁',
+                              label: _strings.flRxClosedTransition,
                               color: Color(_palette.statusWarn),
                               icon: Icons.portable_wifi_off_outlined,
                             ),
@@ -2400,10 +2409,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             ? Color(_palette.statusWarn)
             : Color(_palette.statusOk);
     final statusLabel = mesh.isClosed
-        ? '已关闭'
+        ? _strings.flClosedWord
         : hasFaults
-            ? '故障注入中'
-            : '路由正常';
+            ? _strings.flFaultInjecting
+            : _strings.flRoutingNormal;
 
     return Container(
       key: CrossDeviceFleetDiagnosticsStrip.wireMeshSectionKey,
@@ -2424,7 +2433,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '车队线缆路由与故障注入',
+                _strings.flWireMeshTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -2440,28 +2449,28 @@ class _CrossDeviceFleetDiagnosticsStripState
                         ? Icons.warning_amber_outlined
                         : Icons.hub_outlined,
               ),
-              _metricPill('节点 ${attachedPeers.length}'),
+              _metricPill('${_strings.flNodesPrefix}${attachedPeers.length}'),
               _metricPill('Mesh ${_shortDigest(mesh.meshDigest)}'),
               if (isolatedSet.isNotEmpty)
                 _badge(
-                  label: '隔离 ${isolatedSet.length}',
+                  label: '${_strings.flIsolatedPrefix}${isolatedSet.length}',
                   color: Color(_palette.statusError),
                   icon: Icons.block_outlined,
                 ),
               if (partitionedRoutes.isNotEmpty)
                 _badge(
-                  label: '分区路由 ${partitionedRoutes.length}',
+                  label: '${_strings.flPartitionRoutesPrefix}${partitionedRoutes.length}',
                   color: Color(_palette.statusError),
                   icon: Icons.link_off_outlined,
                 ),
               if (mesh.heldFrameCount > 0)
                 _badge(
-                  label: '暂存帧 ${mesh.heldFrameCount}',
+                  label: '${_strings.flHeldFramesPrefix}${mesh.heldFrameCount}',
                   color: Color(_palette.statusWarn),
                   icon: Icons.pause_circle_outline,
                 ),
               if (mesh.reorderedFlushCount > 0)
-                _metricPill('乱序冲刷 ${mesh.reorderedFlushCount}'),
+                _metricPill('${_strings.flReorderedFlushPrefix}${mesh.reorderedFlushCount}'),
               MergeSemantics(
   child: Semantics(
     button: true,
@@ -2488,7 +2497,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                     size: 16,
                   ),
                   label: Text(
-                    _wireMeshExpanded ? '收起线缆拓扑' : '展开线缆拓扑',
+                    _wireMeshExpanded ? _strings.flCollapseMesh : _strings.flExpandMesh,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -2503,19 +2512,19 @@ class _CrossDeviceFleetDiagnosticsStripState
               spacing: 6,
               runSpacing: 6,
               children: [
-                _metricPill('已路由 ${mesh.routedFrameCount}'),
-                _metricPill('已投递 ${mesh.deliveredFrameCount}'),
-                _metricPill('暂存上限/路由 ${mesh.maxHeldPerRoute}'),
-                _metricPill('分区丢弃 ${mesh.droppedByPartitionCount}'),
-                _metricPill('溢流丢弃 ${mesh.droppedByHoldOverflowCount}'),
-                _metricPill('乱序冲刷 ${mesh.reorderedFlushCount}'),
+                _metricPill('${_strings.flRoutedPrefix}${mesh.routedFrameCount}'),
+                _metricPill('${_strings.flDeliveredPrefix}${mesh.deliveredFrameCount}'),
+                _metricPill('${_strings.flMaxHeldPrefix}${mesh.maxHeldPerRoute}'),
+                _metricPill('${_strings.flDroppedPartitionPrefix}${mesh.droppedByPartitionCount}'),
+                _metricPill('${_strings.flDroppedOverflowPrefix}${mesh.droppedByHoldOverflowCount}'),
+                _metricPill('${_strings.flReorderedFlushPrefix}${mesh.reorderedFlushCount}'),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (attachedPeers.isEmpty)
-              const WorkbenchStateView.empty(
-                title: '暂无挂载线缆节点',
-                detail: '当前线缆路由网未挂载同会话节点；未伪造任何连接拓扑',
+              WorkbenchStateView.empty(
+                title: _strings.flNoMeshTitle,
+                detail: _strings.flNoMeshDetail,
                 compact: true,
               )
             else
@@ -2526,7 +2535,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   for (final peerId in attachedPeers)
                     isolatedSet.contains(peerId)
                         ? _badge(
-                            label: '$peerId · 已隔离',
+                            label: '$peerId · ${_strings.flQuarantinedBadge}',
                             color: Color(_palette.statusError),
                             icon: Icons.block_outlined,
                           )
@@ -2541,13 +2550,13 @@ class _CrossDeviceFleetDiagnosticsStripState
                 children: [
                   for (final route in partitionedRoutes)
                     _badge(
-                      label: '${route.fromPeerId} → ${route.toPeerId} · 单向分区',
+                      label: '${route.fromPeerId} → ${route.toPeerId} · ${_strings.flOneWayPartition}',
                       color: Color(_palette.statusError),
                       icon: Icons.link_off_outlined,
                     ),
                   for (final route in heldRoutes)
                     _badge(
-                      label: '${route.fromPeerId} → ${route.toPeerId} · 暂存队列',
+                      label: '${route.fromPeerId} → ${route.toPeerId} · ${_strings.flHoldQueue}',
                       color: Color(_palette.statusWarn),
                       icon: Icons.pause_circle_outline,
                     ),
@@ -2567,7 +2576,7 @@ class _CrossDeviceFleetDiagnosticsStripState
     final statusColor = allSucceeded
         ? Color(_palette.statusOk)
         : Color(_palette.statusWarn);
-    final statusLabel = allSucceeded ? '演练通过' : '存在失败步进';
+    final statusLabel = allSucceeded ? _strings.flChaosPass : _strings.flChaosFail;
 
     return Container(
       key: CrossDeviceFleetDiagnosticsStrip.chaosReportSectionKey,
@@ -2588,7 +2597,7 @@ class _CrossDeviceFleetDiagnosticsStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '车队混沌演练审计报告',
+                _strings.flChaosTitle,
                 style: TextStyle(
                   color: Color(_palette.textPrimary),
                   fontSize: 12,
@@ -2603,10 +2612,10 @@ class _CrossDeviceFleetDiagnosticsStripState
                     : Icons.warning_amber_outlined,
               ),
               _metricPill(report.scenarioId),
-              _metricPill('步进 $succeededSteps/$totalSteps'),
-              _metricPill('报告 ${_shortDigest(report.reportDigest)}'),
+              _metricPill('${_strings.flStepsPrefix}$succeededSteps/$totalSteps'),
+              _metricPill('${_strings.flReportPrefix}${_shortDigest(report.reportDigest)}'),
               _badge(
-                label: report.meshClosedAfterRun ? '网已回收' : '网未关闭',
+                label: report.meshClosedAfterRun ? _strings.flMeshClosed : _strings.flMeshOpen,
                 color: report.meshClosedAfterRun
                     ? Color(_palette.statusOk)
                     : Color(_palette.statusError),
@@ -2642,7 +2651,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                     size: 16,
                   ),
                   label: Text(
-                    _chaosReportExpanded ? '收起演练明细' : '展开演练明细',
+                    _chaosReportExpanded ? _strings.flCollapseChaos : _strings.flExpandChaos,
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -2652,11 +2661,11 @@ class _CrossDeviceFleetDiagnosticsStripState
             ],
           ),
           if (_chaosReportExpanded) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (report.peerSummaries.isEmpty)
-              const WorkbenchStateView.empty(
-                title: '暂无节点演练汇总',
-                detail: '当前混沌报告未包含任何节点汇总数据',
+              WorkbenchStateView.empty(
+                title: _strings.flNoChaosPeersTitle,
+                detail: _strings.flNoChaosPeersDetail,
                 compact: true,
               )
             else
@@ -2667,18 +2676,18 @@ class _CrossDeviceFleetDiagnosticsStripState
                   for (final peer in report.peerSummaries)
                     _badge(
                       label:
-                          '${peer.peerId} · 收${peer.acceptedInboundFrameCount}/拒${peer.rejectedInboundFrameCount} · 审${peer.auditTotalRecordedCount}(汰${peer.auditEvictedCount}) · ${_shortDigest(peer.auditTrailDigest)}',
+                          '${peer.peerId} · ${_strings.flShortRecv}${peer.acceptedInboundFrameCount}/${_strings.flShortRej}${peer.rejectedInboundFrameCount} · ${_strings.flShortAudit}${peer.auditTotalRecordedCount}(${_strings.flShortEvict}${peer.auditEvictedCount}) · ${_shortDigest(peer.auditTrailDigest)}',
                       color: peer.rejectedInboundFrameCount > 0
                           ? Color(_palette.statusWarn)
                           : Color(_palette.statusInfo),
                     ),
                 ],
               ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             if (report.stepResults.isEmpty)
-              const WorkbenchStateView.empty(
-                title: '暂无演练步进记录',
-                detail: '当前混沌报告未包含任何步进执行明细',
+              WorkbenchStateView.empty(
+                title: _strings.flNoChaosStepsTitle,
+                detail: _strings.flNoChaosStepsDetail,
                 compact: true,
               )
             else
