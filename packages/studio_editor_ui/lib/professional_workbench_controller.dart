@@ -3493,7 +3493,39 @@ class ProfessionalWorkbenchController {
     for (final clip in loaded) {
       if (clip.endUs > endUs) endUs = clip.endUs;
     }
-    final frames = math.max(1, (endUs * sampleRate / 1e6).round());
+    var frames = math.max(1, (endUs * sampleRate / 1e6).round());
+    // audioEqualPower pre-check (§3.1–§3.6) runs before the output buffer is
+    // allocated, so invalid plans Fail-Closed without allocating.
+    Map<String, _MixerEqualPowerClip> equalPowerPlans = const {};
+    try {
+      final precheck = _precheckMixerAudioEqualPower(
+        document: document,
+        audioTracks: audioTracks,
+        sessionClips: session.clips,
+        trackAudible: session.trackAudible,
+        pcm: pcm,
+        sampleRate: sampleRate,
+        outputFrames: frames,
+        resolveClipRetime: resolveClipRetime,
+      );
+      if (precheck != null) {
+        equalPowerPlans = precheck.plans;
+        final maxPlannedEndFrame = precheck.maxPlannedEndFrame;
+        if (maxPlannedEndFrame != null) {
+          frames = math.max(frames, maxPlannedEndFrame);
+        }
+      }
+    } on motion.ClipRetimeException catch (e) {
+      writeFailure(
+        '片段倒放/定格/保调配置非法（${e.code}）${e.detail == null ? '' : '：${e.detail}'}',
+      );
+      return null;
+    } on StudioException catch (e) {
+      var message = '音频等功率转场无法混音（${e.code}）';
+      if (e.path.isNotEmpty) message = '$message：${e.path}';
+      writeFailure(message);
+      return null;
+    }
     final channels = math.max(2, pcm[loaded.first.id]!.channels);
     final planes = [
       for (var ch = 0; ch < channels; ch++) List<double>.filled(frames, 0),
@@ -3566,8 +3598,13 @@ class ProfessionalWorkbenchController {
           }
         }
         final buffer = pcm[clip.id]!;
-        final startFrame = (clip.startUs * sampleRate / 1e6).round();
-        final clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
+        var startFrame = (clip.startUs * sampleRate / 1e6).round();
+        var clipFrames = math.max(0, (clip.durationUs * sampleRate / 1e6).round());
+        final equalPowerPlan = equalPowerPlans[clip.id];
+        if (equalPowerPlan != null && !equalPowerPlan.freeze) {
+          startFrame = equalPowerPlan.startFrame;
+          clipFrames = equalPowerPlan.clipFrames;
+        }
         final sourceStart = clip.sourceInUs * sampleRate / 1e6;
         final srcWindowFrames = math.max(0, (clipFrames * clip.rate).round());
         final usePreservePitch = preservePitch &&
@@ -3804,13 +3841,47 @@ class ProfessionalWorkbenchController {
           final dest = startFrame + i;
           if (dest < 0 || dest >= frames) continue;
           var sourceIndex = 0;
+          final plannedEqualPower =
+              equalPowerPlan != null && !equalPowerPlan.freeze;
           if (mappedStereo == null) {
-            sourceIndex =
-                (sourceStart +
-                        (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
-                            clip.rate)
-                    .round();
+            if (plannedEqualPower) {
+              final local = dest - equalPowerPlan.origStartFrame;
+              sourceIndex = equalPowerPlan.reverse
+                  ? equalPowerPlan.sourceStartFrame +
+                      (equalPowerPlan.origClipFrames - 1 - local)
+                  : equalPowerPlan.sourceStartFrame + local;
+            } else {
+              sourceIndex =
+                  (sourceStart +
+                          (clipRetime.reverse ? (clipFrames - 1 - i) : i) *
+                              clip.rate)
+                      .round();
+            }
             if (sourceIndex < 0 || sourceIndex >= buffer.frames) continue;
+          }
+          final int curveIndex;
+          if (plannedEqualPower) {
+            if (dest < equalPowerPlan.origStartFrame) {
+              curveIndex = 0;
+            } else if (dest >=
+                equalPowerPlan.origStartFrame + equalPowerPlan.origClipFrames) {
+              curveIndex = equalPowerPlan.origClipFrames;
+            } else {
+              curveIndex = dest - equalPowerPlan.origStartFrame;
+            }
+          } else {
+            curveIndex = i;
+          }
+          var crossfade = 1.0;
+          if (plannedEqualPower) {
+            for (final w in equalPowerPlan.windows) {
+              if (dest >= w.$1 && dest < w.$2) {
+                final p = (dest - w.$1) / (w.$2 - w.$1).toDouble();
+                crossfade *= w.$3
+                    ? math.cos(math.pi / 2 * p)
+                    : math.sin(math.pi / 2 * p);
+              }
+            }
           }
           double clipGain;
           if (!useKeys && audioCurve == null) {
@@ -3819,7 +3890,7 @@ class ProfessionalWorkbenchController {
             double baseDb;
             if (useKeys) {
               final localSeconds =
-                  ((i / sampleRate) * 1000000).round() / 1000000;
+                  ((curveIndex / sampleRate) * 1000000).round() / 1000000;
               if (localSeconds <= times.first) {
                 baseDb = values.first;
               } else {
@@ -3844,7 +3915,7 @@ class ProfessionalWorkbenchController {
             }
             final curveDb = audioCurve == null
                 ? 0.0
-                : curveEvaluator.evaluate(audioCurve, i / sampleRate);
+                : curveEvaluator.evaluate(audioCurve, curveIndex / sampleRate);
             final totalDb = (baseDb + curveDb).clamp(-96.0, 12.0).toDouble();
             if (previousDb != totalDb) {
               previousGain = math.pow(10.0, totalDb / 20.0).toDouble();
@@ -3863,7 +3934,7 @@ class ProfessionalWorkbenchController {
               final srcCh = ch < buffer.channels ? ch : buffer.channels - 1;
               rawSample = buffer.planes[srcCh][sourceIndex];
             }
-            var sample = rawSample * clipGain * faderLinear;
+            var sample = rawSample * crossfade * clipGain * faderLinear;
             if (channels >= 2) {
               if (ch == 0) sample *= panGains.left;
               if (ch == 1) sample *= panGains.right;
@@ -15627,6 +15698,311 @@ drm
   }
 }
 
+
+/// Mixer-side plan for one clip taking part in an active audioEqualPower
+/// crossfade (Group B #1 PEC / #3 audio, mixer & two-pass LUFS parity R2).
+final class _MixerEqualPowerClip {
+  _MixerEqualPowerClip({
+    required this.clipId,
+    required this.origStartFrame,
+    required this.origClipFrames,
+    required this.startFrame,
+    required this.endFrame,
+    required this.sourceStartFrame,
+    required this.reverse,
+    required this.freeze,
+    required this.windows,
+  });
+
+  final String clipId;
+  final int origStartFrame;
+  final int origClipFrames;
+
+  /// Extended destination range [startFrame, endFrame).
+  final int startFrame;
+  final int endFrame;
+  final int sourceStartFrame;
+  final bool reverse;
+  final bool freeze;
+
+  /// Quantized windows: (startFrame, endFrame, isLeftRole).
+  final List<(int, int, bool)> windows;
+
+  int get clipFrames => endFrame - startFrame;
+}
+
+final class _MixerEqualPowerPrecheck {
+  const _MixerEqualPowerPrecheck(this.plans, this.maxPlannedEndFrame);
+
+  final Map<String, _MixerEqualPowerClip> plans;
+
+  /// Largest extended end among active, non-freeze planned clips.
+  final int? maxPlannedEndFrame;
+}
+
+doc.Q? _mixerEqualPowerQ(Object? v) {
+  if (v is! Map) return null;
+  try {
+    return doc.Q.fromJson(Map<String, dynamic>.from(v));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// §3.1–§3.6 pre-check. Returns null when the document has no enabled
+/// audioEqualPower transition (original hard-cut path). Throws
+/// [StudioException] for every Fail-Closed condition. [outputFrames] is the
+/// mixer's original output length; window bounds are checked against the
+/// length extended to cover active planned ends.
+_MixerEqualPowerPrecheck? _precheckMixerAudioEqualPower({
+  required Map<String, dynamic>? document,
+  required List<WorkbenchTrack> audioTracks,
+  required List<WorkbenchClip> sessionClips,
+  required bool Function(String trackId) trackAudible,
+  required Map<String, audio.AudioBuffer> pcm,
+  required int sampleRate,
+  required int outputFrames,
+  required motion.ClipRetimeSpec Function(String clipId) resolveClipRetime,
+}) {
+  if (document == null) return null;
+  final transitions = document['transitions'];
+  if (transitions is! List) return null;
+  final endpointIds = <String>{};
+  for (final t in transitions) {
+    if (t is! Map || t['enabled'] != true || t['kind'] != 'audioEqualPower') {
+      continue;
+    }
+    final left = t['leftClipId'];
+    final right = t['rightClipId'];
+    if (left is String) endpointIds.add(left);
+    if (right is String) endpointIds.add(right);
+  }
+  if (endpointIds.isEmpty) return null;
+  if (sampleRate < 1) {
+    throw const StudioException('AUDIO_PCM_INVALID');
+  }
+  int toFrame(doc.Q t) =>
+      doc.sampleIndex(t, sampleRate, doc.Rounding.tiesToEven).toInt();
+
+  final sequences = document['sequences'];
+  final rootId = document['rootSequenceId'];
+  Object? rootSeqId = rootId;
+  if (rootSeqId == null && sequences is List && sequences.isNotEmpty) {
+    final first = sequences.first;
+    if (first is Map) rootSeqId = first['id'];
+  }
+  // Document clips by id, with the id of the sequence that holds them.
+  final docClips = <String, (Map, Object?)>{};
+  final docTracks = <String, Map>{};
+  if (sequences is List) {
+    for (final s in sequences) {
+      if (s is! Map) continue;
+      for (final tr in (s['tracks'] as List? ?? const [])) {
+        if (tr is! Map) continue;
+        if (tr['id'] is String) docTracks[tr['id'] as String] = tr;
+        for (final c in (tr['items'] as List? ?? const [])) {
+          if (c is Map && c['id'] is String) {
+            docClips[c['id'] as String] = (c, s['id']);
+          }
+        }
+      }
+    }
+  }
+  final sessionById = <String, WorkbenchClip>{
+    for (final c in sessionClips) c.id: c,
+  };
+  final audioTrackIds = {for (final t in audioTracks) t.id};
+
+  final contributions = <doc.AudioEqualPowerContribution>[];
+  final owners = <WorkbenchClip?>[];
+  final timelineInvalid = <bool>[];
+  final sourceInvalid = <bool>[];
+  final sourceStarts = <doc.Q?>[];
+  final freezes = <bool>[];
+  final reverses = <bool>[];
+
+  void addEndpoint(String clipId, String trackId, WorkbenchClip? clip) {
+    final entry = docClips[clipId];
+    final docClip = entry?.$1;
+    if (docClip != null && docClip['enabled'] != true) return;
+    final retime = resolveClipRetime(clipId);
+    final tl = docClip == null ? null : docClip['timelineRange'];
+    final rootStart = tl is Map ? _mixerEqualPowerQ(tl['start']) : null;
+    final rootDuration = tl is Map ? _mixerEqualPowerQ(tl['duration']) : null;
+    final sr = docClip == null ? null : docClip['sourceRange'];
+    final srcStart = sr is Map ? _mixerEqualPowerQ(sr['start']) : null;
+    final srcDuration = sr is Map ? _mixerEqualPowerQ(sr['duration']) : null;
+    final seqId = entry?.$2;
+    contributions.add(
+      doc.AudioEqualPowerContribution(
+        leafClipId: clipId,
+        rootTrackId: trackId,
+        rootStart: rootStart ?? doc.Q.of(0),
+        rootDuration: rootDuration ?? doc.Q.of(0),
+        leafSourceStart: srcStart ?? doc.Q.of(0),
+        leafSourceDuration: srcDuration ?? doc.Q.of(0),
+        isNested: rootSeqId != null && seqId != null && seqId != rootSeqId,
+        embeddedFromVideo: false,
+        reverse: retime.reverse,
+        freeze: retime.freeze,
+      ),
+    );
+    owners.add(clip);
+    timelineInvalid.add(rootStart == null || rootDuration == null);
+    sourceInvalid.add(srcStart == null || srcDuration == null);
+    sourceStarts.add(srcStart);
+    freezes.add(retime.freeze);
+    reverses.add(retime.reverse);
+  }
+
+  final seen = <String>{};
+  for (final track in audioTracks) {
+    for (final clip in sessionClips.where((c) => c.trackId == track.id)) {
+      if (!endpointIds.contains(clip.id)) continue;
+      seen.add(clip.id);
+      if (!trackAudible(track.id)) continue;
+      if (clip.muted) continue;
+      addEndpoint(clip.id, track.id, clip);
+    }
+  }
+  // Endpoints that exist only in the document (e.g. nested sequences) are
+  // still contributed so the shared planner can reject them explicitly.
+  for (final clipId in endpointIds) {
+    if (seen.contains(clipId) || sessionById.containsKey(clipId)) continue;
+    final entry = docClips[clipId];
+    if (entry == null) continue;
+    final trackId = entry.$1['trackId'];
+    if (trackId is! String) continue;
+    final docTrack = docTracks[trackId];
+    if (docTrack != null && docTrack['kind'] != 'audio') continue;
+    if (audioTrackIds.contains(trackId) && !trackAudible(trackId)) continue;
+    addEndpoint(clipId, trackId, null);
+  }
+
+  final plans = doc.planAudioEqualPowerTransitions(
+    document: document,
+    contributions: contributions,
+  );
+
+  final result = <String, _MixerEqualPowerClip>{};
+  int? maxPlannedEnd;
+  for (var i = 0; i < contributions.length; i++) {
+    final plan = plans[i];
+    if (plan == null) continue;
+    final c = contributions[i];
+    final clipId = c.leafClipId;
+    if (timelineInvalid[i]) {
+      throw const StudioException('TRANSITION_RANGE');
+    }
+    if (!freezes[i] && sourceInvalid[i]) {
+      throw const StudioException('TRANSITION_HANDLE_MISSING');
+    }
+    final clip = owners[i];
+    final docClip = docClips[clipId]?.$1;
+    // §3.6 consistency: session rate and mixer-detected retime maps.
+    if (clip != null && clip.rate != 1.0) {
+      throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+    }
+    if (docClip != null) {
+      if (doc.speedCurveMapForClip(document, docClip) != null) {
+        throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+      }
+      final rawTimeMap = docClip['timeMap'];
+      if (rawTimeMap is Map && rawTimeMap['kind'] != 'linear') {
+        throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+      }
+      if (rawTimeMap is Map) {
+        final rate = _mixerEqualPowerQ(rawTimeMap['rate']);
+        if (rate != null && rate != doc.Q.of(1)) {
+          throw const StudioException('TRANSITION_PROFILE_UNSUPPORTED');
+        }
+      }
+    }
+    final origStartFrame = toFrame(c.rootStart);
+    final origEndFrame = toFrame(c.rootStart + c.rootDuration);
+    final origClipFrames = origEndFrame - origStartFrame;
+    final startFrame = toFrame(c.rootStart - plan.headExt);
+    final endFrame = toFrame(c.rootStart + c.rootDuration + plan.tailExt);
+    if (!freezes[i]) {
+      if (startFrame < 0 || endFrame <= startFrame || origClipFrames <= 0) {
+        throw const StudioException('AUDIO_SEGMENT_RANGE');
+      }
+      if (maxPlannedEnd == null || endFrame > maxPlannedEnd) {
+        maxPlannedEnd = endFrame;
+      }
+    }
+    final windows = <(int, int, bool)>[
+      for (final w in plan.windows)
+        (toFrame(w.start), toFrame(w.end), w.role == 'left'),
+    ];
+    final sourceStart = sourceStarts[i];
+    result[clipId] = _MixerEqualPowerClip(
+      clipId: clipId,
+      origStartFrame: origStartFrame,
+      origClipFrames: origClipFrames,
+      startFrame: startFrame,
+      endFrame: endFrame,
+      sourceStartFrame: sourceStart == null ? 0 : toFrame(sourceStart),
+      reverse: reverses[i],
+      freeze: freezes[i],
+      windows: windows,
+    );
+  }
+  if (result.isEmpty) {
+    return const _MixerEqualPowerPrecheck({}, null);
+  }
+  final frames = maxPlannedEnd == null
+      ? outputFrames
+      : math.max(outputFrames, maxPlannedEnd);
+
+  for (final p in result.values) {
+    if (p.freeze) continue;
+    if (p.startFrame < 0 ||
+        p.endFrame <= p.startFrame ||
+        p.origClipFrames <= 0 ||
+        p.endFrame > frames) {
+      throw const StudioException('AUDIO_SEGMENT_RANGE');
+    }
+    for (final w in p.windows) {
+      if (w.$2 <= w.$1 ||
+          w.$1 < p.startFrame ||
+          w.$2 > p.startFrame + p.clipFrames ||
+          w.$1 < 0 ||
+          w.$2 > frames) {
+        throw const StudioException('TRANSITION_RANGE');
+      }
+    }
+    for (var a = 0; a < p.windows.length; a++) {
+      for (var b = a + 1; b < p.windows.length; b++) {
+        final wa = p.windows[a];
+        final wb = p.windows[b];
+        if (wa.$1 < wb.$2 && wb.$1 < wa.$2) {
+          throw const StudioException('TRANSITION_RANGE');
+        }
+      }
+    }
+    // §3.3 loaded PCM handle check.
+    final buffer = pcm[p.clipId];
+    if (buffer == null) {
+      throw const StudioException('TRANSITION_HANDLE_MISSING');
+    }
+    for (var dest = p.startFrame; dest < p.endFrame; dest++) {
+      final local = dest - p.origStartFrame;
+      final sourceIndex = p.reverse
+          ? p.sourceStartFrame + (p.origClipFrames - 1 - local)
+          : p.sourceStartFrame + local;
+      if (sourceIndex < 0 || sourceIndex >= buffer.frames) {
+        throw const StudioException('TRANSITION_HANDLE_MISSING');
+      }
+      for (final plane in buffer.planes) {
+        if (sourceIndex >= plane.length) {
+          throw const StudioException('TRANSITION_HANDLE_MISSING');
+        }
+      }
+    }
+  }
+  return _MixerEqualPowerPrecheck(result, maxPlannedEnd);
+}
 
 class _TimelineMixScratch {
   audio.AudioBuffer? buffer;
