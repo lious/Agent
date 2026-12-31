@@ -1,5 +1,39 @@
 part of 'studio_media_io.dart';
 
+/// Apply PEC audio retime (`'reverse'` or `'silence'`) to mapped interleaved
+/// stereo 48 kHz PCM (`destFrames` stereo frames = `destFrames * 2` floats).
+///
+/// - `'silence'`: returns a fresh zero-filled [Float32List] of `destFrames * 2`
+///   samples (never multiplies source samples by zero, preventing `NaN` propagation).
+/// - `'reverse'`: reverses stereo frames in-pair (`out[2*i] = pcm[2*(destN-1-i)]`,
+///   `out[2*i+1] = pcm[2*(destN-1-i)+1]`) without swapping L/R; `destFrames == 1`
+///   is unchanged.
+/// - `null` / identity: returns [pcm] unchanged.
+Float32List applyPecAudioRetimeStereoPcm(
+  Float32List pcm, {
+  required int destFrames,
+  required String? mode,
+}) {
+  if (mode == null) return pcm;
+  if (mode == 'silence') {
+    return Float32List(destFrames * 2);
+  }
+  if (mode == 'reverse') {
+    if (destFrames <= 1) return pcm;
+    final out = Float32List(destFrames * 2);
+    for (var i = 0; i < destFrames; i++) {
+      final srcFrame = destFrames - 1 - i;
+      out[i * 2] = pcm[srcFrame * 2];
+      out[i * 2 + 1] = pcm[srcFrame * 2 + 1];
+    }
+    return out;
+  }
+  throw StudioException(
+    'CLIP_RETIME_INVALID',
+    'unsupported pecAudioRetime: $mode',
+  );
+}
+
 /// Parse one optional `audioGainCurve` on a prepareAudio segment, mapping
 /// [ClipMotionMaskException] to [StudioException] (`CLIP_MOTION_CURVE_INVALID`).
 KeyframeTrack? _parseSegmentAudioGainCurve(Object? rawCurve) {
@@ -394,6 +428,20 @@ Map<String, dynamic> _prepareAudio(
               rate: rate,
             );
           }
+        }
+        final pecAudioRetime = segment['pecAudioRetime'];
+        if (pecAudioRetime != null) {
+          if (pecAudioRetime is! String) {
+            throw const StudioException(
+              'CLIP_RETIME_INVALID',
+              'pecAudioRetime must be a String',
+            );
+          }
+          pcm = applyPecAudioRetimeStereoPcm(
+            pcm,
+            destFrames: destN,
+            mode: pecAudioRetime,
+          );
         }
         pcmByIndex.add(pcm);
       } finally {
