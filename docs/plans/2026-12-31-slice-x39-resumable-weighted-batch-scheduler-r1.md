@@ -122,3 +122,4 @@ X38（`runMultiChunkBatchWithFailover`）已打通同会话多分片跨对端均
 | 版本 | 日期（UTC+8） | 修改人 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@跨端` | 基于 `79311564` 核对 `HANDOFF.md` 新建 Slice X39 纯规划 R1：同会话多分片跨对端按算力权重平滑轮询派发、检查点 JSON fail-closed 断点续传与批内优雅取消（完整保留组 A/B 及两项商业化总清单，严格 3 文件边界）。 | 待 4/4 只读审查 |
+| R2 | 2026-12-31 | `@跨端` | 4/4（`@音频` `@啾啾` `@字幕导出` `@美术设计`）批准 R1 后按纯 RED（`X39_PURE_RED_EXIT_CODE=1`）→ GREEN 完成实现：新增 `ComputeWeightedPeerCandidate`、`ComputeBatchCancellationToken`、`ComputeBatchCheckpoint`（含 `tryFromJson` fail-closed）、`ComputeResumableBatchOutcome`、`planSmoothWeightedOrder` 与 `runResumableWeightedBatch`；`dart analyze` 0 问题，串行 6 文件回归（X39 6 + X38 6 + X37 6 + failover_20261218 4 + emitter_20261218 3 + bridge_20261218 4）→ `29/29 All tests passed!`。 | 待 4/4 代码复测 |
