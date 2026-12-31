@@ -22,6 +22,48 @@ typedef RecursiveDirectoryScanner = Future<List<RelinkScanEntry>> Function(
   required bool computeSha256,
 });
 
+/// Error raised by host-injected recursive relink scanners.
+final class WorkbenchRelinkException implements Exception {
+  const WorkbenchRelinkException(this.code, this.messageZh);
+  final String code;
+  final String messageZh;
+  @override
+  String toString() => messageZh;
+}
+
+/// Host-injected recursive directory scanner that can be cancelled mid-scan.
+typedef CancellableRecursiveDirectoryScanner =
+    Future<List<RelinkScanEntry>> Function(
+      String directory, {
+      required bool computeSha256,
+      required bool Function() isCancelled,
+    });
+
+/// Web-safe root scope through which a desktop host injects recursive relink
+/// scanning, cancellation and (optionally) an OS directory picker.
+class WorkbenchRelinkHostScope extends InheritedWidget {
+  const WorkbenchRelinkHostScope({
+    super.key,
+    required this.scanner,
+    required this.cancellableScanner,
+    this.pickDirectory,
+    required super.child,
+  });
+
+  final RecursiveDirectoryScanner scanner;
+  final CancellableRecursiveDirectoryScanner cancellableScanner;
+  final Future<String?> Function()? pickDirectory;
+
+  static WorkbenchRelinkHostScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkbenchRelinkHostScope>();
+
+  @override
+  bool updateShouldNotify(WorkbenchRelinkHostScope oldWidget) =>
+      scanner != oldWidget.scanner ||
+      cancellableScanner != oldWidget.cancellableScanner ||
+      pickDirectory != oldWidget.pickDirectory;
+}
+
 /// In-page offline media panel (CapCut / 剪映 style): marks offline media,
 /// offers single 重新链接, 批量同目录重链, 按文件夹递归搜索重连, 替换素材,
 /// category filters, and deterministic offline manifest copy, all inline
@@ -82,6 +124,12 @@ class OfflineMediaRelinkPanel extends StatefulWidget {
       Key('offline-recursive-include-$mediaId');
   static Key locateButtonKeyFor(String mediaId) =>
       Key('offline-locate-$mediaId');
+  static const Key recursivePickDirectoryKey = Key(
+    'offline-recursive-pick-directory',
+  );
+  static const Key recursiveUnsupportedKey = Key(
+    'offline-recursive-relink-unsupported',
+  );
 
   static const String permanentHonestyLocks =
       'directRtcAvailable=false; sixPlatformVerified=false; '
@@ -181,6 +229,45 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   bool _busy = false;
   bool _recursiveVerifyHash = true;
   _RecursiveRelinkPreview? _recursivePreview;
+  WorkbenchRelinkHostScope? _hostScope;
+  bool _scopeResolved = false;
+  int _scanEpoch = 0;
+  bool _scanCancelled = false;
+  bool _recursiveScanInFlight = false;
+  String? _scanStartDraftId;
+  int? _scanStartGeneration;
+
+  bool get _hasRecursiveScanner =>
+      widget.recursiveDirectoryScanner != null || _hostScope != null;
+
+  bool _scanIsCancelled(int epoch) =>
+      _scanCancelled ||
+      epoch != _scanEpoch ||
+      !mounted ||
+      widget.session.boundDraftId != _scanStartDraftId ||
+      widget.session.projectGeneration != _scanStartGeneration;
+
+  void _invalidateRunningScan() {
+    if (_recursiveScanInFlight) {
+      _scanCancelled = true;
+      _scanEpoch++;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = WorkbenchRelinkHostScope.maybeOf(context);
+    if (_scopeResolved &&
+        widget.recursiveDirectoryScanner == null &&
+        (next?.scanner != _hostScope?.scanner ||
+            next?.cancellableScanner != _hostScope?.cancellableScanner)) {
+      _invalidateRunningScan();
+      _recursivePreview = null;
+    }
+    _hostScope = next;
+    _scopeResolved = true;
+  }
 
   static String _baseName(String path) {
     final normalized = path.replaceAll(String.fromCharCode(92), '/');
@@ -212,12 +299,96 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
             oldWidget.listDirectoryFiles != widget.listDirectoryFiles)) {
       _copiedSummary = false;
     }
+    if (oldWidget.session != widget.session ||
+        oldWidget.recursiveDirectoryScanner !=
+            widget.recursiveDirectoryScanner) {
+      _invalidateRunningScan();
+      _recursivePreview = null;
+    }
   }
 
   @override
   void dispose() {
+    _scanCancelled = true;
+    _scanEpoch++;
     _input.dispose();
     super.dispose();
+  }
+
+  void _cancelRunningRecursiveScan() {
+    if (!_recursiveScanInFlight) return;
+    setState(() {
+      _scanCancelled = true;
+      _scanEpoch++;
+      _recursivePreview = null;
+      _message = '已取消递归搜索，工程未修改';
+      _messageIsError = true;
+    });
+  }
+
+  Future<void> _pickRecursiveDirectory() async {
+    final picker = _hostScope?.pickDirectory;
+    if (picker == null || widget.recursiveDirectoryScanner != null) return;
+    final session = widget.session;
+    final draft = session.boundDraftId;
+    final generation = session.projectGeneration;
+    String? picked;
+    try {
+      picked = await picker();
+    } catch (_) {
+      if (!mounted ||
+          widget.session != session ||
+          session.boundDraftId != draft ||
+          session.projectGeneration != generation) {
+        return;
+      }
+      setState(() {
+        _message = '无法打开文件夹选择器，请手动输入文件夹路径';
+        _messageIsError = true;
+      });
+      return;
+    }
+    if (!mounted ||
+        widget.session != session ||
+        session.boundDraftId != draft ||
+        session.projectGeneration != generation) {
+      return;
+    }
+    if (picked == null || picked.trim().isEmpty) {
+      return;
+    }
+    setState(() {
+      _input.text = picked!.trim();
+    });
+  }
+
+  void _locateMissingMedia(String mediaId) {
+    final explicit = widget.onLocateMissingMedia;
+    if (explicit != null) {
+      explicit(mediaId);
+      return;
+    }
+    final matches =
+        [
+          for (final c in widget.session.clips)
+            if (c.assetId == mediaId) c,
+        ]..sort((a, b) {
+          final byStart = a.startUs.compareTo(b.startUs);
+          return byStart != 0 ? byStart : a.id.compareTo(b.id);
+        });
+    if (matches.isEmpty) {
+      setState(() {
+        _message = '该素材未在当前时间线中使用';
+        _messageIsError = true;
+      });
+      return;
+    }
+    widget.session.selectClip(matches.first.id);
+    widget.session.scrubTo(matches.first.startUs);
+    setState(() {
+      _message = '已定位到时间线片段';
+      _messageIsError = false;
+    });
   }
 
   void _setFilter(_OfflineFilter next) {
@@ -269,6 +440,9 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
   }
 
   String _describe(Object e) {
+    if (e is WorkbenchRelinkException) {
+      return e.messageZh;
+    }
     final text = e.toString();
     if (text.contains('RELINK_IDENTITY_MISMATCH')) {
       return '重新链接失败：所选文件与原素材不一致（哈希 / 类型 / 时长），素材仍为离线。';
@@ -725,14 +899,40 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           message =
               '批量重链完成：成功 ${report.relinkedIds.length} 个，仍离线 ${report.unresolvedIds.length} 个';
         case _PathAction.recursiveDirectory:
-          final scanner = widget.recursiveDirectoryScanner;
-          if (scanner == null) {
+          final explicitScanner = widget.recursiveDirectoryScanner;
+          final scope = _hostScope;
+          if (explicitScanner == null && scope == null) {
             message = '此平台未配置递归目录扫描适配器；无法按文件夹递归搜索重连';
             isError = true;
             break;
           }
           final verifyHash = _recursiveVerifyHash;
-          final scanned = await scanner(value, computeSha256: verifyHash);
+          final epoch = ++_scanEpoch;
+          _scanCancelled = false;
+          _recursiveScanInFlight = true;
+          _scanStartDraftId = startDraftId;
+          _scanStartGeneration = startGeneration;
+          final List<RelinkScanEntry> scanned;
+          try {
+            if (explicitScanner != null) {
+              scanned = await explicitScanner(value, computeSha256: verifyHash);
+            } else {
+              scanned = await scope!.cancellableScanner(
+                value,
+                computeSha256: verifyHash,
+                isCancelled: () => _scanIsCancelled(epoch),
+              );
+            }
+          } finally {
+            _recursiveScanInFlight = false;
+          }
+          if (!mounted) return;
+          if (_scanCancelled || epoch != _scanEpoch) {
+            message = '已取消递归搜索，工程未修改';
+            isError = true;
+            _recursivePreview = null;
+            return;
+          }
           if (!mounted ||
               session.boundDraftId != startDraftId ||
               session.projectGeneration != startGeneration) {
@@ -920,6 +1120,34 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
     var isError = false;
     try {
       final selectedPaths = [for (final m in selected) m.candidatePath];
+      const conflictMessage = '所选文件与其他同名离线素材存在重连冲突，请调整勾选或使用单个“重新链接”';
+      final selectedIds = {for (final m in selected) m.mediaId};
+      final previewPathById = {
+        for (final m in selected) m.mediaId: m.candidatePath,
+      };
+      final selectedByName = <String, Set<String>>{};
+      for (final path in selectedPaths) {
+        selectedByName.putIfAbsent(_baseName(path), () => <String>{}).add(path);
+      }
+      var hasConflict = false;
+      for (final entry in session.media.where((e) => e.offline)) {
+        final names = <String>{entry.name, _baseName(entry.source.uri)};
+        final matched = <String>{for (final n in names) ...?selectedByName[n]};
+        if (!selectedIds.contains(entry.id)) {
+          if (matched.isNotEmpty) {
+            hasConflict = true;
+            break;
+          }
+        } else if (matched.any((p) => p != previewPathById[entry.id])) {
+          hasConflict = true;
+          break;
+        }
+      }
+      if (hasConflict) {
+        message = conflictMessage;
+        isError = true;
+        return;
+      }
       final entryByPath = <String, MediaBinEntry>{};
       if (!preview.verifyHash) {
         final offlineById = {for (final e in session.media) if (e.offline) e.id: e};
@@ -961,6 +1189,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
           session.boundDraftId != preview.startDraftId ||
           session.projectGeneration != preview.startGeneration) {
         message = '工程已切换或变更，本次递归重连已取消';
+        isError = true;
+        return;
+      }
+      if (prepared.replacements.keys.any((id) => !selectedIds.contains(id))) {
+        message = conflictMessage;
         isError = true;
         return;
       }
@@ -1219,7 +1452,8 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                 ),
                               ),
                             ),
-                            if (widget.onLocateMissingMedia != null)
+                            if (widget.onLocateMissingMedia != null ||
+                                _hostScope != null)
                               MergeSemantics(
                                 child: Semantics(
                                   button: true,
@@ -1230,9 +1464,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                     style: _touch,
                                     onPressed: _busy
                                         ? null
-                                        : () => widget.onLocateMissingMedia!(
-                                            e.id,
-                                          ),
+                                        : () => _locateMissingMedia(e.id),
                                     child: const Text('在时间线中定位'),
                                   ),
                                 ),
@@ -1313,6 +1545,45 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                               ),
                               onSubmitted: (_) => _confirm(),
                             ),
+                            if (action == _PathAction.recursiveDirectory &&
+                                widget.recursiveDirectoryScanner == null &&
+                                _hostScope?.pickDirectory != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: MergeSemantics(
+                                    child: Semantics(
+                                      button: true,
+                                      enabled: !_busy,
+                                      child: OutlinedButton(
+                                        key: OfflineMediaRelinkPanel
+                                            .recursivePickDirectoryKey,
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(
+                                            EditingBayTokens.minTouch,
+                                            EditingBayTokens.minTouch,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          side: const BorderSide(
+                                            color: Color(
+                                              EditingBayTokens.hairline,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed: _busy
+                                            ? null
+                                            : _pickRecursiveDirectory,
+                                        child: const Text('选择文件夹'),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             if (action == _PathAction.recursiveDirectory)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
@@ -1374,7 +1645,11 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                                       key: OfflineMediaRelinkPanel
                                           .cancelButtonKey,
                                       style: _touch,
-                                      onPressed: _busy ? null : _cancel,
+                                      onPressed: _busy
+                                          ? (_recursiveScanInFlight
+                                                ? _cancelRunningRecursiveScan
+                                                : null)
+                                          : _cancel,
                                       child: const Text('取消'),
                                     ),
                                   ),
@@ -1666,18 +1941,13 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                         MergeSemantics(
                           child: Semantics(
                             button: true,
-                            enabled:
-                                !_busy &&
-                                hasProbe &&
-                                widget.recursiveDirectoryScanner != null,
+                            enabled: !_busy && hasProbe && _hasRecursiveScanner,
                             child: TextButton(
                               key: OfflineMediaRelinkPanel
                                   .recursiveRelinkButtonKey,
                               style: _touch,
                               onPressed:
-                                  _busy ||
-                                      !hasProbe ||
-                                      widget.recursiveDirectoryScanner == null
+                                  _busy || !hasProbe || !_hasRecursiveScanner
                                   ? null
                                   : () =>
                                         _open(_PathAction.recursiveDirectory),
@@ -1685,6 +1955,19 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                             ),
                           ),
                         ),
+                        if (!_hasRecursiveScanner)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              '当前平台不支持按文件夹递归搜索，可使用单个重新链接',
+                              key: OfflineMediaRelinkPanel
+                                  .recursiveUnsupportedKey,
+                              style: const TextStyle(
+                                color: Color(EditingBayTokens.textSecondary),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

@@ -250,6 +250,39 @@ final class StreamingProjectArchive {
     }
   }
 
+  /// Read-only streaming SHA-256 of [file] for offline media relink scans.
+  ///
+  /// Checks [isCancelled] before each 64 KiB chunk and before returning;
+  /// throws `StudioException('ARCHIVE_CANCELLED')` when cancelled. Does not
+  /// modify [file].
+  Future<({String hash, int bytes})> hashFileForRelink(
+    File file, {
+    required bool Function() isCancelled,
+  }) async {
+    final sink = _DigestSink();
+    final input = crypto.sha256.startChunkedConversion(sink);
+    var total = 0;
+    final raf = await file.open(mode: FileMode.read);
+    try {
+      while (true) {
+        if (isCancelled()) {
+          throw const StudioException('ARCHIVE_CANCELLED');
+        }
+        final chunk = await raf.read(64 * 1024);
+        if (chunk.isEmpty) break;
+        input.add(chunk);
+        total += chunk.length;
+      }
+      if (isCancelled()) {
+        throw const StudioException('ARCHIVE_CANCELLED');
+      }
+    } finally {
+      await raf.close();
+    }
+    input.close();
+    return (hash: 'sha256:${sink.digest!}', bytes: total);
+  }
+
   Future<({String hash, int bytes})> _streamHashFile(
     File file, {
     ArchiveCancelToken? cancelToken,

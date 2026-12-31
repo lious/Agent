@@ -20,6 +20,7 @@ final class _FakeArchivePort implements WorkbenchArchivePort {
     required WorkbenchArchiveUiMode mode,
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
   }) async {
     lastMode = mode;
     onProgress(

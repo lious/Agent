@@ -20,6 +20,7 @@ import 'package:studio_sdk/studio_sdk.dart';
 import 'linux_audio_diagnostics_live_bridge.dart';
 import 'cross_device_dispatch_live_bridge.dart';
 import 'package:studio_editor_ui/caption_delivery_diagnostics_builder.dart';
+import 'package:studio_editor_ui/offline_media_relink_panel.dart';
 import 'package:studio_editor_ui/studio_desktop_shell_app.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_factory.dart';
 import 'package:studio_peer_ui/compute_session_shell_telemetry_stream_bridge.dart';
@@ -250,7 +251,11 @@ Future<void> main(List<String> args) async {
   runApp(
     bool.fromEnvironment('STUDIO_SIGNED_IMPORT_PREVIEW')
         ? SkillImportHost(workspace: workspace)
-        : StudioDesktopShellApp(
+        : WorkbenchRelinkHostScope(
+            scanner: scanLocalDirectoryRecursively,
+            cancellableScanner: scanLocalDirectoryRecursivelyCancellable,
+            pickDirectory: Platform.isLinux ? pickLocalRelinkDirectory : null,
+            child: StudioDesktopShellApp(
             audioDiagnostics: audioDiagnosticsBridge.fallbackStaticBundle,
             audioDiagnosticsListenable:
                 audioDiagnosticsBridge.diagnosticsListenable,
@@ -526,6 +531,7 @@ Future<void> main(List<String> args) async {
               }();
             },
           ),
+    ),
   );
   if (args.contains('--smoke-test')) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
