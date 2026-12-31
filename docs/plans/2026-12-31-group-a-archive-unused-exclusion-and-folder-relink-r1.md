@@ -2,10 +2,9 @@
 
 - 日期：2026-12-31（Asia/Shanghai，UTC+8）
 - 负责：`@啾啾`
-- 基线：`origin/feat/studio-foundation-20261125` @ `0d3b2836`
+- 基线：`origin/feat/studio-foundation-20261125` @ `fbcacd90`（已无冲突 rebase 自 `0d3b2836`，核对 3 个目标产品文件未被其他提交改动）
 - 分支：`jiujiu/archive-unused-exclusion-relink-20261231`
-- 状态：规划 R1 待送审（0/4）。未齐 4/4 不编码。
-- 本提交只新增本文件，零 `.dart` 改动。
+- 状态：规划 R1 已齐 4/4 审批（美术设计、字幕导出、跨端、音频），已完成纯 RED → GREEN 编码与云端 Linux 串行单测验证（待 4/4 代码独立复测）。
 
 ## 双总清单（完整保留）
 
@@ -255,7 +254,30 @@ typedef RecursiveDirectoryScanner = Future<List<RelinkScanEntry>> Function(
 | 日期 | 版本 | 修改内容 | 原因 |
 | --- | --- | --- | --- |
 | 2026-12-31 | R1 | 初稿。核对 `packWorkbenchBundle` 始终打包素材箱全部素材、批量重链只列同目录且无预览确认、重连面板无定位回调；提出 `includeUnusedAssets` 默认 true、可选端口接口避免改动 13 个测试替身、递归扫描端口与预览确认列表、定位回调；列出文件边界与 T1–T6。 | 组 A #3 跨端工程互通与归档的剪映对齐缺口。 |
+| 2026-12-31 | R2 | 记录 4/4 规划审批通过（美术设计、字幕导出、跨端、音频），无冲突 rebase 至 `fbcacd90`，按纯 RED → GREEN 完成严格 6 文件实现与云端 Linux 串行验证并补齐实测证据。 | 落实已审批规划并交付可复测代码切片。 |
+
+## 8. 4/4 规划审批与纯 RED → GREEN 实测证据（2026-12-31，UTC+8）
+
+- **规划 4/4 审批**：已获美术设计、字幕导出、跨端、音频 4/4 独立只读审查通过。
+- **纯 RED 阶段（零 `lib/` 改动，仅新增 2 个测试文件）**：
+  - `packages/studio_store`: `dart test --concurrency=1 test/group_a_archive_unused_exclusion_20261231_test.dart` → 退出码 `1`（未定义 `excludedUnusedAssetCount` / `excludedUnusedAssetBytes` / `includeUnusedAssets`）。
+  - `packages/studio_editor_ui`: `flutter test --no-pub --concurrency=1 test/group_a_archive_unused_exclusion_relink_20261231_test.dart` → 退出码 `1`（未定义 `WorkbenchArchiveUnusedAssetOptionPort` / `onlyUsedAssetsKey` / `RelinkScanEntry` 等）。
+- **静态分析（GREEN）**：
+  - `packages/studio_store`: `flutter analyze --no-pub lib/streaming_project_archive.dart test/group_a_archive_unused_exclusion_20261231_test.dart` → `No issues found!`（退出码 `0`）。
+  - `packages/studio_editor_ui`: `flutter analyze --no-pub lib/streaming_archive_panel.dart lib/offline_media_relink_panel.dart test/group_a_archive_unused_exclusion_relink_20261231_test.dart` → `No issues found!`（退出码 `0`）。
+- **串行单文件测试明细（`--concurrency=1`）**：
+  - `packages/studio_store/test/group_a_archive_unused_exclusion_20261231_test.dart`：`3/3 PASS`
+  - `packages/studio_store/test/portability_p2_streaming_archive_test.dart`：`5/5 PASS`
+  - `packages/studio_store/test/group_a_step2_save_archive_20261228_test.dart`：`5/5 PASS`
+  - `packages/studio_editor_ui/test/group_a_archive_unused_exclusion_relink_20261231_test.dart`：`3/3 PASS`
+  - `packages/studio_editor_ui/test/offline_media_relink_panel_x35_20261231_test.dart`：`5/5 PASS`
+  - `packages/studio_editor_ui/test/offline_media_relink_panel_x14_20261225_test.dart`：`5/5 PASS`
+  - `packages/studio_editor_ui/test/group_a_unpacked_archive_adopt_and_root_guard_20261230_test.dart`：`5/5 PASS`
+  - `packages/studio_editor_ui/test/group_a_step2_relink_panel_r4_20261228_test.dart`：`7/7 PASS`
+  - `packages/studio_editor_ui/test/group_a_unpacked_archive_adopt_task_center_20261231_test.dart`：`11/11 PASS`
+  - 注：`streaming_archive_panel_x33_20261227_test.dart` 与 `streaming_archive_panel_x12_20261225_test.dart` 在基线 `fbcacd90` 上存在既有主线编译错误（测试替身未补齐此前主线新增的 `runtimeSourcePaths` 命名参数），本切片未修改 `WorkbenchArchivePort.pack` 且遵守严格 6 文件边界未触碰既有测试文件。
+- **静态红线**：`streaming_archive_panel.dart` 与 `offline_media_relink_panel.dart` 均使用 `package:material_ui/material_ui.dart`，零 `import 'dart:io'`/`dart:ffi`/`dart:isolate`/`dart:html`、零 `package:flutter/material.dart`、零弹窗、零 `Color(0x...)`、零 `DateTime.now`、零 `Timer.`。
 
 ## 诚实边界
 
-本文件是待审规划，不是已实现能力。行号按 `0d3b2836` 核对。未齐 4/4 不编码。不宣称云草稿箱、直连 RTC、非 Linux 真机实测、六端全量完成或 PEC 达成。
+限云端 Linux 静态检查与串行单测口径；本刀未接线桌面宿主（`NativeWorkbenchArchivePort` / `main.dart`），未宣称桌面宿主开关或原生递归扫描已接线，不宣称云草稿箱、直连 RTC、物理真机验收、付费接口、商店发行、六端全量完成或 PEC 达成。

@@ -46,6 +46,8 @@ final class WorkbenchArchiveUiOutcome {
     this.errorDetail,
     this.deduplicatedCount = 0,
     this.projectJson,
+    this.excludedUnusedAssetCount = 0,
+    this.excludedUnusedAssetBytes = 0,
   });
 
   final bool ok;
@@ -57,6 +59,8 @@ final class WorkbenchArchiveUiOutcome {
 
   /// Unpacked workbench project JSON (unpack only).
   final Map<String, dynamic>? projectJson;
+  final int excludedUnusedAssetCount;
+  final int excludedUnusedAssetBytes;
 }
 
 /// Host-injected real archive service (e.g. backed by StreamingProjectArchive).
@@ -75,6 +79,20 @@ abstract interface class WorkbenchArchivePort {
     required String destinationDirectory,
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+  });
+}
+
+/// Optional archive port capability for excluding unused media-bin assets
+/// without changing the existing [WorkbenchArchivePort] signature.
+abstract interface class WorkbenchArchiveUnusedAssetOptionPort {
+  Future<WorkbenchArchiveUiOutcome> packWithUnusedAssetOption({
+    required Map<String, dynamic> projectJson,
+    required String destinationPath,
+    required WorkbenchArchiveUiMode mode,
+    required WorkbenchArchiveCancelSignal cancelSignal,
+    required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
+    bool includeUnusedAssets = true,
   });
 }
 
@@ -187,6 +205,11 @@ class StreamingArchivePanel extends StatefulWidget {
   static const Key resultKey = Key('streaming-archive-result');
   static const Key missingListKey = Key('streaming-archive-missing-list');
   static Key missingItemKey(String ref) => Key('streaming-archive-missing-$ref');
+  static const Key onlyUsedAssetsKey = Key('streaming-archive-only-used-assets');
+  static const Key onlyUsedUnsupportedKey = Key(
+    'streaming-archive-only-used-unsupported',
+  );
+  static const Key excludedUnusedKey = Key('streaming-archive-excluded-unused');
 
   static const List<String> permanentHonestyLocks = <String>[
     'partialArchiveReportedComplete=false',
@@ -230,6 +253,10 @@ class StreamingArchivePanel extends StatefulWidget {
         if (outcome.outputPath != null && outcome.outputPath!.isNotEmpty)
           'outputPath=${outcome.outputPath}',
         'deduplicatedCount=${outcome.deduplicatedCount}',
+        if (outcome.excludedUnusedAssetCount > 0) ...[
+          'excludedUnusedAssetCount=${outcome.excludedUnusedAssetCount}',
+          'excludedUnusedAssetBytes=${outcome.excludedUnusedAssetBytes}',
+        ],
         if (outcome.errorCode != null && outcome.errorCode!.isNotEmpty)
           'errorCode=${outcome.errorCode}',
         'missingExternalRefs(${sortedMissing.length}): ${sortedMissing.isEmpty ? 'none' : sortedMissing.join(', ')}',
@@ -261,6 +288,21 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
   bool _unpacking = false;
   bool _expanded = false;
   bool _copied = false;
+  bool _onlyUsedAssets = false;
+
+  bool get _supportsOnlyUsedAssets =>
+      widget.port is WorkbenchArchiveUnusedAssetOptionPort;
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
 
   @override
   void didUpdateWidget(covariant StreamingArchivePanel oldWidget) {
@@ -450,15 +492,28 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         cancelSignal: signal,
                         onProgress: onProgress,
                       )
-                    : await port.pack(
-                        projectJson: session.toCommittedProjectJson(),
-                        destinationPath: archivePath,
-                        mode: mode,
-                        cancelSignal: signal,
-                        onProgress: onProgress,
-                        runtimeSourcePaths: session
-                            .runtimeSourcePathsForArchive(),
-                      );
+                    : (_onlyUsedAssets &&
+                              port is WorkbenchArchiveUnusedAssetOptionPort)
+                          ? await (port as WorkbenchArchiveUnusedAssetOptionPort)
+                                .packWithUnusedAssetOption(
+                                  projectJson: session.toCommittedProjectJson(),
+                                  destinationPath: archivePath,
+                                  mode: mode,
+                                  cancelSignal: signal,
+                                  onProgress: onProgress,
+                                  runtimeSourcePaths: session
+                                      .runtimeSourcePathsForArchive(),
+                                  includeUnusedAssets: false,
+                                )
+                          : await port.pack(
+                              projectJson: session.toCommittedProjectJson(),
+                              destinationPath: archivePath,
+                              mode: mode,
+                              cancelSignal: signal,
+                              onProgress: onProgress,
+                              runtimeSourcePaths: session
+                                  .runtimeSourcePathsForArchive(),
+                            );
               } catch (e) {
                 return WorkbenchArchiveUiOutcome(
                   ok: false,
@@ -855,6 +910,75 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                     ),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MergeSemantics(
+                        child: Semantics(
+                          toggled: _supportsOnlyUsedAssets && _onlyUsedAssets,
+                          enabled: !running && _supportsOnlyUsedAssets,
+                          child: InkWell(
+                            key: StreamingArchivePanel.onlyUsedAssetsKey,
+                            onTap: running || !_supportsOnlyUsedAssets
+                                ? null
+                                : () => setState(() {
+                                    _onlyUsedAssets = !_onlyUsedAssets;
+                                    _copied = false;
+                                  }),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: EditingBayTokens.minTouch,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Checkbox(
+                                    value:
+                                        _supportsOnlyUsedAssets &&
+                                        _onlyUsedAssets,
+                                    onChanged:
+                                        running || !_supportsOnlyUsedAssets
+                                        ? null
+                                        : (v) => setState(() {
+                                            _onlyUsedAssets = v ?? false;
+                                            _copied = false;
+                                          }),
+                                  ),
+                                  const Flexible(
+                                    child: Text(
+                                      '仅打包时间线在用素材（排除素材箱未使用素材）',
+                                      style: TextStyle(
+                                        color: Color(
+                                          EditingBayTokens.textPrimary,
+                                        ),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.port != null && !_supportsOnlyUsedAssets)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 12, bottom: 2),
+                          child: Text(
+                            '当前归档服务不支持排除未使用素材',
+                            key: StreamingArchivePanel.onlyUsedUnsupportedKey,
+                            style: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 TextField(
                   key: StreamingArchivePanel.pathFieldKey,
                   controller: _archivePath,
@@ -1051,6 +1175,24 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                         key: StreamingArchivePanel.resultKey,
                         style: const TextStyle(
                           color: Color(EditingBayTokens.statusOk),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (_phase == _ArchiveUiPhase.done &&
+                    outcome != null &&
+                    outcome.ok &&
+                    outcome.excludedUnusedAssetCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '已排除未使用素材 ${outcome.excludedUnusedAssetCount} 个 · 节省 ${_formatBytes(outcome.excludedUnusedAssetBytes)}',
+                        key: StreamingArchivePanel.excludedUnusedKey,
+                        style: const TextStyle(
+                          color: Color(EditingBayTokens.accent),
+                          fontSize: 12,
                         ),
                       ),
                     ),

@@ -81,6 +81,8 @@ final class WorkbenchArchivePackResult {
     required this.manifest,
     required this.missingExternalRefs,
     required this.metrics,
+    this.excludedUnusedAssetCount = 0,
+    this.excludedUnusedAssetBytes = 0,
   });
 
   final File archiveFile;
@@ -88,6 +90,8 @@ final class WorkbenchArchivePackResult {
   final Map<String, dynamic> manifest;
   final List<String> missingExternalRefs;
   final StreamingArchiveMetrics metrics;
+  final int excludedUnusedAssetCount;
+  final int excludedUnusedAssetBytes;
 }
 
 final class WorkbenchArchiveUnpackResult {
@@ -777,6 +781,162 @@ final class StreamingProjectArchive {
     return fallback;
   }
 
+  static String _normalizeAssetIdRef(String rawId) {
+    if (rawId.startsWith('asset-placeholder-')) {
+      return rawId.substring('asset-placeholder-'.length);
+    }
+    if (rawId.startsWith('asset-')) {
+      return rawId.substring('asset-'.length);
+    }
+    return rawId;
+  }
+
+  static Set<String> _computeUsedAssetClosure(Map<String, dynamic> project) {
+    final used = <String>{};
+    void addRef(Object? raw) {
+      if (raw is! String) return;
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return;
+      used.add(trimmed);
+      final normalized = _normalizeAssetIdRef(trimmed);
+      if (normalized.isNotEmpty) used.add(normalized);
+    }
+
+    // 1. Workbench clips (includes video & audio track clips)
+    final clips = project['clips'];
+    if (clips is List) {
+      for (final rawClip in clips) {
+        if (rawClip is! Map<String, dynamic>) continue;
+        addRef(rawClip['assetId']);
+      }
+    }
+
+    // 2. Workbench prefabs
+    final prefabs = project['prefabs'];
+    if (prefabs is List) {
+      for (final rawPrefab in prefabs) {
+        if (rawPrefab is! Map<String, dynamic>) continue;
+        addRef(rawPrefab['assetId']);
+      }
+    }
+
+    // 3 & 4. Professional NLE document sequences & nested compound sequences (with cycle guard)
+    final professional = project['professional'];
+    if (professional is Map<String, dynamic>) {
+      final nleDoc = professional['nleDocument'];
+      if (nleDoc is Map<String, dynamic>) {
+        final sequences = nleDoc['sequences'];
+        if (sequences is List) {
+          final seqById = <String, Map<String, dynamic>>{};
+          final allSeqs = <Map<String, dynamic>>[];
+          for (final rawSeq in sequences) {
+            if (rawSeq is! Map<String, dynamic>) continue;
+            allSeqs.add(rawSeq);
+            final id = rawSeq['id'];
+            if (id is String && id.isNotEmpty) {
+              seqById[id] = rawSeq;
+            }
+          }
+          final visitedSeqIds = <String>{};
+          void visitSequence(Map<String, dynamic> seq, String fallbackKey) {
+            final seqKey = (seq['id'] is String && (seq['id'] as String).isNotEmpty)
+                ? seq['id'] as String
+                : fallbackKey;
+            if (!visitedSeqIds.add(seqKey)) return;
+            final tracks = seq['tracks'];
+            if (tracks is! List) return;
+            for (final rawTrack in tracks) {
+              if (rawTrack is! Map<String, dynamic>) continue;
+              final items = rawTrack['items'];
+              if (items is! List) continue;
+              for (final rawItem in items) {
+                if (rawItem is! Map<String, dynamic>) continue;
+                final source = rawItem['source'];
+                if (source is! Map<String, dynamic>) continue;
+                final kind = source['kind'];
+                final srcId = source['id'];
+                if (kind == 'asset') {
+                  addRef(srcId);
+                } else if (kind == 'sequence' && srcId is String) {
+                  final nested = seqById[srcId];
+                  if (nested != null) {
+                    visitSequence(nested, srcId);
+                  }
+                }
+              }
+            }
+          }
+          for (var i = 0; i < allSeqs.length; i++) {
+            visitSequence(allSeqs[i], 'seq-index-$i');
+          }
+        }
+      }
+    }
+
+    // 5. Auxiliary references from used media entries to other media entries (fixed point)
+    final mediaList = project['media'];
+    if (mediaList is List) {
+      final allMediaIds = <String>{};
+      final mediaIdByUri = <String, String>{};
+      for (final rawEntry in mediaList) {
+        if (rawEntry is! Map<String, dynamic>) continue;
+        final id = rawEntry['id'];
+        if (id is String && id.isNotEmpty) {
+          allMediaIds.add(id);
+          final uri = rawEntry['uri'];
+          if (uri is String && uri.isNotEmpty) {
+            mediaIdByUri[uri] = id;
+          }
+        }
+      }
+      var changed = true;
+      while (changed) {
+        changed = false;
+        for (final rawEntry in mediaList) {
+          if (rawEntry is! Map<String, dynamic>) continue;
+          final entryId = rawEntry['id'];
+          if (entryId is! String || entryId.isEmpty) continue;
+          if (!used.contains(entryId) &&
+              !used.contains(_normalizeAssetIdRef(entryId))) {
+            continue;
+          }
+          void scanValue(Object? val) {
+            if (val is String) {
+              final norm = _normalizeAssetIdRef(val);
+              if (allMediaIds.contains(val) && !used.contains(val)) {
+                addRef(val);
+                changed = true;
+              } else if (allMediaIds.contains(norm) && !used.contains(norm)) {
+                addRef(norm);
+                changed = true;
+              } else {
+                final byUri = mediaIdByUri[val];
+                if (byUri != null && !used.contains(byUri)) {
+                  addRef(byUri);
+                  changed = true;
+                }
+              }
+            } else if (val is List) {
+              for (final item in val) {
+                scanValue(item);
+              }
+            } else if (val is Map) {
+              for (final item in val.values) {
+                scanValue(item);
+              }
+            }
+          }
+          for (final kv in rawEntry.entries) {
+            if (kv.key == 'id' || kv.key == 'name' || kv.key == 'type') continue;
+            scanValue(kv.value);
+          }
+        }
+      }
+    }
+
+    return used;
+  }
+
   Future<WorkbenchArchivePackResult> packWorkbenchBundle({
     required Map<String, dynamic> projectJson,
     required String projectRoot,
@@ -786,6 +946,7 @@ final class StreamingProjectArchive {
     ArchiveCancelToken? cancelToken,
     void Function(ArchiveProgress)? onProgress,
     void Function()? beforeWriteZipHookForTest,
+    bool includeUnusedAssets = true,
   }) async {
     final sw = Stopwatch()..start();
     final stage = _publisher.stagingFor(destination);
@@ -840,9 +1001,82 @@ final class StreamingProjectArchive {
       return relPath;
     }
 
+    var unusedExclusionApplied = false;
+    var excludedUnusedAssetCount = 0;
+    var excludedUnusedAssetBytes = 0;
+    final excludedUnusedAssetIds = <String>[];
+
     try {
       // 1. Media originals & proxies
-      final mediaList = synced['media'];
+      final rawMediaList = synced['media'];
+      List<dynamic>? mediaList = rawMediaList is List ? rawMediaList : null;
+      if (!includeUnusedAssets && mediaList != null) {
+        if (synced['clips'] is List) {
+          unusedExclusionApplied = true;
+          final usedIds = _computeUsedAssetClosure(synced);
+          final retained = <dynamic>[];
+          final excludedSeenHashes = <String>{};
+          Future<void> measureExcludedUri(String rawUri, String category) async {
+            cancelToken?.throwIfCancelled();
+            final runtimeOverride = runtimeSourcePaths[rawUri];
+            final resolved =
+                (runtimeOverride != null && runtimeOverride.isNotEmpty)
+                    ? runtimeOverride
+                    : _resolveSourcePath(rawUri, projectRoot);
+            if (resolved.isEmpty) return;
+            final file = File(resolved);
+            if (!file.existsSync()) return;
+            final stat = await _streamHashFile(file, cancelToken: cancelToken);
+            final key = '$category:${stat.hash}';
+            if (excludedSeenHashes.add(key)) {
+              excludedUnusedAssetBytes += stat.bytes;
+            }
+          }
+
+          for (final rawEntry in mediaList) {
+            if (rawEntry is! Map<String, dynamic>) {
+              retained.add(rawEntry);
+              continue;
+            }
+            final entryId = (rawEntry['id'] as String?) ?? '';
+            final isUsed = entryId.isEmpty ||
+                usedIds.contains(entryId) ||
+                usedIds.contains(_normalizeAssetIdRef(entryId));
+            if (isUsed) {
+              retained.add(rawEntry);
+              continue;
+            }
+            excludedUnusedAssetCount++;
+            excludedUnusedAssetIds.add(entryId);
+            final hasTopUri = rawEntry['uri'] is String;
+            final nestedSource = rawEntry['source'] is Map<String, dynamic>
+                ? rawEntry['source'] as Map<String, dynamic>
+                : null;
+            final hasNestedUri =
+                nestedSource != null && nestedSource['uri'] is String;
+            final String? primaryUri = hasTopUri
+                ? rawEntry['uri'] as String
+                : (hasNestedUri ? nestedSource['uri'] as String : null);
+            if (primaryUri != null && mode == ArchiveExportMode.originals) {
+              await measureExcludedUri(primaryUri, 'originals');
+            }
+            final proxies = rawEntry['proxies'];
+            if (proxies is List &&
+                (mode == ArchiveExportMode.originals ||
+                    mode == ArchiveExportMode.proxies)) {
+              for (final rawProxy in proxies) {
+                if (rawProxy is! Map<String, dynamic>) continue;
+                final pUri = rawProxy['uri'];
+                if (pUri is! String || pUri.isEmpty) continue;
+                await measureExcludedUri(pUri, 'proxies');
+              }
+            }
+          }
+          excludedUnusedAssetIds.sort();
+          synced['media'] = retained;
+          mediaList = retained;
+        }
+      }
       if (mediaList is List) {
         for (final rawEntry in mediaList) {
           if (rawEntry is! Map<String, dynamic>) continue;
@@ -1000,6 +1234,13 @@ final class StreamingProjectArchive {
         'deduplicatedCount': deduplicatedCount,
         'createdAt': DateTime.now().toUtc().toIso8601String(),
         'writerVersion': '0.2.0',
+        if (!includeUnusedAssets) ...{
+          'includeUnusedAssets': false,
+          'unusedExclusionApplied': unusedExclusionApplied,
+          'excludedUnusedAssetCount': excludedUnusedAssetCount,
+          'excludedUnusedAssetBytes': excludedUnusedAssetBytes,
+          'excludedUnusedAssetIds': excludedUnusedAssetIds,
+        },
       };
       final manifestBytes = utf8.encode(jsonEncode(manifest));
       allEntries.add(
@@ -1055,6 +1296,8 @@ final class StreamingProjectArchive {
           deduplicatedCount: deduplicatedCount,
           elapsedUs: sw.elapsedMicroseconds,
         ),
+        excludedUnusedAssetCount: excludedUnusedAssetCount,
+        excludedUnusedAssetBytes: excludedUnusedAssetBytes,
       );
     } finally {
       if (stage.existsSync()) {
