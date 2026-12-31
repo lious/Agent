@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_execution_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_capability_router.dart';
 import 'package:studio_peer_ui/compute_workload_chunk_assembler.dart';
@@ -99,6 +100,8 @@ class CrossDeviceChunkAssemblyStrip extends StatefulWidget {
 class _CrossDeviceChunkAssemblyStripState
     extends State<CrossDeviceChunkAssemblyStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceExecution4StripsStrings get _strings =>
+      CrossDeviceExecution4StripsStrings.of(context);
   Color get _surfaceBg => Color(_palette.canvas);
   Color get _cardBg => Color(_palette.surface);
   Color get _surfaceRaised => Color(_palette.surfaceRaised);
@@ -177,7 +180,7 @@ class _CrossDeviceChunkAssemblyStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               Text(
-                'XD10 跨设备分片产物汇合与待重试收集条',
+                _strings.assemblyTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 15,
@@ -207,16 +210,16 @@ class _CrossDeviceChunkAssemblyStripState
     final String label;
     final Color color;
     if (hasFailClosedError || report == null) {
-      label = '校验阻断';
+      label = _strings.assemblyBadgeBlocked;
       color = _accentRed;
     } else if (report.assemblyReady) {
-      label = '可汇合就绪';
+      label = _strings.assemblyBadgeReady;
       color = _accentGreen;
     } else if (report.failedChunkCount > 0) {
-      label = '存在失败分片';
+      label = _strings.assemblyBadgeHasFailed;
       color = _accentRed;
     } else {
-      label = '汇合进行中';
+      label = _strings.assemblyBadgeInProgress;
       color = _accentAmber;
     }
 
@@ -251,16 +254,20 @@ class _CrossDeviceChunkAssemblyStripState
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: _accentAmber.withValues(alpha: 0.55)),
       ),
-      child: Text(
-        '不可关闭诚实口径（禁止重试或绕过直接 RTC；仅云端 Linux 验证）：'
-        'directRtcAvailable=$directRtc · '
-        'verifiedOnLinuxOnly=$linuxOnly · '
-        'schema=${ComputeWorkloadAssemblyReport.schemaId}',
-        style: TextStyle(
-          color: _accentAmber,
-          fontSize: 12,
-          height: 1.4,
-          fontWeight: FontWeight.w500,
+      child: Directionality(
+        key: const Key('x49_assembly_technical_ltr'),
+        textDirection: TextDirection.ltr,
+        child: Text(
+          '${_strings.assemblyHonestyPrefix}'
+          'directRtcAvailable=$directRtc · '
+          'verifiedOnLinuxOnly=$linuxOnly · '
+          'schema=${ComputeWorkloadAssemblyReport.schemaId}',
+          style: TextStyle(
+            color: _accentAmber,
+            fontSize: 12,
+            height: 1.4,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );
@@ -280,7 +287,7 @@ class _CrossDeviceChunkAssemblyStripState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Fail-Closed 拦截：分片汇合状态不一致或存在冲突回放',
+            _strings.assemblyFailClosedTitle,
             style: TextStyle(
               color: _accentRed,
               fontSize: 13,
@@ -328,7 +335,7 @@ class _CrossDeviceChunkAssemblyStripState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '会话 ${report.sessionId} · 作业 ${report.workloadId} (${report.kind.name}) · '
+                '${_strings.assemblySessionLabel} ${report.sessionId} · ${_strings.assemblyWorkloadLabel} ${report.workloadId} (${report.kind.name}) · '
                 'assemblyReady=${report.assemblyReady}',
                 style: TextStyle(
                   color: report.assemblyReady ? _accentGreen : _accentAmber,
@@ -338,15 +345,20 @@ class _CrossDeviceChunkAssemblyStripState
               ),
               const SizedBox(height: 6),
               Text(
-                '进度：${report.completedDurationUs} / ${report.totalDurationUs} us · '
-                '完成 ${report.completedChunkCount} / 失败 ${report.failedChunkCount} / '
-                '待执行 ${report.pendingChunkCount}（共 ${report.totalChunkCount} 片）',
+                _strings.formatAssemblyProgress(
+                  completedDurationUs: report.completedDurationUs,
+                  totalDurationUs: report.totalDurationUs,
+                  completedCount: report.completedChunkCount,
+                  failedCount: report.failedChunkCount,
+                  pendingCount: report.pendingChunkCount,
+                  totalCount: report.totalChunkCount,
+                ),
                 style: TextStyle(color: _textPrimary, fontSize: 12),
               ),
               if (report.blockingReasons.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(
-                  '阻断原因：${report.blockingReasons.join(' | ')}',
+                  '${_strings.assemblyBlockingReasonsPrefix}${report.blockingReasons.join(' | ')}',
                   style: TextStyle(color: _accentRed, fontSize: 12),
                 ),
               ],
@@ -361,22 +373,22 @@ class _CrossDeviceChunkAssemblyStripState
           children: <Widget>[
             _buildFilterButton(
               key: CrossDeviceChunkAssemblyStrip.filterAllKey,
-              label: '全部 (${report.totalChunkCount})',
+              label: '${_strings.assemblyFilterAll} (${report.totalChunkCount})',
               mode: ChunkAssemblyFilter.all,
             ),
             _buildFilterButton(
               key: CrossDeviceChunkAssemblyStrip.filterCompletedKey,
-              label: '已完成 (${report.completedChunkCount})',
+              label: '${_strings.assemblyFilterCompleted} (${report.completedChunkCount})',
               mode: ChunkAssemblyFilter.completed,
             ),
             _buildFilterButton(
               key: CrossDeviceChunkAssemblyStrip.filterFailedKey,
-              label: '失败 (${report.failedChunkCount})',
+              label: '${_strings.assemblyFilterFailed} (${report.failedChunkCount})',
               mode: ChunkAssemblyFilter.failed,
             ),
             _buildFilterButton(
               key: CrossDeviceChunkAssemblyStrip.filterPendingKey,
-              label: '待执行 (${report.pendingChunkCount})',
+              label: '${_strings.assemblyFilterPending} (${report.pendingChunkCount})',
               mode: ChunkAssemblyFilter.pending,
             ),
             ConstrainedBox(
@@ -411,7 +423,7 @@ class _CrossDeviceChunkAssemblyStripState
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
                 icon: const Icon(Icons.playlist_add_check, size: 18),
-                label: const Text('收集待重试分片'),
+                label: Text(_strings.assemblyCollectRetryButton),
               ),
             ),
             ConstrainedBox(
@@ -438,7 +450,7 @@ class _CrossDeviceChunkAssemblyStripState
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 icon: const Icon(Icons.copy, size: 16),
-                label: Text('复制汇合摘要', style: TextStyle(fontSize: 12)),
+                label: Text(_strings.assemblyCopySummary, style: const TextStyle(fontSize: 12)),
               ),
             ),
             if (_copied)
@@ -454,7 +466,7 @@ class _CrossDeviceChunkAssemblyStripState
                       Border.all(color: _accentGreen.withValues(alpha: 0.65)),
                 ),
                 child: Text(
-                  '已复制汇合摘要',
+                  _strings.assemblyCopiedSummary,
                   style: TextStyle(
                     color: _accentGreen,
                     fontSize: 12,
@@ -485,7 +497,7 @@ class _CrossDeviceChunkAssemblyStripState
                     border: Border.all(color: _borderColor),
                   ),
                   child: Text(
-                    '当前筛选条件下无分片记录。',
+                    _strings.assemblyFilterEmpty,
                     style: TextStyle(color: _textSecondary, fontSize: 12),
                   ),
                 )
