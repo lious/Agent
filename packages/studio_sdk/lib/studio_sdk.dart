@@ -4440,7 +4440,9 @@ final class StudioWorkspace {
         _media?.capabilities['staticRasterV1'] != true) {
       throw const StudioException('RASTER_ADAPTER_UNAVAILABLE');
     }
-    if ((document.toJson()['transitions'] as List).isNotEmpty &&
+    if ((document.toJson()['transitions'] as List).any(
+          (t) => t['kind'] == 'dissolve',
+        ) &&
         _media?.capabilities['linearDissolveV1'] != true) {
       throw const StudioException('DISSOLVE_ADAPTER_UNAVAILABLE');
     }
@@ -4995,7 +4997,7 @@ final class StudioWorkspace {
         // A capability bit or two individually decoded sources cannot qualify
         // their joint colour/format/dimension consumer. Probe an actual window.
         for (final t in definition['transitions']) {
-          if (t['enabled'] != true) continue;
+          if (t['enabled'] != true || t['kind'] != 'dissolve') continue;
           if (qualifiedNodes.length >= 64) {
             throw const StudioException('RESOURCE_EFFECT_QUALIFICATION_LIMIT');
           }
@@ -5737,6 +5739,14 @@ final class StudioWorkspace {
           ...nestedAudioSegmentFields(d, contribution),
         });
       }
+      applyAudioEqualPowerToProgramAudioSegments(
+        document: d,
+        contributions: contributions,
+        segments: segments,
+        programSampleCount: audioEqualPowerProgramSampleCount(
+          sequence['duration'],
+        ),
+      );
       final pcm = await media.prepareAudioAsync({
         'directory': dir.path,
         'sampleCount': sampleIndex(
@@ -6088,6 +6098,12 @@ final class StudioWorkspace {
         });
       }
     }
+    applyAudioEqualPowerToProgramAudioSegments(
+      document: d,
+      contributions: programAudioContributions,
+      segments: audioSegments,
+      programSampleCount: audioEqualPowerProgramSampleCount(s['duration']),
+    );
     for (final track in s['tracks']) {
       if (track['muted'] == true) continue;
       for (final clip in track['items']) {

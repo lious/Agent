@@ -233,6 +233,16 @@ final class NativeProductShellProgramAudioEvaluator
       });
     }
 
+    applyAudioEqualPowerToProgramAudioSegments(
+      document: d,
+      contributions: [for (final item in planned) item.contribution],
+      segments: segments,
+      pecAudioRetimeByIndex: [for (final item in planned) item.pecAudioRetime],
+      programSampleCount: audioEqualPowerProgramSampleCount(
+        sequence['duration'],
+      ),
+    );
+
     final dir = Directory(directory);
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
