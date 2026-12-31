@@ -85,3 +85,22 @@
   - 节次：全篇（第一至六节）
   - 改前：无（基于 `5501297a` 新建 Slice A45 纯规划文档）
   - 改后：定义 4 块检视器/状态面板共 53 处静态色清零 + 5 语种 RTL 收口方案、严格 8 文件边界（含前置透明披露 `m13` L269–271）、T1–T6 TDD 计划、剪映交互对齐与自审清单，提请 4/4 独立只读审查。
+
+---
+
+## R2 实施与串行复验实证记录（2027-01-01，UTC+8）
+- **改动文件（严格 8 文件）**：
+  1. `packages/studio_editor_ui/lib/inspector_status_panels_i18n.dart`（新增：5 语种 `zh-CN`/`en`/`ja`/`es`/`ar` 本地化 helper；无 `WorkbenchLocaleScope` 时默认回退保持历史文案与公开 Key 100% 兼容）
+  2. `packages/studio_editor_ui/lib/inspector_effect_enabled_controls.dart`（15/15 处静态色清零为 `EditingBayPalette.of(context)`，保留 `minTouch`/`cardRadius`/`iconSize`，接入 5 语种与 `a45-effect-technical-ltr` 守卫）
+  3. `packages/studio_editor_ui/lib/motion_fx_inspector_panel.dart`（12/12 处静态色清零含 `statusInfo -> palette.statusInfo`，保留 `cardRadius`，接入 5 语种与 `a45-motionfx-technical-ltr` 守卫）
+  4. `packages/studio_editor_ui/lib/hdr_color_capability_panel.dart`（15/15 处静态色清零，保留 `minTouch` 与四项 HDR 诚实锁，接入 5 语种与 `a45-hdr-technical-ltr` 守卫）
+  5. `packages/studio_editor_ui/lib/draft_save_status_pill.dart`（11/11 处静态色清零含 `statusInfo -> palette.statusInfo`，保留 `draftSavePillStateFor`/`draftSavePillStateForText`/`minTouch`，接入 5 语种与 `a45-draft-pill-technical-ltr` 守卫）
+  6. `packages/studio_editor_ui/test/inspector_status_4panels_skin_i18n_a45_20270101_test.dart`（新增 T1–T6）
+  7. `packages/studio_editor_ui/test/hdr_color_capability_panel_m13_20261225_test.dart`（按 R1 前置披露同步 L269–271 为 `EditingBayPalette.of(context)` + `palette.*`）
+  8. `docs/plans/2027-01-01-slice-a45-4panels-skin-i18n-r1.md`（追加本节 R2 记录）
+- **纯 RED 实证**：未改 `lib/` 前实跑 `test/inspector_status_4panels_skin_i18n_a45_20270101_test.dart` → `A45_PURE_RED_EXIT_CODE=1`（`+1 -5`，T2/T3/T4/T5/T6 真实断言失败）。
+- **GREEN 与串行回归实证**：
+  - `flutter analyze --no-pub` 7 份 Dart 文件 → `No issues found!`
+  - 7 份测试文件严格串行（`--concurrency=1`）：`a45` `6/6` + `c1` `6/6` + `m30` `5/5` + `hdr_color_capability_panel_test` `4/4` + `m13` `5/5` + `group_a_step2_portability_autosave` `11/11` + `strip_editing_bay_tokens_conformance` `3/3` → **`40/40 All tests passed!`**
+  - 如实披露：`motion_fx_authoring_test.dart` 第 9 项（L273）因基线 `5501297a` 已有两处「倒放」（L74 变速卡与 L113 诚实徽章）已存在 `findsOneWidget` 冲突，本切片未修改其既有文案。
+- **口径声明**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、付费接口、商店发行、六端全量完成、PEC 整体达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。
