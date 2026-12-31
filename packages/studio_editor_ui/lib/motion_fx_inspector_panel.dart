@@ -6,6 +6,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_motion_fx/studio_motion_fx.dart';
 
 import 'bezier_curve_editor_card.dart';
+import 'inspector_status_panels_i18n.dart';
 import 'professional_workbench_controller.dart';
 
 /// Reusable independent inspector, ready for a host drawer. No GPU/AI claims.
@@ -38,16 +39,25 @@ class MotionFxInspectorPanel extends StatelessWidget {
       time: playhead,
       videoTrackIndex: videoTrackIndex,
     );
+    final palette = EditingBayPalette.of(context);
+    final i18n = InspectorStatusPanelsI18n.of(context);
     final radius = BorderRadius.circular(EditingBayTokens.cardRadius);
     final maskCount = masks?.entries.length ?? 0;
+    final shapesText = masks?.entries.map((e) => e.mask.shape.name).join(' / ');
+    final activeDetails = active
+        .map(
+          (a) =>
+              '${a.layer.id}: ${a.layer.effects.map((e) => e.id).join(", ")} × ${a.intensity.toStringAsFixed(2)}${a.requiresMaskSampling ? i18n.adjustmentMaskPendingSuffix() : ""}',
+        )
+        .join('\n');
 
     return Material(
       key: const Key('motion-fx-inspector-panel'),
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -64,34 +74,43 @@ class MotionFxInspectorPanel extends StatelessWidget {
               const SizedBox(height: 8),
             ],
             _buildSectionCard(
+              palette: palette,
               cardKey: const Key('motion-fx-speed-ramp-card'),
-              title: '曲线变速',
-              statusLabel: ramp == null ? '未挂载' : '已挂载',
+              title: i18n.speedRampTitle(),
+              statusLabel: i18n.mountedStatus(ramp != null),
               active: ramp != null,
               radius: radius,
+              bodyKey: const Key('a45-motionfx-technical-ltr'),
               body: ramp == null
-                  ? '变速：未挂载曲线'
-                  : '变速：${ramp.points.length} 个关键点 · ${ramp.reverse ? "倒放" : "正放"} · 重算时长 ${TimeRemapEvaluator(ramp).totalDuration.toStringAsFixed(3)}s\n定格 ${ramp.freezes.length} 段 · 保调请求 ${ramp.preservePitch ? "开启（需音频处理后端）" : "关闭"}',
+                  ? i18n.speedRampUnmountedBody()
+                  : i18n.speedRampBody(
+                      points: ramp.points.length,
+                      reverse: ramp.reverse,
+                      durationSeconds:
+                          TimeRemapEvaluator(ramp).totalDuration.toStringAsFixed(3),
+                      freezes: ramp.freezes.length,
+                      preservePitch: ramp.preservePitch,
+                    ),
             ),
             const SizedBox(height: 8),
             _buildSectionCard(
+              palette: palette,
               cardKey: const Key('motion-fx-mask-card'),
-              title: '蒙版栈',
-              statusLabel: maskCount > 0 ? '$maskCount 层' : '未挂载',
+              title: i18n.maskTitle(),
+              statusLabel: i18n.maskStatus(maskCount),
               active: maskCount > 0,
               radius: radius,
-              body:
-                  '蒙版：$maskCount 层 · ${masks?.entries.map((e) => e.mask.shape.name).join(" / ") ?? "无"}\n跟踪仅为手工路径/本地 CPU patch；未执行实时光流或 AI 分割。',
+              body: i18n.maskBody(maskCount, shapesText),
             ),
             const SizedBox(height: 8),
             _buildSectionCard(
+              palette: palette,
               cardKey: const Key('motion-fx-adjustment-card'),
-              title: '调节图层',
-              statusLabel: active.isNotEmpty ? '${active.length} 生效' : '未生效',
+              title: i18n.adjustmentTitle(),
+              statusLabel: i18n.adjustmentStatus(active.length),
               active: active.isNotEmpty,
               radius: radius,
-              body:
-                  '调节图层：${active.length} 个生效（仅下方视频轨）\n${active.map((a) => "${a.layer.id}: ${a.layer.effects.map((e) => e.id).join(", ")} × ${a.intensity.toStringAsFixed(2)}${a.requiresMaskSampling ? " · 待蒙版采样" : ""}").join("\n")}',
+              body: i18n.adjustmentBody(active.length, activeDetails),
             ),
             const SizedBox(height: 8),
             Semantics(
@@ -103,16 +122,16 @@ class MotionFxInspectorPanel extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   borderRadius: radius,
                   border: Border.all(
-                    color: const Color(EditingBayTokens.statusInfo),
+                    color: Color(palette.statusInfo),
                   ),
                 ),
-                child: const Text(
-                  '纯 Dart CPU 求值：12 项视觉动效曲线、形状蒙版与调节图层（color.exposure 与完整调色栈）已接入节目监视器与桌面导出；视频片段倒放/定格已接入节目监视器与桌面导出（画面与该片段节目音频：倒放按采样帧倒序，定格静音；恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线保调已接入该片段节目音频）；未接 GPU、未接 Web 导出，AI 分割未接线。',
+                child: Text(
+                  i18n.motionFxHonestyBadge(),
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -125,23 +144,32 @@ class MotionFxInspectorPanel extends StatelessWidget {
   }
 
   Widget _buildSectionCard({
+    required EditingBayPalette palette,
     required Key cardKey,
     required String title,
     required String statusLabel,
     required bool active,
     required BorderRadius radius,
     required String body,
+    Key? bodyKey,
   }) {
     final badgeColor = Color(
-      active ? EditingBayTokens.statusOk : EditingBayTokens.statusInfo,
+      active ? palette.statusOk : palette.statusInfo,
+    );
+    final bodyWidget = Text(
+      body,
+      style: TextStyle(
+        color: Color(palette.textSecondary),
+        fontSize: 12,
+      ),
     );
     return Material(
       key: cardKey,
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(palette.surfaceRaised),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -155,8 +183,8 @@ class MotionFxInspectorPanel extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
                   ),
@@ -167,7 +195,7 @@ class MotionFxInspectorPanel extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(palette.surface),
                     borderRadius: radius,
                     border: Border.all(color: badgeColor),
                   ),
@@ -183,13 +211,14 @@ class MotionFxInspectorPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              body,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
-                fontSize: 12,
-              ),
-            ),
+            if (bodyKey != null)
+              Directionality(
+                key: bodyKey,
+                textDirection: TextDirection.ltr,
+                child: bodyWidget,
+              )
+            else
+              bodyWidget,
           ],
         ),
       ),
@@ -575,13 +604,13 @@ class _VisibleBezierCurveEditorState extends State<_VisibleBezierCurveEditor> {
               key: const Key('d3-handle-step-minus'),
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: widget.track.keys.length < 2 ? null : () => _stepOut(-0.05),
-              child: const Text('出柄 −'),
+              child: Text(InspectorStatusPanelsI18n.of(context).outHandleMinus()),
             ),
             OutlinedButton(
               key: const Key('d3-handle-step-plus'),
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: widget.track.keys.length < 2 ? null : () => _stepOut(0.05),
-              child: const Text('出柄 +'),
+              child: Text(InspectorStatusPanelsI18n.of(context).outHandlePlus()),
             ),
           ],
         ),

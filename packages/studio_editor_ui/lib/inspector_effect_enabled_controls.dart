@@ -1,5 +1,6 @@
-/// Slice C1 (2026-12-25): Inspector inline single-step effect enabled toggle
-/// backed by U3 `SetEffectEnabled` and `controller.nleDocument`.
+/// Slice C1 (2026-12-25) & Slice A45 (2027-01-01): Inspector inline single-step
+/// effect enabled toggle backed by U3 `SetEffectEnabled` and `controller.nleDocument`,
+/// wired to M47 dynamic `EditingBayPalette.of(context)` and 5-locale RTL.
 ///
 /// Web-safe pure Flutter/Dart: no `dart:io`, no `flutter/material.dart`,
 /// no `studio_sdk`, no modal dialogs, and no hardcoded `Color(0x...)`.
@@ -8,6 +9,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart' as doc;
 
+import 'inspector_status_panels_i18n.dart';
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -34,10 +36,14 @@ class _InspectorEffectEnabledControlsState
     extends State<InspectorEffectEnabledControls> {
   InspectorEditOutcome? _lastOutcome;
 
-  void _toggleEffect(String effectId, bool nextEnabled) {
+  void _toggleEffect(
+    InspectorStatusPanelsI18n i18n,
+    String effectId,
+    bool nextEnabled,
+  ) {
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetEffectEnabled(effectId: effectId, enabled: nextEnabled),
-      okMessage: nextEnabled ? '已启用效果 $effectId' : '已停用效果 $effectId',
+      okMessage: i18n.effectToggleOutcome(effectId, nextEnabled),
       idPrefix: 'pro-fx-toggle',
     );
     setState(() => _lastOutcome = outcome);
@@ -45,6 +51,9 @@ class _InspectorEffectEnabledControlsState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final i18n = InspectorStatusPanelsI18n.of(context);
+
     return ListenableBuilder(
       listenable: widget.controller.session,
       builder: (context, _) {
@@ -60,34 +69,51 @@ class _InspectorEffectEnabledControlsState
           margin: const EdgeInsets.only(top: 6, bottom: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-            border: Border.all(color: const Color(EditingBayTokens.hairline)),
+            border: Border.all(color: Color(palette.hairline)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '文档效果开关（共 ${effects.length} 项）',
-                key: const Key('inspector-effect-enabled-header'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
-                ),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  Text(
+                    '${i18n.effectHeaderLabel()}${i18n.effectCountBadge(effects.length)}',
+                    key: const Key('inspector-effect-enabled-header'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Color(palette.textPrimary),
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('a45-effect-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '#${effects.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(palette.textSecondary),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               if (effects.isEmpty)
-                const Text(
-                  '当前工程暂无可切换的文档效果。',
-                  key: Key('inspector-effect-enabled-empty'),
+                Text(
+                  i18n.effectEmpty(),
+                  key: const Key('inspector-effect-enabled-empty'),
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(palette.textSecondary),
                   ),
                 )
               else
                 for (final effect in effects)
                   if (effect['id'] is String)
-                    _buildEffectRow(effect),
+                    _buildEffectRow(palette, i18n, effect),
               if (last != null) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -95,9 +121,7 @@ class _InspectorEffectEnabledControlsState
                   key: const Key('inspector-effect-enabled-outcome'),
                   style: TextStyle(
                     color: Color(
-                      last.ok
-                          ? EditingBayTokens.statusOk
-                          : EditingBayTokens.statusError,
+                      last.ok ? palette.statusOk : palette.statusError,
                     ),
                   ),
                 ),
@@ -109,7 +133,11 @@ class _InspectorEffectEnabledControlsState
     );
   }
 
-  Widget _buildEffectRow(Map<String, dynamic> effect) {
+  Widget _buildEffectRow(
+    EditingBayPalette palette,
+    InspectorStatusPanelsI18n i18n,
+    Map<String, dynamic> effect,
+  ) {
     final id = effect['id'] as String;
     final type = '${effect['type'] ?? 'unknown'}';
     final enabled = effect['enabled'] != false;
@@ -128,25 +156,26 @@ class _InspectorEffectEnabledControlsState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '$type ($id)',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '$type ($id)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(palette.textPrimary),
+                    ),
                   ),
                 ),
                 Text(
-                  '${enabled ? '已启用' : '已停用'}$ownerSummary',
+                  '${i18n.effectState(enabled)}$ownerSummary',
                   key: Key('inspector-effect-state-$id'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: Color(
-                      enabled
-                          ? EditingBayTokens.statusOk
-                          : EditingBayTokens.textSecondary,
+                      enabled ? palette.statusOk : palette.textSecondary,
                     ),
                   ),
                 ),
@@ -159,27 +188,23 @@ class _InspectorEffectEnabledControlsState
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(_kMinTouch, _kMinTouch),
               backgroundColor: enabled
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.surfaceRaised),
+                  ? Color(palette.accent)
+                  : Color(palette.surfaceRaised),
               foregroundColor: enabled
-                  ? const Color(EditingBayTokens.onAccent)
-                  : const Color(EditingBayTokens.textPrimary),
+                  ? Color(palette.onAccent)
+                  : Color(palette.textPrimary),
               side: BorderSide(
-                color: Color(
-                  enabled
-                      ? EditingBayTokens.accent
-                      : EditingBayTokens.hairline,
-                ),
+                color: Color(enabled ? palette.accent : palette.hairline),
               ),
             ),
-            onPressed: () => _toggleEffect(id, !enabled),
+            onPressed: () => _toggleEffect(i18n, id, !enabled),
             icon: Icon(
               enabled
                   ? Icons.visibility_outlined
                   : Icons.visibility_off_outlined,
               size: EditingBayTokens.iconSize,
             ),
-            label: Text(enabled ? '停用' : '启用'),
+            label: Text(i18n.effectToggleAction(enabled)),
           ),
         ],
       ),

@@ -5,6 +5,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'inspector_status_panels_i18n.dart';
 import 'package:studio_color_hdr/studio_color_hdr.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
@@ -85,7 +87,10 @@ class HdrColorCapabilityPanel extends StatelessWidget {
 
   final EditorHdrColorController controller;
 
-  static ButtonStyle _panelActionStyle({required bool active}) {
+  static ButtonStyle _panelActionStyle(
+    EditingBayPalette palette, {
+    required bool active,
+  }) {
     return OutlinedButton.styleFrom(
       minimumSize: const Size(
         EditingBayTokens.minTouch,
@@ -94,14 +99,14 @@ class HdrColorCapabilityPanel extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       backgroundColor: Color(
-        active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+        active ? palette.accent : palette.surfaceRaised,
       ),
       foregroundColor: Color(
-        active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+        active ? palette.onAccent : palette.textPrimary,
       ),
       side: BorderSide(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+          active ? palette.accent : palette.hairline,
         ),
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -109,15 +114,16 @@ class HdrColorCapabilityPanel extends StatelessWidget {
   }
 
   static Widget _framedSection({
+    required EditingBayPalette palette,
     required Widget child,
-    int borderToken = EditingBayTokens.hairline,
+    int? borderToken,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Material(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: Color(borderToken)),
+          side: BorderSide(color: Color(borderToken ?? palette.hairline)),
           borderRadius: BorderRadius.circular(10),
         ),
         clipBehavior: Clip.antiAlias,
@@ -134,35 +140,34 @@ class HdrColorCapabilityPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final i18n = InspectorStatusPanelsI18n.of(context);
+
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final isTarget100 = (controller.targetSdrPeakNits - 100).abs() < 0.5;
         final isTarget203 = (controller.targetSdrPeakNits - 203).abs() < 0.5;
         final summaryStatusToken = controller.confirmed
-            ? EditingBayTokens.statusOk
-            : EditingBayTokens.statusWarn;
+            ? palette.statusOk
+            : palette.statusWarn;
         final summaryLabel =
             '${_operatorLabel(controller.operator)} · '
             '${controller.targetSdrPeakNits.toStringAsFixed(0)} nits · '
-            '${controller.confirmed ? 'Confirmed' : 'Unconfirmed'}';
+            '${i18n.hdrConfirmState(controller.confirmed)}';
 
         return EditingBayTheme.wrap(
           panel: EditingBayPanelId.hdrColor,
           child: ExpansionTile(
             leading: editingBayPanelLeading(EditingBayPanelId.hdrColor),
             key: const Key('hdr-color-capability-panel'),
-            title: const Text('HDR / color capability'),
+            title: Text(i18n.hdrTitle()),
             children: [
               EditingBayHonestyFrame(
                 child: ListTile(
                   key: const Key('i059-honesty-badge'),
-                  title: const Text(
-                    'code-layer numerical HDR / I-059 remains planned',
-                  ),
-                  subtitle: const Text(
-                    'Numerical only. No HDR display is verified on this host, and appearance is not qualified.',
-                  ),
+                  title: Text(i18n.hdrHonestyTitle()),
+                  subtitle: Text(i18n.hdrHonestySubtitle()),
                 ),
               ),
               Padding(
@@ -171,11 +176,11 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                   vertical: 6,
                 ),
                 child: Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: DecoratedBox(
                     key: const Key('hdr-active-summary-badge'),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       border: Border.all(color: Color(summaryStatusToken)),
                       borderRadius: BorderRadius.circular(999),
                     ),
@@ -184,11 +189,15 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      child: Text(
-                        summaryLabel,
-                        style: TextStyle(
-                          color: Color(summaryStatusToken),
-                          fontWeight: FontWeight.w600,
+                      child: Directionality(
+                        key: const Key('a45-hdr-technical-ltr'),
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          summaryLabel,
+                          style: TextStyle(
+                            color: Color(summaryStatusToken),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -196,22 +205,25 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                 ),
               ),
               _framedSection(
+                palette: palette,
                 child: ListTile(
                   key: const Key('hdr-source-label'),
-                  title: Text('Source: ${controller.sourceLabel}'),
-                  subtitle: Text(
-                    '10-bit, MaxCLL ${controller.pipeline.source.mastering.maxCllNits.toStringAsFixed(0)} nits, '
-                    'MaxFALL ${controller.pipeline.source.mastering.maxFallNits.toStringAsFixed(0)} nits',
+                  title: Text('${i18n.hdrSourcePrefix()}${controller.sourceLabel}'),
+                  subtitle: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '10-bit, MaxCLL ${controller.pipeline.source.mastering.maxCllNits.toStringAsFixed(0)} nits, '
+                      'MaxFALL ${controller.pipeline.source.mastering.maxFallNits.toStringAsFixed(0)} nits',
+                    ),
                   ),
                 ),
               ),
               _framedSection(
+                palette: palette,
                 child: ListTile(
                   key: const Key('hdr-host-capability'),
-                  title: Text('Host display: ${controller.hostLabel}'),
-                  subtitle: const Text(
-                    'Wide-gamut and 10-bit pipeline are unverified. V-006=advanced-color is unmet.',
-                  ),
+                  title: Text('${i18n.hdrHostPrefix()}${controller.hostLabel}'),
+                  subtitle: Text(i18n.hdrHostSubtitle()),
                 ),
               ),
               Padding(
@@ -227,33 +239,36 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                       OutlinedButton(
                         key: Key('hdr-operator-${operator.name}'),
                         style: _panelActionStyle(
+                          palette,
                           active: controller.operator == operator,
                         ),
                         onPressed: () => controller.selectOperator(operator),
-                        child: Text(_operatorLabel(operator)),
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(_operatorLabel(operator)),
+                        ),
                       ),
                     OutlinedButton(
                       key: const Key('hdr-target-100'),
-                      style: _panelActionStyle(active: isTarget100),
+                      style: _panelActionStyle(palette, active: isTarget100),
                       onPressed: () => controller.setTargetPeak(100),
-                      child: const Text('Target 100 nits'),
+                      child: Text(i18n.hdrTargetNits(100)),
                     ),
                     OutlinedButton(
                       key: const Key('hdr-target-203'),
-                      style: _panelActionStyle(active: isTarget203),
+                      style: _panelActionStyle(palette, active: isTarget203),
                       onPressed: () => controller.setTargetPeak(203),
-                      child: const Text('Target 203 nits'),
+                      child: Text(i18n.hdrTargetNits(203)),
                     ),
                   ],
                 ),
               ),
               _framedSection(
+                palette: palette,
                 borderToken: summaryStatusToken,
                 child: SwitchListTile(
                   key: const Key('hdr-tonemap-confirm'),
-                  title: const Text(
-                    'I confirm this HDR-to-SDR tone-map operator and target peak',
-                  ),
+                  title: Text(i18n.hdrConfirmSwitch()),
                   value: controller.confirmed,
                   onChanged: controller.setConfirmed,
                 ),
@@ -269,28 +284,32 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                   children: [
                     OutlinedButton(
                       key: const Key('hdr-preview-sdr'),
-                      style: _panelActionStyle(active: controller.confirmed),
+                      style: _panelActionStyle(
+                        palette,
+                        active: controller.confirmed,
+                      ),
                       onPressed: controller.previewToSdr,
-                      child: const Text('Preview tone-map to SDR'),
+                      child: Text(i18n.hdrPreviewSdr()),
                     ),
                     OutlinedButton(
                       key: const Key('hdr-export-sdr'),
-                      style: _panelActionStyle(active: false),
+                      style: _panelActionStyle(palette, active: false),
                       onPressed: controller.exportSdr,
-                      child: const Text('Export tone-map to SDR'),
+                      child: Text(i18n.hdrExportSdr()),
                     ),
                   ],
                 ),
               ),
               if (controller.lastErrorCode != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusError,
+                  palette: palette,
+                  borderToken: palette.statusError,
                   child: ListTile(
                     key: const Key('hdr-tonemap-error'),
                     title: Text(
                       controller.lastErrorCode!,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusError),
+                      style: TextStyle(
+                        color: Color(palette.statusError),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -298,17 +317,21 @@ class HdrColorCapabilityPanel extends StatelessWidget {
                 ),
               if (controller.lastReceipt != null)
                 _framedSection(
-                  borderToken: EditingBayTokens.statusOk,
+                  palette: palette,
+                  borderToken: palette.statusOk,
                   child: ListTile(
                     key: const Key('hdr-eetf-readout'),
-                    title: const Text(
-                      'Numerical EETF preview',
+                    title: Text(
+                      i18n.hdrEetfPreviewTitle(),
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
+                        color: Color(palette.statusOk),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    subtitle: Text(_curveText(controller.lastReceipt!)),
+                    subtitle: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(_curveText(controller.lastReceipt!)),
+                    ),
                   ),
                 ),
             ],

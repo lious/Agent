@@ -266,9 +266,10 @@ void main() {
       }
 
       expect(source.contains('EditingBayTokens.minTouch'), isTrue);
-      expect(source.contains('EditingBayTokens.accent'), isTrue);
-      expect(source.contains('EditingBayTokens.statusError'), isTrue);
-      expect(source.contains('EditingBayTokens.statusOk'), isTrue);
+      expect(source.contains('EditingBayPalette.of(context)'), isTrue);
+      expect(source.contains('palette.accent'), isTrue);
+      expect(source.contains('palette.statusError'), isTrue);
+      expect(source.contains('palette.statusOk'), isTrue);
     });
   });
 }

@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'draft_save_scheduler.dart';
+import 'inspector_status_panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
-/// Visual state of the in-page draft save status strip (剪映 / CapCut style:
+/// Visual state of the in-page draft save status strip (CapCut style:
 /// silent autosave status, never a modal "save" dialog).
 enum DraftSavePillState { idle, pending, saving, saved, memoryOnly, error }
 
@@ -70,36 +71,38 @@ class DraftSaveStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    final i18n = InspectorStatusPanelsI18n.of(context);
     final (label, icon, color) = switch (state) {
       DraftSavePillState.idle => (
-        '尚未保存',
+        i18n.draftPillIdle(),
         Icons.cloud_queue,
-        EditingBayTokens.textSecondary,
+        palette.textSecondary,
       ),
       DraftSavePillState.pending => (
-        '待保存',
+        i18n.draftPillPending(),
         Icons.schedule,
-        EditingBayTokens.statusWarn,
+        palette.statusWarn,
       ),
       DraftSavePillState.saving => (
-        '保存中',
+        i18n.draftPillSaving(),
         Icons.sync,
-        EditingBayTokens.statusInfo,
+        palette.statusInfo,
       ),
       DraftSavePillState.saved => (
-        '已保存',
+        i18n.draftPillSaved(),
         Icons.cloud_done,
-        EditingBayTokens.statusOk,
+        palette.statusOk,
       ),
       DraftSavePillState.memoryOnly => (
-        '仅保存在内存',
+        i18n.draftPillMemoryOnly(),
         Icons.memory_outlined,
-        EditingBayTokens.statusWarn,
+        palette.statusWarn,
       ),
       DraftSavePillState.error => (
-        '保存失败',
+        i18n.draftPillError(),
         Icons.error_outline,
-        EditingBayTokens.statusError,
+        palette.statusError,
       ),
     };
     final saved = lastSavedAt;
@@ -113,9 +116,9 @@ class DraftSaveStatusPill extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 32),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surface),
+          color: Color(palette.surface),
           border: Border(
-            bottom: BorderSide(color: const Color(EditingBayTokens.hairline)),
+            bottom: BorderSide(color: Color(palette.hairline)),
           ),
         ),
         child: Wrap(
@@ -133,12 +136,16 @@ class DraftSaveStatusPill extends StatelessWidget {
               ),
             ),
             if (saved != null)
-              Text(
-                '上次保存 ${formatDraftSavedClock(saved)}',
-                key: const Key('draft-save-last-saved'),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
-                  fontSize: 12,
+              Directionality(
+                key: const Key('a45-draft-pill-technical-ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${i18n.draftLastSavedPrefix()} ${formatDraftSavedClock(saved)}',
+                  key: const Key('draft-save-last-saved'),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             if (detailText != null && detailText.isNotEmpty)
@@ -146,8 +153,8 @@ class DraftSaveStatusPill extends StatelessWidget {
                 detailText,
                 key: const Key('draft-save-status'),
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -156,8 +163,8 @@ class DraftSaveStatusPill extends StatelessWidget {
                 notice,
                 key: const Key('draft-save-portability-notice'),
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusWarn),
+                style: TextStyle(
+                  color: Color(palette.statusWarn),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -172,7 +179,7 @@ class DraftSaveStatusPill extends StatelessWidget {
                   ),
                 ),
                 onPressed: onRetry,
-                child: const Text('重试保存'),
+                child: Text(i18n.draftRetrySave()),
               ),
           ],
         ),
