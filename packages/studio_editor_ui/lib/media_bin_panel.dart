@@ -137,23 +137,22 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(_refresh);
+    Future.microtask(() => _refresh(userInitiated: false));
   }
 
-  Future<void> _refresh() async {
-    if (widget.exists == null) return;
+  /// Group A #4: offline detection runs through the session so it is
+  /// registered in the background task center. The scan belongs to the
+  /// session: unmounting this panel does not cancel it.
+  Future<void> _refresh({required bool userInitiated}) async {
+    final exists = widget.exists;
+    if (exists == null) return;
+    final session = widget.session;
     await _run(() async {
-      final before = widget.session.media;
-      final result = await const OfflineRelinkService().detect(
-        before,
-        widget.exists!,
+      await session.detectOfflineMedia(
+        exists,
+        includeCaptionSidecars: false,
+        userInitiated: userInitiated,
       );
-      if (!mounted ||
-          widget.session.media.map((e) => e.source.uri).join() !=
-              before.map((e) => e.source.uri).join()) {
-        return;
-      }
-      widget.session.refreshMediaStatus(result);
     });
   }
 
@@ -693,7 +692,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                 ),
               ],
               TextButton(
-                onPressed: busy || widget.exists == null ? null : _refresh,
+                onPressed: busy || widget.exists == null
+                    ? null
+                    : () => _refresh(userInitiated: true),
                 child: const Text('检测离线'),
               ),
               DropdownButton<MediaBinType>(

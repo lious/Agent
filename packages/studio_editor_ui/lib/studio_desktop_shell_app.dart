@@ -898,7 +898,16 @@ playHost = null;
     );
     if (widget.mediaExists != null &&
         (session.media.isNotEmpty || session.captionSidecars.isNotEmpty)) {
-      await session.detectOfflineMedia(widget.mediaExists!);
+      // Group A #4: run offline detection in the background so a paused
+      // scheduler or slow disk never blocks collaboration rebind. The
+      // detection future completes normally on cancellation; other failures
+      // stay recorded in the task center and are swallowed here so they do
+      // not surface as unhandled async errors or clobber the save status.
+      unawaited(
+        session
+            .detectOfflineMedia(widget.mediaExists!)
+            .then((_) {}, onError: (Object _, StackTrace _) {}),
+      );
     }
     await _rebindCollabToOpenDraft(draft);
     if (mounted) setState(() {});

@@ -344,6 +344,32 @@ bool _jsonValueEquals(Object? a, Object? b) {
   return a == b;
 }
 
+/// Group A #4: the single active offline media / caption scan of a session.
+final class _ActiveOfflineScan {
+  _ActiveOfflineScan({
+    required this.includeCaptionSidecars,
+    required this.exists,
+    required this.draftId,
+    required this.generation,
+    required this.projectRoot,
+    required this.epoch,
+  });
+
+  final bool includeCaptionSidecars;
+  final Future<bool> Function(String uri) exists;
+  final String? draftId;
+  final int generation;
+  final String? projectRoot;
+  final int epoch;
+
+  /// Outer wrapped future: cancellation completes normally.
+  late Future<void> future;
+  String? jobId;
+  bool canceledBySession = false;
+  bool invalidatedBySourceMedia = false;
+  bool wroteBack = false;
+}
+
 final class _Snapshot {
   const _Snapshot({
     required this.clips,
@@ -1064,6 +1090,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    final activeScan = _activeOfflineScan;
+    if (activeScan != null) {
+      _cancelOfflineScanRecord(activeScan);
+    }
     super.dispose();
   }
 
@@ -1133,6 +1163,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int _prefabSeq = 0;
   String? boundDraftId;
   bool _skipNextSyncRestoreCancel = false;
+
+  /// Group A #4: bumped whenever the project content identity changes in a way
+  /// that invalidates an in-flight offline scan (draft switch, non-undoable
+  /// restore, undo/redo snapshot restore).
+  int _offlineScanEpoch = 0;
+
+  /// Monotonic per-session sequence for offline scan fingerprints.
+  int _offlineScanSequence = 0;
+  _ActiveOfflineScan? _activeOfflineScan;
 
   /// Monotonically increasing project/session generation counter (R4 §3.4.2 #6 & §7 #3-6).
   int get projectGeneration => backgroundScheduler.currentGeneration;
@@ -1502,6 +1541,18 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         )) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
+    // Group A #4: mark before listeners run, because the invalidation bridge
+    // listener synchronously cancels lightweight sourceProbe closure jobs.
+    if (domain == ChangeDomain.sourceMedia) {
+      final scan = _activeOfflineScan;
+      final scanJobId = scan?.jobId;
+      if (scan != null &&
+          _isOfflineScanContextValid(scan) &&
+          scanJobId != null &&
+          backgroundScheduler.job(scanJobId)?.status.isActive == true) {
+        scan.invalidatedBySourceMedia = true;
+      }
+    }
     final change = ProjectChangeInput(
       domain: domain,
       affectedClipIds: affectedClipIds,
@@ -1587,26 +1638,269 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   /// Active offline detection (CapCut / 剪映 semantics): called immediately on
   /// draft open so missing media displays the inline offline banner & Relink.
-  Future<void> detectOfflineMedia(Future<bool> Function(String uri) exists) async {
-    if (_media.isNotEmpty) {
-      final before = _media;
-      final detected = await const OfflineRelinkService().detect(before, exists);
-      if (identical(_media, before)) {
-        refreshMediaStatus(detected);
+  /// Active offline detection (CapCut / 剪映 semantics): called immediately on
+  /// draft open so missing media displays the inline offline banner & Relink.
+  ///
+  /// Group A #4: registered in the background task center through
+  /// professional.backgroundCoordinator.runScheduled. The returned future
+  /// completes when the detection finishes, is canceled (cancellation
+  /// completes normally) or fails (failure is rethrown).
+  Future<void> detectOfflineMedia(
+    Future<bool> Function(String uri) exists, {
+    bool includeCaptionSidecars = true,
+    bool userInitiated = false,
+  }) {
+    if (_disposed) return Future<void>.value();
+    var effectiveIncludeCaptions = includeCaptionSidecars;
+    final existing = _activeOfflineScan;
+    if (existing != null) {
+      final existingJobId = existing.jobId;
+      final ended =
+          existing.wroteBack ||
+          (existingJobId != null &&
+              backgroundScheduler.job(existingJobId)?.status.isActive != true);
+      if (!ended) {
+        final sameContext =
+            existing.draftId == boundDraftId &&
+            existing.generation == projectGeneration &&
+            existing.projectRoot == projectRoot &&
+            existing.epoch == _offlineScanEpoch &&
+            !_disposed;
+        if (sameContext && existing.exists == exists) {
+          if (existing.includeCaptionSidecars || !includeCaptionSidecars) {
+            return existing.future;
+          }
+          // Media-only scan running, full scan requested: upgrade.
+          _cancelOfflineScanRecord(existing);
+          effectiveIncludeCaptions = true;
+        } else {
+          _cancelOfflineScanRecord(existing);
+          if (sameContext && existing.includeCaptionSidecars) {
+            // Never lose a caption scan that belonged to this project.
+            effectiveIncludeCaptions = true;
+          }
+        }
       }
     }
-    if (_captionSidecars.isNotEmpty) {
-      final updated = <WorkbenchCaptionSidecar>[];
-      var changed = false;
-      for (final sidecar in _captionSidecars) {
-        final online = await exists(sidecar.uri);
-        if (sidecar.offline != !online) changed = true;
-        updated.add(sidecar.copyWith(offline: !online));
+    if (_media.isEmpty &&
+        (!effectiveIncludeCaptions || _captionSidecars.isEmpty)) {
+      return Future<void>.value();
+    }
+    final record = _ActiveOfflineScan(
+      includeCaptionSidecars: effectiveIncludeCaptions,
+      exists: exists,
+      draftId: boundDraftId,
+      generation: projectGeneration,
+      projectRoot: projectRoot,
+      epoch: _offlineScanEpoch,
+    );
+    _activeOfflineScan = record;
+    final future = _runOfflineScanLoop(
+      record,
+      userInitiated: userInitiated,
+    );
+    record.future = future;
+    return future;
+  }
+
+  bool _isOfflineScanContextValid(_ActiveOfflineScan record) =>
+      !_disposed &&
+      boundDraftId == record.draftId &&
+      projectGeneration == record.generation &&
+      projectRoot == record.projectRoot &&
+      _offlineScanEpoch == record.epoch;
+
+  /// Session-initiated cancellation: marks the record first so a resulting
+  /// [ScheduledTaskCanceledException] never triggers an automatic restart.
+  void _cancelOfflineScanRecord(_ActiveOfflineScan record) {
+    record.canceledBySession = true;
+    final jobId = record.jobId;
+    if (jobId != null &&
+        backgroundScheduler.job(jobId)?.status.isActive == true) {
+      professional.backgroundCoordinator.cancel(jobId);
+    }
+  }
+
+  Future<void> _runOfflineScanLoop(
+    _ActiveOfflineScan record, {
+    required bool userInitiated,
+  }) async {
+    var autoRestarts = 0;
+    try {
+      ensureBackgroundSchedulerReady();
+      while (true) {
+        final draft = record.draftId;
+        try {
+          await professional.backgroundCoordinator.runScheduled<void>(
+            BackgroundMediaJobRequest(
+              fingerprint:
+                  'source-probe:offline-scan:${++_offlineScanSequence}',
+              priority: MediaJobPriority.playheadDirtyPrerender,
+              kind: BackgroundTaskKind.sourceProbe,
+              estimatedBytes: 256 * 1024,
+              writeLocks: const <String>{},
+              projectId: (draft != null && draft.isNotEmpty) ? draft : null,
+              generation: record.generation,
+              userInitiated: userInitiated,
+              createdAt: backgroundSchedulerClock().toUtc(),
+              metadata: {
+                'operation': 'offline_media_scan',
+                'titleZh': record.includeCaptionSidecars
+                    ? '检测离线素材与字幕'
+                    : '检测离线素材',
+                'trigger': userInitiated ? 'manual' : 'auto',
+              },
+            ),
+            (context) => _executeOfflineScan(context, record),
+            supportsCooperativePause: false,
+            retryOnFailure: false,
+            onJobEnqueued: (jobId) {
+              // Also refreshes the id after a sourceMedia auto-restart.
+              record.jobId = jobId;
+            },
+          );
+          return;
+        } on ScheduledTaskCanceledException {
+          if (record.invalidatedBySourceMedia &&
+              !record.canceledBySession &&
+              _isOfflineScanContextValid(record) &&
+              autoRestarts < 2) {
+            record.invalidatedBySourceMedia = false;
+            autoRestarts++;
+            continue;
+          }
+          // Intentional cap (< 2) or user/session/project cancellation:
+          // finish normally without writeback.
+          return;
+        }
       }
-      if (changed) {
-        _captionSidecars = updated;
-        notifyListeners();
+    } finally {
+      if (identical(_activeOfflineScan, record)) {
+        _activeOfflineScan = null;
       }
+    }
+  }
+
+  Future<void> _executeOfflineScan(
+    BackgroundTaskContext context,
+    _ActiveOfflineScan record,
+  ) async {
+    final token = context.cancellationToken;
+    bool stopped() => token.isCanceled || !_isOfflineScanContextValid(record);
+    void abandonIfContextLost() {
+      if (!token.isCanceled && !_isOfflineScanContextValid(record)) {
+        _cancelOfflineScanRecord(record);
+      }
+    }
+
+    if (record.wroteBack) return;
+    if (stopped()) {
+      abandonIfContextLost();
+      return;
+    }
+    final mediaSnapshot = List<MediaBinEntry>.of(_media);
+    final captionSnapshot = record.includeCaptionSidecars
+        ? List<WorkbenchCaptionSidecar>.of(_captionSidecars)
+        : const <WorkbenchCaptionSidecar>[];
+    final total = mediaSnapshot.length + captionSnapshot.length;
+    var done = 0;
+    final mediaOffline = <int, bool>{};
+    final captionOffline = <int, bool>{};
+    const stage = 'offline_media_scan';
+
+    Future<bool?> probe(String uri) async {
+      if (stopped()) return null;
+      bool online;
+      try {
+        online = await record.exists(uri);
+      } catch (_) {
+        if (stopped()) return null;
+        rethrow;
+      }
+      if (stopped()) return null;
+      return online;
+    }
+
+    for (var i = 0; i < mediaSnapshot.length; i++) {
+      final online = await probe(mediaSnapshot[i].source.uri);
+      if (online == null) {
+        abandonIfContextLost();
+        return;
+      }
+      mediaOffline[i] = !online;
+      done++;
+      if (total > 0) context.reportProgress(done / total, stage: stage);
+    }
+    for (var i = 0; i < captionSnapshot.length; i++) {
+      final online = await probe(captionSnapshot[i].uri);
+      if (online == null) {
+        abandonIfContextLost();
+        return;
+      }
+      captionOffline[i] = !online;
+      done++;
+      if (total > 0) context.reportProgress(done / total, stage: stage);
+    }
+
+    // Synchronous merge writeback: no await between the final check and here.
+    if (record.wroteBack) return;
+    if (stopped()) {
+      abandonIfContextLost();
+      return;
+    }
+    record.wroteBack = true;
+    var changed = false;
+    final mediaById = <String, int>{
+      for (var i = 0; i < mediaSnapshot.length; i++) mediaSnapshot[i].id: i,
+    };
+    final nextMedia = <MediaBinEntry>[];
+    for (final current in _media) {
+      final index = mediaById[current.id];
+      if (index != null) {
+        final snap = mediaSnapshot[index];
+        final detected = mediaOffline[index]!;
+        if (current.source.uri == snap.source.uri &&
+            current.source.sourceHash == snap.source.sourceHash &&
+            current.offline == snap.offline &&
+            current.offline != detected) {
+          nextMedia.add(current.copyWith(offline: detected));
+          changed = true;
+          continue;
+        }
+      }
+      nextMedia.add(current);
+    }
+    List<WorkbenchCaptionSidecar>? nextCaptions;
+    if (record.includeCaptionSidecars) {
+      final captionById = <String, int>{
+        for (var i = 0; i < captionSnapshot.length; i++)
+          captionSnapshot[i].id: i,
+      };
+      final merged = <WorkbenchCaptionSidecar>[];
+      for (final current in _captionSidecars) {
+        final index = captionById[current.id];
+        if (index != null) {
+          final snap = captionSnapshot[index];
+          final detected = captionOffline[index]!;
+          if (current.uri == snap.uri &&
+              current.hash == snap.hash &&
+              current.offline == snap.offline &&
+              current.offline != detected) {
+            merged.add(current.copyWith(offline: detected));
+            changed = true;
+            continue;
+          }
+        }
+        merged.add(current);
+      }
+      nextCaptions = merged;
+    }
+    _media = nextMedia;
+    if (nextCaptions != null) {
+      _captionSidecars = nextCaptions;
+    }
+    if (changed && !_disposed) {
+      notifyListeners();
     }
   }
 
@@ -5641,6 +5935,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           _notifyHistoryRestored();
         }
       } else {
+        _offlineScanEpoch++;
         _autoCloseMoveEnabled = false;
         keyframesExpanded = false;
         _pendingRetimeTransitionRemoval = null;
@@ -5919,6 +6214,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     String? prefabLabel,
   }) {
     if (boundDraftId == draftId) return;
+    _offlineScanEpoch++;
     _closeUndoCoalesceAtBoundary();
     _autoCloseMoveEnabled = false;
     keyframesExpanded = false;
@@ -6265,6 +6561,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void _restore(_Snapshot snap) {
+    _offlineScanEpoch++;
     _professional = _deepCopyJsonMap(snap.professional);
     _media = List.of(snap.media);
     _captionSidecars = List.of(snap.captionSidecars);
