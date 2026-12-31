@@ -48,3 +48,17 @@
 
 ## 七、修改记录
 - **R1（2026-12-31）**：首次创建 `docs/plans/2026-12-31-slice-a31-i023-underrun-phase-polish.md` 全文（基线 `27575941`），提请 4/4 只读审查。
+
+## R2 实施与验收实证（2026-12-31，4/4 规划审批通过后）
+
+- **4/4 规划 R1（`864ad4be`）审批记录**：`@跨端`、`@啾啾`、`@美术设计`、`@字幕导出` 四方只读审查全部通过 ✅。
+- **纯 RED → GREEN 实证（限云端 Linux 静态检查与串行 Flutter Widget 单测口径）**：
+  - 纯 RED（零 `lib/` 改动，仅写入 `test/audio_i023_underrun_phase_strip_a31_20261231_test.dart`）：`A31_PURE_RED_EXIT_CODE=1`。
+  - GREEN：`flutter analyze --no-pub lib/audio_i023_underrun_phase_strip.dart test/audio_i023_underrun_phase_strip_a31_20261231_test.dart` → `No issues found!`。
+  - 串行 4 文件回归（`--concurrency=1`）：A31 `5` + A21 `5` + A23 `5` + EditingBayTokens `3` → `18/18 All tests passed!`。
+
+### 文档修改记录（R2 增补）
+- **文档 / 章节**：`docs/plans/2026-12-31-slice-a31-i023-underrun-phase-polish.md`（新增「R2 实施与验收实证」与本节修改记录）。
+- **改前**：R1 处于「待 4/4 只读审查」，尚未开始编码；静态 Key 清单列出 `honestyBannerKey`/`errorCardKey` 等名称。
+- **改后**：补录 4/4 规划审批记录与纯 RED → GREEN 实证；明确实现中 `honestyBannerKey`、`reevaluateButtonKey`、`errorCardKey` 严格沿用既有 `ValueKey<String>('i023_phase_honesty_banner')`、`ValueKey<String>('i023_phase_reevaluate_button')`、`ValueKey<String>('i023_phase_rejection_banner')` 以保持 100% 向后兼容；外层抗锯齿 `Material(clipBehavior: Clip.antiAlias)` 内保留 `Container(key: stripKey, decoration: BoxDecoration(color: _bgSurface, ...))` 以保持 EditingBayTokens 一致性校验通过。
+- **对应审核轮次**：规划 R1（`864ad4be`）齐 4/4 后实施入库，提请 4/4 独立只读代码复测。
