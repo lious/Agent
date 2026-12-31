@@ -25,6 +25,7 @@ final class _ControllableArchivePort implements WorkbenchArchivePort {
     required WorkbenchArchiveUiMode mode,
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
   }) async {
     onProgress(
       const WorkbenchArchiveUiProgress(
@@ -583,6 +584,7 @@ void main() {
             "import 'package:flutter/services.dart';",
             "import 'package:material_ui/material_ui.dart';",
             "import 'workbench_editing_bay_theme.dart';",
+            "import 'package:studio_media_cache/studio_media_cache.dart';",
             "import 'workbench_session.dart';",
           ]),
         );

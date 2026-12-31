@@ -12,7 +12,7 @@
 - 负责：`@啾啾`
 - 基线：`origin/feat/studio-foundation-20261125` @ `8e0e7de7`（包含 `f6cdd7a4`）
 - 分支：`jiujiu/archive-host-wiring-20261231`
-- 状态：纯规划 R1，待 4/4 只读审查；本次提交仅新增本文档，零 Dart 改动。
+- 状态：R2，规划 R1 `c3ff0c73` 已齐 4/4 只读审查；已完成纯 RED → GREEN 编码，待代码审查。（R1 提交仅新增本文档，零 Dart 改动。）
 
 ## 0. 完整总清单
 
@@ -373,8 +373,40 @@ flutter test --no-pub --concurrency=1 test/group_a_archive_desktop_host_wiring_2
 - 验证仅限云端 Linux 静态检查与串行测试。不宣称物理真机验收、付费接口、商店发行、六端全量完成、PEC 达成、I-023 关闭、默认导出启用 limiter、直接 RTC 可用或任意 ASS 无损往返。不宣称云草稿同步。
 - 本切片新增文案为中文，后续由全站多语言切片迁移；主题继续读取现有令牌，由多皮肤切片统一接入动态主题。
 
+## 7.1 R2 审批与 RED/GREEN 实测记录
+
+- 规划 R1 `c3ff0c73` 已由字幕导出、音频、跨端、美术设计 4/4 只读审查通过，之后才开始编码。开工前及送审前已 `git fetch` 并核对远端 `origin/feat/studio-foundation-20261125`（`147e55a4`）的 `docs/plans/HANDOFF.md`，本切片 8 个文件无冲突。
+- 基线：X12 与 X33 均为编译失败，退出码 1，错误为替身 `pack` 缺少 `runtimeSourcePaths` 命名参数，与第 5 节记录一致。
+- 纯 RED：仅新增 `apps/studio_demo/test/group_a_archive_desktop_host_wiring_20261231_test.dart`，未改任何 `lib/`。在 `apps/studio_demo` 运行 `flutter test --no-pub --concurrency=1 test/group_a_archive_desktop_host_wiring_20261231_test.dart`，`ARCHIVE_HOST_PURE_RED_EXIT_CODE=1`。这是编译型 RED：`scanLocalDirectoryRecursively`、`scanLocalDirectoryRecursivelyCancellable`、`WorkbenchRelinkHostScope`、`WorkbenchRelinkException` 等新增 API 尚未定义。
+- GREEN：完成实现并修复 X12/X33。新测试另含 T5b、T5c，共 8 项。Widget 测试中发起真实文件 IO 的点击放在 `tester.runAsync` 内执行。
+- 与规划代码的唯一差异：`FileSelectorPlatform.getDirectoryPath` 在当前依赖中已标记弃用，目录选择改用等价的 `getDirectoryPathWithOptions(const FileDialogOptions(confirmButtonText: '选择文件夹'))`；Linux 实现中前者直接转发到后者。
+- 静态检查：在仓库根目录对全部 7 个修改或新增的 Dart 文件运行 `flutter analyze --no-pub`。本切片新增代码 0 问题；其余 6 个文件为 `No issues found!`。`apps/studio_demo/lib/main.dart` 仍有 3 条基线已存在的 info（第 17、18 行 `unnecessary_import`，第 208 行 `implicit_call_tearoffs`）。按规划 `main.dart` 仅在正常工作台根部包裹作用域，因此未修改这些既有代码，也未修改 `apps/studio_demo/analysis_options.yaml`。
+- 串行回归：以下 16 个文件逐个单独运行，`--concurrency=1`，合计 **90/90 All tests passed!**。
+
+| # | 测试文件 | 通过 | 退出码 |
+| --- | --- | --- | --- |
+| 1 | `apps/studio_demo/test/group_a_archive_desktop_host_wiring_20261231_test.dart` | 8/8 | 0 |
+| 2 | `apps/studio_demo/test/native_workbench_archive_port_x4_20261225_test.dart` | 5/5 | 0 |
+| 3 | `apps/studio_demo/test/native_workbench_archive_adopt_20261230_test.dart` | 4/4 | 0 |
+| 4 | `packages/studio_editor_ui/test/streaming_archive_panel_x12_20261225_test.dart` | 5/5 | 0 |
+| 5 | `packages/studio_editor_ui/test/streaming_archive_panel_x33_20261227_test.dart` | 5/5 | 0 |
+| 6 | `packages/studio_editor_ui/test/group_a_archive_unused_exclusion_relink_20261231_test.dart` | 3/3 | 0 |
+| 7 | `packages/studio_editor_ui/test/offline_media_relink_panel_x14_20261225_test.dart` | 5/5 | 0 |
+| 8 | `packages/studio_editor_ui/test/offline_media_relink_panel_x35_20261231_test.dart` | 5/5 | 0 |
+| 9 | `packages/studio_editor_ui/test/group_a_step2_relink_panel_r4_20261228_test.dart` | 7/7 | 0 |
+| 10 | `packages/studio_editor_ui/test/group_a_step2_portability_autosave_20261228_test.dart` | 11/11 | 0 |
+| 11 | `packages/studio_editor_ui/test/group_a_unpacked_archive_adopt_and_root_guard_20261230_test.dart` | 5/5 | 0 |
+| 12 | `packages/studio_editor_ui/test/group_a_unpacked_archive_adopt_task_center_20261231_test.dart` | 11/11 | 0 |
+| 13 | `packages/studio_editor_ui/test/strip_editing_bay_tokens_conformance_20261219_test.dart` | 3/3 | 0 |
+| 14 | `packages/studio_store/test/group_a_archive_unused_exclusion_20261231_test.dart` | 3/3 | 0 |
+| 15 | `packages/studio_store/test/portability_p2_streaming_archive_test.dart` | 5/5 | 0 |
+| 16 | `packages/studio_store/test/group_a_step2_save_archive_20261228_test.dart` | 5/5 | 0 |
+
+本切片仍待其他助手进行代码审查；不推送，不合入 `main`。
+
 ## 8. 文档修改记录
 
 | 版本 | 日期（UTC+8） | 修改内容 | 状态 |
 | --- | --- | --- | --- |
 | v1.0 初稿（R1） | 2026-12-31 | 基于 `8e0e7de7` 编写桌面宿主归档排除与递归重连接线规划；记录 X12/X33 实测编译错误、X33 T5 导入白名单修复方案、文件边界、TDD 计划与红线。 | 待 4/4 只读审查 |
+| v1.1（R2） | 2026-12-31 | 补录 R1 `c3ff0c73` 已齐 4/4 审批、纯 RED 退出码 1、GREEN 实现、静态检查与 16 文件串行回归 90/90。 | 待代码审查 |

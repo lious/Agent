@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
+import 'package:studio_editor_ui/offline_media_relink_panel.dart';
 import 'package:studio_editor_ui/streaming_archive_panel.dart';
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:studio_store/project_archive.dart';
 import 'package:studio_store/streaming_project_archive.dart';
 
@@ -428,7 +430,222 @@ Future<UnpackedArchiveAdoptTransaction> adoptNativeUnpackedArchiveDirectory({
   );
 }
 
-final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
+const int _relinkScanMaxFiles = 20000;
+const int _relinkScanMaxEntries = 50000;
+const int _relinkScanMaxDepth = 64;
+
+void _throwIfRelinkScanCancelled(bool Function() isCancelled) {
+  if (isCancelled()) {
+    throw const WorkbenchRelinkException(
+      'RELINK_SCAN_CANCELLED',
+      '已取消递归搜索，工程未修改',
+    );
+  }
+}
+
+bool _isWithinCanonicalRoot(String canonicalRoot, String candidate) {
+  if (candidate == canonicalRoot) return true;
+  final prefix = canonicalRoot.endsWith('/')
+      ? canonicalRoot
+      : '$canonicalRoot/';
+  return candidate.startsWith(prefix);
+}
+
+/// Opens the operating system directory picker (Linux desktop host).
+///
+/// Returns the selected directory path, or null when the user closes it.
+Future<String?> pickLocalRelinkDirectory() =>
+    FileSelectorPlatform.instance.getDirectoryPathWithOptions(
+        const FileDialogOptions(confirmButtonText: '选择文件夹'),
+      );
+
+/// Recursively lists regular files under [directory] for offline media relink.
+Future<List<RelinkScanEntry>> scanLocalDirectoryRecursively(
+  String directory, {
+  required bool computeSha256,
+}) => scanLocalDirectoryRecursivelyCancellable(
+  directory,
+  computeSha256: computeSha256,
+  isCancelled: () => false,
+);
+
+/// Cancellable, read-only recursive scan of regular files under [directory].
+///
+/// Never follows symbolic links below the selected root, never returns partial
+/// results, and reports failures as [WorkbenchRelinkException].
+Future<List<RelinkScanEntry>> scanLocalDirectoryRecursivelyCancellable(
+  String directory, {
+  required bool computeSha256,
+  required bool Function() isCancelled,
+}) async {
+  final trimmed = directory.trim();
+  if (trimmed.isEmpty) {
+    throw const WorkbenchRelinkException(
+      'RELINK_SCAN_INVALID_DIRECTORY',
+      '请输入要搜索的文件夹路径',
+    );
+  }
+  _throwIfRelinkScanCancelled(isCancelled);
+  final rootPath = Directory(trimmed).absolute.path;
+  final normalizedRoot = _normalizeAbsoluteSlashPath(rootPath);
+  if (_isFilesystemRootPath(normalizedRoot)) {
+    throw const WorkbenchRelinkException(
+      'RELINK_SCAN_INVALID_DIRECTORY',
+      '不能直接搜索文件系统根目录，请选择具体的素材文件夹',
+    );
+  }
+
+  final String canonicalRoot;
+  try {
+    final type = await FileSystemEntity.type(rootPath, followLinks: true);
+    if (type != FileSystemEntityType.directory) {
+      throw const WorkbenchRelinkException(
+        'RELINK_SCAN_NOT_FOUND',
+        '找不到所选文件夹，请检查路径',
+      );
+    }
+    canonicalRoot = await Directory(rootPath).resolveSymbolicLinks();
+  } on FileSystemException {
+    throw const WorkbenchRelinkException(
+      'RELINK_SCAN_NOT_FOUND',
+      '找不到所选文件夹，请检查路径',
+    );
+  }
+  if (_isFilesystemRootPath(_normalizeAbsoluteSlashPath(canonicalRoot))) {
+    throw const WorkbenchRelinkException(
+      'RELINK_SCAN_INVALID_DIRECTORY',
+      '不能直接搜索文件系统根目录，请选择具体的素材文件夹',
+    );
+  }
+
+  const ioError = WorkbenchRelinkException(
+    'RELINK_SCAN_IO_ERROR',
+    '无法读取所选文件夹中的部分内容，请检查权限后重试',
+  );
+  const limitError = WorkbenchRelinkException(
+    'RELINK_SCAN_LIMIT',
+    '文件夹内容过多或层级过深，请选择更具体的子文件夹',
+  );
+
+  final archive = StreamingProjectArchive();
+  final results = <RelinkScanEntry>[];
+  var entryCount = 0;
+  final stack = <(String display, String canonical, int depth)>[
+    (rootPath, canonicalRoot, 0),
+  ];
+
+  while (stack.isNotEmpty) {
+    final (displayDir, canonicalDir, depth) = stack.removeLast();
+    _throwIfRelinkScanCancelled(isCancelled);
+    final children = <FileSystemEntity>[];
+    try {
+      await for (final entity in Directory(
+        canonicalDir,
+      ).list(followLinks: false)) {
+        _throwIfRelinkScanCancelled(isCancelled);
+        children.add(entity);
+      }
+    } on FileSystemException {
+      throw ioError;
+    }
+    for (final child in children) {
+      _throwIfRelinkScanCancelled(isCancelled);
+      entryCount++;
+      if (entryCount > _relinkScanMaxEntries) {
+        throw limitError;
+      }
+      final name = child.path.substring(child.path.lastIndexOf('/') + 1);
+      final displayPath = displayDir.endsWith('/')
+          ? '$displayDir$name'
+          : '$displayDir/$name';
+      final FileSystemEntityType type;
+      try {
+        type = await FileSystemEntity.type(child.path, followLinks: false);
+      } on FileSystemException {
+        throw ioError;
+      }
+      if (type == FileSystemEntityType.link ||
+          type == FileSystemEntityType.notFound) {
+        continue;
+      }
+      if (type == FileSystemEntityType.directory) {
+        if (depth + 1 > _relinkScanMaxDepth) {
+          throw limitError;
+        }
+        final String canonicalChild;
+        try {
+          canonicalChild = await Directory(child.path).resolveSymbolicLinks();
+        } on FileSystemException {
+          throw ioError;
+        }
+        if (!_isWithinCanonicalRoot(canonicalRoot, canonicalChild)) {
+          continue;
+        }
+        stack.add((displayPath, canonicalChild, depth + 1));
+        continue;
+      }
+      if (type != FileSystemEntityType.file) {
+        continue;
+      }
+      final String canonicalFile;
+      try {
+        canonicalFile = await File(child.path).resolveSymbolicLinks();
+      } on FileSystemException {
+        throw ioError;
+      }
+      if (!_isWithinCanonicalRoot(canonicalRoot, canonicalFile)) {
+        continue;
+      }
+      if (results.length + 1 > _relinkScanMaxFiles) {
+        throw limitError;
+      }
+      String? sha;
+      int bytes;
+      try {
+        if (computeSha256) {
+          final before = await File(child.path).stat();
+          final hashed = await archive.hashFileForRelink(
+            File(child.path),
+            isCancelled: isCancelled,
+          );
+          final after = await File(child.path).stat();
+          if (before.size != after.size ||
+              before.modified != after.modified ||
+              hashed.bytes != after.size) {
+            throw const WorkbenchRelinkException(
+              'RELINK_SCAN_CHANGED',
+              '扫描期间文件发生变化，请重新搜索',
+            );
+          }
+          sha = hashed.hash;
+          bytes = hashed.bytes;
+        } else {
+          bytes = (await File(child.path).stat()).size;
+        }
+      } on StudioException catch (e) {
+        if (e.code == 'ARCHIVE_CANCELLED') {
+          throw const WorkbenchRelinkException(
+            'RELINK_SCAN_CANCELLED',
+            '已取消递归搜索，工程未修改',
+          );
+        }
+        throw ioError;
+      } on FileSystemException {
+        throw ioError;
+      }
+      _throwIfRelinkScanCancelled(isCancelled);
+      results.add(
+        RelinkScanEntry(path: displayPath, sha256: sha, bytes: bytes),
+      );
+    }
+  }
+  _throwIfRelinkScanCancelled(isCancelled);
+  results.sort((a, b) => a.path.compareTo(b.path));
+  return List<RelinkScanEntry>.unmodifiable(results);
+}
+
+final class NativeWorkbenchArchivePort
+    implements WorkbenchArchivePort, WorkbenchArchiveUnusedAssetOptionPort {
   NativeWorkbenchArchivePort({
     required this.defaultProjectRoot,
     this.activeProjectRootProvider,
@@ -456,6 +673,43 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
     required WorkbenchArchiveCancelSignal cancelSignal,
     required void Function(WorkbenchArchiveUiProgress progress) onProgress,
     Map<String, String> runtimeSourcePaths = const <String, String>{},
+  }) => _pack(
+    projectJson: projectJson,
+    destinationPath: destinationPath,
+    mode: mode,
+    cancelSignal: cancelSignal,
+    onProgress: onProgress,
+    runtimeSourcePaths: runtimeSourcePaths,
+    includeUnusedAssets: true,
+  );
+
+  @override
+  Future<WorkbenchArchiveUiOutcome> packWithUnusedAssetOption({
+    required Map<String, dynamic> projectJson,
+    required String destinationPath,
+    required WorkbenchArchiveUiMode mode,
+    required WorkbenchArchiveCancelSignal cancelSignal,
+    required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    Map<String, String> runtimeSourcePaths = const <String, String>{},
+    bool includeUnusedAssets = true,
+  }) => _pack(
+    projectJson: projectJson,
+    destinationPath: destinationPath,
+    mode: mode,
+    cancelSignal: cancelSignal,
+    onProgress: onProgress,
+    runtimeSourcePaths: runtimeSourcePaths,
+    includeUnusedAssets: includeUnusedAssets,
+  );
+
+  Future<WorkbenchArchiveUiOutcome> _pack({
+    required Map<String, dynamic> projectJson,
+    required String destinationPath,
+    required WorkbenchArchiveUiMode mode,
+    required WorkbenchArchiveCancelSignal cancelSignal,
+    required void Function(WorkbenchArchiveUiProgress progress) onProgress,
+    required Map<String, String> runtimeSourcePaths,
+    required bool includeUnusedAssets,
   }) async {
     final token = ArchiveCancelToken();
     if (cancelSignal.isCancelled) {
@@ -481,6 +735,7 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
         destination: File(destinationPath),
         mode: _mapMode(mode),
         runtimeSourcePaths: runtimeSourcePaths,
+        includeUnusedAssets: includeUnusedAssets,
         cancelToken: token,
         onProgress: (progress) {
           if (cancelSignal.isCancelled && !token.isCancelled) {
@@ -495,6 +750,8 @@ final class NativeWorkbenchArchivePort implements WorkbenchArchivePort {
         missingExternalRefs: result.missingExternalRefs,
         deduplicatedCount: result.metrics.deduplicatedCount,
         projectJson: result.syncedProjectJson,
+        excludedUnusedAssetCount: result.excludedUnusedAssetCount,
+        excludedUnusedAssetBytes: result.excludedUnusedAssetBytes,
       );
     } on StudioException catch (e) {
       return WorkbenchArchiveUiOutcome(
