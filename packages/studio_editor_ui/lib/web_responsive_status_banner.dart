@@ -39,6 +39,7 @@ final class _WebResponsiveStatusBannerState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     if (!widget.profile.showWebBrowserDraftBanner) {
       return const SizedBox.shrink();
     }
@@ -52,10 +53,10 @@ final class _WebResponsiveStatusBannerState
         horizontal: compact ? 10 : 14,
         vertical: 4,
       ),
-      decoration: const BoxDecoration(
-        color: Color(EditingBayTokens.surface),
+      decoration: BoxDecoration(
+        color: Color(palette.surface),
         border: Border(
-          bottom: BorderSide(color: Color(EditingBayTokens.hairline)),
+          bottom: BorderSide(color: Color(palette.hairline)),
         ),
       ),
       child: Column(
@@ -64,10 +65,10 @@ final class _WebResponsiveStatusBannerState
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.language,
                 size: 16,
-                color: Color(EditingBayTokens.accent),
+                color: Color(palette.accent),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -78,23 +79,23 @@ final class _WebResponsiveStatusBannerState
                   children: [
                     Text(
                       widget.profile.platformDisplayLabel,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       '存储：${widget.profile.draftStorageLabel}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.accent),
+                      style: TextStyle(
+                        color: Color(palette.accent),
                         fontSize: 12,
                       ),
                     ),
                     Text(
                       _breakpointLabel(layout),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
                         fontSize: 11,
                       ),
                     ),
@@ -119,8 +120,8 @@ final class _WebResponsiveStatusBannerState
                       children: [
                         Text(
                           _expanded ? '收起说明' : '展开说明',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 12,
                           ),
                         ),
@@ -130,7 +131,7 @@ final class _WebResponsiveStatusBannerState
                               ? Icons.keyboard_arrow_up
                               : Icons.keyboard_arrow_down,
                           size: 18,
-                          color: const Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                         ),
                       ],
                     ),
@@ -169,17 +170,18 @@ final class _HonestyChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Color(EditingBayTokens.textSecondary),
+        style: TextStyle(
+          color: Color(palette.textSecondary),
           fontSize: 11,
         ),
       ),

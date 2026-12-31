@@ -439,6 +439,7 @@ class ModelPackManagerPanel extends StatefulWidget {
 }
 
 class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
   late EditorModelCatalogController _controller;
   late bool _owned;
   final _token = TextEditingController();
@@ -514,11 +515,11 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         key: key,
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+          side: BorderSide(color: Color(_palette.hairline)),
         ),
         child: Padding(padding: const EdgeInsets.all(10), child: child),
       ),
@@ -550,10 +551,10 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
   ) {
     final errCode = transfer?.lastErrorCode ?? catalog.gatedErrorCode;
     if (errCode != null) {
-      return (label: '异常 · $errCode', colorHex: EditingBayTokens.statusError);
+      return (label: '异常 · $errCode', colorHex: _palette.statusError);
     }
     if (transfer?.isBusy ?? false) {
-      return (label: '传输中 · 本地模型包', colorHex: EditingBayTokens.statusInfo);
+      return (label: '传输中 · 本地模型包', colorHex: _palette.statusInfo);
     }
     final readyCount = catalog.packs
         .where((pack) => pack.status == ModelPackUiStatus.ready)
@@ -561,12 +562,12 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
     if (readyCount > 0) {
       return (
         label: '已就绪 · $readyCount/${catalog.packs.length}',
-        colorHex: EditingBayTokens.statusOk,
+        colorHex: _palette.statusOk,
       );
     }
     return (
       label: '未安装 · 手动剪辑可用',
-      colorHex: EditingBayTokens.textSecondary,
+      colorHex: _palette.textSecondary,
     );
   }
 
@@ -598,7 +599,7 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(_palette.surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
@@ -625,8 +626,8 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
                     child: Text(
                       '已复制确定性目录摘要',
                       key: ModelPackManagerPanel.copiedNoticeKey,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
+                      style: TextStyle(
+                        color: Color(_palette.statusOk),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -665,12 +666,12 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
           ..._diskBanner(widget.transfer),
           for (final pack in catalog.packs) _packRow(pack, widget.transfer),
           const SizedBox(height: 8),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 6),
             child: Text(
               'Capability preflight',
               style: TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+                color: Color(_palette.textPrimary),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -701,10 +702,10 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'V-017 gated Hugging Face token',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                    color: Color(_palette.textPrimary),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -740,8 +741,8 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
                       '${catalog.gatedCardUrl == null ? '' : ' · card=${catalog.gatedCardUrl}'}'
                       '${catalog.gatedDiagnostics.isEmpty ? '' : ' · ${catalog.gatedDiagnostics}'}',
                       key: const Key('gated-error'),
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.statusError),
+                      style: TextStyle(
+                        color: Color(_palette.statusError),
                       ),
                     ),
                   ),
