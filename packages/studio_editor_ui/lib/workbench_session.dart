@@ -418,6 +418,25 @@ final class _WebMediaRestoreRead {
   final bool quotaExceeded;
 }
 
+/// Immutable read-only view of one step in the editing history timeline.
+final class WorkbenchHistoryStep {
+  const WorkbenchHistoryStep({
+    required this.index,
+    required this.label,
+    required this.isCurrent,
+    required this.isRedo,
+    required this.clipCount,
+    required this.trackCount,
+  });
+
+  final int index;
+  final String label;
+  final bool isCurrent;
+  final bool isRedo;
+  final int clipCount;
+  final int trackCount;
+}
+
 final class _Snapshot {
   const _Snapshot({
     required this.clips,
@@ -4638,6 +4657,84 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool get canRedo => _redo.isNotEmpty;
   int get undoDepth => _undo.length;
   int get redoDepth => _redo.length;
+
+  /// Current active index in [historyTimelineEntries].
+  int get currentHistoryIndex => _undo.length;
+
+  /// Chronological editing history entries: undo steps (0..undoDepth-1),
+  /// current state (undoDepth), and redo steps (undoDepth+1..undoDepth+redoDepth).
+  List<WorkbenchHistoryStep> get historyTimelineEntries {
+    final entries = <WorkbenchHistoryStep>[];
+    for (var i = 0; i < _undo.length; i++) {
+      final snap = _undo[i];
+      entries.add(
+        WorkbenchHistoryStep(
+          index: i,
+          label: '撤销步 #${i + 1}（${snap.clips.length} 片段 / ${snap.tracks.length} 轨道）',
+          isCurrent: false,
+          isRedo: false,
+          clipCount: snap.clips.length,
+          trackCount: snap.tracks.length,
+        ),
+      );
+    }
+    final trimmedMessage = editMessage?.trim();
+    final currentLabel =
+        (trimmedMessage != null && trimmedMessage.isNotEmpty)
+            ? trimmedMessage
+            : '当前状态';
+    entries.add(
+      WorkbenchHistoryStep(
+        index: _undo.length,
+        label: currentLabel,
+        isCurrent: true,
+        isRedo: false,
+        clipCount: _clips.length,
+        trackCount: _tracks.length,
+      ),
+    );
+    var redoStepNumber = 1;
+    for (var i = _redo.length - 1; i >= 0; i--) {
+      final snap = _redo[i];
+      entries.add(
+        WorkbenchHistoryStep(
+          index: _undo.length + redoStepNumber,
+          label:
+              '重做步 #$redoStepNumber（${snap.clips.length} 片段 / ${snap.tracks.length} 轨道）',
+          isCurrent: false,
+          isRedo: true,
+          clipCount: snap.clips.length,
+          trackCount: snap.tracks.length,
+        ),
+      );
+      redoStepNumber++;
+    }
+    return List<WorkbenchHistoryStep>.unmodifiable(entries);
+  }
+
+  /// Jumps directly to [targetIndex] in [historyTimelineEntries] by replaying
+  /// existing [undo] / [redo] transactions. Fails closed during an active
+  /// panel edit session or out-of-range / no-op target indices.
+  bool jumpToHistoryIndex(int targetIndex) {
+    if (_panelSession != null ||
+        targetIndex < 0 ||
+        targetIndex > _undo.length + _redo.length ||
+        targetIndex == _undo.length) {
+      return false;
+    }
+    if (targetIndex < _undo.length) {
+      final steps = _undo.length - targetIndex;
+      for (var i = 0; i < steps; i++) {
+        undo();
+      }
+    } else {
+      final steps = targetIndex - _undo.length;
+      for (var i = 0; i < steps; i++) {
+        redo();
+      }
+    }
+    return true;
+  }
 
   bool get hasActivePanelSession => _panelSession != null;
   String? get activePanelSessionLabel => _panelSession?.label;

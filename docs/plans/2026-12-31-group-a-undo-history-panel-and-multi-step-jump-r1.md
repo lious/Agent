@@ -103,7 +103,7 @@
 **Files:**
 - Create: `packages/studio_editor_ui/test/group_a_undo_history_panel_20261231_test.dart`
 
-- [ ] **Step 1: 编写 T1–T6 测试（零 `lib/` 改动）**
+- [x] **Step 1: 编写 T1–T6 测试（零 `lib/` 改动）**
   - **T1（历史列表正序展示与当前步高亮）**：连续执行 3 次可撤销编辑（如添加/重命名/移动片段），验证 `session.historyTimelineEntries` 长度为 4、`currentHistoryIndex == 3`、`UndoHistoryPanel` 渲染 `stepItemKeyFor(0..3)` 且第 3 项标记 `selected: true`。
   - **T2（一键多步回退与一键多步重做跳转）**：点击 `stepItemKeyFor(1)` 验证一次从第 3 步跳转至第 1 步（`undoDepth == 1, redoDepth == 2` 且文档状态与第 1 步一致）；再点击 `stepItemKeyFor(3)` 验证一次前进至第 3 步（`undoDepth == 3, redoDepth == 0`）。
   - **T3（面板编辑会话期间 fail-closed 锁定）**：开启 `session.beginPanelSession(label: '调色')` 并产生预览步，验证渲染 `panelSessionLockNoticeKey`（含 `Semantics(liveRegion: true)`）、`jumpToHistoryIndex(0)` 返回 `false` 且零副作用、面板内步进/跳转按钮置灰禁用。
@@ -111,7 +111,7 @@
   - **T5（三视口零溢出与 `>=48×48dp` 热区）**：在 `1280×800`、`390×844`、`844×390` 三视口下渲染 `UndoHistoryPanel`，验证零 `RenderFlex` 溢出与全部按钮/条目热区 `>=48×48dp`。
   - **T6（静态 Web-safe、红线与诚实锁守卫）**：扫描 `lib/undo_history_panel.dart` 确认仅用 `package:material_ui/material_ui.dart`、零禁用 import/弹窗/硬编码色/`DateTime.now`/`Timer.`、包含 `Clip.antiAlias` / `MergeSemantics` / `liveRegion: true` / 4 项 `permanentHonestyLocks` 与确定性 `buildDeterministicSummaryText()`。
 
-- [ ] **Step 2: 运行纯 RED 验证**
+- [x] **Step 2: 运行纯 RED 验证**
   ```bash
   cd packages/studio_editor_ui
   flutter test --no-pub --concurrency=1 test/group_a_undo_history_panel_20261231_test.dart
@@ -125,8 +125,8 @@
 - Modify: `packages/studio_editor_ui/lib/workbench_session.dart`
 - Modify: `packages/studio_editor_ui/lib/desktop_workbench_shell.dart`
 
-- [ ] **Step 1: 按第三节契约实现最小完备代码**
-- [ ] **Step 2: 静态分析与严格单进程单文件串行回归（`--concurrency=1`）**
+- [x] **Step 1: 按第三节契约实现最小完备代码**
+- [x] **Step 2: 静态分析与严格单进程单文件串行回归（`--concurrency=1`）**
   ```bash
   cd packages/studio_editor_ui
   flutter analyze --no-pub lib/undo_history_panel.dart lib/workbench_session.dart lib/desktop_workbench_shell.dart test/group_a_undo_history_panel_20261231_test.dart
@@ -137,7 +137,7 @@
   ```
   Expected: `flutter analyze` → `No issues found!`（0 errors / 0 warnings）；4 份串行回归全部 `All tests passed!`。
 
-- [ ] **Step 3: 提交代码与更新文档修改记录，送 4/4 代码复测**
+- [x] **Step 3: 提交代码与更新文档修改记录，送 4/4 代码复测**
 
 ---
 
@@ -151,4 +151,19 @@
 
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-31 | R2 | `@啾啾` | `docs/plans/2026-12-31-group-a-undo-history-panel-and-multi-step-jump-r1.md` 第五、七、八节 | R1 纯规划（待 4/4 审查） | 补齐 R1 4/4 审查通过记录（美术设计/字幕导出/跨端/音频）、说明基线从缺文件中间提交 `5ba35588` 无冲突变基至 `c16afdac`、记录纯 RED（exit=1）→ GREEN（`flutter analyze` 0 issues + 串行 4 文件 25/25 通过）实测证据，提交严格 5 文件送 4/4 代码复测 | R2 编码与本地验证完成（待 4/4 代码复测） |
 | 2026-12-31 | R1 | `@啾啾` | `docs/plans/2026-12-31-group-a-undo-history-panel-and-multi-step-jump-r1.md` 全文 | 无（新建文档） | 基于远端最新主线 `5ba35588` 创建组 A #1（兼组 B #2）可视化编辑历史面板与多步跳转规划 R1：核对远端 `HANDOFF.md` 双认领表并严格避让 PEC 轨道及 M44/X36/C35/A33；完整保留组 A/B 双总清单、区分已实现项与真实缺口、对齐 Adobe Premiere History 面板与剪映交互、明确 5 文件边界与 T1–T6 TDD 计划 | R1 初版提审（待 4/4 只读审查） |
+
+---
+
+## 八、R2 4/4 审批记录与纯 RED → GREEN 实测证据（2026-12-31）
+
+- **规划 R1（`80f3ef19`）4/4 只读审查通过**：`@美术设计` ✅、`@字幕导出` ✅、`@跨端` ✅、`@音频` ✅。
+- **基线变基说明**：原基线 `5ba35588` 为另一账号 PEC 序列中的中间提交（导出 `src/wsola_time_scale.dart` 但该文件在下一提交 `65111c1a` 才入库），直接跑测会报 `studio_audio_dsp` 编译缺文件；已无冲突变基至最新主线 `origin/feat/studio-foundation-20261125` @ `c16afdac`（零触碰 PEC 及其他切片文件，严格 5 文件差异）。
+- **纯 RED 验证**：仅新增 `test/group_a_undo_history_panel_20261231_test.dart`（零 `lib/` 改动），运行 `flutter test --no-pub --concurrency=1 test/group_a_undo_history_panel_20261231_test.dart` 失败确认（退出码 `1`，缺 `undo_history_panel.dart` / `historyTimelineEntries` / `currentHistoryIndex` / `jumpToHistoryIndex`）。
+- **GREEN 静态分析**：`flutter analyze --no-pub lib/undo_history_panel.dart lib/workbench_session.dart lib/desktop_workbench_shell.dart test/group_a_undo_history_panel_20261231_test.dart` → `No issues found!`（0 errors / 0 warnings）。
+- **GREEN 串行单文件回归（共 25/25 通过）**：
+  - `test/group_a_undo_history_panel_20261231_test.dart` → `6/6 All tests passed!`
+  - `test/desktop_workbench_shell_landscape_m8_20261225_test.dart` → `5/5 All tests passed!`
+  - `test/group_a_panel_local_undo_preview_cow_20261230_test.dart` → `11/11 All tests passed!`
+  - `test/strip_editing_bay_tokens_conformance_20261219_test.dart` → `3/3 All tests passed!`
