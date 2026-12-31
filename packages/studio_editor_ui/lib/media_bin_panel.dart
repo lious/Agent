@@ -120,6 +120,10 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
   bool _mediaCacheExpanded = false;
   MediaCacheUsage? _cacheUsage;
   String? _cacheMessage;
+  bool _cacheBusy = false;
+  int _cacheCleanupSeq = 0;
+  String? _activeCacheCleanupJobId;
+  Future<MediaCacheCleanupResult>? _inFlightCacheCleanupFuture;
   final _quotaMb = TextEditingController();
 
   int _registeredVideoAssetCount() {
@@ -295,26 +299,20 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                           children: [
                             TextButton(
                               key: const Key('media-cache-lru'),
-                              onPressed: () async {
-                                final result = await quota.enforceQuota();
-                                if (!mounted) return;
-                                setState(() {
-                                  _cacheUsage = result.usage;
-                                  _cacheMessage = result.message;
-                                });
-                              },
+                              onPressed: _cacheBusy
+                                  ? null
+                                  : () => _runMediaCacheCleanup(
+                                      clearUnpinned: false,
+                                    ),
                               child: const Text('按配额清理 LRU'),
                             ),
                             TextButton(
                               key: const Key('media-cache-clear'),
-                              onPressed: () async {
-                                final result = await quota.clearUnpinned();
-                                if (!mounted) return;
-                                setState(() {
-                                  _cacheUsage = result.usage;
-                                  _cacheMessage = result.message;
-                                });
-                              },
+                              onPressed: _cacheBusy
+                                  ? null
+                                  : () => _runMediaCacheCleanup(
+                                      clearUnpinned: true,
+                                    ),
                               child: const Text('清空非 pin 缓存'),
                             ),
                           ],
@@ -332,6 +330,196 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     );
   }
 
+  void _cancelActiveCacheCleanupFor(DesktopWorkbenchSession session) {
+    final jobId = _activeCacheCleanupJobId;
+    if (jobId == null) return;
+    _activeCacheCleanupJobId = null;
+    final status = session.backgroundScheduler.job(jobId)?.status;
+    if (status != null && status.isActive) {
+      session.professional.backgroundCoordinator.cancel(jobId);
+    }
+  }
+
+  Future<void> _runMediaCacheCleanup({required bool clearUnpinned}) async {
+    final quota = _quota;
+    if (!mounted ||
+        _cacheBusy ||
+        _inFlightCacheCleanupFuture != null ||
+        quota == null) {
+      return;
+    }
+    final session = widget.session;
+    final startDraftId = session.boundDraftId;
+    final startGeneration = session.projectGeneration;
+    bool isSameContext() =>
+        mounted &&
+        widget.session == session &&
+        identical(_quota, quota) &&
+        session.boundDraftId == startDraftId &&
+        session.projectGeneration == startGeneration;
+
+    setState(() {
+      _cacheBusy = true;
+      _cacheMessage = clearUnpinned ? '清空非 pin 缓存中…' : '按配额清理 LRU 中…';
+    });
+
+    String? cleanupJobId;
+    Future<MediaCacheCleanupResult>? inFlightCleanupFuture;
+    try {
+      session.ensureBackgroundSchedulerReady();
+      final nowUtc = session.backgroundSchedulerClock().toUtc();
+      final seq = ++_cacheCleanupSeq;
+      final operation = clearUnpinned ? 'clear_unpinned' : 'enforce_quota_lru';
+      final titleZh = clearUnpinned ? '清空非 pin 媒体缓存' : '按配额清理 LRU 媒体缓存';
+
+      bool isCanceledOrStale() =>
+          !isSameContext() ||
+          isBackgroundJobCanceledOrStale(
+            session,
+            cleanupJobId,
+            startDraftId: startDraftId,
+            startGeneration: startGeneration,
+          );
+
+      void cancelIfActive() {
+        final id = cleanupJobId;
+        if (id == null) return;
+        if (session.backgroundScheduler.job(id)?.status.isActive == true) {
+          session.professional.backgroundCoordinator.cancel(id);
+        }
+      }
+
+      final request = BackgroundMediaJobRequest(
+        fingerprint:
+            'media-cache-cleanup:$operation:${nowUtc.microsecondsSinceEpoch}:$seq',
+        priority: MediaJobPriority.playheadDirtyPrerender,
+        kind: BackgroundTaskKind.projectArchive,
+        writeLocks: const {'media-cache:write'},
+        requiredResources: const {TaskResourceSlot.diskIo},
+        estimatedBytes: (_cacheUsage?.totalBytes ?? 0)
+            .clamp(0, 1 << 30)
+            .toInt(),
+        projectId: (startDraftId != null && startDraftId.isNotEmpty)
+            ? startDraftId
+            : null,
+        generation: startGeneration,
+        createdAt: nowUtc,
+        userInitiated: true,
+        metadata: {
+          'operation': operation,
+          'scope': 'media_cache',
+          'titleZh': titleZh,
+          'pinnedSourceCount': '${session.media.length}',
+        },
+      );
+
+      final result = await session.professional.backgroundCoordinator
+          .runScheduled<MediaCacheCleanupResult>(
+            request,
+            (context) async {
+              cleanupJobId = context.job.jobId;
+              _activeCacheCleanupJobId = cleanupJobId;
+              if (inFlightCleanupFuture == null &&
+                  (isTrueBackgroundTaskCancelReason(
+                        context.cancellationToken.reason,
+                      ) ||
+                      isCanceledOrStale())) {
+                cancelIfActive();
+                throw ScheduledTaskCanceledException(
+                  context.job.jobId,
+                  'MEDIA_CACHE_CLEANUP_CANCELLED',
+                );
+              }
+              context.reportIndeterminateProgress(
+                stage: clearUnpinned
+                    ? 'clearing_unpinned_media_cache'
+                    : 'evicting_media_cache_lru',
+              );
+              if (inFlightCleanupFuture == null) {
+                final future = () async {
+                  quota.setProjectSourceHashes(
+                    session.media.map((entry) => entry.source.sourceHash),
+                  );
+                  return clearUnpinned
+                      ? await quota.clearUnpinned()
+                      : await quota.enforceQuota();
+                }();
+                inFlightCleanupFuture = future;
+                _inFlightCacheCleanupFuture = future;
+              }
+              final result = await inFlightCleanupFuture!;
+              if (isTrueBackgroundTaskCancelReason(
+                    context.cancellationToken.reason,
+                  ) ||
+                  isCanceledOrStale()) {
+                cancelIfActive();
+                throw ScheduledTaskCanceledException(
+                  context.job.jobId,
+                  'MEDIA_CACHE_CLEANUP_CANCELLED',
+                );
+              }
+              context.reportProgress(1.0, stage: 'completed');
+              return result;
+            },
+            supportsCooperativePause: false,
+            retryOnFailure: false,
+            onJobEnqueued: (id) {
+              cleanupJobId = id;
+              _activeCacheCleanupJobId = id;
+            },
+          );
+      if (isSameContext()) {
+        setState(() {
+          _cacheUsage = result.usage;
+          _cacheMessage = result.message;
+        });
+      }
+    } on ScheduledTaskCanceledException {
+      MediaCacheCleanupResult? finishedResult;
+      if (inFlightCleanupFuture != null) {
+        try {
+          finishedResult = await inFlightCleanupFuture;
+        } catch (_) {}
+      }
+      final finished = finishedResult;
+      if (isSameContext()) {
+        setState(() {
+          _cacheMessage = '媒体缓存清理已取消';
+          if (finished != null) {
+            _cacheUsage = finished.usage;
+          }
+        });
+      }
+    } on MediaCacheException catch (error) {
+      if (isSameContext()) {
+        setState(() => _cacheMessage = error.code);
+      }
+    } catch (error) {
+      if (isSameContext()) {
+        setState(() => _cacheMessage = '$error');
+      }
+    } finally {
+      if (_activeCacheCleanupJobId == cleanupJobId) {
+        _activeCacheCleanupJobId = null;
+      }
+      if (identical(_inFlightCacheCleanupFuture, inFlightCleanupFuture)) {
+        _inFlightCacheCleanupFuture = null;
+      }
+      if (mounted && _inFlightCacheCleanupFuture == null) {
+        setState(() => _cacheBusy = false);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(MediaBinPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      _cancelActiveCacheCleanupFor(oldWidget.session);
+      _cacheMessage = null;
+    }
+  }
+
   @override
   void dispose() {
     if (_pathCompleter != null && !_pathCompleter!.isCompleted) {
@@ -339,6 +527,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
     }
     _pathInput.dispose();
     _quotaMb.dispose();
+    _cancelActiveCacheCleanupFor(widget.session);
     super.dispose();
   }
 
