@@ -3496,19 +3496,35 @@ class ProfessionalWorkbenchController {
           return null;
         }
         if (clipRetime.freeze) continue;
+        doc.RetimeMap? piecewiseRetime;
         if (preservePitch && document != null) {
           final docClip = _documentClipIn(document, clip.id);
           if (docClip != null) {
             final hasSpeedCurve =
                 doc.speedCurveMapForClip(document, docClip) != null;
-            final rawTimeMap = docClip['timeMap'];
-            final hasPiecewise =
-                rawTimeMap is Map && rawTimeMap['kind'] != 'linear';
-            if (hasSpeedCurve || hasPiecewise) {
+            if (hasSpeedCurve) {
               writeFailure(
-                '片段 ${clip.id} 变速保调不支持变速曲线或分段 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
+                '片段 ${clip.id} 变速保调不支持 studio.fx/speedCurve 变速曲线或非分段线性 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
               );
               return null;
+            }
+            final rawTimeMap = docClip['timeMap'];
+            if (rawTimeMap is Map && rawTimeMap['kind'] != 'linear') {
+              if (rawTimeMap['kind'] == 'piecewise') {
+                try {
+                  piecewiseRetime = doc.RetimeMap.fromClipTimeMap(docClip);
+                } on StudioException catch (e) {
+                  writeFailure(
+                    '片段 ${clip.id} 分段 timeMap 配置非法（${e.code}）${e.path.isEmpty ? '' : '：${e.path}'}',
+                  );
+                  return null;
+                }
+              } else {
+                writeFailure(
+                  '片段 ${clip.id} 变速保调不支持 studio.fx/speedCurve 变速曲线或非分段线性 timeMap（CLIP_PRESERVE_PITCH_SPEED_CURVE_UNSUPPORTED）',
+                );
+                return null;
+              }
             }
           }
         }
@@ -3521,7 +3537,60 @@ class ProfessionalWorkbenchController {
             clipFrames > 0 &&
             (srcWindowFrames != clipFrames || (clip.rate - 1.0).abs() > 1e-6);
         Float32List? preservePitchStereo;
-        if (usePreservePitch) {
+        if (piecewiseRetime != null && clipFrames > 0) {
+          final pwSrcWindowFrames = math.max(
+            0,
+            doc
+                .sampleIndex(
+                  piecewiseRetime.sourceDuration,
+                  sampleRate,
+                  doc.Rounding.tiesToEven,
+                )
+                .toInt(),
+          );
+          final srcStartFrame = sourceStart.round();
+          final interleaved = Float32List(pwSrcWindowFrames * 2);
+          final leftPlane = buffer.planes[0];
+          final rightPlane =
+              buffer.planes.length > 1 ? buffer.planes[1] : buffer.planes[0];
+          for (var s = 0; s < pwSrcWindowFrames; s++) {
+            final idx = srcStartFrame + s;
+            if (idx >= 0 && idx < buffer.frames) {
+              interleaved[s * 2] = leftPlane[idx];
+              interleaved[s * 2 + 1] = rightPlane[idx];
+            }
+          }
+          final segs = [
+            for (final s in piecewiseRetime.toFrameSegments(
+              srcFrames: pwSrcWindowFrames,
+              destFrames: clipFrames,
+              sampleRate: sampleRate,
+            ))
+              audio.WsolaPiecewiseSegment(
+                srcStartFrame: s.srcStartFrame,
+                srcEndFrame: s.srcEndFrame,
+                destStartFrame: s.destStartFrame,
+                destEndFrame: s.destEndFrame,
+              ),
+          ];
+          var scaled = audio.wsolaTimeScalePiecewiseStereoPcm(
+            source: interleaved,
+            destFrames: clipFrames,
+            sampleRate: sampleRate,
+            segments: segs,
+          );
+          if (clipRetime.reverse && clipFrames > 1) {
+            final rev = Float32List(clipFrames * 2);
+            for (var k = 0; k < clipFrames; k++) {
+              final mirror = clipFrames - 1 - k;
+              rev[k * 2] = scaled[mirror * 2];
+              rev[k * 2 + 1] = scaled[mirror * 2 + 1];
+            }
+            scaled = rev;
+          }
+          preservePitchStereo = scaled;
+        }
+        if (preservePitchStereo == null && usePreservePitch) {
           final srcStartFrame = sourceStart.round();
           final interleaved = Float32List(srcWindowFrames * 2);
           final leftPlane = buffer.planes[0];
