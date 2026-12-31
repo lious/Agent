@@ -522,7 +522,8 @@ void main() {
         final src = File('lib/touch_trim_preview_overlay.dart').readAsStringSync();
         expect(src, contains("import 'package:material_ui/material_ui.dart';"));
         expect(src, contains('workbench_editing_bay_theme.dart'));
-        expect(src, contains('EditingBayTokens.surface'));
+        expect(src, contains('EditingBayPalette.of(context)'));
+        expect(src, contains('palette.surface'));
         expect(src, contains('EditingBayTokens.minTouch'));
         expect(src, isNot(contains('package:flutter/material.dart')));
         expect(src, isNot(contains('dart:io')));

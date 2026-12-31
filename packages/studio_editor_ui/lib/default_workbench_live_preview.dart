@@ -113,6 +113,7 @@ class _DefaultWorkbenchLivePreviewState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final s = widget.session;
     final next = s.appliedPrefabs.map((a) => a.assetId).join('|');
     if (pending == null || next != signature) {
@@ -133,20 +134,20 @@ class _DefaultWorkbenchLivePreviewState
             liveRegion: true,
             child: Material(
               key: const Key('default-live-preview-error-card'),
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(palette.surfaceRaised),
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: radius,
-                side: const BorderSide(
-                  color: Color(EditingBayTokens.statusError),
+                side: BorderSide(
+                  color: Color(palette.statusError),
                 ),
               ),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Text(
                   '预览资源不可用；未替换为其他效果',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.statusError),
+                    color: Color(palette.statusError),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -180,11 +181,11 @@ class _DefaultWorkbenchLivePreviewState
         if (widget.controls) {
           return Material(
             key: const Key('default-live-preview-controls-panel'),
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
-              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+              side: BorderSide(color: Color(palette.hairline)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -195,12 +196,12 @@ class _DefaultWorkbenchLivePreviewState
                   if (lut != null) ...[
                     Material(
                       key: const Key('default-live-preview-lut-card'),
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: radius,
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(
+                          color: Color(palette.hairline),
                         ),
                       ),
                       child: Padding(
@@ -214,10 +215,10 @@ class _DefaultWorkbenchLivePreviewState
                               runSpacing: 4,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Text(
+                                Text(
                                   '滤镜强度',
                                   style: TextStyle(
-                                    color: Color(EditingBayTokens.textPrimary),
+                                    color: Color(palette.textPrimary),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -228,20 +229,20 @@ class _DefaultWorkbenchLivePreviewState
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      EditingBayTokens.surface,
+                                    color: Color(
+                                      palette.surface,
                                     ),
                                     borderRadius: radius,
                                     border: Border.all(
-                                      color: const Color(
-                                        EditingBayTokens.statusOk,
+                                      color: Color(
+                                        palette.statusOk,
                                       ),
                                     ),
                                   ),
                                   child: Text(
                                     '${(s.previewStrength * 100).round()}%',
-                                    style: const TextStyle(
-                                      color: Color(EditingBayTokens.statusOk),
+                                    style: TextStyle(
+                                      color: Color(palette.statusOk),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -255,6 +256,7 @@ class _DefaultWorkbenchLivePreviewState
                               ),
                               child: Center(
                                 child: Slider(
+                              activeColor: Color(palette.accent),
                                   key: const Key('default-lut-strength'),
                                   value: s.previewStrength,
                                   onChangeStart: (_) =>
@@ -274,12 +276,12 @@ class _DefaultWorkbenchLivePreviewState
                   for (final channel in AdmittedKeyframeChannel.values) ...[
                     Material(
                       key: Key('default-live-preview-channel-${channel.name}'),
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: radius,
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(
+                          color: Color(palette.hairline),
                         ),
                       ),
                       child: Padding(
@@ -295,8 +297,8 @@ class _DefaultWorkbenchLivePreviewState
                               children: [
                                 Text(
                                   '${channel.name} · 播放头关键帧',
-                                  style: const TextStyle(
-                                    color: Color(EditingBayTokens.textPrimary),
+                                  style: TextStyle(
+                                    color: Color(palette.textPrimary),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -307,13 +309,13 @@ class _DefaultWorkbenchLivePreviewState
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(
-                                      EditingBayTokens.surface,
+                                    color: Color(
+                                      palette.surface,
                                     ),
                                     borderRadius: radius,
                                     border: Border.all(
-                                      color: const Color(
-                                        EditingBayTokens.statusInfo,
+                                      color: Color(
+                                        palette.statusInfo,
                                       ),
                                     ),
                                   ),
@@ -322,8 +324,8 @@ class _DefaultWorkbenchLivePreviewState
                                       channel,
                                       s.previewValue(channel),
                                     ),
-                                    style: const TextStyle(
-                                      color: Color(EditingBayTokens.statusInfo),
+                                    style: TextStyle(
+                                      color: Color(palette.statusInfo),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -346,6 +348,7 @@ class _DefaultWorkbenchLivePreviewState
                               ),
                               child: Center(
                                 child: Slider(
+                              activeColor: Color(palette.accent),
                                   key: Key('default-keyframe-${channel.name}'),
                                   min: channel == AdmittedKeyframeChannel.gain
                                       ? -60
@@ -384,16 +387,16 @@ class _DefaultWorkbenchLivePreviewState
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surfaceRaised),
+                        color: Color(palette.surfaceRaised),
                         borderRadius: radius,
                         border: Border.all(
-                          color: const Color(EditingBayTokens.statusInfo),
+                          color: Color(palette.statusInfo),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         '曲线绑定当前草稿；未添加关键帧时保持静态',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                          color: Color(palette.textSecondary),
                           fontSize: 12,
                         ),
                       ),
@@ -409,11 +412,11 @@ class _DefaultWorkbenchLivePreviewState
         }
         return Material(
           key: const Key('default-live-preview-canvas-frame'),
-          color: const Color(EditingBayTokens.canvas),
+          color: Color(palette.canvas),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: radius,
-            side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+            side: BorderSide(color: Color(palette.hairline)),
           ),
           child: SizedBox(
             height: 140,

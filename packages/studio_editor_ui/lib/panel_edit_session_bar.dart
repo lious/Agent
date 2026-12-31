@@ -73,9 +73,9 @@ class PanelEditSessionBar extends StatelessWidget {
   bool get _hasPendingTab =>
       pendingTabLabel != null && pendingTabLabel!.isNotEmpty;
 
-  Color get _statusColor => (_hasPendingTab || hasChanges)
-      ? const Color(EditingBayTokens.statusWarn)
-      : const Color(EditingBayTokens.statusInfo);
+  Color _statusColor(EditingBayPalette palette) => (_hasPendingTab || hasChanges)
+      ? Color(palette.statusWarn)
+      : Color(palette.statusInfo);
 
   String get _displayLabel => label.isEmpty ? '面板编辑' : '$label面板';
 
@@ -144,6 +144,7 @@ class PanelEditSessionBar extends StatelessWidget {
   }
 
   Widget _localHistoryButton({
+    required EditingBayPalette palette,
     required Key buttonKey,
     required String text,
     required String semanticLabel,
@@ -151,8 +152,8 @@ class PanelEditSessionBar extends StatelessWidget {
     required VoidCallback? onPressed,
   }) {
     final foreground = enabled
-        ? const Color(EditingBayTokens.textPrimary)
-        : const Color(EditingBayTokens.disabled);
+        ? Color(palette.textPrimary)
+        : Color(palette.disabled);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -164,11 +165,11 @@ class PanelEditSessionBar extends StatelessWidget {
             minHeight: EditingBayTokens.minTouch,
           ),
           child: Material(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(palette.surface),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-              side: const BorderSide(
-                color: Color(EditingBayTokens.hairline),
+              side: BorderSide(
+                color: Color(palette.hairline),
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -200,10 +201,11 @@ class PanelEditSessionBar extends StatelessWidget {
     );
   }
 
-  List<Widget> _localHistoryButtons() {
+  List<Widget> _localHistoryButtons(EditingBayPalette palette) {
     if (!_showsLocalHistory) return const <Widget>[];
     return <Widget>[
       _localHistoryButton(
+              palette: palette,
         buttonKey: localUndoButtonKey,
         text: '↶ 撤回',
         semanticLabel: '撤回$_displayLabel内上一步修改（剩余 $localUndoDepth 步）',
@@ -211,6 +213,7 @@ class PanelEditSessionBar extends StatelessWidget {
         onPressed: onLocalUndo,
       ),
       _localHistoryButton(
+              palette: palette,
         buttonKey: localRedoButtonKey,
         text: '↷ 重做',
         semanticLabel: '重做$_displayLabel内上一步修改（剩余 $localRedoDepth 步）',
@@ -241,33 +244,34 @@ class PanelEditSessionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final cancelBtn = _actionButton(
       buttonKey: const Key('panel-session-cancel-btn'),
       text: '✕ 取消',
       semanticLabel: '取消$_displayLabel修改',
-      foreground: const Color(EditingBayTokens.textPrimary),
-      background: const Color(EditingBayTokens.surface),
-      borderColor: const Color(EditingBayTokens.hairline),
+      foreground: Color(palette.textPrimary),
+      background: Color(palette.surface),
+      borderColor: Color(palette.hairline),
       onPressed: onCancel,
     );
     final applyBtn = _actionButton(
       buttonKey: const Key('panel-session-apply-btn'),
       text: '✓ 应用',
       semanticLabel: '应用$_displayLabel修改',
-      foreground: const Color(EditingBayTokens.canvas),
-      background: const Color(EditingBayTokens.accent),
-      borderColor: const Color(EditingBayTokens.accent),
+      foreground: Color(palette.onAccent),
+      background: Color(palette.accent),
+      borderColor: Color(palette.accent),
       onPressed: onApply,
     );
 
     if (compact) {
       return Material(
         key: const Key('panel-session-mobile-bar'),
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         child: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: Color(EditingBayTokens.hairline)),
+              top: BorderSide(color: Color(palette.hairline)),
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -279,11 +283,11 @@ class PanelEditSessionBar extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     cancelBtn,
-                    ..._localHistoryButtons(),
+                    ..._localHistoryButtons(palette),
                     _statusBadge(
                       textAlign: TextAlign.center,
                       maxLines: 1,
-                      color: const Color(EditingBayTokens.textSecondary),
+                      color: Color(palette.textSecondary),
                       fontWeight: FontWeight.w400,
                     ),
                     applyBtn,
@@ -297,7 +301,7 @@ class PanelEditSessionBar extends StatelessWidget {
                       child: _statusBadge(
                         textAlign: TextAlign.center,
                         maxLines: 1,
-                        color: const Color(EditingBayTokens.textSecondary),
+                        color: Color(palette.textSecondary),
                         fontWeight: FontWeight.w400,
                       ),
                     ),
@@ -309,13 +313,13 @@ class PanelEditSessionBar extends StatelessWidget {
       );
     }
 
-    final statusColor = _statusColor;
+    final statusColor = _statusColor(palette);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         key: const Key('panel-session-desktop-banner'),
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -342,7 +346,7 @@ class PanelEditSessionBar extends StatelessWidget {
                     child: _statusBadge(
                       textAlign: TextAlign.start,
                       maxLines: 2,
-                      color: const Color(EditingBayTokens.textPrimary),
+                      color: Color(palette.textPrimary),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -356,7 +360,7 @@ class PanelEditSessionBar extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    ..._localHistoryButtons(),
+                    ..._localHistoryButtons(palette),
                     cancelBtn,
                     applyBtn,
                   ],

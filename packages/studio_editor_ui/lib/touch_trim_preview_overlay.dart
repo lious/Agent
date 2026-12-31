@@ -56,6 +56,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -66,8 +67,8 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
 
         final isLegal = snap.isLegal;
         final int statusToken = snap.isPreviewing
-            ? (isLegal ? EditingBayTokens.statusOk : EditingBayTokens.statusError)
-            : EditingBayTokens.statusError;
+            ? (isLegal ? palette.statusOk : palette.statusError)
+            : palette.statusError;
         final Color statusColor = Color(statusToken);
         final String statusText = snap.isPreviewing
             ? (isLegal ? '预览合法' : '预览受阻')
@@ -79,7 +80,7 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
 
         return Material(
           key: const Key('touch-trim-preview-overlay'),
-          color: const Color(EditingBayTokens.surface),
+          color: Color(palette.surface),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -139,12 +140,12 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.hairline),
+                        color: Color(palette.hairline),
                       ),
                     ),
                     child: Row(
@@ -162,8 +163,8 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                           child: Text(
                             '${_modeLabel(snap.mode!)} · ${isLegal ? '合法' : '受阻'}',
                             softWrap: true,
-                            style: const TextStyle(
-                              color: Color(EditingBayTokens.textPrimary),
+                            style: TextStyle(
+                              color: Color(palette.textPrimary),
                               fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),
@@ -179,19 +180,19 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(palette.surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.hairline),
+                        color: Color(palette.hairline),
                       ),
                     ),
                     child: Text(
                       '位移 ${_formatDelta(snap.delta)}',
                       softWrap: true,
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),
@@ -214,30 +215,30 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(EditingBayTokens.statusWarn)
+                              color: Color(palette.statusWarn)
                                   .withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
                               ),
                               border: Border.all(
-                                color: const Color(EditingBayTokens.statusWarn),
+                                color: Color(palette.statusWarn),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.sync_problem,
                                   size: EditingBayTokens.iconSize,
-                                  color: Color(EditingBayTokens.statusWarn),
+                                  color: Color(palette.statusWarn),
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
                                     '失步 ${badges[i]}',
                                     softWrap: true,
-                                    style: const TextStyle(
-                                      color: Color(EditingBayTokens.statusWarn),
+                                    style: TextStyle(
+                                      color: Color(palette.statusWarn),
                                       fontWeight: FontWeight.w600,
                                       fontSize: 12,
                                     ),
@@ -259,30 +260,30 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.statusError)
+                        color: Color(palette.statusError)
                             .withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.statusError),
+                          color: Color(palette.statusError),
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline,
                             size: EditingBayTokens.iconSize,
-                            color: Color(EditingBayTokens.statusError),
+                            color: Color(palette.statusError),
                           ),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               '${snap.refusalCode!} · ${_refusalHint(snap.refusalCode!)}',
                               softWrap: true,
-                              style: const TextStyle(
-                                color: Color(EditingBayTokens.statusError),
+                              style: TextStyle(
+                                color: Color(palette.statusError),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 12,
                               ),
@@ -304,13 +305,13 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                           EditingBayTokens.minTouch,
                         ),
                         tapTargetSize: MaterialTapTargetSize.padded,
-                        backgroundColor: const Color(EditingBayTokens.accent),
-                        foregroundColor: const Color(EditingBayTokens.onAccent),
-                        disabledBackgroundColor: const Color(
-                          EditingBayTokens.disabled,
+                        backgroundColor: Color(palette.accent),
+                        foregroundColor: Color(palette.onAccent),
+                        disabledBackgroundColor: Color(
+                          palette.disabled,
                         ),
-                        disabledForegroundColor: const Color(
-                          EditingBayTokens.textSecondary,
+                        disabledForegroundColor: Color(
+                          palette.textSecondary,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
@@ -337,14 +338,14 @@ class TouchTrimPreviewOverlay extends StatelessWidget {
                         EditingBayTokens.minTouch,
                       ),
                       tapTargetSize: MaterialTapTargetSize.padded,
-                      backgroundColor: const Color(
-                        EditingBayTokens.surfaceRaised,
+                      backgroundColor: Color(
+                        palette.surfaceRaised,
                       ),
-                      foregroundColor: const Color(
-                        EditingBayTokens.textPrimary,
+                      foregroundColor: Color(
+                        palette.textPrimary,
                       ),
-                      side: const BorderSide(
-                        color: Color(EditingBayTokens.hairline),
+                      side: BorderSide(
+                        color: Color(palette.hairline),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
