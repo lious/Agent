@@ -37,6 +37,10 @@ class InspectorAudioGainKeyframeControls extends StatefulWidget {
   static const Key statusBadgeKey = Key('p0c-audio-gain-kf-status-badge');
   static const Key copySummaryKey = Key('p0c-audio-gain-kf-copy-summary');
   static const Key copiedNoticeKey = Key('p0c-audio-gain-kf-copied-notice');
+  static const Key prevKeyframeKey = Key('a35-audio-gain-kf-prev');
+  static const Key nextKeyframeKey = Key('a35-audio-gain-kf-next');
+  static const Key clearAllKeyframesKey = Key('a35-audio-gain-kf-clear-all');
+  static const Key keyframePositionBadgeKey = Key('a35-audio-gain-kf-position-badge');
 
   static const List<String> permanentHonestyLocks = <String>[
     'audioSampleGrid48kHz=true',
@@ -90,28 +94,59 @@ class InspectorAudioGainKeyframeControls extends StatefulWidget {
       _InspectorAudioGainKeyframeControlsState();
 }
 
+final class _GainKeyframeEntry {
+  const _GainKeyframeEntry({
+    required this.localTime,
+    required this.valueDb,
+    required this.interpolation,
+  });
+
+  final doc.Q localTime;
+  final double valueDb;
+  final String interpolation;
+}
+
+final class _KeyframeNavState {
+  const _KeyframeNavState({
+    required this.matchedIndex,
+    required this.total,
+    this.matchedKeyframe,
+    this.prevKeyframe,
+    this.nextKeyframe,
+  });
+
+  final int matchedIndex;
+  final int total;
+  final _GainKeyframeEntry? matchedKeyframe;
+  final _GainKeyframeEntry? prevKeyframe;
+  final _GainKeyframeEntry? nextKeyframe;
+}
+
 final class _ResolvedAudioClip {
   const _ResolvedAudioClip({
     required this.id,
     required this.startQ,
     required this.durationQ,
-    required this.keyframeCount,
+    required this.keyframes,
   });
 
   final String id;
   final doc.Q startQ;
   final doc.Q durationQ;
-  final int keyframeCount;
+  final List<_GainKeyframeEntry> keyframes;
+  int get keyframeCount => keyframes.length;
 }
 
 final class _AudioSelectionResolution {
   const _AudioSelectionResolution({
     this.target,
     this.ambiguous = false,
+    this.isFallbackToFirst = false,
   });
 
   final _ResolvedAudioClip? target;
   final bool ambiguous;
+  final bool isFallbackToFirst;
 }
 
 final class _GainStatusBadge {
@@ -124,20 +159,98 @@ final class _GainStatusBadge {
   final int colorValue;
 }
 
-int _countGainKeyframesInRawDoc(Map<String, dynamic> rawDoc, Map clip) {
+List<_GainKeyframeEntry> _extractGainKeyframesInRawDoc(
+  Map<String, dynamic> rawDoc,
+  Map clip,
+) {
   final effectIds = (clip['effectIds'] as List?) ?? const [];
-  if (effectIds.isEmpty) return 0;
+  if (effectIds.isEmpty) return const <_GainKeyframeEntry>[];
   final effects = (rawDoc['effects'] as List?) ?? const [];
-  var count = 0;
+  final entries = <_GainKeyframeEntry>[];
   for (final id in effectIds) {
     for (final rawEffect in effects) {
       final effect = rawEffect as Map;
       if (effect['id'] == id && effect['type'] == 'gain') {
-        count += ((effect['keyframes'] as List?) ?? const []).length;
+        for (final rawKf in (effect['keyframes'] as List?) ?? const []) {
+          final kf = rawKf as Map;
+          final rawTime = kf['localTime'] ?? kf['time'];
+          if (rawTime is! Map) continue;
+          final q = doc.Q.fromJson(Map<String, dynamic>.from(rawTime));
+          final db = ((kf['value'] ?? kf['valueDb']) as num?)?.toDouble() ?? 0.0;
+          final interp = kf['interpolation'] == 'hold' ? 'hold' : 'linear';
+          entries.add(
+            _GainKeyframeEntry(
+              localTime: q,
+              valueDb: db,
+              interpolation: interp,
+            ),
+          );
+        }
       }
     }
   }
-  return count;
+  entries.sort((a, b) => a.localTime.compareTo(b.localTime));
+  return List<_GainKeyframeEntry>.unmodifiable(entries);
+}
+
+int _timelineUsForKeyframe(_ResolvedAudioClip target, doc.Q localTime) {
+  final absQ = target.startQ + localTime;
+  final scaled = absQ.n * BigInt.from(1000000);
+  final half = absQ.d ~/ BigInt.two;
+  final us = ((scaled + half) ~/ absQ.d).toInt();
+  return us < 0 ? 0 : us;
+}
+
+_KeyframeNavState _resolveKeyframeNavState(
+  _ResolvedAudioClip target, {
+  required int playheadUs,
+}) {
+  final kfs = target.keyframes;
+  if (kfs.isEmpty) {
+    return const _KeyframeNavState(matchedIndex: -1, total: 0);
+  }
+  final playheadQ = doc.Q(BigInt.from(playheadUs), BigInt.from(1000000));
+  final rawLocalQ = playheadQ - target.startQ;
+  if (rawLocalQ < doc.Q.of(0)) {
+    return _KeyframeNavState(
+      matchedIndex: -1,
+      total: kfs.length,
+      nextKeyframe: kfs.first,
+    );
+  }
+  if (rawLocalQ > target.durationQ) {
+    return _KeyframeNavState(
+      matchedIndex: -1,
+      total: kfs.length,
+      prevKeyframe: kfs.last,
+    );
+  }
+  final audioSampleLocalQ = doc.quantizeAudioSample(
+    rawLocalQ,
+    doc.Rounding.tiesToEven,
+  );
+  var matchedIndex = -1;
+  _GainKeyframeEntry? matched;
+  _GainKeyframeEntry? prevKf;
+  _GainKeyframeEntry? nextKf;
+  for (var i = 0; i < kfs.length; i++) {
+    final kf = kfs[i];
+    if (kf.localTime == audioSampleLocalQ) {
+      matchedIndex = i;
+      matched = kf;
+    } else if (kf.localTime < audioSampleLocalQ) {
+      prevKf = kf;
+    } else if (nextKf == null && kf.localTime > audioSampleLocalQ) {
+      nextKf = kf;
+    }
+  }
+  return _KeyframeNavState(
+    matchedIndex: matchedIndex,
+    total: kfs.length,
+    matchedKeyframe: matched,
+    prevKeyframe: prevKf,
+    nextKeyframe: nextKf,
+  );
 }
 
 _AudioSelectionResolution _resolveAudioTargetForDocument(
@@ -168,7 +281,7 @@ _AudioSelectionResolution _resolveAudioTargetForDocument(
           id: clip['id'] as String,
           startQ: cursor,
           durationQ: durQ,
-          keyframeCount: _countGainKeyframesInRawDoc(rawDoc, clip),
+          keyframes: _extractGainKeyframesInRawDoc(rawDoc, clip),
         );
         byId[resolved.id] = resolved;
         ordered.add(resolved);
@@ -189,7 +302,7 @@ _AudioSelectionResolution _resolveAudioTargetForDocument(
     return _AudioSelectionResolution(target: selectedMatches.single);
   }
   if (ordered.isEmpty) return const _AudioSelectionResolution();
-  return _AudioSelectionResolution(target: ordered.first);
+  return _AudioSelectionResolution(target: ordered.first, isFallbackToFirst: true);
 }
 
 doc.Q? _quantizePlayheadLocalTimeForDocument(
@@ -398,7 +511,12 @@ class _InspectorAudioGainKeyframeControlsState
       });
       return;
     }
-    final localTime = _quantizedPlayheadLocalTime(document, target);
+    final nav = _resolveKeyframeNavState(
+      target,
+      playheadUs: widget.controller.session.playheadUs,
+    );
+    final localTime =
+        nav.matchedKeyframe?.localTime ?? _quantizedPlayheadLocalTime(document, target);
     if (localTime == null) {
       setState(() {
         _isError = true;
@@ -447,7 +565,12 @@ class _InspectorAudioGainKeyframeControlsState
       });
       return;
     }
-    final localTime = _quantizedPlayheadLocalTime(document, target);
+    final nav = _resolveKeyframeNavState(
+      target,
+      playheadUs: widget.controller.session.playheadUs,
+    );
+    final localTime =
+        nav.matchedKeyframe?.localTime ?? _quantizedPlayheadLocalTime(document, target);
     if (localTime == null) {
       setState(() {
         _isError = true;
@@ -462,6 +585,67 @@ class _InspectorAudioGainKeyframeControlsState
       okMessage:
           '已移除音频音量关键帧（${target.id} @ ${_formatSeconds(localTime)}）',
       idPrefix: 'pro-gain-kf',
+    );
+    setState(() {
+      _isError = !outcome.ok;
+      _summaryCopied = false;
+      _inlineFeedback = outcome.message;
+    });
+  }
+
+  void _jumpToKeyframe(_ResolvedAudioClip target, _GainKeyframeEntry kf) {
+    final targetUs = _timelineUsForKeyframe(target, kf.localTime);
+    widget.controller.session.scrubTo(targetUs);
+    setState(() {
+      _gainDb = kf.valueDb;
+      _interpolation = kf.interpolation;
+      _isError = false;
+      _summaryCopied = false;
+      _inlineFeedback =
+          '已定位至关键帧（${target.id} @ ${_formatSeconds(kf.localTime)}，${kf.valueDb.toStringAsFixed(1)} dB）';
+    });
+  }
+
+  void _clearAllGainKeyframes() {
+    final document = widget.controller.nleDocument;
+    final resolution = _resolveAudioTarget(document);
+    if (resolution.ambiguous) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback =
+            'AMBIGUOUS_AUDIO_SELECTION：已选中多个音频片段，请单选一条音频片段';
+      });
+      return;
+    }
+    if (resolution.isFallbackToFirst || resolution.target == null) {
+      setState(() {
+        _isError = true;
+        _summaryCopied = false;
+        _inlineFeedback = 'SELECTION_REQUIRED：请先在时间线显式单选目标音频片段再清空关键帧';
+      });
+      return;
+    }
+    final target = resolution.target!;
+    if (target.keyframes.isEmpty) {
+      setState(() {
+        _isError = false;
+        _summaryCopied = false;
+        _inlineFeedback = '当前音频片段暂无可清空的音量关键帧';
+      });
+      return;
+    }
+    final compound = doc.CompoundEditOperation(
+      [
+        for (final kf in target.keyframes)
+          doc.RemoveGainKeyframe(target.id, kf.localTime),
+      ],
+      label: 'a35-clear-gain-keyframes',
+    );
+    final outcome = widget.controller.applyDocumentEditOperation(
+      compound,
+      okMessage: '已清空 ${target.id} 全部 ${target.keyframes.length} 个音量关键帧（支持单步撤销）',
+      idPrefix: 'pro-gain-kf-clear',
     );
     setState(() {
       _isError = !outcome.ok;
@@ -519,6 +703,29 @@ class _InspectorAudioGainKeyframeControlsState
         final localTime = target == null
             ? null
             : _quantizedPlayheadLocalTime(document, target);
+        final navState = target == null
+            ? const _KeyframeNavState(matchedIndex: -1, total: 0)
+            : _resolveKeyframeNavState(
+                target,
+                playheadUs: widget.controller.session.playheadUs,
+              );
+        final canClearAll = !resolution.ambiguous &&
+            !resolution.isFallbackToFirst &&
+            target != null &&
+            target.keyframes.isNotEmpty;
+        final canPrev = !resolution.ambiguous &&
+            target != null &&
+            navState.prevKeyframe != null;
+        final canNext = !resolution.ambiguous &&
+            target != null &&
+            navState.nextKeyframe != null;
+        final positionBadgeLabel = resolution.ambiguous
+            ? '关键帧定位：多选歧义已禁用'
+            : target == null || navState.total == 0
+                ? '关键帧定位：暂无关键帧'
+                : navState.matchedKeyframe != null
+                    ? '命中第 ${navState.matchedIndex + 1}/${navState.total} 个关键帧（${navState.matchedKeyframe!.valueDb.toStringAsFixed(1)} dB · ${navState.matchedKeyframe!.interpolation == 'hold' ? '阶梯' : '线性'}）'
+                    : '当前播放头未命中关键帧（共 ${navState.total} 个）';
         final badge = _resolveStatusBadge(
           resolution: resolution,
           localTime: localTime,
@@ -731,6 +938,75 @@ class _InspectorAudioGainKeyframeControlsState
                         style: _buttonStyle(active: false),
                         onPressed: _removeGainKeyframe,
                         child: const Text('移除音量关键帧'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Semantics(
+                key: InspectorAudioGainKeyframeControls.keyframePositionBadgeKey,
+                liveRegion: true,
+                child: Text(
+                  positionBadgeLabel,
+                  style: TextStyle(
+                    color: navState.matchedKeyframe != null
+                        ? const Color(EditingBayTokens.statusOk)
+                        : const Color(EditingBayTokens.textSecondary),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: canPrev,
+                      child: OutlinedButton(
+                        key: InspectorAudioGainKeyframeControls.prevKeyframeKey,
+                        style: _buttonStyle(active: false),
+                        onPressed: canPrev
+                            ? () => _jumpToKeyframe(
+                                  target,
+                                  navState.prevKeyframe!,
+                                )
+                            : null,
+                        child: const Text('‹ 上一个关键帧'),
+                      ),
+                    ),
+                  ),
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: canNext,
+                      child: OutlinedButton(
+                        key: InspectorAudioGainKeyframeControls.nextKeyframeKey,
+                        style: _buttonStyle(active: false),
+                        onPressed: canNext
+                            ? () => _jumpToKeyframe(
+                                  target,
+                                  navState.nextKeyframe!,
+                                )
+                            : null,
+                        child: const Text('下一个关键帧 ›'),
+                      ),
+                    ),
+                  ),
+                  MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: canClearAll,
+                      child: OutlinedButton(
+                        key: InspectorAudioGainKeyframeControls
+                            .clearAllKeyframesKey,
+                        style: _buttonStyle(active: false),
+                        onPressed: canClearAll ? _clearAllGainKeyframes : null,
+                        child: const Text('清空全部关键帧'),
                       ),
                     ),
                   ),
