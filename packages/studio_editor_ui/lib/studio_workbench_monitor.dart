@@ -16,6 +16,37 @@ import 'package:studio_editor_ui/workbench_visual_language.dart';
 class WorkbenchProgramMonitor extends StatelessWidget {
   const WorkbenchProgramMonitor({super.key, required this.controller});
 
+  static const Key monitorKey = Key('workbench-program-monitor');
+  static const Key overlayKey = Key('workbench-monitor-overlay');
+  static const Key honestyMonitorKey = Key('live-preview-honesty-monitor');
+  static const Key timecodeKey = Key('workbench-timecode');
+  static const Key safeTitleKey = Key('workbench-safe-title');
+  static const Key safeActionKey = Key('workbench-safe-action');
+  static const Key zoomLabelKey = Key('workbench-monitor-zoom-label');
+  static const Key zoomSliderKey = Key('workbench-monitor-zoom');
+
+  static const List<String> permanentHonestyLocks = <String>[
+    'schematicPreviewOnly=true',
+    'burnsCaptionsIntoFrame=false',
+    'directRtcAvailable=false',
+    'verifiedOnCloudLinuxOnly=true',
+    'sixPlatformVerified=false',
+    'previewExportConsistent=false',
+  ];
+
+  static String buildDeterministicMonitorSummary(
+    StudioWorkbenchController controller,
+  ) {
+    final zoomPct = (controller.monitorZoom * 100).round();
+    return 'WorkbenchProgramMonitor | timecode=${controller.timecode}'
+        ' | aspect=${controller.aspect.label}'
+        ' | zoom=$zoomPct%'
+        ' | layer=${controller.monitorLayer.label}'
+        ' | titleSafe=${controller.titleSafe}'
+        ' | actionSafe=${controller.actionSafe}'
+        ' | locks=${permanentHonestyLocks.join('; ')}';
+  }
+
   final StudioWorkbenchController controller;
 
   @override
@@ -28,8 +59,9 @@ class WorkbenchProgramMonitor extends StatelessWidget {
     return LiveTransitionPreviewTicker(
       controller: controller,
       child: Material(
-        key: const Key('workbench-program-monitor'),
+        key: monitorKey,
         color: canvas,
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             Expanded(
@@ -144,7 +176,7 @@ class _Frame extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Text(
                 controller.overlayLabel,
-                key: const Key('workbench-monitor-overlay'),
+                key: WorkbenchProgramMonitor.overlayKey,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
@@ -180,6 +212,7 @@ class _LiveMonitorStrip extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: SingleChildScrollView(
@@ -189,18 +222,36 @@ class _LiveMonitorStrip extends StatelessWidget {
               for (final layer in WorkbenchLiveMonitorLayer.values)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: ChoiceChip(
-                    key: Key(layer.keyName),
-                    label: Text('Live ${layer.label}'),
-                    selected: controller.monitorLayer == layer,
-                    onSelected: (_) => controller.setMonitorLayer(layer),
-                    visualDensity: VisualDensity.compact,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      selected: controller.monitorLayer == layer,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        child: ChoiceChip(
+                          key: Key(layer.keyName),
+                          label: Text('Live ${layer.label}'),
+                          selected: controller.monitorLayer == layer,
+                          onSelected: (_) => controller.setMonitorLayer(layer),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.padded,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              Text(
-                StudioWorkbenchController.livePreviewHonestyCopy,
-                key: const Key('live-preview-honesty-monitor'),
-                style: theme.textTheme.labelSmall,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  StudioWorkbenchController.livePreviewHonestyCopy,
+                  key: WorkbenchProgramMonitor.honestyMonitorKey,
+                  style: theme.textTheme.labelSmall,
+                ),
               ),
             ],
           ),
@@ -266,6 +317,7 @@ class _MonitorTransport extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: theme.colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: SingleChildScrollView(
@@ -303,14 +355,17 @@ class _MonitorTransport extends StatelessWidget {
               const SizedBox(width: 16),
               WorkbenchPulse(
                 serial: controller.playheadStepSerial,
-                child: Text(
-                  controller.timecode,
-                  key: const Key('workbench-timecode'),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontFamily: 'monospace',
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w600,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    controller.timecode,
+                    key: WorkbenchProgramMonitor.timecodeKey,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontFamily: 'monospace',
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -318,38 +373,84 @@ class _MonitorTransport extends StatelessWidget {
               for (final aspect in WorkbenchAspectRatio.values)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: ChoiceChip(
-                    key: Key(aspect.keyName),
-                    label: Text(aspect.label),
-                    selected: controller.aspect == aspect,
-                    onSelected: (_) => controller.setAspect(aspect),
-                    visualDensity: VisualDensity.compact,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      button: true,
+                      enabled: true,
+                      selected: controller.aspect == aspect,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: EditingBayTokens.minTouch,
+                          minHeight: EditingBayTokens.minTouch,
+                        ),
+                        child: ChoiceChip(
+                          key: Key(aspect.keyName),
+                          label: Text(aspect.label),
+                          selected: controller.aspect == aspect,
+                          onSelected: (_) => controller.setAspect(aspect),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.padded,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              FilterChip(
-                key: const Key('workbench-safe-title'),
-                label: const Text('Title safe'),
-                selected: controller.titleSafe,
-                onSelected: controller.setTitleSafe,
-                visualDensity: VisualDensity.compact,
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  selected: controller.titleSafe,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: FilterChip(
+                      key: WorkbenchProgramMonitor.safeTitleKey,
+                      label: const Text('Title safe'),
+                      selected: controller.titleSafe,
+                      onSelected: controller.setTitleSafe,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 4),
-              FilterChip(
-                key: const Key('workbench-safe-action'),
-                label: const Text('Action safe'),
-                selected: controller.actionSafe,
-                onSelected: controller.setActionSafe,
-                visualDensity: VisualDensity.compact,
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  enabled: true,
+                  selected: controller.actionSafe,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: EditingBayTokens.minTouch,
+                      minHeight: EditingBayTokens.minTouch,
+                    ),
+                    child: FilterChip(
+                      key: WorkbenchProgramMonitor.safeActionKey,
+                      label: const Text('Action safe'),
+                      selected: controller.actionSafe,
+                      onSelected: controller.setActionSafe,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
-              Text(
-                '${(controller.monitorZoom * 100).round()}%',
-                key: const Key('workbench-monitor-zoom-label'),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${(controller.monitorZoom * 100).round()}%',
+                  key: WorkbenchProgramMonitor.zoomLabelKey,
+                ),
               ),
               SizedBox(
                 width: 120,
                 child: Slider(
-                  key: const Key('workbench-monitor-zoom'),
+                  key: WorkbenchProgramMonitor.zoomSliderKey,
                   value: controller.monitorZoom,
                   min: 0.25,
                   max: 4,
@@ -379,16 +480,22 @@ class _Btn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: minTouchLogicalPx,
-        minHeight: minTouchLogicalPx,
-      ),
-      child: IconButton(
-        key: Key(keyName),
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: minTouchLogicalPx,
+            minHeight: minTouchLogicalPx,
+          ),
+          child: IconButton(
+            key: Key(keyName),
+            tooltip: tooltip,
+            onPressed: onPressed,
+            icon: Icon(icon),
+          ),
+        ),
       ),
     );
   }
