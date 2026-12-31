@@ -325,6 +325,8 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
       String? secondaryClip;
       var primaryVaries = false;
       var secondaryVaries = false;
+      final primaryValues = <Object?>[];
+      final secondaryValues = <Object?>[];
       for (var f = 0; f < sampledCount; f++) {
         final layers = graph.sampleLayersAt(
           sequenceRate.frameTime(BigInt.from(start + f)),
@@ -339,6 +341,8 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
         }
         final point = layers.first;
         final sec = point.secondary!;
+        primaryValues.add(point.rasterEffects);
+        secondaryValues.add(sec.rasterEffects);
         if (f == 0) {
           primary = point.rasterEffects;
           secondaryRaster = sec.rasterEffects;
@@ -359,7 +363,8 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
           secondaryVaries = true;
         }
       }
-      if (primaryVaries || secondaryVaries) {
+      if ((primaryVaries || secondaryVaries) &&
+          !supportsRasterEffectsFrames) {
         final side = primaryVaries && secondaryVaries
             ? 'primary and secondary'
             : primaryVaries
@@ -372,6 +377,47 @@ List<Map<String, dynamic>> _splitWebExportRasterKeyframeSegments({
       }
       if (sampledCount == 0) {
         out.add(seg);
+        continue;
+      }
+      if (supportsRasterEffectsFrames && (primaryVaries || secondaryVaries)) {
+        // PEC 3-b: capable host carries per-frame raster schedules on each
+        // transition leg. Padded tail frames hold the last sampled value.
+        while (primaryValues.length < count) {
+          primaryValues.add(primaryValues.last);
+          secondaryValues.add(secondaryValues.last);
+        }
+        final copy = Map<String, dynamic>.from(seg);
+        if (primaryVaries) {
+          copy.remove('rasterEffects');
+          copy['rasterEffectsFrames'] = List<Object?>.of(primaryValues);
+        } else if (!_webExportRasterEffectsEqual(
+          primary,
+          seg['rasterEffects'],
+        )) {
+          if (primary == null) {
+            copy.remove('rasterEffects');
+          } else {
+            copy['rasterEffects'] = primary;
+          }
+        }
+        final rawSecondary = seg['secondary'];
+        if (rawSecondary is Map) {
+          final secCopy = Map<String, dynamic>.from(rawSecondary);
+          if (secondaryVaries) {
+            secCopy.remove('rasterEffects');
+            secCopy['rasterEffectsFrames'] = List<Object?>.of(secondaryValues);
+            copy['secondary'] = secCopy;
+          } else if (!_webExportRasterEffectsEqual(
+            secondaryRaster,
+            rawSecondary['rasterEffects'],
+          )) {
+            copy['secondary'] = _withWebExportRasterEffects(
+              secCopy,
+              secondaryRaster,
+            );
+          }
+        }
+        out.add(copy);
         continue;
       }
       final primarySame = _webExportRasterEffectsEqual(
