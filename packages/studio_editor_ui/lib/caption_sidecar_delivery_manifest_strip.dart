@@ -22,7 +22,27 @@ class CaptionSidecarDeliveryManifestStrip extends StatefulWidget {
     required this.readinessGate,
     this.bilingualAudits = const [],
     this.asrMergePlan,
+    this.onSummaryCopied,
   });
+
+  static const Key statusBadgeKey = Key('caption_delivery_status_badge');
+  static const Key copiedBadgeKey = Key('caption_delivery_copied_badge');
+  static const Key copySummaryButtonKey = Key(
+    'caption_delivery_copy_summary_btn',
+  );
+  static const Key filterAllKey = Key('caption_delivery_filter_all');
+  static const Key filterDeliverableKey = Key(
+    'caption_delivery_filter_deliverable',
+  );
+  static const Key filterWarningKey = Key('caption_delivery_filter_warning');
+  static const Key filterBlockedKey = Key('caption_delivery_filter_blocked');
+  static const Key filterEmptyKey = Key('caption_delivery_filter_empty');
+  static const Key failClosedErrorKey = Key(
+    'caption_delivery_fail_closed_error',
+  );
+
+  static Key entryCardKey(CaptionFormat format) =>
+      Key('caption_delivery_entry_${format.name}');
 
   /// Permanent anti-greenwashing honesty locks embedded in deterministic
   /// delivery manifest summaries.
@@ -79,6 +99,7 @@ class CaptionSidecarDeliveryManifestStrip extends StatefulWidget {
   final CaptionExportReadinessGateReport readinessGate;
   final List<BilingualCaptionSidecarAuditReport> bilingualAudits;
   final CaptionAsrFieldMergePlan? asrMergePlan;
+  final ValueChanged<String>? onSummaryCopied;
 
   @override
   State<CaptionSidecarDeliveryManifestStrip> createState() =>
@@ -89,6 +110,7 @@ class _CaptionSidecarDeliveryManifestStripState
     extends State<CaptionSidecarDeliveryManifestStrip> {
   static const Color _surfaceColor = Color(EditingBayTokens.canvas);
   static const Color _cardColor = Color(EditingBayTokens.surface);
+  static const Color _raisedColor = Color(EditingBayTokens.surfaceRaised);
   static const Color _borderColor = Color(EditingBayTokens.hairline);
   static const Color _textPrimary = Color(EditingBayTokens.textPrimary);
   static const Color _textSecondary = Color(EditingBayTokens.textSecondary);
@@ -194,6 +216,7 @@ class _CaptionSidecarDeliveryManifestStripState
     final text = CaptionSidecarDeliveryManifestStrip
         .buildDeterministicManifestSummaryText(manifest);
     Clipboard.setData(ClipboardData(text: text));
+    widget.onSummaryCopied?.call(text);
     setState(() {
       _copiedSummary = true;
     });
@@ -222,8 +245,9 @@ class _CaptionSidecarDeliveryManifestStripState
     required Key key,
     required String text,
     required Color color,
+    bool liveRegion = false,
   }) {
-    return Container(
+    final pill = Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -240,35 +264,44 @@ class _CaptionSidecarDeliveryManifestStripState
         ),
       ),
     );
+    if (!liveRegion) return pill;
+    return Semantics(liveRegion: true, child: pill);
   }
 
   Widget _buildCopyButton(CaptionSidecarDeliveryManifest manifest) {
-    return Semantics(
-      button: true,
-      label: '复制交付摘要',
-      child: InkWell(
-        key: const Key('caption_delivery_copy_summary_btn'),
-        onTap: () => _copySummary(manifest),
-        borderRadius: BorderRadius.circular(8),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        label: '复制交付摘要',
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: EditingBayTokens.minTouch,
             minHeight: EditingBayTokens.minTouch,
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: _cardColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _accentColor),
+          child: Material(
+            color: _raisedColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: const BorderSide(color: _accentColor),
             ),
-            child: const Text(
-              '复制交付摘要',
-              style: TextStyle(
-                color: _textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: CaptionSidecarDeliveryManifestStrip.copySummaryButtonKey,
+              onTap: () => _copySummary(manifest),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    '复制交付摘要',
+                    style: TextStyle(
+                      color: _textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -283,35 +316,45 @@ class _CaptionSidecarDeliveryManifestStripState
     required _DeliveryEntryFilter value,
   }) {
     final selected = _filter == value;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        key: key,
-        onTap: () => _selectFilter(value),
-        borderRadius: BorderRadius.circular(8),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: true,
+        selected: selected,
+        label: label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: EditingBayTokens.minTouch,
             minHeight: EditingBayTokens.minTouch,
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? _accentColor : _cardColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
+          child: Material(
+            color: selected ? _accentColor : _cardColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+              side: BorderSide(
                 color: selected ? _accentColor : _borderColor,
               ),
             ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? _onAccentColor : _textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: key,
+              onTap: () => _selectFilter(value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: selected ? _onAccentColor : _textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -322,97 +365,118 @@ class _CaptionSidecarDeliveryManifestStripState
 
   Widget _buildEntryCard(CaptionSidecarDeliveryEntry entry) {
     final (verdictText, verdictColor) = _verdictStyle(entry.verdict);
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        key: CaptionSidecarDeliveryManifestStrip.entryCardKey(entry.format),
         color: _cardColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                _formatLabel(entry.format),
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          side: const BorderSide(color: _borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      _formatLabel(entry.format),
+                      style: const TextStyle(
+                        color: _textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: verdictColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: verdictColor),
+                      ),
+                      child: Text(
+                        verdictText,
+                        style: TextStyle(
+                          color: verdictColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: verdictColor.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: verdictColor),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      '双语审计: ${entry.bilingualAudited ? "已审" : "未附加"}',
+                      style: const TextStyle(
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (entry.hasRtl)
+                      const Text(
+                        'RTL: 是',
+                        style: TextStyle(color: _textSecondary, fontSize: 12),
+                      ),
+                    if (entry.hasEmoji)
+                      const Text(
+                        'Emoji: 是',
+                        style: TextStyle(color: _textSecondary, fontSize: 12),
+                      ),
+                    if (entry.fallbackFontUsed)
+                      const Text(
+                        '回退字体: 已启用',
+                        style: TextStyle(color: _accentWarn, fontSize: 12),
+                      ),
+                    Text(
+                      'ASR 保护: ${entry.asrProtectionApplied ? "已应用" : "未附加"}',
+                      style: const TextStyle(
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      'ASR 保护字段: ${entry.protectedManualFieldCount}',
+                      style: const TextStyle(
+                        color: _textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  verdictText,
-                  style: TextStyle(
-                    color: verdictColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                if (entry.warningCodes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '警告码 (${entry.warningCodes.length}): ${entry.warningCodes.join(", ")}',
+                    style: const TextStyle(color: _accentWarn, fontSize: 12),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Text(
-                '双语审计: ${entry.bilingualAudited ? "已审" : "未附加"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-              if (entry.hasRtl)
-                const Text(
-                  'RTL: 是',
-                  style: TextStyle(color: _textSecondary, fontSize: 12),
-                ),
-              if (entry.hasEmoji)
-                const Text(
-                  'Emoji: 是',
-                  style: TextStyle(color: _textSecondary, fontSize: 12),
-                ),
-              if (entry.fallbackFontUsed)
-                const Text(
-                  '回退字体: 已启用',
-                  style: TextStyle(color: _accentWarn, fontSize: 12),
-                ),
-              Text(
-                'ASR 保护: ${entry.asrProtectionApplied ? "已应用" : "未附加"}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-              Text(
-                'ASR 保护字段: ${entry.protectedManualFieldCount}',
-                style: const TextStyle(color: _textSecondary, fontSize: 12),
-              ),
-            ],
-          ),
-          if (entry.warningCodes.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              '警告码 (${entry.warningCodes.length}): ${entry.warningCodes.join(", ")}',
-              style: const TextStyle(color: _accentWarn, fontSize: 12),
+                ],
+                if (entry.blockingIssues.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '阻塞项 (${entry.blockingIssues.length}): ${entry.blockingIssues.join(" | ")}',
+                    style: const TextStyle(color: _accentBlock, fontSize: 12),
+                  ),
+                ],
+              ],
             ),
-          ],
-          if (entry.blockingIssues.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              '阻塞项 (${entry.blockingIssues.length}): ${entry.blockingIssues.join(" | ")}',
-              style: const TextStyle(color: _accentBlock, fontSize: 12),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -441,152 +505,210 @@ class _CaptionSidecarDeliveryManifestStripState
             .where((e) => e.verdict == CaptionSidecarDeliveryVerdict.blocked)
             .length;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _surfaceColor,
+    return Material(
+      color: _surfaceColor,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
+        side: const BorderSide(color: _borderColor),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                '外挂字幕交付清单 (只读) · ${manifest?.deliveryLabel ?? widget.deliveryLabel}',
-                style: const TextStyle(
-                  color: _textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              _buildStatusPill(
-                key: const Key('caption_delivery_status_badge'),
-                text: statusText,
-                color: statusColor,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildHonestyBadge('绝不烧录字幕'),
-              _buildHonestyBadge('不宣称任意 ASS 无损'),
-              _buildHonestyBadge('ASR 绝不覆盖手改'),
-              _buildHonestyBadge('仅云端 Linux 验证'),
-            ],
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '校验失败 (fail-closed): $error',
-              style: const TextStyle(color: _accentBlock, fontSize: 12),
-            ),
-          ] else if (manifest != null) ...[
-            const SizedBox(height: 10),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Wrap(
               spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _buildCopyButton(manifest),
-                if (_copiedSummary)
-                  _buildStatusPill(
-                    key: const Key('caption_delivery_copied_badge'),
-                    text: '已复制交付摘要',
-                    color: _accentReady,
+                Text(
+                  '外挂字幕交付清单 (只读) · ${manifest?.deliveryLabel ?? widget.deliveryLabel}',
+                  style: const TextStyle(
+                    color: _textPrimary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                   ),
+                ),
+                _buildStatusPill(
+                  key: CaptionSidecarDeliveryManifestStrip.statusBadgeKey,
+                  text: statusText,
+                  color: statusColor,
+                  liveRegion: true,
+                ),
               ],
             ),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _cardColor,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '可交付 ${manifest.deliverableFormats.length} · 已阻塞 ${manifest.blockedFormats.length}',
-                    style: const TextStyle(
-                      color: _textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'sourceReadinessSha256: ${manifest.sourceReadinessSha256}',
-                    style: const TextStyle(
-                      color: _textSecondary,
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'manifestSha256: ${manifest.manifestSha256 ?? "未签发 (null)"}',
-                    style: TextStyle(
-                      color: manifest.manifestSha256 == null
-                          ? _accentBlock
-                          : _textSecondary,
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildFilterChip(
-                  key: const Key('caption_delivery_filter_all'),
-                  label: '全部 (${manifest.entries.length})',
-                  value: _DeliveryEntryFilter.all,
-                ),
-                _buildFilterChip(
-                  key: const Key('caption_delivery_filter_deliverable'),
-                  label: '可交付 ($deliverableCount)',
-                  value: _DeliveryEntryFilter.deliverable,
-                ),
-                _buildFilterChip(
-                  key: const Key('caption_delivery_filter_warning'),
-                  label: '含警告 ($warningCount)',
-                  value: _DeliveryEntryFilter.warning,
-                ),
-                _buildFilterChip(
-                  key: const Key('caption_delivery_filter_blocked'),
-                  label: '已阻塞 ($blockedCount)',
-                  value: _DeliveryEntryFilter.blocked,
-                ),
+                _buildHonestyBadge('绝不烧录字幕'),
+                _buildHonestyBadge('不宣称任意 ASS 无损'),
+                _buildHonestyBadge('ASR 绝不覆盖手改'),
+                _buildHonestyBadge('仅云端 Linux 验证'),
               ],
             ),
-            if (filtered.isEmpty)
-              const Padding(
-                key: Key('caption_delivery_filter_empty'),
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  '当前筛选条件下无匹配格式',
-                  style: TextStyle(color: _textSecondary, fontSize: 13),
+            if (error != null) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Material(
+                  key: CaptionSidecarDeliveryManifestStrip.failClosedErrorKey,
+                  color: _accentBlock.withValues(alpha: 0.12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    side: const BorderSide(color: _accentBlock),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Text(
+                        '校验失败 (fail-closed): $error',
+                        style: const TextStyle(
+                          color: _accentBlock,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              )
-            else
-              for (final entry in filtered) _buildEntryCard(entry),
+              ),
+            ] else if (manifest != null) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _buildCopyButton(manifest),
+                  if (_copiedSummary)
+                    _buildStatusPill(
+                      key: CaptionSidecarDeliveryManifestStrip.copiedBadgeKey,
+                      text: '已复制交付摘要',
+                      color: _accentReady,
+                      liveRegion: true,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: _cardColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    EditingBayTokens.cardRadius,
+                  ),
+                  side: const BorderSide(color: _borderColor),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '可交付 ${manifest.deliverableFormats.length} · 已阻塞 ${manifest.blockedFormats.length}',
+                          style: const TextStyle(
+                            color: _textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'sourceReadinessSha256: ${manifest.sourceReadinessSha256}',
+                          style: const TextStyle(
+                            color: _textSecondary,
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'manifestSha256: ${manifest.manifestSha256 ?? "未签发 (null)"}',
+                          style: TextStyle(
+                            color: manifest.manifestSha256 == null
+                                ? _accentBlock
+                                : _textSecondary,
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildFilterChip(
+                    key: CaptionSidecarDeliveryManifestStrip.filterAllKey,
+                    label: '全部 (${manifest.entries.length})',
+                    value: _DeliveryEntryFilter.all,
+                  ),
+                  _buildFilterChip(
+                    key: CaptionSidecarDeliveryManifestStrip
+                        .filterDeliverableKey,
+                    label: '可交付 ($deliverableCount)',
+                    value: _DeliveryEntryFilter.deliverable,
+                  ),
+                  _buildFilterChip(
+                    key: CaptionSidecarDeliveryManifestStrip.filterWarningKey,
+                    label: '含警告 ($warningCount)',
+                    value: _DeliveryEntryFilter.warning,
+                  ),
+                  _buildFilterChip(
+                    key: CaptionSidecarDeliveryManifestStrip.filterBlockedKey,
+                    label: '已阻塞 ($blockedCount)',
+                    value: _DeliveryEntryFilter.blocked,
+                  ),
+                ],
+              ),
+              if (filtered.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Material(
+                      key: CaptionSidecarDeliveryManifestStrip.filterEmptyKey,
+                      color: _raisedColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                        side: const BorderSide(color: _borderColor),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: const SizedBox(
+                        width: double.infinity,
+                        child: Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Text(
+                            '当前筛选条件下无匹配格式',
+                            style: TextStyle(
+                              color: _textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                for (final entry in filtered) _buildEntryCard(entry),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

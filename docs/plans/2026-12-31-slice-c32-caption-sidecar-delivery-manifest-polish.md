@@ -37,3 +37,7 @@
 
 ## 四、文档修改记录
 - **R1（2026-12-31，初始规划提交）**：新建 `docs/plans/2026-12-31-slice-c32-caption-sidecar-delivery-manifest-polish.md`，基于主线 `12019090` 完成组 A/B 锚定、剪映交互对齐、`Material(clipBehavior: Clip.antiAlias)` 与无障碍规划、7 项诚实锁与严格 3 文件零冲突边界定义，提请 4/4 只读审查。
+- **R2（2026-12-31，4/4 审查通过后纯 RED → GREEN 实证）**：
+  - 4/4 规划审查通过：`@美术设计`、`@啾啾`、`@音频`、`@跨端`。
+  - 改前：规划 R1 仅含设计与验证矩阵，未含实现代码与测试实证。
+  - 改后：纯 RED（仅新增 `test/caption_sidecar_delivery_manifest_c32_20261231_test.dart`，零 `lib/` 改动）→ `C32_PURE_RED_EXIT_CODE=1`；GREEN（严格 3 文件，零新增 import，100% Web-safe）→ `flutter analyze --no-pub lib/caption_sidecar_delivery_manifest_strip.dart test/caption_sidecar_delivery_manifest_c32_20261231_test.dart` 为 `No issues found!`，串行 4 文件回归（C32 `5` + C16 `5` + `test/caption_sidecar_delivery_manifest_strip_20261218_test.dart` `3` + EditingBayTokens `3`）→ `16/16 All tests passed!`。
