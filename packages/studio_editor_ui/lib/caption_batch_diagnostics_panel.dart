@@ -18,6 +18,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'caption_batch_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
@@ -132,6 +133,11 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
   );
   static const Key styleResultKey = Key('caption-batch-style-result');
   static const Key panelRootKey = Key('caption-batch-panel-root');
+  static const Key fpsBadgeLtrKey = Key('caption-batch-fps-ltr');
+  static const Key importInputLtrKey = Key('caption-batch-import-input-ltr');
+  static const Key sidecarPreviewLtrKey = Key('caption-batch-sidecar-preview-ltr');
+  static Key cueTimecodeLtrKey(String cueId) =>
+      Key('caption-batch-cue-timecode-ltr-$cueId');
   static Key cueStyleBadgeKey(String cueId) =>
       Key('caption-batch-cue-style-badge-$cueId');
 
@@ -1732,6 +1738,7 @@ class _CaptionBatchDiagnosticsPanelState
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final strings = CaptionBatchStrings.of(context);
     final document = widget.controller.nleDocument;
     final docJson = document.toJson();
     final cues = _readCues(docJson);
@@ -1749,8 +1756,10 @@ class _CaptionBatchDiagnosticsPanelState
         : doc.describeCaptionSidecarWarnings(preview.export!.warnings);
 
     final statusBadgeLabel = cues.isEmpty
-        ? '状态：无字幕'
-        : (overlaps.isNotEmpty ? '状态：发现重叠' : '状态：就绪');
+        ? strings.statusNoCues
+        : (overlaps.isNotEmpty
+              ? strings.statusOverlapFound
+              : strings.statusReady);
     final statusBadgeColor = cues.isEmpty
         ? palette.textSecondary
         : (overlaps.isNotEmpty
@@ -1788,10 +1797,10 @@ class _CaptionBatchDiagnosticsPanelState
               ? palette.statusWarn
               : palette.statusOk);
     final styleDiagLabel = preview.errorCode != null
-        ? '导出阻断: ${preview.errorCode}'
+        ? strings.exportBlockedBadge(preview.errorCode!)
         : (warningLines.isNotEmpty
-              ? '样式/格式告警: ${warningLines.length} 项'
-              : '样式与字体无告警');
+              ? strings.styleWarningBadge(warningLines.length)
+              : strings.styleNoWarningBadge);
 
     final previewText = preview.export?.text ?? '';
     final canCopyPreview = preview.errorCode == null;
@@ -1815,7 +1824,7 @@ class _CaptionBatchDiagnosticsPanelState
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                '字幕批量编辑 · I-010 诊断与旁挂导出预览',
+                strings.panelTitle,
                 style: TextStyle(
                 color: Color(palette.textPrimary),
                   fontSize: 15,
@@ -1838,16 +1847,20 @@ class _CaptionBatchDiagnosticsPanelState
               _buildDiagBadge(
                 key: const Key('caption-diag-overlap'),
                 label: overlaps.isEmpty
-                    ? '无时间重叠'
-                    : '发现 ${overlaps.length} 处重叠',
+                    ? strings.noOverlapBadge
+                    : strings.overlapCountBadge(overlaps.length),
                 colorHex: overlaps.isEmpty
                     ? palette.statusOk
                     : palette.statusWarn,
               ),
-              _buildDiagBadge(
-                key: const Key('caption-diag-fps'),
-                label: '${fps.num}/${fps.den} fps · Q精确',
-                colorHex: palette.statusInfo,
+              Directionality(
+                key: CaptionBatchDiagnosticsPanel.fpsBadgeLtrKey,
+                textDirection: TextDirection.ltr,
+                child: _buildDiagBadge(
+                  key: const Key('caption-diag-fps'),
+                  label: strings.fpsExactBadge(fps.num, fps.den),
+                  colorHex: palette.statusInfo,
+                ),
               ),
               _buildDiagBadge(
                 key: const Key('caption-diag-style'),
@@ -1856,7 +1869,7 @@ class _CaptionBatchDiagnosticsPanelState
               ),
               _buildDiagBadge(
                 key: const Key('caption-diag-burnin'),
-                label: zeroBurnIn ? '独立旁挂 · 零烧录' : '检测到异常烧录标记',
+                label: zeroBurnIn ? strings.zeroBurnInBadge : strings.burnInAnomalyBadge,
                 colorHex: zeroBurnIn
                     ? palette.statusOk
                     : palette.statusError,
@@ -2039,11 +2052,15 @@ class _CaptionBatchDiagnosticsPanelState
                                 runSpacing: 4,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  Text(
-                                    '${cue.id} · ${_formatRationalTime(cue.range.start)} – ${_formatRationalTime(cue.range.end)}',
-                                    style: TextStyle(
-                                      color: Color(palette.textSecondary),
-                                      fontSize: 12,
+                                  Directionality(
+                                    key: CaptionBatchDiagnosticsPanel.cueTimecodeLtrKey(cue.id),
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      '${cue.id} · ${_formatRationalTime(cue.range.start)} – ${_formatRationalTime(cue.range.end)}',
+                                      style: TextStyle(
+                                        color: Color(palette.textSecondary),
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
                                   if (cue.manualFields.isNotEmpty)
@@ -2096,8 +2113,8 @@ class _CaptionBatchDiagnosticsPanelState
               style: TextStyle(
                 color: Color(palette.textPrimary),
               ),
-              decoration: const InputDecoration(
-                labelText: '编辑选中字幕正文（保留 Emoji / RTL / 换行）',
+              decoration: InputDecoration(
+                labelText: strings.editorTextLabel,
                 border: OutlineInputBorder(),
               ),
             ),
@@ -2108,7 +2125,7 @@ class _CaptionBatchDiagnosticsPanelState
               children: [
                 _buildActionButton(
                   key: const Key('caption-batch-save-manual'),
-                  label: '保存手改',
+                  label: strings.saveManualButton,
                   primary: true,
                   onPressed: () => _saveManualEdit(cues),
                 ),
@@ -2292,11 +2309,15 @@ class _CaptionBatchDiagnosticsPanelState
                   color: Color(palette.hairline),
                 ),
               ),
-              child: Text(
-                previewText,
-                style: TextStyle(
-                  color: Color(palette.textPrimary),
-                  fontSize: 12,
+              child: Directionality(
+                key: CaptionBatchDiagnosticsPanel.sidecarPreviewLtrKey,
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  previewText,
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ),
@@ -2579,7 +2600,7 @@ class _CaptionBatchDiagnosticsPanelState
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel
                           .importModeReplaceUnlockedKey,
-                      label: '保留手改并替换未手改',
+                      label: strings.importModeReplaceUnlocked,
                       primary:
                           _importMode ==
                           doc.CaptionSidecarImportMergeMode.replaceUnlocked,
@@ -2596,7 +2617,7 @@ class _CaptionBatchDiagnosticsPanelState
                     ),
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.importModeAppendKey,
-                      label: '仅追加不重叠',
+                      label: strings.importModeAppend,
                       primary:
                           _importMode ==
                           doc
@@ -2618,7 +2639,7 @@ class _CaptionBatchDiagnosticsPanelState
                     ),
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.importModeStrictKey,
-                      label: '严格无冲突',
+                      label: strings.importModeStrict,
                       primary:
                           _importMode ==
                           doc
@@ -2641,27 +2662,31 @@ class _CaptionBatchDiagnosticsPanelState
                   ],
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  key: CaptionBatchDiagnosticsPanel.importTextInputKey,
-                  controller: _importTextController,
-                  minLines: 2,
-                  maxLines: 5,
-                  style: TextStyle(
-                    color: Color(palette.textPrimary),
-                    fontSize: 12,
-                  ),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: '粘贴 SRT / WebVTT / ASS 字幕文本',
-                    labelStyle: TextStyle(
-                      color: Color(palette.textSecondary),
+                Directionality(
+                  key: CaptionBatchDiagnosticsPanel.importInputLtrKey,
+                  textDirection: TextDirection.ltr,
+                  child: TextField(
+                    key: CaptionBatchDiagnosticsPanel.importTextInputKey,
+                    controller: _importTextController,
+                    minLines: 2,
+                    maxLines: 5,
+                    style: TextStyle(
+                      color: Color(palette.textPrimary),
                       fontSize: 12,
                     ),
-                    filled: true,
-                    fillColor: Color(palette.surface),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(
-                        EditingBayTokens.cardRadius,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: strings.importInputLabel,
+                      labelStyle: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 12,
+                      ),
+                      filled: true,
+                      fillColor: Color(palette.surface),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
                       ),
                     ),
                   ),
@@ -2674,7 +2699,7 @@ class _CaptionBatchDiagnosticsPanelState
                   children: [
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.importApplyButtonKey,
-                      label: '导入字幕',
+                      label: strings.importApplyButton,
                       primary: true,
                       onPressed: _applySidecarImport,
                     ),
@@ -2716,7 +2741,7 @@ class _CaptionBatchDiagnosticsPanelState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '字幕样式预设与跨格式兼容审计（仅存旁挂样式 · 零烧录）',
+                  strings.styleSectionTitle,
                   style: TextStyle(
                 color: Color(palette.textSecondary),
                     fontSize: 12,
@@ -2731,7 +2756,7 @@ class _CaptionBatchDiagnosticsPanelState
                   children: [
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.stylePresetStandardKey,
-                      label: '标准高清白字黑边',
+                      label: strings.stylePresetStandard,
                       primary: _selectedStylePresetId == 'standard',
                       selected: _selectedStylePresetId == 'standard',
                       onPressed: () {
@@ -2744,7 +2769,7 @@ class _CaptionBatchDiagnosticsPanelState
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel
                           .stylePresetHighContrastKey,
-                      label: '醒目黄字高对比',
+                      label: strings.stylePresetHighContrast,
                       primary: _selectedStylePresetId == 'high_contrast',
                       selected: _selectedStylePresetId == 'high_contrast',
                       onPressed: () {
@@ -2756,7 +2781,7 @@ class _CaptionBatchDiagnosticsPanelState
                     ),
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.stylePresetTopNoteKey,
-                      label: '顶部注释小字',
+                      label: strings.stylePresetTopNote,
                       primary: _selectedStylePresetId == 'top_note',
                       selected: _selectedStylePresetId == 'top_note',
                       onPressed: () {
@@ -2777,18 +2802,18 @@ class _CaptionBatchDiagnosticsPanelState
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel
                           .styleApplySelectedButtonKey,
-                      label: '应用到当前字幕',
+                      label: strings.styleApplySelectedButton,
                       onPressed: _applyStyleToSelected,
                     ),
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.styleApplyAllButtonKey,
-                      label: '批量应用到全部字幕',
+                      label: strings.styleApplyAllButton,
                       primary: true,
                       onPressed: _applyStyleToAll,
                     ),
                     _buildActionButton(
                       key: CaptionBatchDiagnosticsPanel.styleClearAllButtonKey,
-                      label: '清除全部样式',
+                      label: strings.styleClearAllButton,
                       onPressed: _clearAllCaptionStyles,
                     ),
                   ],
