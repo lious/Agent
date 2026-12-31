@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_final_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_session_audit_bundle_builder.dart';
 import 'package:studio_peer_ui/compute_session_audit_handoff_comparator.dart';
@@ -134,6 +135,8 @@ class CrossDeviceAuditHandoffComparatorStrip extends StatefulWidget {
 class _CrossDeviceAuditHandoffComparatorStripState
     extends State<CrossDeviceAuditHandoffComparatorStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceFinal4StripsStrings get _strings =>
+      CrossDeviceFinal4StripsStrings.of(context);
   Color get _bgSurface => Color(_palette.canvas);
   Color get _bgCard => Color(_palette.surface);
   Color get _bgRaised => Color(_palette.surfaceRaised);
@@ -216,9 +219,9 @@ class _CrossDeviceAuditHandoffComparatorStripState
       );
       return _ResolvedComparisonState.ok(comparison);
     } on ArgumentError catch (e) {
-      return _ResolvedComparisonState.error('审计交接对比参数或会话校验失败：${e.message ?? e}');
+      return _ResolvedComparisonState.error('arg::${e.message ?? e}');
     } on FormatException catch (e) {
-      return _ResolvedComparisonState.error('审计信封解析或完整性校验失败：${e.message}');
+      return _ResolvedComparisonState.error('env::${e.message}');
     }
   }
 
@@ -235,7 +238,16 @@ class _CrossDeviceAuditHandoffComparatorStripState
   @override
   Widget build(BuildContext context) {
     if (_resolved.hasError) {
-      return _buildErrorCard(_resolved.errorMessage!);
+      final raw = _resolved.errorMessage!;
+      final String msg;
+      if (raw.startsWith('arg::')) {
+        msg = '${_strings.cmpArgErrorPrefix}${raw.substring(5)}';
+      } else if (raw.startsWith('env::')) {
+        msg = '${_strings.cmpEnvelopeErrorPrefix}${raw.substring(5)}';
+      } else {
+        msg = raw;
+      }
+      return _buildErrorCard(msg);
     }
     final comparison = _resolved.comparison!;
     final allRows = _buildChangeRows(comparison);
@@ -275,8 +287,8 @@ class _CrossDeviceAuditHandoffComparatorStripState
               ),
               child: Text(
                 comparison.identical
-                    ? '基线与候选审计包完全一致，无工作负载变更。'
-                    : '当前筛选分类下暂无变更记录。',
+                    ? _strings.cmpIdenticalEmpty
+                    : _strings.cmpFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 13),
               ),
             )
@@ -322,10 +334,10 @@ class _CrossDeviceAuditHandoffComparatorStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _buildStatusBadge('状态：校验阻断', _red),
-              _buildPill('审计交接校验阻断', _red),
+              _buildStatusBadge(_strings.cmpStatusBlocked, _red),
+              _buildPill(_strings.cmpBlockedPill, _red),
               Text(
-                'Fail-Closed 保护已触发',
+                _strings.failClosedTriggered,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 14,
@@ -356,20 +368,20 @@ class _CrossDeviceAuditHandoffComparatorStripState
 
   Widget _buildHeader(ComputeSessionAuditHandoffComparison c) {
     final safeColor = c.isMonotonicSafe ? _green : _red;
-    final safeLabel = c.isMonotonicSafe ? '单调安全' : '存在回退或漂移';
+    final safeLabel = c.isMonotonicSafe ? _strings.cmpSafeMonotonic : _strings.cmpSafeRegressed;
     final statusTransition =
         '${_statusLabel(c.baselineStatus)} → ${_statusLabel(c.candidateStatus)}';
 
     final String statusText;
     final Color statusColor;
     if (!c.isMonotonicSafe) {
-      statusText = '状态：存在回退或漂移';
+      statusText = _strings.cmpStatusRegressed;
       statusColor = _red;
     } else if (c.identical) {
-      statusText = '状态：完全一致';
+      statusText = _strings.cmpStatusIdentical;
       statusColor = _textSecondary;
     } else {
-      statusText = '状态：单调安全推进';
+      statusText = _strings.cmpStatusProgressed;
       statusColor = _green;
     }
 
@@ -379,7 +391,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          '同会话审计交接对比',
+          _strings.cmpTitle,
           style: TextStyle(
             color: _textPrimary,
             fontSize: 15,
@@ -387,10 +399,14 @@ class _CrossDeviceAuditHandoffComparatorStripState
           ),
         ),
         _buildStatusBadge(statusText, statusColor),
-        _buildPill('会话 ${c.sessionId}', _sky),
+        Directionality(
+          key: const Key('x51_comparator_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: _buildPill(c.sessionId, _sky),
+        ),
         _buildPill(safeLabel, safeColor),
         _buildPill(
-          c.identical ? '完全一致' : '有变更',
+          c.identical ? _strings.cmpBadgeIdentical : _strings.cmpBadgeChanged,
           c.identical ? _textSecondary : _sky,
         ),
         _buildPill(statusTransition, _amber),
@@ -421,7 +437,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
                     ),
                   ),
                   child: Text(
-                    '复制对比摘要',
+                    _strings.cmpCopySummary,
                     style: TextStyle(
                       color: _copiedSummary ? _onAccent : _textPrimary,
                       fontSize: 12,
@@ -437,7 +453,7 @@ class _CrossDeviceAuditHandoffComparatorStripState
           Semantics(
             key: CrossDeviceAuditHandoffComparatorStrip.copiedBadgeKey,
             liveRegion: true,
-            child: _buildPill('已复制对比摘要', _green),
+            child: _buildPill(_strings.cmpCopiedSummary, _green),
           ),
       ],
     );
@@ -449,28 +465,28 @@ class _CrossDeviceAuditHandoffComparatorStripState
       runSpacing: 8,
       children: <Widget>[
         _buildKpiTile(
-          'Δ就绪负载',
+          _strings.cmpDeltaReady,
           CrossDeviceAuditHandoffComparatorStrip._signed(
             c.deltaReadyWorkloadCount,
           ),
           accent: c.deltaReadyWorkloadCount >= 0 ? _green : _red,
         ),
         _buildKpiTile(
-          'Δ阻断负载',
+          _strings.cmpDeltaBlocked,
           CrossDeviceAuditHandoffComparatorStrip._signed(
             c.deltaBlockedWorkloadCount,
           ),
           accent: c.deltaBlockedWorkloadCount <= 0 ? _green : _red,
         ),
         _buildKpiTile(
-          'Δ远端分片',
+          _strings.cmpDeltaRemote,
           CrossDeviceAuditHandoffComparatorStrip._signed(
             c.deltaRemoteCompletedChunks,
           ),
           accent: _sky,
         ),
         _buildKpiTile(
-          'Δ本地回退分片',
+          _strings.cmpDeltaLocal,
           CrossDeviceAuditHandoffComparatorStrip._signed(
             c.deltaLocalFallbackCompletedChunks,
           ),
@@ -555,8 +571,8 @@ class _CrossDeviceAuditHandoffComparatorStripState
                     children: <Widget>[
                       Text(
                         _showDigests
-                            ? '收起对比与双包 SHA-256 摘要'
-                            : '展开对比与双包 SHA-256 摘要',
+                            ? _strings.cmpCollapseSha
+                            : _strings.cmpExpandSha,
                         style: TextStyle(
                           color: _textPrimary,
                           fontSize: 13,
@@ -589,10 +605,10 @@ class _CrossDeviceAuditHandoffComparatorStripState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _buildHashLine('对比封签 comparisonSha256', c.comparisonSha256),
-                _buildHashLine('基线包 baselineBundleSha256', c.baselineBundleSha256),
+                _buildHashLine(_strings.cmpHashSeal, c.comparisonSha256),
+                _buildHashLine(_strings.cmpHashBaseline, c.baselineBundleSha256),
                 _buildHashLine(
-                  '候选包 candidateBundleSha256',
+                  _strings.cmpHashCandidate,
                   c.candidateBundleSha256,
                 ),
               ],
@@ -640,27 +656,27 @@ class _CrossDeviceAuditHandoffComparatorStripState
       children: <Widget>[
         _buildFilterChip(
           key: const Key('xd10_handoff_filter_all'),
-          label: '全部变更 ($totalChanges)',
+          label: '${_strings.cmpFilterAll} ($totalChanges)',
           target: _HandoffChangeFilter.all,
         ),
         _buildFilterChip(
           key: const Key('xd10_handoff_filter_progressed'),
-          label: '推进 (${c.progressedWorkloadIds.length})',
+          label: '${_strings.cmpFilterProgressed} (${c.progressedWorkloadIds.length})',
           target: _HandoffChangeFilter.progressed,
         ),
         _buildFilterChip(
           key: const Key('xd10_handoff_filter_regressed'),
-          label: '回退 (${c.regressedWorkloadIds.length})',
+          label: '${_strings.cmpFilterRegressed} (${c.regressedWorkloadIds.length})',
           target: _HandoffChangeFilter.regressed,
         ),
         _buildFilterChip(
           key: const Key('xd10_handoff_filter_drift'),
-          label: '清单漂移 (${c.manifestDigestDriftWorkloadIds.length})',
+          label: '${_strings.cmpFilterDrift} (${c.manifestDigestDriftWorkloadIds.length})',
           target: _HandoffChangeFilter.drift,
         ),
         _buildFilterChip(
           key: const Key('xd10_handoff_filter_added_removed'),
-          label: '增删 ($addedRemovedCount)',
+          label: '${_strings.cmpFilterAddedRemoved} ($addedRemovedCount)',
           target: _HandoffChangeFilter.addedRemoved,
         ),
       ],
@@ -766,35 +782,35 @@ class _CrossDeviceAuditHandoffComparatorStripState
         _ChangeRowItem(
           workloadId: id,
           category: _HandoffChangeFilter.regressed,
-          categoryLabel: '状态回退',
+          categoryLabel: _strings.cmpCatRegressed,
           color: _red,
         ),
       for (final id in c.manifestDigestDriftWorkloadIds)
         _ChangeRowItem(
           workloadId: id,
           category: _HandoffChangeFilter.drift,
-          categoryLabel: '清单哈希漂移',
+          categoryLabel: _strings.cmpCatDrift,
           color: _red,
         ),
       for (final id in c.removedWorkloadIds)
         _ChangeRowItem(
           workloadId: id,
           category: _HandoffChangeFilter.addedRemoved,
-          categoryLabel: '已移除',
+          categoryLabel: _strings.cmpCatRemoved,
           color: _amber,
         ),
       for (final id in c.progressedWorkloadIds)
         _ChangeRowItem(
           workloadId: id,
           category: _HandoffChangeFilter.progressed,
-          categoryLabel: '正向推进',
+          categoryLabel: _strings.cmpCatProgressed,
           color: _green,
         ),
       for (final id in c.addedWorkloadIds)
         _ChangeRowItem(
           workloadId: id,
           category: _HandoffChangeFilter.addedRemoved,
-          categoryLabel: '新增负载',
+          categoryLabel: _strings.cmpCatAdded,
           color: _sky,
         ),
     ];
@@ -805,9 +821,9 @@ class _CrossDeviceAuditHandoffComparatorStripState
       spacing: 8,
       runSpacing: 6,
       children: <Widget>[
-        _buildPill('直接 RTC 不可用（托管网络策略）', _amber),
-        _buildPill('仅限云端 Linux 本机验证', _textSecondary),
-        _buildPill('未完成六端真机验收', _textSecondary),
+        _buildPill(_strings.honestyDirectRtcUnavailable, _amber),
+        _buildPill(_strings.honestyLinuxOnlyLocal, _textSecondary),
+        _buildPill(_strings.honestySixPlatformUnverified, _textSecondary),
       ],
     );
   }
@@ -831,11 +847,11 @@ class _CrossDeviceAuditHandoffComparatorStripState
     );
   }
 
-  static String _statusLabel(ComputeSessionAuditStatus s) {
+  String _statusLabel(ComputeSessionAuditStatus s) {
     return switch (s) {
-      ComputeSessionAuditStatus.allReadyToCommit => '全部可提交',
-      ComputeSessionAuditStatus.inProgressOrRetryable => '进行中/可重试',
-      ComputeSessionAuditStatus.blockedRequiresIntervention => '已阻断需介入',
+      ComputeSessionAuditStatus.allReadyToCommit => _strings.cmpAuditReady,
+      ComputeSessionAuditStatus.inProgressOrRetryable => _strings.cmpAuditInProgress,
+      ComputeSessionAuditStatus.blockedRequiresIntervention => _strings.cmpAuditBlocked,
     };
   }
 }

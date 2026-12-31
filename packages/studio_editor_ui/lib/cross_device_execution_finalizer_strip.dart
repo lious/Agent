@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/cross_device_final_4strips_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_chunk_retry_orchestrator.dart';
 import 'package:studio_peer_ui/compute_workload_chunk_assembler.dart';
@@ -82,6 +83,8 @@ class CrossDeviceExecutionFinalizerStrip extends StatefulWidget {
 class _CrossDeviceExecutionFinalizerStripState
     extends State<CrossDeviceExecutionFinalizerStrip> {
   EditingBayPalette get _palette => EditingBayPalette.of(context);
+  CrossDeviceFinal4StripsStrings get _strings =>
+      CrossDeviceFinal4StripsStrings.of(context);
   Color get _surfaceColor => Color(_palette.canvas);
   Color get _cardColor => Color(_palette.surface);
   Color get _cardRaisedColor => Color(_palette.surfaceRaised);
@@ -125,13 +128,13 @@ class _CrossDeviceExecutionFinalizerStripState
   (String, Color) _statusStyle(ComputeWorkloadFinalizationStatus status) {
     switch (status) {
       case ComputeWorkloadFinalizationStatus.readyToCommit:
-        return ('可提交交付 (readyToCommit)', _accentReady);
+        return (_strings.finStatusReady, _accentReady);
       case ComputeWorkloadFinalizationStatus.awaitingPending:
-        return ('等待在途分片 (awaitingPending)', _accentWarn);
+        return (_strings.finStatusPending, _accentWarn);
       case ComputeWorkloadFinalizationStatus.retryablePartial:
-        return ('可重试部分完成 (retryablePartial)', _accentWarn);
+        return (_strings.finStatusRetryable, _accentWarn);
       case ComputeWorkloadFinalizationStatus.blockedRequiresIntervention:
-        return ('阻断需介入 (blockedRequiresIntervention)', _accentBlock);
+        return (_strings.finStatusBlocked, _accentBlock);
     }
   }
 
@@ -168,19 +171,19 @@ class _CrossDeviceExecutionFinalizerStripState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  '跨端交付门禁 · 输入校验失败（Fail-Closed）',
+                  _strings.finFailClosedTitle,
                   style: TextStyle(
                     color: _accentBlock,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
                 ),
-                _statusBadge('校验阻断', _accentBlock),
+                _statusBadge(_strings.statusBlockedShort, _accentBlock),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              error ?? '未知校验错误',
+              error ?? _strings.unknownValidationError,
               style: TextStyle(color: _textSecondary, fontSize: 12),
             ),
           ],
@@ -216,7 +219,7 @@ class _CrossDeviceExecutionFinalizerStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '跨端分片交付门禁（studio.computeWorkloadFinalizationReceipt.v1）',
+                _strings.finTitle,
                 style: TextStyle(
                   color: _textPrimary,
                   fontWeight: FontWeight.w700,
@@ -255,8 +258,8 @@ class _CrossDeviceExecutionFinalizerStripState
               children: [
                 Text(
                   receipt.canCommitOutput
-                      ? '交付封印 SHA-256（canCommitOutput = true）'
-                      : '交付封印（canCommitOutput = false）',
+                      ? _strings.finSealReady
+                      : _strings.finSealNotReady,
                   style: TextStyle(
                     color: receipt.canCommitOutput ? _accentReady : _textSecondary,
                     fontWeight: FontWeight.w700,
@@ -264,10 +267,14 @@ class _CrossDeviceExecutionFinalizerStripState
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  receipt.manifestSha256 ?? '未就绪（manifestSha256 = null）',
-                  key: const Key('xd10_finalizer_manifest_sha256'),
-                  style: TextStyle(color: _textPrimary, fontSize: 11),
+                Directionality(
+                  key: const Key('x51_finalizer_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    receipt.manifestSha256 ?? _strings.finManifestNotReady,
+                    key: const Key('xd10_finalizer_manifest_sha256'),
+                    style: TextStyle(color: _textPrimary, fontSize: 11),
+                  ),
                 ),
               ],
             ),
@@ -279,16 +286,16 @@ class _CrossDeviceExecutionFinalizerStripState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _metricPill(
-                '已完成：${receipt.completedChunkCount}/${receipt.totalChunkCount}',
+                '${_strings.finCompletedPrefix}${receipt.completedChunkCount}/${receipt.totalChunkCount}',
                 _textPrimary,
               ),
-              _metricPill('远端完成：${receipt.remoteCompletedChunkCount}', _accentReady),
+              _metricPill('${_strings.finRemoteCompletedPrefix}${receipt.remoteCompletedChunkCount}', _accentReady),
               _metricPill(
-                '本地回退：${receipt.localFallbackCompletedChunkCount}',
+                '${_strings.finLocalFallbackPrefix}${receipt.localFallbackCompletedChunkCount}',
                 _accentWarn,
               ),
               _metricPill(
-                '已排期重试：${receipt.scheduledRetryChunkCount}',
+                '${_strings.finScheduledRetryPrefix}${receipt.scheduledRetryChunkCount}',
                 _textSecondary,
               ),
               _copySummaryButton(receipt),
@@ -302,7 +309,7 @@ class _CrossDeviceExecutionFinalizerStripState
                     border: Border.all(color: _accentReady),
                   ),
                   child: Text(
-                    '已复制交付封印摘要',
+                    _strings.finCopiedSummary,
                     style: TextStyle(
                       color: _accentReady,
                       fontSize: 11,
@@ -324,7 +331,7 @@ class _CrossDeviceExecutionFinalizerStripState
                 border: Border.all(color: _accentBlock),
               ),
               child: Text(
-                '阻断原因：${receipt.blockingReasons.join(' · ')}',
+                '${_strings.finBlockingReasonsPrefix}${receipt.blockingReasons.join(' · ')}',
                 style: TextStyle(color: _accentBlock, fontSize: 12),
               ),
             ),
@@ -332,7 +339,7 @@ class _CrossDeviceExecutionFinalizerStripState
           if (receipt.permanentlyBlockedChunkIds.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              '永久阻断分片：${receipt.permanentlyBlockedChunkIds.join(', ')}',
+              '${_strings.finPermBlockedPrefix}${receipt.permanentlyBlockedChunkIds.join(', ')}',
               style: TextStyle(color: _accentBlock, fontSize: 11),
             ),
           ],
@@ -343,17 +350,17 @@ class _CrossDeviceExecutionFinalizerStripState
             children: [
               _filterButton(
                 key: const Key('xd10_finalizer_filter_all'),
-                label: '全部分片 (${receipt.orderedEntries.length})',
+                label: '${_strings.finFilterAllChunks} (${receipt.orderedEntries.length})',
                 target: _FinalizerEntryFilter.all,
               ),
               _filterButton(
                 key: const Key('xd10_finalizer_filter_remote'),
-                label: '远端节点 (${receipt.remoteCompletedChunkCount})',
+                label: '${_strings.finFilterRemotePeers} (${receipt.remoteCompletedChunkCount})',
                 target: _FinalizerEntryFilter.remoteOnly,
               ),
               _filterButton(
                 key: const Key('xd10_finalizer_filter_local'),
-                label: '本地回退 (${receipt.localFallbackCompletedChunkCount})',
+                label: '${_strings.finFilterLocalFallback} (${receipt.localFallbackCompletedChunkCount})',
                 target: _FinalizerEntryFilter.localFallbackOnly,
               ),
             ],
@@ -370,7 +377,7 @@ class _CrossDeviceExecutionFinalizerStripState
                 border: Border.all(color: _borderColor),
               ),
               child: Text(
-                '当前筛选条件下暂无分片回执',
+                _strings.finFilterEmpty,
                 style: TextStyle(color: _textSecondary, fontSize: 12),
               ),
             )
@@ -419,7 +426,7 @@ class _CrossDeviceExecutionFinalizerStripState
   Widget _copySummaryButton(ComputeWorkloadFinalizationReceipt receipt) {
     return Semantics(
       button: true,
-      label: '复制交付封印摘要',
+      label: _strings.finCopySummary,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: _minTouch,
@@ -438,7 +445,7 @@ class _CrossDeviceExecutionFinalizerStripState
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               child: Text(
-                '复制交付封印摘要',
+                _strings.finCopySummary,
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 11,
