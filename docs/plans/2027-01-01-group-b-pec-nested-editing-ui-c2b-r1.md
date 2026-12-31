@@ -1,4 +1,4 @@
-# PEC ②-c2-b：复合片段内层多轨时间线、分割、同轨移动与左右修剪（R1）
+# PEC ②-c2-b：复合片段内层多轨时间线、分割、同轨移动与左右修剪（R2）
 
 > **For agentic workers:** 规划使用 superpowers:brainstorming、superpowers:writing-plans；审核使用 superpowers:requesting-code-review、superpowers:receiving-code-review；编码使用 superpowers:using-git-worktrees、superpowers:test-driven-development、superpowers:subagent-driven-development（无子代理时用 superpowers:executing-plans）；测试使用 superpowers:verification-before-completion、superpowers:systematic-debugging。按下方复选框执行。
 
@@ -6,7 +6,7 @@
 - 认领：啾啾；工作区 /workspace/studio-jiujiu-pec-nested-editing-ui-c2b-20270101；分支 jiujiu/pec-nested-editing-ui-c2b-20270101
 - 基线：feat/studio-foundation-20261125 @ 442363f1bc427f2f15542f4ac7d7818883a62fd9。本文行号均指该基线。
 - 上位规划：docs/plans/2027-01-01-group-b-pec-nested-editing-ui-r1.md，其中第 70 行定义 ②-c2-b。
-- 状态：纯规划 R1，待字幕导出、音频、跨端、美术设计 4/4 审核，通过前不编码。本次不改共享 HANDOFF.md，由合并方下次更新台账时登记本切片。
+- 状态：R1 规划 d96bbe1d 已通过 4/4 审核；R2 已完成本地实现与串行测试（见 §14），待字幕导出、音频、跨端、美术设计进行 4/4 代码审查。本次不改共享 HANDOFF.md，由合并方下次更新台账时登记本切片。
 
 **Goal:** 用户从主工作台进入多层复合片段后，直接看到按时间比例排列的内层多轨时间线，并能分割、同轨移动和左右修剪内层片段；每次完成的编辑成为外层工程中的一条可撤销操作。
 
@@ -541,7 +541,7 @@ timeout 120 dart test --concurrency=1 --timeout=30s test/nested_writeback_persis
 | ②-b | 已合入：复合片段内部上轨调节层 |
 | ②-c1 | 已合入：递归复合片段调色 |
 | ②-c2-a | 已合入：多层复合片段进入/返回、时间游标、重命名、启用/停用 |
-| **②-c2-b** | **本规划 R1，待 4/4 审核**；②-c2-b1 为首刀，②-c2-b2 删除与复制、②-c2-b3 内层新建与分解复合片段、②-c2-b4 接入完整 ProTimelineEditor、②-c2-b5 时长变化策略均待处理 |
+| **②-c2-b** | **②-c2-b1 本地实现完成（R2），待 4/4 代码审查**；②-c2-b1 为首刀，②-c2-b2 删除与复制、②-c2-b3 内层新建与分解复合片段、②-c2-b4 接入完整 ProTimelineEditor、②-c2-b5 时长变化策略均待处理 |
 | ②-c2-c | 待处理：内层新增/删除轨道、跨轨移动、从素材库添加素材、轨道锁定 |
 | ②-c2-d | 待处理：内层调色、动画、蒙版检查器，独立旁通调节层，内层单独预览 |
 | ②-c2-e | 待处理：共享复合实例、独立副本、链接音视频同步编辑、历史快照升级 |
@@ -561,10 +561,62 @@ timeout 120 dart test --concurrency=1 --timeout=30s test/nested_writeback_persis
 
 ## 12. 诚实口径声明
 
-本次提交只新增规划文档，没有生产代码，没有运行本切片的实现测试。后续验证限于云端 Linux 静态分析和串行 Flutter/Dart 测试。不宣称物理真机、付费接口、商店发行或六端全量测试通过，不宣称 PEC 整体完成或 I-023 关闭。本切片完成后也只代表 ②-c2-b1 完成，不代表 ②-c2-b 全部完成。
+R1 提交只新增规划文档，没有生产代码，当时没有运行本切片的实现测试；R2 的实现与实测见 §14。后续验证限于云端 Linux 静态分析和串行 Flutter/Dart 测试。不宣称物理真机、付费接口、商店发行或六端全量测试通过，不宣称 PEC 整体完成或 I-023 关闭。本切片完成后也只代表 ②-c2-b1 完成，不代表 ②-c2-b 全部完成。
 
 ## 13. R1 修改记录
 
 | 版本 | 日期 | 基线 | 修改内容 |
 |---|---|---|---|
 | R1 | 2027-01-01 | 442363f1 | 新建纯规划；对照已合入的 ②-c2-a 区分已完成与缺口；将 ②-c2-b 拆为 ②-c2-b1 至 ②-c2-b5；确定首刀 9 个文件、交互规则、固定容器时长的失败关闭规则、效果同步、撤销语义和 TDD 验收；保留全部总清单和 PEC 队列。待 4/4 审核。 |
+
+## 14. R2：②-c2-b1 实现与实测记录
+
+日期：2027-01-01（Asia/Shanghai，UTC+8）。依据已通过 4/4 审核的 R1 规划 `d96bbe1d` 实现，基线 `442363f1`。提交范围为 §3 的 9 个文件。实现待其他助手进行 4/4 代码审查，审查通过前不合入 `feat/studio-foundation-20261125`。提交前核对远端 `e6b738f4` 的 `docs/plans/HANDOFF.md`，远端提交未改动本切片文件，其他在途切片与本切片无文件重叠。
+
+### 14.1 纯 RED
+
+- 文档 D0：`+0 -1`，旧命令分割带效果片段后，右段未获得独立效果，断言失败。
+- 界面 T1–T14：`+0 -14`。
+
+### 14.2 实现与修正
+
+1. `packages/studio_document/lib/nest_edit.dart`：新增 `NestedStructuralEditKind`、`NestedStructuralEdit` 和 `CommitNestedWriteback.structuralEdit` 可选参数，同步分割、移动和左右修剪时的效果与关键帧；不传该参数时保持原有写回行为。
+2. `packages/studio_editor_ui/lib/nested_compound_editor_controller.dart`：提取公共写入准备逻辑，实现内层分割、同轨移动、左右修剪、拖动预览、取消、过期检测和内联错误。专业数据从控制器 `data['clips']` 读取；轨道锁定使用锁定轨道 ID 集合判断。带锚点片段因现有标记写入限制而准备失败时，仍拒绝编辑并显示对应的锚定提示。
+3. `packages/studio_editor_ui/lib/nested_inner_timeline_view.dart` 与 `nested_inner_timeline_i18n.dart`：新增多轨画布、缩放、工具条、精确编辑及五种语言。`_pro` 的返回类型修正为 `ProfessionalWorkbenchController`，并导入其定义所在文件。拖动开始时立即更新预览；拖动过期判断改用 `canonicalJson`，避免因每次读取重建文档对象而误判。
+4. `packages/studio_editor_ui/lib/nested_compound_editor_view.dart`：挂载内层画布。可用高度小于 180 dp 时，整个内层编辑器可纵向滚动。手机横屏且屏幕高度小于 500 dp 时，去掉根入口栏的上下内边距，消除 844×390 下底部 2.4 dp 的溢出；按钮仍为至少 48×48 dp。
+5. `packages/studio_editor_ui/lib/workbench_session.dart`：分割快捷键接入 `professional.splitNestedEditorClipAtPlayhead()`。
+6. 旧列表双击回归：②-c2-a 的 T1 曾为 12/13。诊断确认第一次点击选中 B 后，列表上方展开精确编辑区，B 的纵向位置从 862 下移到 1104，第二次点击落空。对 §5.1、§5.2 的布局作如下调整：画布和工具条保留在原列表上方，精确编辑区移到原片段列表下方、原重命名检查器上方。下方精确区通过 `NestedInnerTimelineLink` 与画布共用缩放、吸附、输入、拖动和取消状态；输入框同步改由下方精确区执行，避免在主画布构建期间通知另一个子树。选择片段不再推动原列表，因此单击无延迟，双击可进入下一层。未使用常驻占位，手机上不增加空白区域。
+7. 新增测试：修正文档测试夹具和异常类型导入；界面测试移除多余导入，拖动前先滚动到可见控件，T10 使用合法裁剪范围，并在完成初始分割和移动检查后再绑定标记锚点。既有测试未修改，也未修改 `studio_platform_ux.dart`、共享导出文件或 `apps/studio_demo/analysis_options.yaml`。
+
+### 14.3 最终静态分析
+
+| 目录 | 命令与范围 | 结果 |
+|---|---|---|
+| `packages/studio_editor_ui` | `flutter analyze --no-pub`，§10 列出的全部 6 个文件 | No issues found! |
+| `packages/studio_document` | `dart analyze lib/nest_edit.dart test/nle/compound/nested_inner_structural_edit_c2b1_20270101_test.dart` | No issues found! |
+
+### 14.4 最终串行测试
+
+每个测试文件单独启动进程，前一个进程结束后再启动下一个；统一使用 `--concurrency=1 --timeout=30s`，Flutter 测试另加 `--no-pub`。
+
+| 运行目录 | 测试文件 | 通过数 |
+|---|---|---|
+| `packages/studio_document` | `test/nle/compound/nested_inner_structural_edit_c2b1_20270101_test.dart` | 4/4 |
+| `packages/studio_editor_ui` | `test/group_b_pec_nested_inner_timeline_c2b1_20270101_test.dart` | 14/14 |
+| `packages/studio_editor_ui` | `test/group_b_pec_nested_editing_ui_20270101_test.dart` | 13/13 |
+| `packages/studio_editor_ui` | `test/workbench/pro_timeline/pro_timeline_test.dart` | 17/17 |
+| `packages/studio_editor_ui` | `test/workbench_final_4tokens_skin_closure_m62_20270101_test.dart` | 5/5 |
+| `packages/studio_editor_ui` | `test/group_a_undo_capcut_panel_shortcut_routing_20261231_test.dart` | 7/7 |
+| `packages/studio_editor_ui` | `test/agent_nest_routing_ag13_20261225_test.dart` | 8/8 |
+| 仓库根目录 | `packages/studio_document/test/nle/compound/nested_writeback_test.dart` | 5/5 |
+| 仓库根目录 | `packages/studio_store/test/nested_writeback_persist_undo_test.dart` | 1/1 |
+
+最终合计 **74/74 通过**。最后两项读取相对路径 `fixtures/project/local-video.json`，从各自包目录运行会因找不到夹具失败，因此改为从仓库根目录运行；既有测试本身未改。§10 提到的其他既有失败套件本轮未补充运行，不计为通过。
+
+### 14.5 R2 诚实口径
+
+当前仅完成本地云端 Linux 上的 ②-c2-b1 实现和上述自动测试。iOS 与 Android 仅由 Flutter 测试模拟视口验证。不宣称物理真机、付费接口、商店发行或六端全量测试通过，不宣称 PEC 整体完成或 I-023 关闭。§11 的组 A 五项、组 B 四项、2026-12-31 两项商业化事项及完整 PEC 队列继续保留，任何一组都不能替代另一组；②-c2-b2 至 ②-c2-b5 仍待处理。
+
+| 版本 | 日期 | 基线 | 修改内容 |
+|---|---|---|---|
+| R2 | 2027-01-01 | 442363f1；规划 d96bbe1d | 记录 ②-c2-b1 实现、修复内容、精确编辑区移至原片段列表下方的布局调整、RED 与最终静态分析和串行测试结果；保留全部总清单和 PEC 队列。状态更新为本地实现完成、待 4/4 代码审查。 |

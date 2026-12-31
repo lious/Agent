@@ -670,6 +670,29 @@ final class NestLayerPolicy {
   };
 }
 
+/// Structural edit kind for PEC ②-c2-b1 nested inner timeline writeback.
+enum NestedStructuralEditKind { move, split, trimIn, trimOut }
+
+/// Describes an atomic in-child structural edit so [CommitNestedWriteback]
+/// can synchronize top-level clip-owned effects in the same transaction.
+final class NestedStructuralEdit {
+  const NestedStructuralEdit({
+    required this.clipId,
+    required this.kind,
+    this.rightClipId,
+  });
+
+  final String clipId;
+  final NestedStructuralEditKind kind;
+  final String? rightClipId;
+
+  Map<String, Object?> toJson() => {
+    'clipId': clipId,
+    'kind': kind.name,
+    if (rightClipId != null) 'rightClipId': rightClipId,
+  };
+}
+
 /// Persist an in-child edit into the project along the entry path (contract
 /// §9). This is one command. It does not convert [openNested] into an edit
 /// surface. Existing [UpgradeNest] still refuses a non-root host.
@@ -679,6 +702,7 @@ final class CommitNestedWriteback extends EditOperation {
     required Map<String, dynamic> editedChildSequence,
     required List<NestLayerPolicy> layerPolicies,
     Iterable<String> rippleTrackIds = const [],
+    this.structuralEdit,
   }) : entryPath = List.unmodifiable(entryPath),
        editedChildSequence = Map<String, dynamic>.unmodifiable(
          jsonDecode(jsonEncode(editedChildSequence)) as Map<String, dynamic>,
@@ -730,12 +754,19 @@ final class CommitNestedWriteback extends EditOperation {
       throw const StudioException('REF_NOT_FOUND', 'editedChildSequence.id');
     }
     requireId(childId);
+    if (structuralEdit != null) {
+      requireId(structuralEdit!.clipId);
+      if (structuralEdit!.rightClipId != null) {
+        requireId(structuralEdit!.rightClipId!);
+      }
+    }
   }
 
   final List<NestPathStep> entryPath;
   final Map<String, dynamic> editedChildSequence;
   final List<NestLayerPolicy> layerPolicies;
   final List<String> rippleTrackIds;
+  final NestedStructuralEdit? structuralEdit;
 
   @override
   Map<String, Object?> toJson() => {
@@ -744,6 +775,7 @@ final class CommitNestedWriteback extends EditOperation {
     'editedChildSequence': editedChildSequence,
     'layerPolicies': [for (final l in layerPolicies) l.toJson()],
     'rippleTrackIds': rippleTrackIds,
+    if (structuralEdit != null) 'structuralEdit': structuralEdit!.toJson(),
   };
 }
 
@@ -1054,6 +1086,17 @@ ProjectDocument _commitNestedWriteback(
     }
   }
 
+  if (operation.structuralEdit != null) {
+    _syncNestedStructuralEffects(
+      d,
+      before,
+      operation,
+      childId,
+      version,
+      newId,
+    );
+  }
+
   // Walk leaf → root: retarget path nest, bump host version.
   // entryPath is rootward → leaf, so iterate reversed.
   var pointedDuration = newChildDuration;
@@ -1169,4 +1212,275 @@ ProjectDocument _commitNestedWriteback(
   final after = ProjectDocument.fromJson(d);
   requireLocalEditingWritable(after);
   return after;
+}
+
+void _syncNestedStructuralEffects(
+  Map<String, dynamic> d,
+  ProjectDocument before,
+  CommitNestedWriteback operation,
+  String childId,
+  VersionAllocator version,
+  IdAllocator newId,
+) {
+  final se = operation.structuralEdit!;
+  final beforeJson = before.toJson();
+
+  ({Map track, Map clip})? findClipInSeq(Map seq, String id) {
+    for (final t in seq['tracks'] as List) {
+      for (final item in (t as Map)['items'] as List) {
+        if ((item as Map)['id'] == id) {
+          return (track: t, clip: item);
+        }
+      }
+    }
+    return null;
+  }
+
+  bool clipExistsInDoc(Map<String, dynamic> docJson, String id) {
+    for (final s in docJson['sequences'] as List) {
+      for (final t in (s as Map)['tracks'] as List) {
+        for (final item in (t as Map)['items'] as List) {
+          if ((item as Map)['id'] == id) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  final oldChild = _sequenceOf(beforeJson, childId);
+  final newChild = _sequenceOf(d, childId);
+  final oldLoc = findClipInSeq(oldChild, se.clipId);
+  final newLoc = findClipInSeq(newChild, se.clipId);
+  if (oldLoc == null || newLoc == null) {
+    throw StudioException('REF_NOT_FOUND', se.clipId);
+  }
+  final oldClip = oldLoc.clip;
+  final newClip = newLoc.clip;
+  if (oldLoc.track['id'] != newLoc.track['id'] ||
+      oldClip['source'] == null ||
+      newClip['source'] == null) {
+    throw const StudioException('INVALID_RANGE', 'track');
+  }
+
+  Q tStart(Map c) => Q.fromJson(c['timelineRange']['start']);
+  Q tDur(Map c) => Q.fromJson(c['timelineRange']['duration']);
+  Q sStart(Map c) => Q.fromJson(c['sourceRange']['start']);
+  Q sDur(Map c) => Q.fromJson(c['sourceRange']['duration']);
+
+  final oldS = tStart(oldClip);
+  final oldD = tDur(oldClip);
+  final oldE = oldS + oldD;
+  final oldU = sStart(oldClip);
+  final oldUD = sDur(oldClip);
+  final oldUE = oldU + oldUD;
+
+  final newS = tStart(newClip);
+  final newD = tDur(newClip);
+  final newE = newS + newD;
+  final newU = sStart(newClip);
+  final newUD = sDur(newClip);
+  final newUE = newU + newUD;
+
+  if (newD <= Q.of(0) || newUD <= Q.of(0)) {
+    throw const StudioException('INVALID_RANGE', 'duration');
+  }
+
+  Map? rightClip;
+  if (se.kind != NestedStructuralEditKind.split) {
+    if (se.rightClipId != null) {
+      throw const StudioException('INVALID_RANGE', 'rightClipId');
+    }
+  }
+
+  switch (se.kind) {
+    case NestedStructuralEditKind.move:
+      if (newD != oldD || newU != oldU || newUD != oldUD) {
+        throw const StudioException('INVALID_RANGE', 'move');
+      }
+      return;
+    case NestedStructuralEditKind.trimIn:
+      if (newE != oldE ||
+          newUE != oldUE ||
+          (newS - oldS) != (newU - oldU)) {
+        throw const StudioException('INVALID_RANGE', 'trimIn');
+      }
+    case NestedStructuralEditKind.trimOut:
+      if (newS != oldS ||
+          newU != oldU ||
+          (newD - oldD) != (newUD - oldUD)) {
+        throw const StudioException('INVALID_RANGE', 'trimOut');
+      }
+    case NestedStructuralEditKind.split:
+      final rightId = se.rightClipId;
+      if (rightId == null || clipExistsInDoc(beforeJson, rightId)) {
+        throw const StudioException('INVALID_RANGE', 'splitRightId');
+      }
+      final rightLoc = findClipInSeq(newChild, rightId);
+      if (rightLoc == null ||
+          rightLoc.track['id'] != oldLoc.track['id'] ||
+          rightLoc.clip['source'] == null) {
+        throw const StudioException('INVALID_RANGE', 'splitRightTrack');
+      }
+      rightClip = rightLoc.clip;
+      final rS = tStart(rightClip);
+      final rD = tDur(rightClip);
+      final rU = sStart(rightClip);
+      final rUD = sDur(rightClip);
+      if (newS != oldS ||
+          newU != oldU ||
+          rD <= Q.of(0) ||
+          rUD <= Q.of(0) ||
+          rS != newE ||
+          rU != newUE ||
+          rS + rD != oldE ||
+          rU + rUD != oldUE) {
+        throw const StudioException('INVALID_RANGE', 'splitGeometry');
+      }
+      final oldFxList = (oldClip['effectIds'] as List? ?? const []).cast<String>();
+      final rightFxInit =
+          (rightClip['effectIds'] as List? ?? const []).cast<String>();
+      if (oldFxList.length != rightFxInit.length) {
+        throw const StudioException('INVALID_RANGE', 'splitEffectIds');
+      }
+      for (var i = 0; i < oldFxList.length; i++) {
+        if (oldFxList[i] != rightFxInit[i]) {
+          throw const StudioException('INVALID_RANGE', 'splitEffectIds');
+        }
+      }
+  }
+
+  final oldEffectIds =
+      (oldClip['effectIds'] as List? ?? const []).cast<String>();
+  if (oldEffectIds.isEmpty) {
+    return;
+  }
+
+  final effects = d['effects'] as List;
+  final effectIndexById = <String, int>{
+    for (var i = 0; i < effects.length; i++)
+      (effects[i] as Map)['id'] as String: i,
+  };
+  final lockedFields = (oldClip['lockedFields'] as List? ?? const []);
+
+  bool isEffectLocked(String? gainType) {
+    for (final v in lockedFields) {
+      if (v is! String) continue;
+      if (v == '*' ||
+          v == 'effects' ||
+          v == 'effectIds' ||
+          (gainType == 'gain' && v == 'gain') ||
+          v.startsWith('effects.') ||
+          v.startsWith('effectIds.')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  final leftOffset = newU - oldU;
+  final leftDuration = newD;
+  final rightEffectIds = <String>[];
+
+  for (final fxId in oldEffectIds) {
+    final idx = effectIndexById[fxId];
+    if (idx == null) {
+      throw StudioException('REF_NOT_FOUND', fxId);
+    }
+    final origEffect =
+        jsonDecode(jsonEncode(effects[idx])) as Map<String, dynamic>;
+    final owner = origEffect['owner'];
+    if (owner is! Map ||
+        owner['kind'] != 'clip' ||
+        owner['id'] != se.clipId) {
+      throw StudioException('REF_NOT_FOUND', fxId);
+    }
+    final type = origEffect['type'] as String?;
+    final kfs = (origEffect['keyframes'] as List?) ?? const [];
+    if (kfs.isNotEmpty &&
+        type != 'opacity' &&
+        type != 'gain' &&
+        type != 'transform2d') {
+      throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE');
+    }
+
+    final leftWillCrop =
+        kfs.isNotEmpty && (leftOffset != Q.of(0) || leftDuration != oldD);
+    if (se.kind == NestedStructuralEditKind.split || leftWillCrop) {
+      if (isEffectLocked(kfs.isNotEmpty ? type : null)) {
+        throw const StudioException('FIELD_LOCKED');
+      }
+    }
+
+    if (kfs.isNotEmpty) {
+      final leftFx =
+          jsonDecode(jsonEncode(origEffect)) as Map<String, dynamic>;
+      leftFx['keyframes'] = switch (type) {
+        'opacity' => cropOpacityPoints(
+          origEffect,
+          leftOffset,
+          leftDuration,
+          newId,
+        ),
+        'gain' => cropGainPoints(
+          origEffect,
+          leftOffset,
+          leftDuration,
+          newId,
+        ),
+        'transform2d' => cropTransformPoints(
+          origEffect,
+          leftOffset,
+          leftDuration,
+          newId,
+        ),
+        _ => throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE'),
+      };
+      leftFx['version'] = version(fxId);
+      effects[idx] = leftFx;
+    }
+
+    if (se.kind == NestedStructuralEditKind.split) {
+      final rClip = rightClip!;
+      final rightOffset = sStart(rClip) - oldU;
+      final rightDuration = tDur(rClip);
+      final rightFx =
+          jsonDecode(jsonEncode(origEffect)) as Map<String, dynamic>;
+      final newFxId = newId();
+      rightFx['id'] = newFxId;
+      rightFx['version'] = version(newFxId);
+      rightFx['owner'] = {'kind': 'clip', 'id': se.rightClipId};
+      if (kfs.isNotEmpty) {
+        final cropped = switch (type) {
+          'opacity' => cropOpacityPoints(
+            origEffect,
+            rightOffset,
+            rightDuration,
+            newId,
+          ),
+          'gain' => cropGainPoints(
+            origEffect,
+            rightOffset,
+            rightDuration,
+            newId,
+          ),
+          'transform2d' => cropTransformPoints(
+            origEffect,
+            rightOffset,
+            rightDuration,
+            newId,
+          ),
+          _ => throw const StudioException('UNSUPPORTED_EDIT_TECHNIQUE'),
+        };
+        rightFx['keyframes'] = [
+          for (final k in cropped) {...k, 'id': newId()},
+        ];
+      }
+      effects.add(rightFx);
+      rightEffectIds.add(newFxId);
+    }
+  }
+
+  if (se.kind == NestedStructuralEditKind.split) {
+    rightClip!['effectIds'] = rightEffectIds;
+  }
 }
