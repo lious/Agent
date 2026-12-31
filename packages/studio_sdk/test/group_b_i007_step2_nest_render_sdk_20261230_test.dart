@@ -175,7 +175,7 @@ SourcePreviewFrame _solidFrame(int w, int h, int r, int g, int b, int a) {
 
 void main() {
   group('S1NativeCpuFrameSource nested rendering & snapshot-effect guards', () {
-    test('grades snapshot clipColorGrades on parent nest clip or child leaf clip with transparent inner background; rejects opaque inner background and multi-leaf before sampling', () async {
+    test('grades snapshot clipColorGrades on parent nest clip or child leaf clip with transparent inner background; renders default opaque [0,0,0,1] inner background via transparent sampling copy; rejects multi-leaf before sampling', () async {
       Map<String, dynamic> transparentInner() {
         final d = _buildNestedVideoDoc();
         (d['sequences'] as List)[1]['backgroundRGBA'] = [0, 0, 0, 0];
@@ -235,32 +235,53 @@ void main() {
       expect(okPreviewCalls, 0);
       expect(okLayerCalls, 2);
 
-      // Rejection: original [0,0,0,1] opaque inner background fixture.
+      // Success: original [0,0,0,1] opaque inner background fixture is sampled
+      // through a copy whose child background is transparent, then the graded
+      // leaf is composited over the opaque black inner background.
       final opaqueDoc = ProjectDocument.fromJson(_buildNestedVideoDoc());
-      var previewCalls = 0;
+      final opaqueBefore = jsonEncode(opaqueDoc.toJson());
+      var opaquePreviewCalls = 0;
+      var opaqueLayerCalls = 0;
+      final sampledChildBackgrounds = <Object?>[];
       final source = S1NativeCpuFrameSource(
         liveDocument: () => opaqueDoc,
         previewDocumentAt: (d, t) async {
-          previewCalls++;
+          opaquePreviewCalls++;
           return _solidFrame(320, 180, 100, 150, 200, 255);
         },
         previewLayerDocumentAt: (d, t) async {
-          previewCalls++;
+          opaqueLayerCalls++;
+          final child = (d.toJson()['sequences'] as List)
+              .cast<Map>()
+              .firstWhere((s) => s['id'] == 'seq-child');
+          sampledChildBackgrounds.add(child['backgroundRGBA']);
           return _solidFrame(320, 180, 100, 150, 200, 255);
         },
       );
       for (final targetId in ['nest-1', 'leaf-v1']) {
-        await expectLater(
-          source(
-            ProgramCompositorInput(
-              snapshot: gradeSnapshot(targetId),
-              deliveryFrameIndex: 10,
-              limiterChoice: const ProgramLimiterChoice(enabled: false),
-            ),
+        final out = await source(
+          ProgramCompositorInput(
+            snapshot: gradeSnapshot(targetId),
+            deliveryFrameIndex: 10,
+            limiterChoice: const ProgramLimiterChoice(enabled: false),
           ),
-          nestedReject,
+        );
+        expect(out.width, 320, reason: targetId);
+        expect(out.height, 180, reason: targetId);
+        expect(out.rgba, orderedEquals(expected), reason: targetId);
+        expect(
+          out.rgba,
+          isNot(orderedEquals(_solidFrame(320, 180, 100, 150, 200, 255).rgba)),
+          reason: targetId,
         );
       }
+      expect(opaquePreviewCalls, 0);
+      expect(opaqueLayerCalls, 2);
+      expect(sampledChildBackgrounds, hasLength(2));
+      for (final bg in sampledChildBackgrounds) {
+        expect(bg, [0, 0, 0, 0]);
+      }
+      expect(jsonEncode(opaqueDoc.toJson()), opaqueBefore);
 
       // Rejection: multi-leaf compound (two active inner leaves).
       final multiJson = transparentInner();
@@ -281,6 +302,7 @@ void main() {
       childTrack['items'] = [leafA];
       ((multiJson['sequences'] as List)[1]['tracks'] as List).add(secondTrack);
       final multiDoc = ProjectDocument.fromJson(multiJson);
+      var previewCalls = 0;
       final multiSource = S1NativeCpuFrameSource(
         liveDocument: () => multiDoc,
         previewDocumentAt: (d, t) async {
