@@ -28,9 +28,9 @@
 **组 A（2026-12-18）**
 
 1. Undo/Redo
-2. Agent 时间线路由
+2. Agent 时间线路由（本切片主归属：组 A #2 Agent 多步组合剪辑与逐步预览，并交叉第 1 项 Undo/Redo）
 3. 跨端工程互通与归档
-4. 后台任务中心（本切片主归属，并交叉第 1 项）
+4. 后台任务中心
 5. 全量测试
 
 **组 B**
@@ -238,16 +238,6 @@
 3. 按当前顺序逐步解析目标。构造 `TimelinePlanStep`，`stepId` 为 `ms<uid>`。新实体 ID 使用 `agent-ms-<draft>-<uid>-r`、`agent-ms-<draft>-<uid>-c`、`agent-ms-<draft>-<uid>-m`，若与现有 ID 冲突则递增后缀；ID 长度必须符合 `requireId` 的 128 字符限制。
 4. 每一步先在沙箱中 dryRun；若该能力需要审批，仅对沙箱计划使用沙箱路由生成审批令牌，再以 apply 推进沙箱。沙箱写入不影响真实工程。随后执行 5.5 的锁定检查。
 5. 字幕和标记步骤从沙箱当前文档读取最新列表，因此连续添加两条字幕或两个标记都会保留。公共包装函数返回追加前的既有条目；字幕锚点从文档 `anchor.kind`、`anchor.clipId`、`anchor.range` 转成能力参数 `anchorKind`、`anchorClipId`、`anchorRange`。沙箱执行字幕或标记步骤后，按 ID 逐条比较既有条目的完整 JSON；若既有条目的文字、时间、轨道、样式、锚点、手改标记、逐词数据或颜色发生变化，则整步拒绝并提示用户单独处理，不悄悄丢弃数据。仅版本号字段 `version` 的变化可忽略。
-取 `EditingBayPalette.of(context)`：`surface`、`surfaceRaised`、`hairline`、`accent`、`onAccent`、`textPrimary`、`textSecondary`、`statusOk`、`statusWarn`、`statusError`、`statusInfo`、`focusRing`、`disabled`。覆盖深色、浅色、高对比深色、高对比浅色及四种品牌强调色；无扩展时沿用该 API 的默认深色。状态同时用文字和图标表达，不只靠颜色。
-- 新增可交互控件均 ≥ 48×48 dp；错误和结果使用 `Semantics(liveRegion: true)`。步骤按钮使用 `Wrap`，长文本换行。窄屏与桌面都不使用弹窗。
-
-### 平台差异
-
-- **Linux / Windows**：创作中心进入同一 `AgentConversationPage`；支持鼠标和 Ctrl 快捷键。
-- **macOS**：同一页面与数据路径；快捷键使用 Cmd。
-- **iOS / Android**：`compact: true` 时组合面板随既有页面纵向滚动，使用上移/下移按钮，不依赖拖拽。
-- **Web**：只使用 Web-safe Dart 和既有端口；不新增原生依赖。Web 优先级较低，不删除、不标为通过。
-- 验证视口：1440×900、1024×768、390×844。
 
 ## 六、实现设计
 
@@ -369,3 +359,47 @@ flutter analyze --no-pub lib/art_reachability_surfaces.dart lib/agent_approval_d
 | 日期 | 版本 | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `@啾啾` | 本文件全文 | 无；Agent 对话页仅逐条解析单条意图，底层已有原子多步路由 | 基于 `6998c7a6` 核实缺口，提出 Agent 对话页最多 8 步的组合剪辑、分割左右片段链接、逐步预览与编辑排序、整组撤销重做、锁定与错误 fail-closed、动态皮肤和五语种/RTL，限定 5 文件并列出 T1–T8 | 初版提审（待 4/4） |
+| 2026-12-31 | R2 | `@啾啾` | 第一节、第六节及新增 R2 编码与实证记录 | 主归属标注误写在后台任务中心；第六节存在重复片段；仅有规划 | 将本切片主归属改为组 A #2；删除原第 241–250 行重复片段；补录 R2 编码、静态检查与 15 个串行回归文件的结果 | R1 已齐 4/4，代码待其他 bot 独立复测 |
+
+## R2 编码与实证记录
+
+- **状态**：R1 规划已齐 4/4 审查通过；R2 编码完成，待其他 bot 独立复测后再合入 `feat/studio-foundation-20261125`。
+- **纯 RED**：`PURE_RED_EXIT_CODE=1`（`+0 -8`），T1–T8 在实现前均未通过。
+- **静态检查**：`flutter analyze --no-pub` 分析 4 个 `.dart` 文件（`agent_multistep_composer.dart`、`agent_approval_diff_card.dart`、`art_reachability_surfaces.dart`、`group_a_agent_multistep_composer_20261231_test.dart`）→ **No issues found!**。
+- **Web 安全注释**：`agent_multistep_composer.dart` 第 4 行改为 `/// Web-safe (pure Dart/Flutter UI without platform I/O, FFI, isolate, or DOM APIs)`。对 3 个库文件检索 `dart:io|dart:ffi|dart:isolate|dart:html|package:flutter/material.dart|DateTime.now|Timer.`，本次新增内容无匹配；仅 `art_reachability_surfaces.dart` 保留基线已有的 1 条说明性注释和 2 处 `DateTime.now()`。
+
+### 串行回归
+
+逐个文件独立进程执行：`timeout 120 flutter test --no-pub --concurrency=1 --timeout=30s <file>`。
+
+| # | 测试文件 | 通过 | 失败 | 跳过 | 退出码 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | `packages/studio_editor_ui/test/group_a_agent_multistep_composer_20261231_test.dart` | 8 | 0 | 0 | 0 |
+| 2 | `packages/studio_editor_ui/test/agent_approval_diff_card_m1_test.dart` | 9 | 0 | 0 | 0 |
+| 3 | `packages/studio_editor_ui/test/group_a_agent_timeline_marker_editing_20261231_test.dart` | 6 | 0 | 0 | 0 |
+| 4 | `packages/studio_editor_ui/test/agent_timeline_routing_playhead_ag1_20261225_test.dart` | 5 | 0 | 0 | 0 |
+| 5 | `packages/studio_editor_ui/test/agent_selected_clip_priority_ag3_20261225_test.dart` | 6 | 0 | 0 | 0 |
+| 6 | `packages/studio_editor_ui/test/agent_visual_and_transition_routing_ag4_20261225_test.dart` | 6 | 0 | 0 | 0 |
+| 7 | `packages/studio_editor_ui/test/agent_move_slip_slide_roll_routing_ag5_20261225_test.dart` | 18 | 0 | 0 | 0 |
+| 8 | `packages/studio_editor_ui/test/group_a_step4_agent_routing_t9_20261228_test.dart` | 9 | 0 | 0 | 0 |
+| 9 | `packages/studio_editor_ui/test/group_a_step4_agent_routing_t11_20261228_test.dart` | 6 | 0 | 0 | 0 |
+| 10 | `packages/studio_editor_ui/test/workbench_dynamic_theme_tokens_m47_20261231_test.dart` | 5 | 0 | 0 | 0 |
+| 11 | `packages/studio_editor_ui/test/i18n_main_workbench_wiring_20261231_test.dart` | 6 | 0 | 0 | 0 |
+| 12 | `packages/studio_editor_ui/test/strip_editing_bay_tokens_conformance_20261219_test.dart` | 3 | 0 | 0 | 0 |
+| 13 | `packages/studio_editor_ui/test/u3_workbench_coverage_and_bypass_guard_20261224_test.dart` | 12 | 0 | 0 | 0 |
+| 14 | `packages/studio_agent/test/timeline_capability_router_a1_test.dart` | 17 | 0 | 0 | 0 |
+| 15 | `packages/studio_agent/test/timeline_capability_router_a2_test.dart` | 22 | 0 | 0 | 0 |
+
+合计：15/15 个文件通过，**138 通过，0 失败，0 跳过**。
+
+### 严格 5 文件边界
+
+相对 `9e54803f`，本次仅改动以下 5 个文件，不含 `apps/studio_demo/analysis_options.yaml`：
+
+1. `packages/studio_editor_ui/lib/agent_multistep_composer.dart`
+2. `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`
+3. `packages/studio_editor_ui/lib/art_reachability_surfaces.dart`
+4. `packages/studio_editor_ui/test/group_a_agent_multistep_composer_20261231_test.dart`
+5. `docs/plans/2026-12-31-group-a-agent-multistep-timeline-composer-r1.md`
+
+以上为本实现提交的验证记录，限于云端 Linux 静态检查与串行 Flutter 测试；前文「诚实边界」中的各项验收限制继续有效，不合入 `main`。
