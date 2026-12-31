@@ -69,6 +69,97 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     'caption-batch-copy-preview-button',
   );
   static const Key copiedBadgeKey = Key('caption-batch-copied-badge');
+  static const Key searchInputKey = Key('caption-batch-search-input');
+  static const Key searchClearButtonKey = Key('caption-batch-search-clear');
+  static const Key findInputKey = Key('caption-batch-find-input');
+  static const Key replaceInputKey = Key('caption-batch-replace-input');
+  static const Key caseSensitiveToggleKey = Key(
+    'caption-batch-find-case-sensitive',
+  );
+  static const Key replaceAllButtonKey = Key(
+    'caption-batch-replace-all-button',
+  );
+  static const Key shiftMinus500Key = Key('caption-batch-shift-minus-500');
+  static const Key shiftMinus100Key = Key('caption-batch-shift-minus-100');
+  static const Key shiftPlus100Key = Key('caption-batch-shift-plus-100');
+  static const Key shiftPlus500Key = Key('caption-batch-shift-plus-500');
+
+  /// Pure batch find & replace planner. Matched cues are updated via
+  /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
+  /// to `manualFields` and protected against future ASR overwrites.
+  static ({
+    List<doc.CaptionCue> cues,
+    int matchedCues,
+    int totalReplacements,
+  }) planBatchFindReplace(
+    List<doc.CaptionCue> cues, {
+    required String query,
+    required String replacement,
+    bool caseSensitive = false,
+  }) {
+    if (query.isEmpty) {
+      return (cues: cues, matchedCues: 0, totalReplacements: 0);
+    }
+    final pattern = RegExp(RegExp.escape(query), caseSensitive: caseSensitive);
+    var matchedCues = 0;
+    var totalReplacements = 0;
+    final updated = <doc.CaptionCue>[];
+    for (final cue in cues) {
+      final matches = pattern.allMatches(cue.text).length;
+      if (matches == 0) {
+        updated.add(cue);
+        continue;
+      }
+      final nextText = cue.text.replaceAll(pattern, replacement);
+      if (nextText == cue.text) {
+        updated.add(cue);
+        continue;
+      }
+      matchedCues += 1;
+      totalReplacements += matches;
+      updated.add(cue.editText(nextText, automatic: false));
+    }
+    return (
+      cues: updated,
+      matchedCues: matchedCues,
+      totalReplacements: totalReplacements,
+    );
+  }
+
+  /// Pure exact-rational batch timing shift planner. Fails closed if any cue's
+  /// shifted start would be `< 0`, returning that cue's id in
+  /// `outOfBoundsCueId` without truncating or mutating cues.
+  static ({List<doc.CaptionCue> cues, String? outOfBoundsCueId})
+  planBatchTimingShift(
+    List<doc.CaptionCue> cues, {
+    required int deltaMs,
+  }) {
+    if (cues.isEmpty || deltaMs == 0) {
+      return (cues: cues, outOfBoundsCueId: null);
+    }
+    final delta = doc.Q.of(deltaMs, 1000);
+    final zero = doc.Q.of(0);
+    final shifted = <doc.CaptionCue>[];
+    for (final cue in cues) {
+      final nextStart = cue.range.start + delta;
+      if (nextStart < zero) {
+        return (cues: cues, outOfBoundsCueId: cue.id);
+      }
+      shifted.add(
+        doc.CaptionCue(
+          cue.id,
+          doc.TimeRange(nextStart, cue.range.duration),
+          cue.text,
+          language: cue.language,
+          manualFields: cue.manualFields,
+          anchorKind: cue.anchorKind,
+          anchorClipId: cue.anchorClipId,
+          anchorRange: cue.anchorRange,
+        ),
+      );
+    }
+    return (cues: shifted, outOfBoundsCueId: null);
+  }
 
   /// Permanent anti-whitewash honesty locks included in every deterministic
   /// sidecar export preview summary.
@@ -126,6 +217,11 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
 class _CaptionBatchDiagnosticsPanelState
     extends State<CaptionBatchDiagnosticsPanel> {
   final TextEditingController _textController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _findController = TextEditingController();
+  final TextEditingController _replaceController = TextEditingController();
+  String _searchQuery = '';
+  bool _caseSensitive = false;
   String? _selectedCueId;
   String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
@@ -160,6 +256,9 @@ class _CaptionBatchDiagnosticsPanelState
   void dispose() {
     widget.controller.session.removeListener(_onControllerChanged);
     _textController.dispose();
+    _searchController.dispose();
+    _findController.dispose();
+    _replaceController.dispose();
     super.dispose();
   }
 
@@ -308,6 +407,84 @@ class _CaptionBatchDiagnosticsPanelState
     });
   }
 
+  void _applyBatchFindReplace(List<doc.CaptionCue> cues) {
+    final query = _findController.text;
+    if (query.isEmpty) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '请输入要查找的字幕关键词';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final plan = CaptionBatchDiagnosticsPanel.planBatchFindReplace(
+      cues,
+      query: query,
+      replacement: _replaceController.text,
+      caseSensitive: _caseSensitive,
+    );
+    if (plan.matchedCues == 0) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '未找到匹配的字幕内容：「$query」';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage:
+          '已批量替换 ${plan.matchedCues} 条字幕（共 ${plan.totalReplacements} 处命中，已自动保护手改防 ASR 覆盖）',
+      idPrefix: 'caption_batch_replace',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
+  void _applyBatchTimingShift(List<doc.CaptionCue> cues, int deltaMs) {
+    if (cues.isEmpty) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage = '当前无字幕条目可偏移时码';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final plan = CaptionBatchDiagnosticsPanel.planBatchTimingShift(
+      cues,
+      deltaMs: deltaMs,
+    );
+    if (plan.outOfBoundsCueId != null) {
+      setState(() {
+        _copiedSummary = false;
+        _statusMessage =
+            '时码偏移已拦截：条目 ${plan.outOfBoundsCueId} 偏移后起点将小于 00:00.000';
+        _statusIsError = true;
+      });
+      return;
+    }
+    final sign = deltaMs > 0 ? '+' : '';
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
+      okMessage: '已整轨偏移 ${cues.length} 条字幕时码（$sign${deltaMs}ms）',
+      idPrefix: 'caption_batch_shift',
+    );
+    setState(() {
+      _copiedSummary = false;
+      _syncSelectionFromDocument();
+      _statusMessage = outcome.ok
+          ? outcome.message
+          : '${outcome.code}: ${outcome.message}';
+      _statusIsError = !outcome.ok;
+    });
+  }
+
   ({int num, int den}) _readSequenceFrameRate(Map<String, dynamic> docJson) {
     final sequences = (docJson['sequences'] as List?) ?? const <Object?>[];
     if (sequences.isEmpty || sequences.first is! Map) {
@@ -438,10 +615,14 @@ class _CaptionBatchDiagnosticsPanelState
         child: Text(label),
       ),
     );
-    if (selected == null) {
-      return button;
-    }
-    return Semantics(button: true, selected: selected, child: button);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        enabled: onPressed != null,
+        selected: selected,
+        child: button,
+      ),
+    );
   }
 
   @override
@@ -477,7 +658,7 @@ class _CaptionBatchDiagnosticsPanelState
         .where((c) => overlappingCueIds.contains(c.id))
         .length;
 
-    final filteredCues = switch (_cueFilter) {
+    final chipFilteredCues = switch (_cueFilter) {
       CaptionBatchCueFilter.all => cues,
       CaptionBatchCueFilter.manual => cues
           .where((c) => c.manualFields.isNotEmpty)
@@ -489,6 +670,12 @@ class _CaptionBatchDiagnosticsPanelState
           .where((c) => overlappingCueIds.contains(c.id))
           .toList(growable: false),
     };
+    final normalizedSearch = _searchQuery.trim().toLowerCase();
+    final filteredCues = normalizedSearch.isEmpty
+        ? chipFilteredCues
+        : chipFilteredCues
+              .where((c) => c.text.toLowerCase().contains(normalizedSearch))
+              .toList(growable: false);
 
     final styleDiagColor = preview.errorCode != null
         ? EditingBayTokens.statusError
@@ -612,27 +799,82 @@ class _CaptionBatchDiagnosticsPanelState
                     selected: _cueFilter == filter,
                     onPressed: () => _selectFilter(filter),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (filteredCues.isEmpty)
-              Container(
-                key: CaptionBatchDiagnosticsPanel.filterEmptyKey,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
-                  borderRadius: BorderRadius.circular(
-                    EditingBayTokens.cardRadius,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 160,
+                    maxWidth: 260,
                   ),
-                  border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                  child: TextField(
+                    key: CaptionBatchDiagnosticsPanel.searchInputKey,
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                        _copiedSummary = false;
+                      });
+                    },
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textPrimary),
+                      fontSize: 13,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText:
+                          '搜索关键词（${filteredCues.length}/${cues.length}）',
+                      labelStyle: const TextStyle(
+                        color: Color(EditingBayTokens.textSecondary),
+                        fontSize: 12,
+                      ),
+                      filled: true,
+                      fillColor: const Color(EditingBayTokens.surfaceRaised),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          EditingBayTokens.cardRadius,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                child: Text(
-                  '当前筛选「${_cueFilter.label}」暂无匹配字幕，可切回「全部」查看。',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
-                    fontSize: 12,
+                if (_searchQuery.isNotEmpty)
+                  _buildActionButton(
+                    key: CaptionBatchDiagnosticsPanel.searchClearButtonKey,
+                    label: '清空搜索',
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _copiedSummary = false;
+                      });
+                    },
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+            const SizedBox(height: 8),
+            if (filteredCues.isEmpty)
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: CaptionBatchDiagnosticsPanel.filterEmptyKey,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(EditingBayTokens.surfaceRaised),
+                    borderRadius: BorderRadius.circular(
+                      EditingBayTokens.cardRadius,
+                    ),
+                    border: Border.all(
+                      color: const Color(EditingBayTokens.hairline),
+                    ),
+                  ),
+                  child: Text(
+                    normalizedSearch.isEmpty
+                        ? '当前筛选「${_cueFilter.label}」暂无匹配字幕，可切回「全部」查看。'
+                        : '当前筛选「${_cueFilter.label}」+ 关键词「${_searchQuery.trim()}」暂无匹配字幕。',
+                    style: const TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               )
@@ -757,7 +999,9 @@ class _CaptionBatchDiagnosticsPanelState
           ],
           if (_statusMessage != null) ...[
             const SizedBox(height: 8),
-            Container(
+            Semantics(
+              liveRegion: true,
+              child: Container(
               key: const Key('caption-batch-status-banner'),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -784,6 +1028,7 @@ class _CaptionBatchDiagnosticsPanelState
                   fontSize: 12,
                 ),
               ),
+            ),
             ),
           ],
           const SizedBox(height: 12),
@@ -920,6 +1165,152 @@ class _CaptionBatchDiagnosticsPanelState
                   color: Color(EditingBayTokens.textPrimary),
                   fontSize: 12,
                 ),
+              ),
+            ),
+          ],
+          if (cues.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            // Slice C36: Inline batch find & replace + whole-track timing shift
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(EditingBayTokens.surfaceRaised),
+                borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+                border: Border.all(
+                  color: const Color(EditingBayTokens.hairline),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '批量查找替换 · 整轨时码偏移（单步可逆 · 自动防 ASR 覆盖）',
+                    style: TextStyle(
+                      color: Color(EditingBayTokens.textSecondary),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 140,
+                          maxWidth: 220,
+                        ),
+                        child: TextField(
+                          key: CaptionBatchDiagnosticsPanel.findInputKey,
+                          controller: _findController,
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            labelText: '查找内容',
+                            labelStyle: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 12,
+                            ),
+                            filled: true,
+                            fillColor: const Color(EditingBayTokens.surface),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                EditingBayTokens.cardRadius,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 140,
+                          maxWidth: 220,
+                        ),
+                        child: TextField(
+                          key: CaptionBatchDiagnosticsPanel.replaceInputKey,
+                          controller: _replaceController,
+                          style: const TextStyle(
+                            color: Color(EditingBayTokens.textPrimary),
+                            fontSize: 13,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            labelText: '替换为',
+                            labelStyle: const TextStyle(
+                              color: Color(EditingBayTokens.textSecondary),
+                              fontSize: 12,
+                            ),
+                            filled: true,
+                            fillColor: const Color(EditingBayTokens.surface),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                EditingBayTokens.cardRadius,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.caseSensitiveToggleKey,
+                        label: _caseSensitive ? '区分大小写：开' : '区分大小写：关',
+                        primary: _caseSensitive,
+                        selected: _caseSensitive,
+                        onPressed: () {
+                          setState(() {
+                            _caseSensitive = !_caseSensitive;
+                            _copiedSummary = false;
+                          });
+                        },
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.replaceAllButtonKey,
+                        label: '全部替换',
+                        primary: true,
+                        onPressed: () => _applyBatchFindReplace(cues),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        '整轨时码偏移：',
+                        style: TextStyle(
+                          color: Color(EditingBayTokens.textSecondary),
+                          fontSize: 12,
+                        ),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.shiftMinus500Key,
+                        label: '-500ms',
+                        onPressed: () => _applyBatchTimingShift(cues, -500),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.shiftMinus100Key,
+                        label: '-100ms',
+                        onPressed: () => _applyBatchTimingShift(cues, -100),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.shiftPlus100Key,
+                        label: '+100ms',
+                        onPressed: () => _applyBatchTimingShift(cues, 100),
+                      ),
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.shiftPlus500Key,
+                        label: '+500ms',
+                        onPressed: () => _applyBatchTimingShift(cues, 500),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
