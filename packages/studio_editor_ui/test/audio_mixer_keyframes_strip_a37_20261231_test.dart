@@ -381,6 +381,62 @@ void main() {
       expect(offsetPlan.shifted[1].valueDb, 3.0);
       expect(offsetPlan.shifted[1].interpolation, 'hold');
       expect(offsetPlan.shifted[2].valueDb, 12.0);
+      expect(offsetPlan.clampedCount, 1);
+
+      // Low-gain (-80 dB) & sub-0.1 dB precision must not be rounded or clamped at -60 dB.
+      final lowPrecisionSamples = <MixerKeyframeSample>[
+        MixerKeyframeSample(
+          localTime: doc.Q.of(0),
+          valueDb: -80.0,
+          interpolation: 'linear',
+        ),
+        MixerKeyframeSample(
+          localTime: doc.Q.of(1),
+          valueDb: -6.25,
+          interpolation: 'hold',
+        ),
+        MixerKeyframeSample(
+          localTime: doc.Q.of(2),
+          valueDb: -3.14,
+          interpolation: 'linear',
+        ),
+      ];
+      final lowMinus = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
+        lowPrecisionSamples,
+        deltaDb: -3.0,
+      );
+      expect(lowMinus.hasNetChange, isTrue);
+      expect(lowMinus.clampedCount, 0);
+      expect(lowMinus.shifted[0].valueDb, closeTo(-83.0, 1e-9));
+      expect(lowMinus.shifted[1].valueDb, closeTo(-9.25, 1e-9));
+      expect(lowMinus.shifted[2].valueDb, closeTo(-6.14, 1e-9));
+
+      final lowPlus = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
+        lowPrecisionSamples,
+        deltaDb: 3.0,
+      );
+      final roundTrip = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
+        lowPlus.shifted,
+        deltaDb: -3.0,
+      );
+      expect(roundTrip.clampedCount, 0);
+      expect(roundTrip.shifted[0].valueDb, closeTo(-80.0, 1e-9));
+      expect(roundTrip.shifted[1].valueDb, closeTo(-6.25, 1e-9));
+      expect(roundTrip.shifted[2].valueDb, closeTo(-3.14, 1e-9));
+
+      final lowerClamp = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
+        <MixerKeyframeSample>[
+          MixerKeyframeSample(
+            localTime: doc.Q.of(0),
+            valueDb: -95.0,
+            interpolation: 'linear',
+          ),
+        ],
+        deltaDb: -3.0,
+      );
+      expect(lowerClamp.hasNetChange, isTrue);
+      expect(lowerClamp.clampedCount, 1);
+      expect(lowerClamp.shifted[0].valueDb, -96.0);
 
       final saturated = AudioMixerKeyframesStrip.planBatchKeyframeOffset(
         <MixerKeyframeSample>[
@@ -471,6 +527,15 @@ void main() {
         expect(kfs[1]['value'], 3.0);
         expect(kfs[1]['interpolation'], 'hold');
         expect(kfs[2]['value'], 12.0);
+        // Inline status explicitly informs user when keyframes hit boundary clamp.
+        final bannerText = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(AudioMixerKeyframesStrip.feedbackBannerKey),
+            matching: find.byType(Text),
+          ),
+        );
+        expect(bannerText.data, contains('1 枚已触及边界'));
+        expect(bannerText.data, contains('钳制'));
 
         // 1-step Undo restores original values
         session.undo();
@@ -489,6 +554,62 @@ void main() {
         expect(kfs[0]['value'], -15.0);
         expect(kfs[1]['value'], -3.0);
         expect(kfs[2]['value'], 8.0);
+      },
+    );
+
+    testWidgets(
+      'T3b: -80 dB low gain and decimal precision round-trip without destructive rounding or -60 dB clamp',
+      (tester) async {
+        final session = _createSession();
+        final controller = session.professional;
+        addTearDown(session.dispose);
+
+        controller.applyDocumentEditOperation(
+          doc.CompoundEditOperation(
+            <doc.EditOperation>[
+              doc.SetGainKeyframe(_clip1Id, doc.Q.of(0), -80.0, interpolation: 'linear'),
+              doc.SetGainKeyframe(_clip1Id, doc.Q.of(1), -6.25, interpolation: 'hold'),
+              doc.SetGainKeyframe(_clip1Id, doc.Q.of(2), -3.14, interpolation: 'linear'),
+            ],
+            label: 'seed-low-precision-kf',
+          ),
+        );
+
+        await tester.pumpWidget(_wrapStrip(controller));
+        await tester.pumpAndSettle();
+
+        // Tap -3 dB: -80 dB must become -83 dB (never raised to -60 dB), decimals preserved.
+        await _tapVisible(
+          tester,
+          find.byKey(AudioMixerKeyframesStrip.batchOffsetMinus3DbKey),
+        );
+        var kfs = _gainKeyframesOf(controller.nleDocument, _clip1Id);
+        expect((kfs[0]['value'] as num).toDouble(), closeTo(-83.0, 1e-9));
+        expect((kfs[1]['value'] as num).toDouble(), closeTo(-9.25, 1e-9));
+        expect((kfs[2]['value'] as num).toDouble(), closeTo(-6.14, 1e-9));
+        final bannerAfterMinus = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(AudioMixerKeyframesStrip.feedbackBannerKey),
+            matching: find.byType(Text),
+          ),
+        );
+        expect(bannerAfterMinus.data, isNot(contains('钳制')));
+
+        // Undo then +3 dB -> -3 dB must round-trip losslessly.
+        session.undo();
+        await tester.pumpAndSettle();
+        await _tapVisible(
+          tester,
+          find.byKey(AudioMixerKeyframesStrip.batchOffsetPlus3DbKey),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(AudioMixerKeyframesStrip.batchOffsetMinus3DbKey),
+        );
+        kfs = _gainKeyframesOf(controller.nleDocument, _clip1Id);
+        expect((kfs[0]['value'] as num).toDouble(), closeTo(-80.0, 1e-9));
+        expect((kfs[1]['value'] as num).toDouble(), closeTo(-6.25, 1e-9));
+        expect((kfs[2]['value'] as num).toDouble(), closeTo(-3.14, 1e-9));
       },
     );
 

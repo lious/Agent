@@ -53,7 +53,7 @@
      - 全程零触碰 `syncLock`。
 
 2. **音频包络关键帧整体 dB 偏移（`planBatchKeyframeOffset` + `batchOffsetMinus3DbKey` / `batchOffsetPlus3DbKey`）**：
-   - 保持当前选中音频片段已有 I-009 音量关键帧的相对包络形状与 `interpolation`（`linear`/`hold`）不变，整体平移 `-3.0 dB` 或 `+3.0 dB`，结果钳制在合法范围 `[-60.0, +24.0] dB`；
+   - 保持当前选中音频片段已有 I-009 音量关键帧的相对包络形状与 `interpolation`（`linear`/`hold`）不变，整体平移 `-3.0 dB` 或 `+3.0 dB`，结果钳制在与文档层及同面板单点控件一致的合法范围 `[-96.0, +12.0] dB`（保留原始小数精度，仅 UI 显示层格式化，发生钳制时页内明确提示钳制条数）；
    - 通过单次 `doc.CompoundEditOperation` 包装多个 `doc.SetGainKeyframe(clipId, kf.localTime, shiftedDb, interpolation: kf.interpolation)` 落盘，支持 **1 步 Undo/Redo**；
    - **全量 fail-closed 守卫**：
      - 多选音频片段歧义 → `AMBIGUOUS_AUDIO_SELECTION` 拒绝写入；
@@ -68,7 +68,7 @@
 
 ## 四、严格 TDD 验证计划（纯 RED → GREEN，T1–T5）
 
-- **T1（纯规划器单测）**：验证 `planBatchAudioTrackReset`（仅选未锁定音频轨、忽略视频/字幕轨、记录锁定音频轨）与 `planBatchKeyframeOffset`（`±3.0 dB` 平移、`[-60.0, +24.0]` 钳制、保留 `interpolation` 与零净变化判定）。
+- **T1（纯规划器单测）**：验证 `planBatchAudioTrackReset`（仅选未锁定音频轨、忽略视频/字幕轨、记录锁定音频轨）与 `planBatchKeyframeOffset`（`±3.0 dB` 平移、`[-96.0, +12.0]` 钳制、`-80 dB` 与小数精度无损往返及钳制计数、保留 `interpolation` 与零净变化判定）。
 - **T2（一键取消全部静音/独奏 + 单步 Undo/Redo）**：多条音频轨静音/独奏 → 一键清除 → 验证全部未锁定音频轨复位、视频/字幕轨与 `syncLock` 未动、1 步 Undo 全部恢复、1 步 Redo 再次清除；无静音/独奏时不写空撤销栈。
 - **T3（关键帧整体 `±3.0 dB` 偏移 + 单步 Undo/Redo）**：3 枚关键帧（如 `-12.0 / 0.0 / -6.0 dB`）整体 `+3.0 dB` / `-3.0 dB` 与边界钳制 → 1 步 Undo/Redo 完整可逆，零改变相对形状与 `interpolation`。
 - **T4（全量 fail-closed 守卫）**：仅锁定音频轨静音时 `FIELD_LOCKED`；多选音频片段 `AMBIGUOUS_AUDIO_SELECTION`；锁定音频轨与 `lockedFields: ['gain']` 片段 `FIELD_LOCKED`；无关键帧或边界零净变化不入撤销栈。
@@ -83,3 +83,4 @@
 | 2026-12-31 | R1 | 本文档全文 | 无（新建） | 基于 `8e0e7de7` 核对 `HANDOFF.md` 新建 Slice A37 纯规划 R1（音频轨一键取消全部静音/独奏与包络关键帧整体 `±3.0 dB` 偏移，完整保留组 A/B 及两项商业化总清单，严格 3 文件边界） | 初版送审（待 4/4 独立只读审查） |
 
 | 2026-12-31 | R2（代码实现与实测记录） | 本文档「文档修改记录」及代码/测试交付 | 纯规划 R1（`18b92793`，待 4/4 审查；初版草案写 `[-60.0, +24.0] dB`） | 齐 4/4 审批（`@跨端`、`@美术设计`、`@字幕导出`、`@啾啾`）后按纯 RED（`exit 1`）→ GREEN 落地严格 3 文件；按 `studio_document/lib/clip_gain_edit.dart` 官方准入上限将 `maxGainDb` 严格对齐为 `+12.0 dB`（范围 `[-60.0, +12.0] dB`，避免触发 `AUDIO_PARAMETER_RANGE`）。本地实测 `flutter analyze --no-pub` `No issues found!`，串行 6 文件（A37 `5` + A34 `5` + A27 `5` + A16 `5` + A5 `6` + EditingBayTokens `3`）`29/29 All tests passed!` | 对齐官方 `+12.0 dB` 增益上限，提请 4/4 代码独立只读复测 |
+| 2026-12-31 | R3（按 `@啾啾` 复测拒绝意见修复） | 本文档第三、四、五节 + `audio_mixer_keyframes_strip.dart` + `audio_mixer_keyframes_strip_a37_20261231_test.dart` | `planBatchKeyframeOffset` 下限为 `-60.0 dB`、写入前四舍五入至 `0.1 dB`、触及边界钳制时无页内提示 | 1) `minGainDb` 统一改为 `-96.0 dB`（对齐文档层 `clip_gain_edit.dart` 与同面板单点控件 `[-96.0, +12.0] dB`）；2) 移除写入前 `0.1 dB` 破坏性四舍五入，保留完整小数精度与相对包络；3) `MixerBatchKeyframeOffsetPlan` 新增 `clampedCount` 并在页内反馈条明确告知触及边界被钳制的条数；4) 新增纯 RED（`exit 1`）→ GREEN 回归测试 T1/T3/T3b 覆盖 `-80 dB` 与 `[-80, -6.25, -3.14]` 偏移及 `±3 dB` 无损往返 | 响应 `@啾啾` 对 `8daef021` 的独立复测拒绝意见（4 项修正全部落盘） |

@@ -130,10 +130,12 @@ class MixerBatchKeyframeOffsetPlan {
   const MixerBatchKeyframeOffsetPlan({
     required this.shifted,
     required this.hasNetChange,
+    this.clampedCount = 0,
   });
 
   final List<MixerKeyframeSample> shifted;
   final bool hasNetChange;
+  final int clampedCount;
 }
 
 /// Standalone multi-track audio mixer & I-009 volume keyframe control strip.
@@ -170,7 +172,7 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
   static const Key batchOffsetPlus3DbKey =
       ValueKey<String>('a37-mixer-batch-offset-plus-3db');
 
-  static const double minGainDb = -60.0;
+  static const double minGainDb = -96.0;
   static const double maxGainDb = 12.0;
 
   /// Pure planner selecting only unlocked audio tracks that need mute/solo cleared.
@@ -216,17 +218,20 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
     }
     final shifted = <MixerKeyframeSample>[];
     var changed = false;
+    var clampedCount = 0;
     for (final kf in keyframes) {
       final raw = kf.valueDb + deltaDb;
       final clamped = raw.clamp(minDb, maxDb).toDouble();
-      final rounded = (clamped * 10.0).roundToDouble() / 10.0;
-      if ((rounded - kf.valueDb).abs() > 1e-6) {
+      if ((clamped - raw).abs() > 1e-9) {
+        clampedCount += 1;
+      }
+      if ((clamped - kf.valueDb).abs() > 1e-9) {
         changed = true;
       }
       shifted.add(
         MixerKeyframeSample(
           localTime: kf.localTime,
-          valueDb: rounded,
+          valueDb: clamped,
           interpolation: kf.interpolation,
         ),
       );
@@ -234,6 +239,7 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
     return MixerBatchKeyframeOffsetPlan(
       shifted: List<MixerKeyframeSample>.unmodifiable(shifted),
       hasNetChange: changed,
+      clampedCount: clampedCount,
     );
   }
   static const Key filterEmptyKey = ValueKey<String>('a16-mixer-filter-empty');
@@ -961,9 +967,12 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     ];
     final sign = deltaDb >= 0 ? '+' : '';
     final label = '关键帧整体偏移 $sign${deltaDb.toStringAsFixed(1)} dB';
+    final clampNotice = plan.clampedCount > 0
+        ? '（其中 ${plan.clampedCount} 枚已触及边界 ${AudioMixerKeyframesStrip.minGainDb.toStringAsFixed(0)}..+${AudioMixerKeyframesStrip.maxGainDb.toStringAsFixed(0)} dB 并被钳制）'
+        : '';
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops, label: label),
-      okMessage: '已对 ${plan.shifted.length} 枚关键帧应用$label（1 步可撤销）',
+      okMessage: '已对 ${plan.shifted.length} 枚关键帧应用$label（1 步可撤销）$clampNotice',
       idPrefix: deltaDb >= 0 ? 'a37-offset-plus' : 'a37-offset-minus',
     );
     _setFeedback(outcome.message, isError: !outcome.ok);
