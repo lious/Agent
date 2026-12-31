@@ -4,6 +4,8 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+
+import 'workbench_archive_preset_crop_theme_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 class WorkbenchThemeSwitcherPanel extends StatelessWidget {
@@ -31,7 +33,8 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final palette = EditingBayPalette.of(context);
+        final locale = m65LocaleOf(context);
+    final palette = EditingBayPalette.of(context);
         return Material(
           key: panelKey,
           color: palette.surfaceColor,
@@ -52,21 +55,33 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Icon(
                           Icons.palette_outlined,
                           size: EditingBayTokens.iconSizePanel,
                           color: palette.accentColor,
                         ),
-                        const SizedBox(width: 8),
                         Text(
-                          '外观与多皮肤主题',
+                          M65ThemeSwitcherStrings.panelTitle(locale),
                           style: TextStyle(
                             color: palette.textPrimaryColor,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Directionality(
+                          key: const Key('m65_theme_switcher_technical_ltr'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '${controller.skinMode.name} · ${controller.accentPreset.name}',
+                            style: TextStyle(
+                              color: palette.textSecondaryColor,
+                              fontSize: 10,
+                            ),
                           ),
                         ),
                       ],
@@ -90,7 +105,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                                 ? palette.disabledColor
                                 : palette.textPrimaryColor,
                           ),
-                          child: const Text('恢复默认'),
+                          child: Text(M65ThemeSwitcherStrings.resetDefaults(locale)),
                         ),
                       ),
                     ),
@@ -101,7 +116,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                   key: activeStatusKey,
                   liveRegion: true,
                   child: Text(
-                    '当前皮肤：${controller.skinMode.displayName} · 强调色：${controller.accentPreset.displayName}',
+                    M65ThemeSwitcherStrings.activeStatus(locale, skin: controller.skinMode, accent: controller.accentPreset),
                     style: TextStyle(
                       color: palette.textSecondaryColor,
                       fontSize: 13,
@@ -110,7 +125,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '界面皮肤',
+                  M65ThemeSwitcherStrings.skinSectionLabel(locale),
                   style: TextStyle(
                     color: palette.textPrimaryColor,
                     fontSize: 13,
@@ -134,7 +149,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '强调色预设',
+                  M65ThemeSwitcherStrings.accentSectionLabel(locale),
                   style: TextStyle(
                     color: palette.textPrimaryColor,
                     fontSize: 13,
@@ -175,7 +190,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '状态预览：',
+                          M65ThemeSwitcherStrings.previewLabel(locale),
                           style: TextStyle(
                             color: palette.textSecondaryColor,
                             fontSize: 12,
@@ -215,7 +230,7 @@ class WorkbenchThemeSwitcherPanel extends StatelessWidget {
                   key: honestyNoticeKey,
                   liveRegion: true,
                   child: Text(
-                    '说明：当前为单进程内存态主题切换与 JSON 编解码能力，暂未接入磁盘跨重启落盘、跨端云同步或系统主题原生监听。',
+                    M65ThemeSwitcherStrings.honestyNotice(locale),
                     style: TextStyle(
                       color: palette.textSecondaryColor,
                       fontSize: 12,
@@ -248,6 +263,7 @@ class _SkinOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = m65LocaleOf(context);
     final sample = EditingBayPalette.resolve(
       skinMode: mode,
       accentPreset: accentPreset,
@@ -257,7 +273,7 @@ class _SkinOptionCard extends StatelessWidget {
         button: true,
         selected: selected,
         enabled: true,
-        label: mode.displayName,
+        label: M65ThemeSwitcherStrings.skinModeName(locale, mode),
         child: Material(
           color: selected
               ? activePalette.surfaceRaisedColor
@@ -307,7 +323,7 @@ class _SkinOptionCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      mode.displayName,
+                      M65ThemeSwitcherStrings.skinModeName(locale, mode),
                       style: TextStyle(
                         color: activePalette.textPrimaryColor,
                         fontSize: 13,
@@ -342,6 +358,7 @@ class _AccentOptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = m65LocaleOf(context);
     final sample = EditingBayPalette.resolve(
       skinMode: skinMode,
       accentPreset: preset,
@@ -351,7 +368,7 @@ class _AccentOptionChip extends StatelessWidget {
         button: true,
         selected: selected,
         enabled: true,
-        label: preset.displayName,
+        label: M65ThemeSwitcherStrings.accentPresetName(locale, preset),
         child: Material(
           color: selected
               ? activePalette.surfaceRaisedColor
@@ -393,7 +410,7 @@ class _AccentOptionChip extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      preset.displayName,
+                      M65ThemeSwitcherStrings.accentPresetName(locale, preset),
                       style: TextStyle(
                         color: activePalette.textPrimaryColor,
                         fontSize: 13,
@@ -526,7 +543,8 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
     return AnimatedBuilder(
       animation: activeController,
       builder: (context, _) {
-        final palette = EditingBayPalette.of(context);
+        final locale = m65LocaleOf(context);
+    final palette = EditingBayPalette.of(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -555,7 +573,7 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
                       child: Semantics(
                         button: true,
                         enabled: true,
-                        label: '切换界面皮肤：${activeController.skinMode.displayName}',
+                        label: M65ThemeSwitcherStrings.cycleSkinSemantics(locale, activeController.skinMode),
                         child: OutlinedButton.icon(
                           key: WorkbenchThemeQuickBar.cycleSkinButtonKey,
                           onPressed: () => _cycleSkin(activeController),
@@ -573,7 +591,7 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
                             size: EditingBayTokens.iconSizePanel,
                             color: palette.accentColor,
                           ),
-                          label: Text(activeController.skinMode.displayName),
+                          label: Text(M65ThemeSwitcherStrings.skinModeName(locale, activeController.skinMode)),
                         ),
                       ),
                     ),
@@ -590,7 +608,7 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
                         button: true,
                         selected: _expanded,
                         enabled: true,
-                        label: _expanded ? '收起外观设置' : '更多外观设置',
+                        label: M65ThemeSwitcherStrings.toggleMoreSemantics(locale, _expanded),
                         child: OutlinedButton.icon(
                           key: WorkbenchThemeQuickBar.expandPanelButtonKey,
                           onPressed: () =>
@@ -617,7 +635,7 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
                             size: EditingBayTokens.iconSizePanel,
                             color: palette.accentColor,
                           ),
-                          label: Text(_expanded ? '收起外观' : '更多外观'),
+                          label: Text(M65ThemeSwitcherStrings.toggleMoreLabel(locale, _expanded)),
                         ),
                       ),
                     ),
@@ -625,7 +643,7 @@ class _WorkbenchThemeQuickBarState extends State<WorkbenchThemeQuickBar> {
                       key: WorkbenchThemeQuickBar.statusLabelKey,
                       liveRegion: true,
                       child: Text(
-                        '${activeController.skinMode.displayName} · ${activeController.accentPreset.displayName}',
+                        '${M65ThemeSwitcherStrings.skinModeName(locale, activeController.skinMode)} · ${M65ThemeSwitcherStrings.accentPresetName(locale, activeController.accentPreset)}',
                         style: TextStyle(
                           color: palette.textSecondaryColor,
                           fontSize: 12,
@@ -665,6 +683,7 @@ class _QuickAccentDotButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = m65LocaleOf(context);
     final sample = EditingBayPalette.resolve(
       skinMode: skinMode,
       accentPreset: preset,
@@ -674,7 +693,7 @@ class _QuickAccentDotButton extends StatelessWidget {
         button: true,
         selected: selected,
         enabled: true,
-        label: preset.displayName,
+        label: M65ThemeSwitcherStrings.accentPresetName(locale, preset),
         child: Material(
           color: selected
               ? activePalette.surfaceRaisedColor

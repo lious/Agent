@@ -48,3 +48,4 @@
 | 版本 | 日期 | 修改摘要 |
 | --- | --- | --- |
 | R1 | 2027-01-01 | 初版纯规划：锁定流式归档 / 预设缩略图网格 / 源字幕裁切诚实边界 / 皮肤切换器 4 面板 101 行中文 5 语种 + 阿语 RTL 方案、严格 7 文件零冲突边界、响应式双向热切与自定义名称保留约束、T1–T6 纯 RED → GREEN 验收计划；未改代码、未运行测试，待 4/4 审查 |
+| R2 | 2027-01-01 | 齐 4/4 通过后按纯 RED → GREEN 完成实现：纯 RED（零 `lib/` 改动前）`M65_PURE_RED_EXIT_CODE=1`（`+2 -4`，真实 CJK/LTR/红线断言失败）；GREEN 新增 `workbench_archive_preset_crop_theme_4panels_i18n.dart` 并完成 `preset_thumbnail_preview_grid.dart`（保留公开 `const` 预设列表向后兼容 + 结构化错误状态双向热切）、`caption_source_range_crop_panel.dart`（保持已关闭项诚实拒绝边界与结构化状态热切）、`workbench_theme_switcher_panel.dart`（含 `skinMode`/`accentPreset` 全 5 语翻译与窄屏 `Wrap` 零溢出）非注释中文清零；`streaming_archive_panel.dart` 严格遵守既有 X33 T5 零新增 import 契约，将 `titleZh` 收拢入文件内 5 语 `_ArchivePanelI18n` 并补齐 `m65_streaming_archive_technical_ltr` 守卫（与其余 3 处常驻纯技术 LTR 守卫合计 4 处）；`flutter analyze --no-pub` 6 项 `No issues found!`，6 套件串行全绿（仅限云端 Linux 口径）。 |

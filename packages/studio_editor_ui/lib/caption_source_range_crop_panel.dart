@@ -12,14 +12,11 @@ import 'package:studio_sdk/explicit_source_caption_crop_preview.dart';
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_archive_preset_crop_theme_4panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
-const String _kNonSourceHint =
-    '仅源锚定（source）字幕支持显式源区间裁切；非显式时间线编辑仍整组拒绝 ANCHOR_OUT_OF_RANGE';
-const String _kParseErrorText = '请输入合法的非负起始毫秒与时长毫秒。';
-const String _kNonPositiveDurationRefusal =
-    '拟去掉的源区间时长必须大于 0（INVALID_TIME_RANGE）。';
+
 
 final class _CaptionEntry {
   const _CaptionEntry({
@@ -144,6 +141,7 @@ class _CaptionSourceRangeCropPanelState
     var startText = '$defaultStartMs';
     var durText = '$defaultDurMs';
 
+    final locale = m65LocaleOf(hostContext);
     final confirmed = await showDialog<(doc.Q, doc.Q)>(
       context: hostContext,
       builder: (dialogContext) => StatefulBuilder(
@@ -155,12 +153,12 @@ class _CaptionSourceRangeCropPanelState
           String? nonPositiveDurRefusal;
 
           if (startMs == null || startMs < 0 || durMs == null) {
-            parseError = _kParseErrorText;
+            parseError = M65CaptionCropStrings.parseError(locale);
           } else if (durMs <= 0) {
             // Do not call buildExplicitSourceCaptionCropPreview when duration <= 0:
             // TimeRange throws INVALID_RANGE before the crop contract's
             // INVALID_TIME_RANGE check. Surface an honest refusal and disable confirm.
-            nonPositiveDurRefusal = _kNonPositiveDurationRefusal;
+            nonPositiveDurRefusal = M65CaptionCropStrings.nonPositiveDurationRefusal(locale);
           } else {
             preview = widget.controller.previewExplicitSourceCaptionCrop(
               captionId: entry.id,
@@ -173,7 +171,7 @@ class _CaptionSourceRangeCropPanelState
 
           return AlertDialog(
             key: const Key('pro-caption-source-crop-dialog'),
-            title: const Text('源区间裁切确认'),
+            title: Text(M65CaptionCropStrings.dialogTitle(locale)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -182,16 +180,16 @@ class _CaptionSourceRangeCropPanelState
                   TextFormField(
                     key: const Key('pro-caption-crop-remove-start-ms'),
                     initialValue: startText,
-                    decoration: const InputDecoration(
-                      labelText: '拟去掉源区间起点（相对宿主源起点，ms）',
+                    decoration: InputDecoration(
+                      labelText: M65CaptionCropStrings.startMsLabel(locale),
                     ),
                     onChanged: (v) => setDialogState(() => startText = v),
                   ),
                   TextFormField(
                     key: const Key('pro-caption-crop-remove-duration-ms'),
                     initialValue: durText,
-                    decoration: const InputDecoration(
-                      labelText: '拟去掉源区间时长（ms）',
+                    decoration: InputDecoration(
+                      labelText: M65CaptionCropStrings.durationMsLabel(locale),
                     ),
                     onChanged: (v) => setDialogState(() => durText = v),
                   ),
@@ -213,23 +211,23 @@ class _CaptionSourceRangeCropPanelState
                       ),
                     ),
                   if (preview != null) ...[
-                    Text('字幕编号：${preview.captionId}'),
-                    Text('原文：${preview.text}'),
+                    Text(M65CaptionCropStrings.captionIdLine(locale, preview.captionId)),
+                    Text(M65CaptionCropStrings.originalTextLine(locale, preview.text)),
                     if (preview.beforeSourceRange != null)
                       Text(
-                        '裁切前源区间：${_formatCropRange(preview.beforeSourceRange!)}',
+                        M65CaptionCropStrings.beforeSourceRangeLine(locale, _formatCropRange(preview.beforeSourceRange!)),
                       ),
                     if (preview.beforeTimelineRange != null)
                       Text(
-                        '裁切前时间线区间：${_formatCropRange(preview.beforeTimelineRange!)}',
+                        M65CaptionCropStrings.beforeTimelineRangeLine(locale, _formatCropRange(preview.beforeTimelineRange!)),
                       ),
                     Text(
-                      '拟去掉源区间：${_formatCropRange(preview.removeSourceRange)}',
+                      M65CaptionCropStrings.removeSourceRangeLine(locale, _formatCropRange(preview.removeSourceRange)),
                     ),
                     const SizedBox(height: 8),
                     if (!preview.canApply)
                       Text(
-                        preview.refusalMessage ?? '无法执行源区间裁切。',
+                        preview.refusalMessage ?? M65CaptionCropStrings.defaultRefusal(locale),
                         key: const Key('pro-caption-crop-preview-refusal'),
                         style: const TextStyle(
                           color: Color(EditingBayTokens.statusError),
@@ -237,9 +235,9 @@ class _CaptionSourceRangeCropPanelState
                       )
                     else if (preview.shape ==
                         doc.ExplicitSourceCaptionCropShape.croppedEmpty)
-                      const Text(
-                        '裁切后：整条字幕裁空删除（撤销可恢复）',
-                        key: Key('pro-caption-crop-preview-after'),
+                      Text(
+                        M65CaptionCropStrings.croppedEmptyLabel(locale),
+                        key: const Key('pro-caption-crop-preview-after'),
                       )
                     else ...[
                       if (preview.splitWarning != null)
@@ -256,7 +254,7 @@ class _CaptionSourceRangeCropPanelState
                         children: [
                           for (final piece in preview.afterPieces)
                             Text(
-                              '保留段 ${piece.captionId}：源区间 ${_formatCropRange(piece.sourceRange)} · 时间线 ${_formatCropRange(piece.timelineRange)}',
+                              M65CaptionCropStrings.keptPieceLine(locale, captionId: piece.captionId, sourceRange: _formatCropRange(piece.sourceRange), timelineRange: _formatCropRange(piece.timelineRange)),
                             ),
                         ],
                       ),
@@ -277,7 +275,7 @@ class _CaptionSourceRangeCropPanelState
                     minimumSize: const Size(_kMinTouch, _kMinTouch),
                   ),
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('取消'),
+                  child: Text(M65CaptionCropStrings.cancelButton(locale)),
                 ),
               ),
               ConstrainedBox(
@@ -296,7 +294,7 @@ class _CaptionSourceRangeCropPanelState
                           doc.Q.of(durMs!, 1000),
                         ))
                       : null,
-                  child: const Text('确认裁切'),
+                  child: Text(M65CaptionCropStrings.confirmCropButton(locale)),
                 ),
               ),
             ],
@@ -322,6 +320,8 @@ class _CaptionSourceRangeCropPanelState
 
   @override
   Widget build(BuildContext context) {
+    final locale = m65LocaleOf(context);
+    final palette = EditingBayPalette.of(context);
     final entries = _readCaptions();
     _CaptionEntry? selected;
     if (_selectedCaptionId != null) {
@@ -346,17 +346,35 @@ class _CaptionSourceRangeCropPanelState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '显式源字幕区间裁切',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: Color(EditingBayTokens.textPrimary),
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                M65CaptionCropStrings.panelTitle(locale),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Color(palette.textPrimary),
+                ),
+              ),
+              Directionality(
+                key: const Key('m65_caption_crop_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'ExplicitSourceCaptionCrop',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Color(palette.textSecondary),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           if (entries.isEmpty)
-            const Text(
-              '当前工程暂无时间线字幕。',
+            Text(
+              M65CaptionCropStrings.emptyCaptions(locale),
               style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
             )
           else
@@ -415,13 +433,13 @@ class _CaptionSourceRangeCropPanelState
               onPressed: canOpenCrop
                   ? () => _openCropDialog(context, selected!)
                   : null,
-              child: const Text('打开源区间裁切'),
+              child: Text(M65CaptionCropStrings.openCropButton(locale)),
             ),
           ),
           if (!canOpenCrop) ...[
             const SizedBox(height: 6),
-            const Text(
-              _kNonSourceHint,
+            Text(
+              M65CaptionCropStrings.nonSourceHint(locale),
               key: Key('pro-caption-source-crop-hint'),
               style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
             ),
@@ -429,7 +447,7 @@ class _CaptionSourceRangeCropPanelState
           if (_lastStatusMessage != null) ...[
             const SizedBox(height: 6),
             Text(
-              _lastStatusMessage!,
+              M65CaptionCropStrings.statusOutcome(locale, ok: !_lastStatusError, rawMessage: _lastStatusMessage!),
               key: const Key('pro-caption-source-crop-status'),
               style: TextStyle(
                 color: Color(
