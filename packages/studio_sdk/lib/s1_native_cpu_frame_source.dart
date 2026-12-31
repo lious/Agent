@@ -50,6 +50,17 @@ export 'package:studio_motion_fx/studio_motion_fx.dart'
 /// Bind with workbench timeline (not StudioWorkspace.current):
 /// `S1NativeCpuFrameSource(liveDocument: () => session.nleDocument,
 ///   previewDocumentAt: workspace.previewTimelineDocumentAt)`.
+/// Compound-clip path-grade plan. [innerBackgroundRgba8] is non-null only for
+/// the opaque inner background path (R1).
+typedef _CompoundGradePlan = ({
+  String compoundId,
+  String? leafId,
+  List<int>? innerBackgroundRgba8,
+  int leafOpacityQ16,
+  int outerOpacityQ16,
+  String? childSeqId,
+});
+
 final class NestedRenderedRgbaLayer {
   const NestedRenderedRgbaLayer({
     required this.rgba,
@@ -376,7 +387,29 @@ final class S1NativeCpuFrameSource {
     late int height;
     late Uint8List rgba;
 
-    if (singleCompoundPlan != null) {
+    if (singleCompoundPlan != null &&
+        singleCompoundPlan.innerBackgroundRgba8 != null) {
+      final cw = graph.previewWidth;
+      final ch = graph.previewHeight;
+      rgba = await _renderOpaqueInnerBackgroundCompound(
+        plan: singleCompoundPlan,
+        sampleDoc: doc,
+        time: time,
+        outputWidth: cw,
+        outputHeight: ch,
+        snapshot: input.snapshot,
+      );
+      rgba = await _stackOverBackground(
+        width: cw,
+        height: ch,
+        backgroundRgba8: singleBackground,
+        layers: [
+          (rgba: rgba, opacityQ16: singleCompoundPlan.outerOpacityQ16),
+        ],
+      );
+      width = cw;
+      height = ch;
+    } else if (singleCompoundPlan != null) {
       final layer = await previewLayerDocumentAt!(doc, time);
       var lw = layer.width;
       var lh = layer.height;
@@ -1739,7 +1772,7 @@ final class S1NativeCpuFrameSource {
   /// Inner-to-outer: I[1] = G[leaf](X0); I[0] = G[compound](I[1]).
   static Uint8List _gradeCompoundPathRgba(
     Uint8List rgba,
-    ({String compoundId, String? leafId}) plan,
+    _CompoundGradePlan plan,
     NormalizedTimelineSnapshot snapshot,
   ) {
     var out = rgba;
@@ -1752,7 +1785,7 @@ final class S1NativeCpuFrameSource {
 
   /// Admission for one root track (R2 §3.1, §3.2, §4). Returns the path-grade
   /// plan when this track's nested compound needs the new coverage path.
-  static ({String compoundId, String? leafId})? _admitCompoundGradeTrack({
+  static _CompoundGradePlan? _admitCompoundGradeTrack({
     required List<TimelineVideoPoint> layers,
     required TimelineVideoPoint point,
     required Map<String, dynamic> docJson,
@@ -1811,7 +1844,7 @@ final class S1NativeCpuFrameSource {
     if (hasSnapshotDoc && pathGrade) throw _nestSnapshotEffectUnsupported;
 
     final hasInnerBackground = nested.any((l) => l.isBackground);
-    if (hasInnerBackground && pathGrade) throw _nestSnapshotEffectUnsupported;
+    final opaqueInnerPath = hasInnerBackground && pathGrade;
 
     final t = fps.quantize(time, Rounding.floor);
     final c0Start = _compoundRangeField(compound, 'timelineRange', 'start');
@@ -1858,7 +1891,233 @@ final class S1NativeCpuFrameSource {
     }
 
     if (!pathGrade) return null;
-    return (compoundId: compoundId, leafId: leafId);
+    if (!opaqueInnerPath) {
+      return (
+        compoundId: compoundId,
+        leafId: leafId,
+        innerBackgroundRgba8: null,
+        leafOpacityQ16: 65536,
+        outerOpacityQ16: 65536,
+        childSeqId: null,
+      );
+    }
+
+    // R1 opaque inner background path (plan §3.1, §3.2).
+    final backgrounds = nested.where((l) => l.isBackground).toList();
+    if (childSeq == null ||
+        backgrounds.length != 1 ||
+        nested.any((l) => l.sourceDocumentJson != null)) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+    final childSeqId = childSeq['id'];
+    if (childSeqId is! String) throw _nestSnapshotEffectUnsupported;
+    final innerBackgroundRgba8 = _quantizeOpaqueInnerBackground(
+      childSeq['backgroundRGBA'],
+      backgrounds.single.backgroundRGBA,
+    );
+
+    // Outer clip's OWN transform2d (not the leaf-composed layer transform).
+    _refuseOpaqueInnerOuterTransform(docJson, compound, l0);
+
+    var leafOpacityQ16 = 65536;
+    if (content.isNotEmpty && leafId != null) {
+      final leafClip = _compoundClipInSequence(childSeq, leafId);
+      if (leafClip == null) throw _nestSnapshotEffectUnsupported;
+      final l1 =
+          _compoundRangeField(compound, 'sourceRange', 'start') +
+          l0 -
+          _compoundRangeField(leafClip, 'timelineRange', 'start');
+      leafOpacityQ16 = clipOpacityQ16(docJson, leafClip, l1);
+    }
+    final outerOpacityQ16 = _outerCompoundOpacityQ16(docJson, compound, l0);
+    return (
+      compoundId: compoundId,
+      leafId: leafId,
+      innerBackgroundRgba8: innerBackgroundRgba8,
+      leafOpacityQ16: leafOpacityQ16,
+      outerOpacityQ16: outerOpacityQ16,
+      childSeqId: childSeqId,
+    );
+  }
+
+  /// Validates the child sequence background (4 finite numbers in [0,1]) and
+  /// its consistency with the projected background layer, then quantizes with
+  /// `u8(c) = (c * 255).round()`. A positive alpha that quantizes to 0 yields
+  /// a fully transparent background.
+  static List<int> _quantizeOpaqueInnerBackground(
+    Object? raw,
+    List<double>? layerBackground,
+  ) {
+    if (raw is! List || raw.length != 4) throw _nestSnapshotEffectUnsupported;
+    final values = <double>[];
+    for (final v in raw) {
+      if (v is! num) throw _nestSnapshotEffectUnsupported;
+      final d = v.toDouble();
+      if (!d.isFinite || d < 0.0 || d > 1.0) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+      values.add(d);
+    }
+    if (layerBackground == null || layerBackground.length != 4) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+    for (var i = 0; i < 4; i++) {
+      if (layerBackground[i] != values[i]) throw _nestSnapshotEffectUnsupported;
+    }
+    final bytes = <int>[
+      for (final d in values) (d * 255.0).round().clamp(0, 255),
+    ];
+    if (bytes[3] == 0) return const [0, 0, 0, 0];
+    return bytes;
+  }
+
+  /// The outer compound clip's own enabled transform2d must be absent, disabled
+  /// or statically identity; any keyframe or a non-identity value refuses.
+  static void _refuseOpaqueInnerOuterTransform(
+    Map<String, dynamic> docJson,
+    Map<String, dynamic> outer,
+    Q outerLocalTime,
+  ) {
+    for (final e in admittedClipEffects(docJson, outer)) {
+      if (e['type'] != 'transform2d' || e['enabled'] == false) continue;
+      final keyframes = e['keyframes'];
+      if (keyframes is List && keyframes.isNotEmpty) {
+        throw _nestSnapshotEffectUnsupported;
+      }
+    }
+    if (clipTransform2d(docJson, outer, outerLocalTime) != null) {
+      throw _nestSnapshotEffectUnsupported;
+    }
+  }
+
+  /// Mirrors nest projection `_opacityQ16ForNestClipAt` for the outer clip.
+  static int _outerCompoundOpacityQ16(
+    Map<String, dynamic> docJson,
+    Map<String, dynamic> compound,
+    Q localTime,
+  ) {
+    final effectsById = <Object?, Map>{};
+    final effects = docJson['effects'];
+    if (effects is List) {
+      for (final raw in effects) {
+        if (raw is Map) effectsById[raw['id']] = raw;
+      }
+    }
+    for (final rawId in (compound['effectIds'] as List?) ?? const []) {
+      final e = effectsById[rawId];
+      if (e != null && e['type'] == 'opacity') {
+        if (e['enabled'] == false) return 65536;
+        final points = validatedOpacityPoints(e, compound);
+        final value = opacityValueAt(e, localTime, points: points);
+        return (value * 65536.0).round().clamp(0, 65536);
+      }
+    }
+    return 65536;
+  }
+
+  static Object? _deepCopyJson(Object? v) {
+    if (v is Map) {
+      return <String, dynamic>{
+        for (final e in v.entries) e.key as String: _deepCopyJson(e.value),
+      };
+    }
+    if (v is List) return <Object?>[for (final x in v) _deepCopyJson(x)];
+    return v;
+  }
+
+  /// Steps 1–4 of the opaque inner background path. Returns the outer-graded
+  /// inner picture; the outer opacity is applied once by the root stack.
+  Future<Uint8List> _renderOpaqueInnerBackgroundCompound({
+    required _CompoundGradePlan plan,
+    required ProjectDocument sampleDoc,
+    required Q time,
+    required int outputWidth,
+    required int outputHeight,
+    required NormalizedTimelineSnapshot snapshot,
+  }) async {
+    final expectedBytes = outputWidth * outputHeight * 4;
+    final background = plan.innerBackgroundRgba8!;
+    Uint8List fillBackground() {
+      final d = Uint8List(expectedBytes);
+      for (var i = 0; i < expectedBytes; i += 4) {
+        d[i] = background[0];
+        d[i + 1] = background[1];
+        d[i + 2] = background[2];
+        d[i + 3] = background[3];
+      }
+      return d;
+    }
+
+    final leafId = plan.leafId;
+    Uint8List inner;
+    if (leafId == null) {
+      // Inner gap: no sampling at all.
+      inner = fillBackground();
+    } else {
+      // Step 1: sample a copy whose target child background is transparent.
+      final copyJson = _deepCopyJson(sampleDoc.toJson()) as Map<String, dynamic>;
+      var found = false;
+      final seqs = copyJson['sequences'];
+      if (seqs is List) {
+        for (final rawSeq in seqs) {
+          if (rawSeq is Map && rawSeq['id'] == plan.childSeqId) {
+            rawSeq['backgroundRGBA'] = <num>[0, 0, 0, 0];
+            found = true;
+          }
+        }
+      }
+      if (!found) throw _nestSnapshotEffectUnsupported;
+      final layer = await previewLayerDocumentAt!(
+        ProjectDocument.fromJson(copyJson),
+        time,
+      );
+      var lw = layer.width;
+      var lh = layer.height;
+      // Step 2: leaf grade.
+      var x = _gradeCompoundPathClipRgba(
+        Uint8List.fromList(layer.rgba),
+        leafId,
+        snapshot,
+      );
+      if (x.length != lw * lh * 4) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      if (lw != outputWidth || lh != outputHeight) {
+        final fitted = fitProgramRgbaIntoOutput(
+          sourceWidth: lw,
+          sourceHeight: lh,
+          sourceRgba: x,
+          outputWidth: outputWidth,
+          outputHeight: outputHeight,
+          padAlpha: 0,
+        );
+        lw = fitted.width;
+        lh = fitted.height;
+        x = Uint8List.fromList(fitted.rgba);
+        for (var i = 3; i < x.length; i += 4) {
+          if (x[i] == 0) {
+            x[i - 3] = 0;
+            x[i - 2] = 0;
+            x[i - 1] = 0;
+          }
+        }
+      }
+      if (lw != outputWidth || lh != outputHeight || x.length != expectedBytes) {
+        throw const StudioException('S5_TRACK_STACK_SIZE_MISMATCH');
+      }
+      // Step 3: leaf opacity once, then straight-alpha over inner background.
+      final oL = plan.leafOpacityQ16;
+      final s = Uint8List.fromList(x);
+      if (oL != 65536) {
+        for (var i = 3; i < s.length; i += 4) {
+          s[i] = ((s[i] * oL) + 32768) >> 16;
+        }
+      }
+      inner = fillBackground();
+      _composeStraightAlphaOverRgba(inner, s);
+    }
+    // Step 4: outer grade on the merged inner picture.
+    return _gradeCompoundPathClipRgba(inner, plan.compoundId, snapshot);
   }
 
   /// Builds the same single-track sampling copy used by the multi-track loop.
@@ -1951,14 +2210,14 @@ final class S1NativeCpuFrameSource {
   }
 
   /// Multi-track unified pre-check, run before any track is sampled.
-  Map<int, ({String compoundId, String? leafId})> _precheckCompoundGradesMultiTrack({
+  Map<int, _CompoundGradePlan> _precheckCompoundGradesMultiTrack({
     required Map<String, dynamic> docJson,
     required List<Map<String, dynamic>> videoTracks,
     required FrameRate fps,
     required Q time,
     required NormalizedTimelineSnapshot snapshot,
   }) {
-    final plans = <int, ({String compoundId, String? leafId})>{};
+    final plans = <int, _CompoundGradePlan>{};
     for (var i = 0; i < videoTracks.length; i++) {
       final singleJson = _compoundSingleTrackJson(docJson, videoTracks[i]);
       final graph = _compoundGraphFor(singleJson);
@@ -2459,6 +2718,23 @@ final class S1NativeCpuFrameSource {
         );
       }
       final compoundPlan = compoundPlans[trackIndex];
+      if (compoundPlan != null && compoundPlan.innerBackgroundRgba8 != null) {
+        // Opaque inner background path: inner gaps skip sampling entirely;
+        // grading and canvas fitting happen inside, exactly once.
+        final innerRgba = await _renderOpaqueInnerBackgroundCompound(
+          plan: compoundPlan,
+          sampleDoc: previewDoc,
+          time: time,
+          outputWidth: width,
+          outputHeight: height,
+          snapshot: input.snapshot,
+        );
+        layers.add((
+          rgba: innerRgba,
+          opacityQ16: compoundPlan.outerOpacityQ16,
+        ));
+        continue;
+      }
       final preview = await runWithClipRetimeSourceOverride(
         multiRetimeOverrides,
         () => compoundPlan != null
