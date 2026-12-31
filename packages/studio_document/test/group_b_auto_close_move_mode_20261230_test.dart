@@ -572,7 +572,7 @@ void main() {
       );
     }
 
-    test('audioEqualPower refused by local admission, zero write', () {
+    test('legal audioEqualPower is no longer refused by local admission; close is refused by its real geometry code, zero write', () {
       final d = videoDoc([('v0', Q.of(0), Q.of(1))]);
       addAudioTrack(d, 'A1', [
         ('a0', Q.of(0), Q.of(1)),
@@ -593,6 +593,40 @@ void main() {
           'kind': 'audioEqualPower',
           'curve': 'linear',
           'missingHandlePolicy': 'reject',
+          'enabled': true,
+        },
+      ];
+      final p = ProjectDocument.fromJson(d);
+      final h = p.hash;
+      // Admission now accepts the legal audioEqualPower profile; the close
+      // itself is still refused because it would break the transition.
+      requireLocalEditingWritable(p);
+      expect(() => edit(p, close(['a0'], Q.of(2))), code('AUTO_CLOSE_BLOCKED'));
+      expect(p.hash, h);
+      expect((p.toJson()['transitions'] as List), hasLength(1));
+    });
+
+    test('audioEqualPower with freeze missingHandlePolicy is still refused by local admission, zero write', () {
+      final d = videoDoc([('v0', Q.of(0), Q.of(1))]);
+      addAudioTrack(d, 'A1', [
+        ('a0', Q.of(0), Q.of(1)),
+        ('a1', Q.of(1), Q.of(1)),
+      ], syncLock: false);
+      final s = _seq(d);
+      d['transitions'] = [
+        {
+          'id': 'axf-1',
+          'version': '1',
+          'sequenceId': s['id'],
+          'trackId': 'A1',
+          'leftClipId': 'a0',
+          'rightClipId': 'a1',
+          'cut': Q.of(1).toJson(),
+          'before': Q.of(1, 5).toJson(),
+          'after': Q.of(1, 5).toJson(),
+          'kind': 'audioEqualPower',
+          'curve': 'linear',
+          'missingHandlePolicy': 'freeze',
           'enabled': true,
         },
       ];

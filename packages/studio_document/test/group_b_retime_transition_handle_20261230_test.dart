@@ -209,9 +209,21 @@ void main() {
     }
   });
 
-  test('T1: audioEqualPower is scanned with removable == false and cannot be removed by removeTransitionsById', () {
+  test('T1: legal 1x audioEqualPower is no longer a profile conflict; 2x audioEqualPower stays a non-removable profile conflict; removeTransitionsById still refuses it', () {
     final json = _audioEqualPowerJson();
-    final conflicts = findTransitionConflictsInJson(json);
+    // Legal 1x audioEqualPower is admitted, so it is not a conflict.
+    expect(findTransitionConflictsInJson(json), isEmpty);
+
+    // 2x audio legs remain unsupported: non-removable profile conflict.
+    final fast = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+    final a1 = (fast['sequences'][0]['tracks'] as List)
+        .cast<Map>()
+        .singleWhere((t) => t['id'] == 'A1');
+    for (final c in a1['items'] as List) {
+      (c as Map)['timeMap'] = {'kind': 'linear', 'rate': Q.of(2).toJson()};
+      (c['sourceRange'] as Map)['duration'] = Q.of(2).toJson();
+    }
+    final conflicts = findTransitionConflictsInJson(fast);
     expect(conflicts, hasLength(1));
     expect(conflicts.single.kind, 'audioEqualPower');
     expect(conflicts.single.transitionId, 'axf-1');
