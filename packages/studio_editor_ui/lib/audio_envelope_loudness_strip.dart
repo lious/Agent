@@ -22,6 +22,30 @@ import 'package:studio_editor_ui/professional_nle_adapter.dart';
 import 'package:studio_editor_ui/professional_workbench_controller.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
+class PlannedFadeKeyframe {
+  const PlannedFadeKeyframe({
+    required this.localTime,
+    required this.valueDb,
+  });
+
+  final doc.Q localTime;
+  final double valueDb;
+}
+
+class SymmetricFadePlan {
+  const SymmetricFadePlan({
+    required this.points,
+    required this.clampedForOverlap,
+    required this.effectiveFadeIn,
+    required this.effectiveFadeOut,
+  });
+
+  final List<PlannedFadeKeyframe> points;
+  final bool clampedForOverlap;
+  final doc.Q effectiveFadeIn;
+  final doc.Q effectiveFadeOut;
+}
+
 class AudioEnvelopeLoudnessStrip extends StatefulWidget {
   const AudioEnvelopeLoudnessStrip({
     super.key,
@@ -43,6 +67,18 @@ class AudioEnvelopeLoudnessStrip extends StatefulWidget {
   static const fadeOut1000msKey = Key('a6-fade-out-1000ms');
   static const fadeOut2000msKey = Key('a6-fade-out-2000ms');
   static const clearEnvelopeKey = Key('a6-clear-envelope');
+
+  static const int customFadeMinMs = 100;
+  static const int customFadeMaxMs = 10000;
+  static const int customFadeStepMs = 100;
+  static const int defaultCustomFadeMs = 500;
+
+  static const customFadeMinusKey = Key('a36-custom-fade-minus');
+  static const customFadeValueKey = Key('a36-custom-fade-value');
+  static const customFadePlusKey = Key('a36-custom-fade-plus');
+  static const applyCustomFadeInKey = Key('a36-apply-custom-fade-in');
+  static const applyCustomFadeOutKey = Key('a36-apply-custom-fade-out');
+  static const applySymmetricFadeKey = Key('a36-apply-symmetric-fade');
 
   static const masterGainMinusKey = Key('a6-master-gain-minus');
   static const masterGainResetKey = Key('a6-master-gain-reset');
@@ -113,6 +149,102 @@ class AudioEnvelopeLoudnessStrip extends StatefulWidget {
     return buffer.toString();
   }
 
+  /// Pure rational planner for symmetric / dual-end audio fade keyframes.
+  ///
+  /// When `fadeIn + fadeOut > clipDuration`, both durations are scaled
+  /// proportionally so their sum equals `clipDuration` without crossing, and
+  /// coincident 0.0 dB peak timestamps after 48kHz quantization are merged into
+  /// a single peak keyframe.
+  static SymmetricFadePlan planSymmetricFadeKeyframes({
+    required doc.Q clipDuration,
+    required doc.Q fadeIn,
+    required doc.Q fadeOut,
+  }) {
+    final zero = doc.Q(BigInt.zero, BigInt.one);
+    if (clipDuration <= zero) {
+      return SymmetricFadePlan(
+        points: const <PlannedFadeKeyframe>[],
+        clampedForOverlap: false,
+        effectiveFadeIn: zero,
+        effectiveFadeOut: zero,
+      );
+    }
+    final reqIn = fadeIn > zero ? fadeIn : zero;
+    final reqOut = fadeOut > zero ? fadeOut : zero;
+    final total = reqIn + reqOut;
+    if (total <= zero) {
+      return SymmetricFadePlan(
+        points: const <PlannedFadeKeyframe>[],
+        clampedForOverlap: false,
+        effectiveFadeIn: zero,
+        effectiveFadeOut: zero,
+      );
+    }
+
+    final bool clampedForOverlap = total > clipDuration;
+    final doc.Q effectiveIn;
+    final doc.Q effectiveOut;
+    if (clampedForOverlap) {
+      effectiveIn = (clipDuration * reqIn) / total;
+      effectiveOut = clipDuration - effectiveIn;
+    } else {
+      effectiveIn = reqIn;
+      effectiveOut = reqOut;
+    }
+
+    final t0 = doc.quantizeAudioSample(zero);
+    final tEnd = doc.quantizeAudioSample(clipDuration);
+    if (tEnd <= t0) {
+      return SymmetricFadePlan(
+        points: const <PlannedFadeKeyframe>[],
+        clampedForOverlap: clampedForOverlap,
+        effectiveFadeIn: effectiveIn,
+        effectiveFadeOut: effectiveOut,
+      );
+    }
+
+    final tInRaw = doc.quantizeAudioSample(effectiveIn);
+    final tIn = tInRaw < t0 ? t0 : (tInRaw > tEnd ? tEnd : tInRaw);
+    final outStart = clipDuration - effectiveOut;
+    final tOutRaw = doc.quantizeAudioSample(outStart > zero ? outStart : zero);
+    final tOut = tOutRaw < tIn ? tIn : (tOutRaw > tEnd ? tEnd : tOutRaw);
+
+    final points = <PlannedFadeKeyframe>[];
+    void addPoint(doc.Q time, double valueDb) {
+      if (points.isNotEmpty && points.last.localTime == time) {
+        return;
+      }
+      points.add(PlannedFadeKeyframe(localTime: time, valueDb: valueDb));
+    }
+
+    if (effectiveIn > zero) {
+      addPoint(t0, -60.0);
+      if (tIn > t0 && tIn < tEnd) {
+        addPoint(tIn, 0.0);
+      } else if (tIn == tEnd && effectiveOut == zero) {
+        addPoint(tEnd, 0.0);
+      }
+    } else {
+      addPoint(t0, 0.0);
+    }
+
+    if (effectiveOut > zero) {
+      if (tOut > t0 && tOut < tEnd) {
+        addPoint(tOut, 0.0);
+      }
+      addPoint(tEnd, -60.0);
+    } else if (points.last.localTime < tEnd) {
+      addPoint(tEnd, 0.0);
+    }
+
+    return SymmetricFadePlan(
+      points: List<PlannedFadeKeyframe>.unmodifiable(points),
+      clampedForOverlap: clampedForOverlap,
+      effectiveFadeIn: effectiveIn,
+      effectiveFadeOut: effectiveOut,
+    );
+  }
+
   @override
   State<AudioEnvelopeLoudnessStrip> createState() =>
       _AudioEnvelopeLoudnessStripState();
@@ -138,6 +270,7 @@ class _AudioEnvelopeLoudnessStripState
   String? _feedbackText;
   bool _feedbackIsError = false;
   bool _copiedSummary = false;
+  int _customFadeMs = AudioEnvelopeLoudnessStrip.defaultCustomFadeMs;
 
   @override
   void initState() {
@@ -156,6 +289,7 @@ class _AudioEnvelopeLoudnessStripState
       _feedbackText = null;
       _feedbackIsError = false;
       _copiedSummary = false;
+      _customFadeMs = AudioEnvelopeLoudnessStrip.defaultCustomFadeMs;
     }
     if (oldWidget.loudnessController != widget.loudnessController) {
       oldWidget.loudnessController?.removeListener(_onExternalChange);
@@ -382,6 +516,13 @@ class _AudioEnvelopeLoudnessStripState
       _setFeedback('当前音频轨无片段，无法写入淡入淡出关键帧', isError: true);
       return;
     }
+    if (_isManualGainLocked(clip)) {
+      _setFeedback(
+        'FIELD_LOCKED：当前音频片段增益字段已锁定，拒绝写入淡入淡出关键帧',
+        isError: true,
+      );
+      return;
+    }
     final clipId = clip['id'] as String;
     final range = (clip['timelineRange'] as Map?)?.cast<String, dynamic>();
     final localStart = _qInt(0);
@@ -423,6 +564,107 @@ class _AudioEnvelopeLoudnessStripState
       doc.CompoundEditOperation(ops, label: label),
       okMessage: '已应用$label（1 步可撤销）',
       idPrefix: isFadeIn ? 'a6-fade-in' : 'a6-fade-out',
+    );
+  }
+
+  bool _isManualGainLocked(Map<String, dynamic> clip) {
+    final lockedFields = clip['lockedFields'];
+    if (lockedFields is List) {
+      return lockedFields.contains('gain');
+    }
+    return false;
+  }
+
+  void _stepCustomFade(int deltaMs) {
+    final next = (_customFadeMs + deltaMs).clamp(
+      AudioEnvelopeLoudnessStrip.customFadeMinMs,
+      AudioEnvelopeLoudnessStrip.customFadeMaxMs,
+    );
+    if (next == _customFadeMs) {
+      final edgeLabel = next == AudioEnvelopeLoudnessStrip.customFadeMinMs
+          ? '已达最短淡入淡出时长 0.1s'
+          : '已达最长淡入淡出时长 10.0s';
+      _setFeedback(edgeLabel, isError: false);
+      return;
+    }
+    setState(() {
+      _customFadeMs = next;
+      _copiedSummary = false;
+    });
+  }
+
+  void _applySymmetricFade({
+    required doc.ProjectDocument document,
+    required List<Map<String, dynamic>> tracks,
+    required Map<String, dynamic> track,
+  }) {
+    final kind = track['kind'] as String? ?? '';
+    if (kind != 'audio') {
+      _setFeedback(
+        'FEATURE_NOT_IMPLEMENTED：非音频轨（$kind）不支持双端对称淡入淡出，未写入文档',
+        isError: true,
+      );
+      return;
+    }
+    final resolved = _resolveAudioTarget(tracks, track);
+    if (resolved.ambiguousSelection) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${resolved.selectedAudioClipCount} 条音频片段，请先单选 1 条音频片段后再应用双端对称淡入淡出，未写入文档',
+        isError: true,
+      );
+      return;
+    }
+    if (resolved.effectiveTrack['locked'] == true) {
+      _setFeedback(
+        'FIELD_LOCKED：音频轨已锁定，拒绝写入双端对称淡入淡出关键帧',
+        isError: true,
+      );
+      return;
+    }
+    final clip = resolved.clip;
+    if (clip == null) {
+      _setFeedback('当前音频轨无片段，无法写入双端对称淡入淡出关键帧', isError: true);
+      return;
+    }
+    if (_isManualGainLocked(clip)) {
+      _setFeedback(
+        'FIELD_LOCKED：当前音频片段增益字段已锁定，拒绝写入双端对称淡入淡出关键帧',
+        isError: true,
+      );
+      return;
+    }
+    final clipId = clip['id'] as String;
+    final range = (clip['timelineRange'] as Map?)?.cast<String, dynamic>();
+    final duration = _parseQ(
+      (range?['duration'] as Map?)?.cast<String, dynamic>(),
+      fallback: _qInt(3),
+    );
+    final reqFade = _qInt(_customFadeMs, 1000);
+    final plan = AudioEnvelopeLoudnessStrip.planSymmetricFadeKeyframes(
+      clipDuration: duration,
+      fadeIn: reqFade,
+      fadeOut: reqFade,
+    );
+    if (plan.points.isEmpty) {
+      _setFeedback('当前音频片段时长不足，无法写入双端对称淡入淡出关键帧', isError: true);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final pt in plan.points)
+        doc.SetGainKeyframe(
+          clipId,
+          pt.localTime,
+          pt.valueDb,
+          interpolation: 'linear',
+        ),
+    ];
+    final secLabel = '${(_customFadeMs / 1000).toStringAsFixed(1)}s';
+    final clampNote = plan.clampedForOverlap ? '（已按片段时长防重叠缩放）' : '';
+    final label = '双端对称淡入淡出 $secLabel';
+    _applyAtomicOperation(
+      doc.CompoundEditOperation(ops, label: label),
+      okMessage: '已应用$label$clampNote（1 步可撤销）',
+      idPrefix: 'a36-symmetric-fade',
     );
   }
 
@@ -1046,6 +1288,67 @@ class _AudioEnvelopeLoudnessStripState
               ],
               const SizedBox(height: 12),
               _buildLoudnessCard(diagnosticsSummary: diagnosticsSummary),
+              if (selectedTrack != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _badge(
+                      '自定义淡入淡出时长：${(_customFadeMs / 1000).toStringAsFixed(1)}s',
+                      key: AudioEnvelopeLoudnessStrip.customFadeValueKey,
+                      colorToken: EditingBayTokens.statusInfo,
+                      liveRegion: true,
+                    ),
+                    _touchButton(
+                      key: AudioEnvelopeLoudnessStrip.customFadeMinusKey,
+                      label: '-0.1s',
+                      onPressed: () => _stepCustomFade(
+                        -AudioEnvelopeLoudnessStrip.customFadeStepMs,
+                      ),
+                    ),
+                    _touchButton(
+                      key: AudioEnvelopeLoudnessStrip.customFadePlusKey,
+                      label: '+0.1s',
+                      onPressed: () => _stepCustomFade(
+                        AudioEnvelopeLoudnessStrip.customFadeStepMs,
+                      ),
+                    ),
+                    _touchButton(
+                      key: AudioEnvelopeLoudnessStrip.applyCustomFadeInKey,
+                      label: '应用自定义淡入',
+                      onPressed: () => _applyFadePreset(
+                        document: document,
+                        tracks: tracks,
+                        track: selectedTrack,
+                        isFadeIn: true,
+                        durationMs: _customFadeMs,
+                      ),
+                    ),
+                    _touchButton(
+                      key: AudioEnvelopeLoudnessStrip.applyCustomFadeOutKey,
+                      label: '应用自定义淡出',
+                      onPressed: () => _applyFadePreset(
+                        document: document,
+                        tracks: tracks,
+                        track: selectedTrack,
+                        isFadeIn: false,
+                        durationMs: _customFadeMs,
+                      ),
+                    ),
+                    _touchButton(
+                      key: AudioEnvelopeLoudnessStrip.applySymmetricFadeKey,
+                      label: '双端对称淡入淡出',
+                      onPressed: () => _applySymmetricFade(
+                        document: document,
+                        tracks: tracks,
+                        track: selectedTrack,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
             ),
           ),

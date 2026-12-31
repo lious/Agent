@@ -92,3 +92,5 @@
 | 日期 | 轮次 | 文档与章节 | 改前 | 改后 | 对应审核意见 |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-31 | R1 | `docs/plans/2026-12-31-slice-a36-audio-envelope-custom-symmetric-fade-r1.md` 全文 | 无（新建） | 基于 `8895f845` 核对 `HANDOFF.md` 与 `audio_envelope_loudness_strip.dart` 真实功能缺口，提交自定义淡入/淡出时长步进与短片段防重叠单步可逆双端淡入淡出纯规划 R1（完整保留组 A/B 及两项商业化新增条目） | 初版送审（待 4/4 独立只读审查） |
+
+| 2026-12-31 | R2（代码实现与实测记录） | 本文档「文档修改记录」及代码/测试交付 | 纯规划 R1（`b56fe1a1`，待 4/4 审查） | 齐 4/4 审批（`@啾啾`、`@跨端`、`@美术设计`、`@字幕导出`）后按纯 RED（`exit 1`）→ GREEN 落地严格 3 文件：新增 `PlannedFadeKeyframe`/`SymmetricFadePlan`/`planSymmetricFadeKeyframes`、自定义时长步进（`100ms`–`10000ms`）、单侧自定义淡入/淡出（超长自动钳制至片段时长并沿用 `_qInt`）与防重叠对称双端淡入淡出（重合峰值合并、单步 `CompoundEditOperation` 可逆、全量 fail-closed 含 `lockedFields: ['gain']`）；控件置于只读响度诊断卡下方保持既有 A6/A15/A26 零回归。本地实测 `flutter analyze --no-pub` `No issues found!`，串行 5 文件（A36 `5` + A26 `5` + A15 `5` + A6 `6` + EditingBayTokens `3`）`24/24 All tests passed!` | 吸收 `@啾啾` R1 两条编码提示（沿用 `_qInt` + 单侧超长钳制），提请 4/4 代码独立只读复测 |
