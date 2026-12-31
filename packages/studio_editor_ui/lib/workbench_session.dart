@@ -457,6 +457,7 @@ final class _Snapshot {
     this.professional = const {},
     this.inPointUs,
     this.outPointUs,
+    this.actionLabel,
   });
 
   final Map<String, dynamic> professional;
@@ -478,9 +479,14 @@ final class _Snapshot {
   final int? inPointUs;
   final int? outPointUs;
 
+  /// Semantic name of the edit that moved the timeline away from this
+  /// snapshot (e.g. '调色面板应用'). Null falls back to '撤销步 #N'.
+  final String? actionLabel;
+
   _Snapshot copyWith({
     List<WorkbenchClip>? clips,
     List<WorkbenchTrack>? tracks,
+    String? actionLabel,
   }) => _Snapshot(
     professional: professional,
     keyframes: keyframes,
@@ -500,6 +506,7 @@ final class _Snapshot {
     prefabSeq: prefabSeq,
     inPointUs: inPointUs,
     outPointUs: outPointUs,
+    actionLabel: actionLabel ?? this.actionLabel,
   );
 }
 
@@ -4667,10 +4674,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final entries = <WorkbenchHistoryStep>[];
     for (var i = 0; i < _undo.length; i++) {
       final snap = _undo[i];
+      final action = snap.actionLabel?.trim();
+      final counts = '${snap.clips.length} 片段 / ${snap.tracks.length} 轨道';
       entries.add(
         WorkbenchHistoryStep(
           index: i,
-          label: '撤销步 #${i + 1}（${snap.clips.length} 片段 / ${snap.tracks.length} 轨道）',
+          label: (action != null && action.isNotEmpty)
+              ? '$action（$counts）'
+              : '撤销步 #${i + 1}（$counts）',
           isCurrent: false,
           isRedo: false,
           clipCount: snap.clips.length,
@@ -4696,11 +4707,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     var redoStepNumber = 1;
     for (var i = _redo.length - 1; i >= 0; i--) {
       final snap = _redo[i];
+      final action = snap.actionLabel?.trim();
+      final counts = '${snap.clips.length} 片段 / ${snap.tracks.length} 轨道';
       entries.add(
         WorkbenchHistoryStep(
           index: _undo.length + redoStepNumber,
-          label:
-              '重做步 #$redoStepNumber（${snap.clips.length} 片段 / ${snap.tracks.length} 轨道）',
+          label: (action != null && action.isNotEmpty)
+              ? '重做：$action（$counts）'
+              : '重做步 #$redoStepNumber（$counts）',
           isCurrent: false,
           isRedo: true,
           clipCount: snap.clips.length,
@@ -4792,6 +4806,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _appendHistoryEntry(active.localRedo, _snap());
     _restore(active.localUndo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
+    if (preRenderSegments.isNotEmpty) {
+      syncPreRenderSegmentsFromTimeline(notify: false);
+    }
+    editMessage = '已撤销面板内修改（剩余 ${active.localUndo.length} 步）';
+    _notifyHistoryRestored();
     _editVersion++;
     notifyListeners();
   }
@@ -4804,8 +4823,47 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _pushPanelLocalUndoEntry(active, _snap());
     _restore(active.localRedo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
+    if (preRenderSegments.isNotEmpty) {
+      syncPreRenderSegmentsFromTimeline(notify: false);
+    }
+    editMessage = '已重做面板内修改（剩余 ${active.localRedo.length} 步）';
+    _notifyHistoryRestored();
     _editVersion++;
     notifyListeners();
+  }
+
+  int get panelLocalUndoDepth => _panelSession?.localUndo.length ?? 0;
+  int get panelLocalRedoDepth => _panelSession?.localRedo.length ?? 0;
+  bool get canUndoActiveScope =>
+      _panelSession != null ? canPanelLocalUndo : canUndo;
+  bool get canRedoActiveScope =>
+      _panelSession != null ? canPanelLocalRedo : canRedo;
+
+  /// Scope-aware Undo aligned with CapCut / Adobe Premiere Pro:
+  /// inside an active panel edit session, routes strictly to [panelLocalUndo]
+  /// (never penetrating the global undo stack); outside a panel session,
+  /// delegates to global [undo].
+  bool undoActiveScope() {
+    if (_panelSession != null) {
+      if (!canPanelLocalUndo) return false;
+      panelLocalUndo();
+      return true;
+    }
+    if (!canUndo) return false;
+    undo();
+    return true;
+  }
+
+  /// Scope-aware Redo symmetric to [undoActiveScope].
+  bool redoActiveScope() {
+    if (_panelSession != null) {
+      if (!canPanelLocalRedo) return false;
+      panelLocalRedo();
+      return true;
+    }
+    if (!canRedo) return false;
+    redo();
+    return true;
   }
 
   /// Panel edit fingerprint: persisted edit content only, ignoring playhead,
@@ -4881,15 +4939,19 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (afterFp == baseFp) {
       return false;
     }
+    final trimmedLabel = label.trim();
+    final labeledBase = trimmedLabel.isEmpty
+        ? base
+        : base.copyWith(actionLabel: trimmedLabel);
     final active = _panelSession;
     if (active != null) {
       if (!active.inLocalGroup) {
-        _pushPanelLocalUndoEntry(active, base);
+        _pushPanelLocalUndoEntry(active, labeledBase);
         active.localRedo.clear();
         active.opCount += 1;
       }
     } else {
-      _pushGlobalUndoEntry(base);
+      _pushGlobalUndoEntry(labeledBase);
       _redo.clear();
     }
     _editVersion++;
@@ -4962,7 +5024,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    _pushGlobalUndoEntry(active.base);
+    final panelLabel = active.label.trim();
+    _pushGlobalUndoEntry(
+      active.base.copyWith(
+        actionLabel: panelLabel.isEmpty ? '面板编辑应用' : '$panelLabel面板应用',
+      ),
+    );
     _redo.clear();
     _editVersion++;
     _notifyDomainsForCommitDiff(
@@ -5047,10 +5114,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         setOutPoint(playheadUs);
         return;
       case DesktopShortcutId.undo:
-        undo();
+        undoActiveScope();
         return;
       case DesktopShortcutId.redo:
-        redo();
+        redoActiveScope();
         return;
       case DesktopShortcutId.split:
         splitAtPlayhead();
@@ -6701,7 +6768,11 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _undo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    _appendHistoryEntry(_redo, _snap());
+    final undoneLabel = _undo.last.actionLabel;
+    _appendHistoryEntry(
+      _redo,
+      undoneLabel == null ? _snap() : _snap().copyWith(actionLabel: undoneLabel),
+    );
     _restore(_undo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
@@ -6715,7 +6786,10 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     _closeUndoCoalesceAtBoundary();
     if (_panelSession != null || _redo.isEmpty) return;
     final prevPlayheadUs = playheadUs;
-    _pushGlobalUndoEntry(_snap());
+    final redoneLabel = _redo.last.actionLabel;
+    _pushGlobalUndoEntry(
+      redoneLabel == null ? _snap() : _snap().copyWith(actionLabel: redoneLabel),
+    );
     _restore(_redo.removeLast());
     _reanchorClockIfPlayheadClamped(prevPlayheadUs);
     if (preRenderSegments.isNotEmpty) {
