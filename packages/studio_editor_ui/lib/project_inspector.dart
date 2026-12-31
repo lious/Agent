@@ -6,9 +6,9 @@ import 'package:studio_document/studio_document.dart';
 
 import 'workbench_editing_bay_theme.dart';
 
-ButtonStyle _secondaryTouchButtonStyle() => OutlinedButton.styleFrom(
-  foregroundColor: const Color(EditingBayTokens.textPrimary),
-  side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+ButtonStyle _secondaryTouchButtonStyle(BuildContext context) => OutlinedButton.styleFrom(
+  foregroundColor: Color(EditingBayPalette.of(context).textPrimary),
+  side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
   minimumSize: const Size(EditingBayTokens.minTouch, EditingBayTokens.minTouch),
   shape: RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -109,27 +109,27 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
     final Color fg;
     if (_loading) {
       label = 'Loading';
-      bg = const Color(EditingBayTokens.surfaceRaised);
+      bg = Color(EditingBayPalette.of(context).surfaceRaised);
       fg = const Color(EditingBayTokens.statusInfo);
     } else if (_document != null) {
       label = 'Loaded · rev ${_document!.revision}';
-      bg = const Color(EditingBayTokens.surfaceRaised);
-      fg = const Color(EditingBayTokens.statusOk);
+      bg = Color(EditingBayPalette.of(context).surfaceRaised);
+      fg = Color(EditingBayPalette.of(context).statusOk);
     } else if (_error != null) {
       label = 'Error';
-      bg = const Color(EditingBayTokens.surfaceRaised);
-      fg = const Color(EditingBayTokens.statusError);
+      bg = Color(EditingBayPalette.of(context).surfaceRaised);
+      fg = Color(EditingBayPalette.of(context).statusError);
     } else {
       label = 'Idle';
-      bg = const Color(EditingBayTokens.surfaceRaised);
-      fg = const Color(EditingBayTokens.textSecondary);
+      bg = Color(EditingBayPalette.of(context).surfaceRaised);
+      fg = Color(EditingBayPalette.of(context).textSecondary);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(EditingBayPalette.of(context).hairline)),
       ),
       child: Text(
         label,
@@ -145,10 +145,10 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(EditingBayTokens.surface),
+    color: Color(EditingBayPalette.of(context).surface),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
     ),
     clipBehavior: Clip.antiAlias,
     child: ExpansionTile(
@@ -161,10 +161,10 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Text(
+          Text(
             'Inspect project JSON (read-only)',
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(EditingBayPalette.of(context).textPrimary),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -175,17 +175,17 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surfaceRaised),
+            color: Color(EditingBayPalette.of(context).surfaceRaised),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
             border: Border.all(color: const Color(EditingBayTokens.statusInfo)),
           ),
-          child: const Text(
+          child: Text(
             'Inspection only: 1 MiB JSON limit. Validates structure and current '
             'Schema semantics, not media bytes, licenses, capabilities or plugin '
             'behavior. Does not import, switch, edit or persist your active project. '
             'References and locators are text only; nothing is opened or uploaded.',
             style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(EditingBayPalette.of(context).textSecondary),
               fontSize: 12,
             ),
           ),
@@ -209,8 +209,8 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
             FilledButton(
               key: const Key('inspect-validate'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(EditingBayTokens.accent),
-                foregroundColor: const Color(EditingBayTokens.onAccent),
+                backgroundColor: Color(EditingBayPalette.of(context).accent),
+                foregroundColor: Color(EditingBayPalette.of(context).onAccent),
                 minimumSize: const Size(
                   EditingBayTokens.minTouch,
                   EditingBayTokens.minTouch,
@@ -227,13 +227,13 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
             if (widget.loadSelectedBytes != null)
               OutlinedButton(
                 key: const Key('inspect-load'),
-                style: _secondaryTouchButtonStyle(),
+                style: _secondaryTouchButtonStyle(context),
                 onPressed: _loading ? null : _load,
                 child: const Text('Inspect explicitly selected local JSON path'),
               ),
             OutlinedButton(
               key: const Key('inspect-clear-input'),
-              style: _secondaryTouchButtonStyle(),
+              style: _secondaryTouchButtonStyle(context),
               onPressed: _loading ? null : _clearInput,
               child: const Text('Clear draft'),
             ),
@@ -241,10 +241,10 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
         ),
         if (_loading) ...[
           const SizedBox(height: 8),
-          const LinearProgressIndicator(
+          LinearProgressIndicator(
             key: Key('inspect-loading'),
-            color: Color(EditingBayTokens.accent),
-            backgroundColor: Color(EditingBayTokens.surfaceRaised),
+            color: Color(EditingBayPalette.of(context).accent),
+            backgroundColor: Color(EditingBayPalette.of(context).surfaceRaised),
           ),
         ],
         if (_error != null) ...[
@@ -252,17 +252,17 @@ class _ProjectInspectorPanelState extends State<ProjectInspectorPanel> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(EditingBayPalette.of(context).surfaceRaised),
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(
-                color: const Color(EditingBayTokens.statusError),
+                color: Color(EditingBayPalette.of(context).statusError),
               ),
             ),
             child: Text(
               _error!,
               key: const Key('inspect-error'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.statusError),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).statusError),
               ),
             ),
           ),
@@ -432,10 +432,10 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
     if (hi < _json.length && lowSurrogate(hi)) hi--;
     final totalPages = (_json.length + _pageSize - 1) ~/ _pageSize;
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(EditingBayPalette.of(context).surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -446,16 +446,16 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
             Text(
               'READ ONLY · ${widget.document.title} · revision ${widget.document.revision}',
               key: const Key('inspect-snapshot'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).textPrimary),
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               'Metadata hash ${widget.document.hash}. Blob bytes/provenance NOT verified.',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -464,15 +464,15 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
               key: const Key('inspect-section'),
               value: _section,
               isExpanded: true,
-              dropdownColor: const Color(EditingBayTokens.surfaceRaised),
+              dropdownColor: Color(EditingBayPalette.of(context).surfaceRaised),
               items: [
                 for (final key in _sections)
                   DropdownMenuItem(
                     value: key,
                     child: Text(
                       '$key${_value[key] is List ? " (${(_value[key] as List).length})" : ""}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(EditingBayPalette.of(context).textPrimary),
                       ),
                     ),
                   ),
@@ -488,8 +488,8 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
             Text(
               'Entry ${_length == 0 ? 0 : _row + 1}/$_length · exact JSON page ${_page + 1}/$totalPages',
               key: const Key('inspect-position'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).textSecondary),
                 fontSize: 12,
               ),
             ),
@@ -501,7 +501,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
               children: [
                 OutlinedButton(
                   key: const Key('inspect-previous'),
-                  style: _secondaryTouchButtonStyle(),
+                  style: _secondaryTouchButtonStyle(context),
                   onPressed: _row > 0
                       ? () => setState(() {
                           _row--;
@@ -513,7 +513,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
                 ),
                 OutlinedButton(
                   key: const Key('inspect-next'),
-                  style: _secondaryTouchButtonStyle(),
+                  style: _secondaryTouchButtonStyle(context),
                   onPressed: _row + 1 < _length
                       ? () => setState(() {
                           _row++;
@@ -525,7 +525,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
                 ),
                 OutlinedButton(
                   key: const Key('inspect-page-previous'),
-                  style: _secondaryTouchButtonStyle(),
+                  style: _secondaryTouchButtonStyle(context),
                   onPressed: _page > 0
                       ? () => setState(() {
                           _page--;
@@ -536,7 +536,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
                 ),
                 OutlinedButton(
                   key: const Key('inspect-page-next'),
-                  style: _secondaryTouchButtonStyle(),
+                  style: _secondaryTouchButtonStyle(context),
                   onPressed: end < _json.length
                       ? () => setState(() {
                           _page++;
@@ -547,7 +547,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
                 ),
                 OutlinedButton(
                   key: const Key('inspect-copy-summary'),
-                  style: _secondaryTouchButtonStyle(),
+                  style: _secondaryTouchButtonStyle(context),
                   onPressed: _copySummary,
                   child: const Text('Copy summary'),
                 ),
@@ -558,19 +558,19 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surface),
+                      color: Color(EditingBayPalette.of(context).surface),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
                       border: Border.all(
-                        color: const Color(EditingBayTokens.statusOk),
+                        color: Color(EditingBayPalette.of(context).statusOk),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Summary copied',
                       key: Key('inspect-copied-badge'),
                       style: TextStyle(
-                        color: Color(EditingBayTokens.statusOk),
+                        color: Color(EditingBayPalette.of(context).statusOk),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -583,20 +583,20 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.canvas),
+                color: Color(EditingBayPalette.of(context).canvas),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(EditingBayPalette.of(context).hairline),
                 ),
               ),
               child: SelectableText(
                 _json.substring(lo, hi),
                 key: const Key('inspect-detail'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'monospace',
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(EditingBayPalette.of(context).textPrimary),
                   fontSize: 12,
                 ),
               ),
@@ -613,7 +613,7 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
             const SizedBox(height: 8),
             OutlinedButton(
               key: const Key('inspect-find'),
-              style: _secondaryTouchButtonStyle(),
+              style: _secondaryTouchButtonStyle(context),
               onPressed: _find,
               child: const Text(
                 'Find metadata definitions (not resource resolution)',
@@ -623,8 +623,8 @@ class _ProjectInspectorViewState extends State<ProjectInspectorView> {
             Text(
               _matches,
               key: const Key('inspect-matches'),
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).textSecondary),
               ),
             ),
           ],

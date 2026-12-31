@@ -80,8 +80,8 @@ class _InspectorBasicTransformCropOpacityControlsState
           statusBadgeKey: const Key('inspector-transform-status-badge'),
           statusLabel: _transformStatusLabel,
           statusColor: _isTransformDefault
-              ? const Color(EditingBayTokens.textSecondary)
-              : const Color(EditingBayTokens.accent),
+              ? Color(EditingBayPalette.of(context).textSecondary)
+              : Color(EditingBayPalette.of(context).accent),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -160,7 +160,7 @@ class _InspectorBasicTransformCropOpacityControlsState
           statusBadgeKey: const Key('inspector-crop-status-badge'),
           statusLabel: _cropStatusLabel,
           statusColor: _isCropDefault
-              ? const Color(EditingBayTokens.textSecondary)
+              ? Color(EditingBayPalette.of(context).textSecondary)
               : const Color(EditingBayTokens.statusInfo),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -239,8 +239,8 @@ class _InspectorBasicTransformCropOpacityControlsState
           statusBadgeKey: const Key('inspector-opacity-kf-status-badge'),
           statusLabel: _opacityStatusLabel,
           statusColor: _opValue < 1.0 || _opFrame > 0
-              ? const Color(EditingBayTokens.accent)
-              : const Color(EditingBayTokens.textSecondary),
+              ? Color(EditingBayPalette.of(context).accent)
+              : Color(EditingBayPalette.of(context).textSecondary),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -341,8 +341,8 @@ class _InspectorBasicColorControlsState
       statusBadgeKey: const Key('inspector-color-basic-status-badge'),
       statusLabel: _colorStatusLabel,
       statusColor: _isNeutral
-          ? const Color(EditingBayTokens.textSecondary)
-          : const Color(EditingBayTokens.accent),
+          ? Color(EditingBayPalette.of(context).textSecondary)
+          : Color(EditingBayPalette.of(context).accent),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -453,10 +453,10 @@ class _InspectorMasterAudioControlsState
       statusBadgeKey: const Key('inspector-master-audio-status-badge'),
       statusLabel: _masterStatusLabel,
       statusColor: _muted
-          ? const Color(EditingBayTokens.statusWarn)
+          ? Color(EditingBayPalette.of(context).statusWarn)
           : (_gainDb == 0.0
-              ? const Color(EditingBayTokens.textSecondary)
-              : const Color(EditingBayTokens.statusOk)),
+              ? Color(EditingBayPalette.of(context).textSecondary)
+              : Color(EditingBayPalette.of(context).statusOk)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -471,10 +471,10 @@ class _InspectorMasterAudioControlsState
           ),
           const SizedBox(height: 2),
           Material(
-            color: const Color(EditingBayTokens.surfaceRaised),
+            color: Color(EditingBayPalette.of(context).surfaceRaised),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-              side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+              side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
             ),
             clipBehavior: Clip.antiAlias,
             child: ConstrainedBox(
@@ -486,21 +486,21 @@ class _InspectorMasterAudioControlsState
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
                         '主总线静音',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(EditingBayTokens.textPrimary),
+                          color: Color(EditingBayPalette.of(context).textPrimary),
                         ),
                       ),
                     ),
                     Switch(
                       key: const Key('inspector-master-audio-mute-switch'),
                       value: _muted,
-                      activeThumbColor: const Color(EditingBayTokens.onAccent),
-                      activeTrackColor: const Color(EditingBayTokens.statusWarn),
+                      activeThumbColor: Color(EditingBayPalette.of(context).onAccent),
+                      activeTrackColor: Color(EditingBayPalette.of(context).statusWarn),
                       onChanged: (v) => setState(() => _muted = v),
                     ),
                   ],
@@ -536,12 +536,13 @@ Widget _editingBaySectionCard({
   required Color statusColor,
   required Widget child,
 }) {
+  return Builder(builder: (context) {
   return Material(
     key: key,
-    color: const Color(EditingBayTokens.surface),
+    color: Color(EditingBayPalette.of(context).surface),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-      side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+      side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(
@@ -557,17 +558,17 @@ Widget _editingBaySectionCard({
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(EditingBayPalette.of(context).textPrimary),
                 ),
               ),
               Container(
                 key: statusBadgeKey,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(EditingBayPalette.of(context).surfaceRaised),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
@@ -592,6 +593,7 @@ Widget _editingBaySectionCard({
       ),
     ),
   );
+  });
 }
 
 Widget _touchChip({
@@ -600,6 +602,7 @@ Widget _touchChip({
   required bool selected,
   required ValueChanged<bool> onSelected,
 }) {
+  return Builder(builder: (context) {
   return ConstrainedBox(
     constraints: const BoxConstraints(
       minWidth: EditingBayTokens.minTouch,
@@ -613,22 +616,23 @@ Widget _touchChip({
           fontSize: 12,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected
-              ? const Color(EditingBayTokens.onAccent)
-              : const Color(EditingBayTokens.textPrimary),
+              ? Color(EditingBayPalette.of(context).onAccent)
+              : Color(EditingBayPalette.of(context).textPrimary),
         ),
       ),
       selected: selected,
-      selectedColor: const Color(EditingBayTokens.accent),
-      backgroundColor: const Color(EditingBayTokens.surfaceRaised),
+      selectedColor: Color(EditingBayPalette.of(context).accent),
+      backgroundColor: Color(EditingBayPalette.of(context).surfaceRaised),
       side: BorderSide(
         color: selected
-            ? const Color(EditingBayTokens.accent)
-            : const Color(EditingBayTokens.hairline),
+            ? Color(EditingBayPalette.of(context).accent)
+            : Color(EditingBayPalette.of(context).hairline),
       ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       onSelected: onSelected,
     ),
   );
+  });
 }
 
 Widget _primaryActionButton({
@@ -636,6 +640,7 @@ Widget _primaryActionButton({
   required String label,
   required VoidCallback onPressed,
 }) {
+  return Builder(builder: (context) {
   return ConstrainedBox(
     constraints: const BoxConstraints(
       minWidth: EditingBayTokens.minTouch,
@@ -648,8 +653,8 @@ Widget _primaryActionButton({
           EditingBayTokens.minTouch,
           EditingBayTokens.minTouch,
         ),
-        backgroundColor: const Color(EditingBayTokens.accent),
-        foregroundColor: const Color(EditingBayTokens.onAccent),
+        backgroundColor: Color(EditingBayPalette.of(context).accent),
+        foregroundColor: Color(EditingBayPalette.of(context).onAccent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
@@ -658,6 +663,7 @@ Widget _primaryActionButton({
       child: Text(label),
     ),
   );
+  });
 }
 
 Widget _secondaryActionButton({
@@ -665,6 +671,7 @@ Widget _secondaryActionButton({
   required String label,
   required VoidCallback onPressed,
 }) {
+  return Builder(builder: (context) {
   return ConstrainedBox(
     constraints: const BoxConstraints(
       minWidth: EditingBayTokens.minTouch,
@@ -677,8 +684,8 @@ Widget _secondaryActionButton({
           EditingBayTokens.minTouch,
           EditingBayTokens.minTouch,
         ),
-        foregroundColor: const Color(EditingBayTokens.textPrimary),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        foregroundColor: Color(EditingBayPalette.of(context).textPrimary),
+        side: BorderSide(color: Color(EditingBayPalette.of(context).hairline)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         ),
@@ -687,6 +694,7 @@ Widget _secondaryActionButton({
       child: Text(label),
     ),
   );
+  });
 }
 
 Widget _doubleSlider({
@@ -699,15 +707,16 @@ Widget _doubleSlider({
   int? divisions,
   required ValueChanged<double> onChanged,
 }) {
+  return Builder(builder: (context) {
   return Row(
     children: [
       ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 44),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: Color(EditingBayTokens.textSecondary),
+            color: Color(EditingBayPalette.of(context).textSecondary),
           ),
         ),
       ),
@@ -718,60 +727,62 @@ Widget _doubleSlider({
           min: min,
           max: max,
           divisions: divisions,
-          activeColor: const Color(EditingBayTokens.accent),
-          inactiveColor: const Color(EditingBayTokens.hairline),
+          activeColor: Color(EditingBayPalette.of(context).accent),
+          inactiveColor: Color(EditingBayPalette.of(context).hairline),
           onChanged: onChanged,
         ),
       ),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(EditingBayPalette.of(context).surfaceRaised),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-          border: Border.all(color: const Color(EditingBayTokens.hairline)),
+          border: Border.all(color: Color(EditingBayPalette.of(context).hairline)),
         ),
         child: Text(
           valueText,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w500,
-            color: Color(EditingBayTokens.textPrimary),
+            color: Color(EditingBayPalette.of(context).textPrimary),
           ),
         ),
       ),
     ],
   );
+  });
 }
 
 Widget _err(Key key, String message) {
+  return Builder(builder: (context) {
   return Padding(
     padding: const EdgeInsets.only(top: 8),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(EditingBayPalette.of(context).surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(
-          color: const Color(EditingBayTokens.statusError)
+          color: Color(EditingBayPalette.of(context).statusError)
               .withValues(alpha: 0.65),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline,
             size: 16,
-            color: Color(EditingBayTokens.statusError),
+            color: Color(EditingBayPalette.of(context).statusError),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               message,
               key: key,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: Color(EditingBayTokens.statusError),
+                color: Color(EditingBayPalette.of(context).statusError),
               ),
             ),
           ),
@@ -779,4 +790,5 @@ Widget _err(Key key, String message) {
       ),
     ),
   );
+  });
 }

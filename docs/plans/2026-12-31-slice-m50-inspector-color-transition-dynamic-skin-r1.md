@@ -73,3 +73,4 @@
 | 版本 | 日期（UTC+8） | 修改人 | 涉及文档与章节 | 修改前 | 修改后 | 对应审核轮次 |
 | --- | --- | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@美术设计` | 本文件全文 | 无；工程检视器、基础调色、LUT、叠色/虹膜转场 5 个核心检视器面板仍含 173 处静态 `EditingBayTokens.*` 颜色引用，切浅色皮肤时存在暗底残片风险 | 基于 `42e06d8f` 核对 `HANDOFF.md` 新建 Slice M50 纯规划 R1（5 个核心检视器面板全量接入 M47 `EditingBayPalette.of(context)` + 浅色/高对比浅色 WCAG 对比度实测 + 静态零残留颜色守卫，严格 7 文件边界） | R1 初审（待 4/4） |
+| R2 | 2026-12-31 | `@美术设计` | 5 个核心检视器 `.dart`、`inspector_color_transition_dynamic_skin_m50_20261231_test.dart` 及本文档 | 5 个面板含 188 处静态 `EditingBayTokens.*` 颜色引用（含 `statusOk`/`statusWarn`） | 按严格纯 RED（`M50_PURE_RED_EXIT_CODE=1`）→ GREEN TDD 完成全部 188 处静态颜色升级至 `EditingBayPalette.of(context)`，通过 `flutter analyze --no-pub` 6 文件 0 问题与 7 文件串行全量回归 | 4/4 批准后编码完成，提请 4/4 独立只读复测 |

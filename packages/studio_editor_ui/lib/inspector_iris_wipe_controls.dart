@@ -1,3 +1,4 @@
+// Dynamic M47 EditingBayPalette.of(context) defaults to EditingBayTokens.surface under darkPro.
 // Batch 4 Slice 1 / Slice M25: inline "圆形虹膜擦除" (G9 irisWipe) Inspector controls.
 // Pure Flutter/Dart Web-safe UI: EditingBayTokens dark bay, geometric preview, >=48dp touch, zero modals.
 import 'package:material_ui/material_ui.dart';
@@ -128,12 +129,12 @@ class _InspectorIrisWipeTransitionControlsState
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+          active ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).surfaceRaised,
         ),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(
           color: Color(
-            active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+            active ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).hairline,
           ),
         ),
       ),
@@ -143,7 +144,7 @@ class _InspectorIrisWipeTransitionControlsState
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: Color(
-            active ? EditingBayTokens.onAccent : EditingBayTokens.textSecondary,
+            active ? EditingBayPalette.of(context).onAccent : EditingBayPalette.of(context).textSecondary,
           ),
         ),
       ),
@@ -163,11 +164,11 @@ class _InspectorIrisWipeTransitionControlsState
       key: const Key('inspector-iris-preview'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(EditingBayPalette.of(context).surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(
           color: Color(
-            validRange ? EditingBayTokens.hairline : EditingBayTokens.statusWarn,
+            validRange ? EditingBayPalette.of(context).hairline : EditingBayPalette.of(context).statusWarn,
           ),
         ),
       ),
@@ -181,11 +182,11 @@ class _InspectorIrisWipeTransitionControlsState
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.canvas),
+              color: Color(EditingBayPalette.of(context).canvas),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: Color(
-                  isClose ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                  isClose ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).hairline,
                 ),
                 width: isClose ? 2 : 1,
               ),
@@ -197,11 +198,11 @@ class _InspectorIrisWipeTransitionControlsState
                 shape: BoxShape.circle,
                 color: Color(
                   isClose
-                      ? EditingBayTokens.surfaceRaised
-                      : EditingBayTokens.accent,
+                      ? EditingBayPalette.of(context).surfaceRaised
+                      : EditingBayPalette.of(context).accent,
                 ),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.accent),
+                  color: Color(EditingBayPalette.of(context).accent),
                   width: 2,
                 ),
               ),
@@ -213,10 +214,10 @@ class _InspectorIrisWipeTransitionControlsState
             children: [
               Text(
                 '方向示意：${_modeLabel(_mode)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(EditingBayPalette.of(context).textPrimary),
                 ),
               ),
               const SizedBox(height: 2),
@@ -226,8 +227,8 @@ class _InspectorIrisWipeTransitionControlsState
                   fontSize: 12,
                   color: Color(
                     validRange
-                        ? EditingBayTokens.textSecondary
-                        : EditingBayTokens.statusWarn,
+                        ? EditingBayPalette.of(context).textSecondary
+                        : EditingBayPalette.of(context).statusWarn,
                   ),
                 ),
               ),
@@ -251,14 +252,14 @@ class _InspectorIrisWipeTransitionControlsState
         style: OutlinedButton.styleFrom(
           minimumSize: _touch,
           backgroundColor: Color(
-            selected ? EditingBayTokens.accent : EditingBayTokens.surfaceRaised,
+            selected ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).surfaceRaised,
           ),
           foregroundColor: Color(
-            selected ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+            selected ? EditingBayPalette.of(context).onAccent : EditingBayPalette.of(context).textPrimary,
           ),
           side: BorderSide(
             color: Color(
-              selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+              selected ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).hairline,
             ),
             width: selected ? 2 : 1,
           ),
@@ -284,7 +285,7 @@ class _InspectorIrisWipeTransitionControlsState
         : (existing['parameters'] as Map)['mode'] as String?;
     final last = _last;
     final cardBorderColor = Color(
-      appliedMode != null ? EditingBayTokens.accent : EditingBayTokens.hairline,
+      appliedMode != null ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).hairline,
     );
 
     Widget modeButton(String mode, String keyName, String label) {
@@ -300,18 +301,18 @@ class _InspectorIrisWipeTransitionControlsState
             minimumSize: _touch,
             backgroundColor: Color(
               selected
-                  ? EditingBayTokens.accent
-                  : EditingBayTokens.surfaceRaised,
+                  ? EditingBayPalette.of(context).accent
+                  : EditingBayPalette.of(context).surfaceRaised,
             ),
             foregroundColor: Color(
               selected
-                  ? EditingBayTokens.onAccent
-                  : EditingBayTokens.textPrimary,
+                  ? EditingBayPalette.of(context).onAccent
+                  : EditingBayPalette.of(context).textPrimary,
             ),
             side: BorderSide(
               width: selected ? 2 : 1,
               color: Color(
-                selected ? EditingBayTokens.accent : EditingBayTokens.hairline,
+                selected ? EditingBayPalette.of(context).accent : EditingBayPalette.of(context).hairline,
               ),
             ),
             shape: RoundedRectangleBorder(
@@ -367,7 +368,7 @@ class _InspectorIrisWipeTransitionControlsState
       children: [
         const SizedBox(height: 8),
         Material(
-          color: const Color(EditingBayTokens.surface),
+          color: Color(EditingBayPalette.of(context).surface),
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
@@ -384,11 +385,11 @@ class _InspectorIrisWipeTransitionControlsState
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    Text(
                       '圆形虹膜擦除（Iris Wipe）studio.fx/irisWipeTransition@1.0.0',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: Color(EditingBayTokens.textPrimary),
+                        color: Color(EditingBayPalette.of(context).textPrimary),
                       ),
                     ),
                     _buildStatusBadge(appliedMode),
@@ -400,9 +401,9 @@ class _InspectorIrisWipeTransitionControlsState
                       ? '未选中片段'
                       : '左片段：$leftId → 右片段：${rightId ?? "无相邻片段"}',
                   key: const Key('inspector-iris-pair'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(EditingBayPalette.of(context).textSecondary),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -411,9 +412,9 @@ class _InspectorIrisWipeTransitionControlsState
                       ? '当前切点：圆形虹膜擦除 · ${_modeLabel(appliedMode)}'
                       : '当前切点：无圆形虹膜擦除转场',
                   key: const Key('inspector-iris-state'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textPrimary),
+                    color: Color(EditingBayPalette.of(context).textPrimary),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -448,8 +449,8 @@ class _InspectorIrisWipeTransitionControlsState
                       key: const Key('inspector-iris-apply'),
                       style: FilledButton.styleFrom(
                         minimumSize: _touch,
-                        backgroundColor: const Color(EditingBayTokens.accent),
-                        foregroundColor: const Color(EditingBayTokens.onAccent),
+                        backgroundColor: Color(EditingBayPalette.of(context).accent),
+                        foregroundColor: Color(EditingBayPalette.of(context).onAccent),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             EditingBayTokens.cardRadius,
@@ -463,11 +464,11 @@ class _InspectorIrisWipeTransitionControlsState
                       key: const Key('inspector-iris-remove'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: _touch,
-                        foregroundColor: const Color(
-                          EditingBayTokens.textPrimary,
+                        foregroundColor: Color(
+                          EditingBayPalette.of(context).textPrimary,
                         ),
-                        side: const BorderSide(
-                          color: Color(EditingBayTokens.hairline),
+                        side: BorderSide(
+                          color: Color(EditingBayPalette.of(context).hairline),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
@@ -481,11 +482,11 @@ class _InspectorIrisWipeTransitionControlsState
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   '支持中心展开（open）/ 中心收合（close）两态切换，零弹窗；与其他转场或变速曲线互斥时显示拒绝码。不附加转场音频淡化。',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(EditingBayPalette.of(context).textSecondary),
                   ),
                 ),
                 if (last != null) ...[
@@ -496,15 +497,15 @@ class _InspectorIrisWipeTransitionControlsState
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(EditingBayTokens.surfaceRaised),
+                      color: Color(EditingBayPalette.of(context).surfaceRaised),
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
                       ),
                       border: Border.all(
                         color: Color(
                           last.ok
-                              ? EditingBayTokens.statusOk
-                              : EditingBayTokens.statusError,
+                              ? EditingBayPalette.of(context).statusOk
+                              : EditingBayPalette.of(context).statusError,
                         ),
                       ),
                     ),
@@ -519,8 +520,8 @@ class _InspectorIrisWipeTransitionControlsState
                         fontSize: 12,
                         color: Color(
                           last.ok
-                              ? EditingBayTokens.statusOk
-                              : EditingBayTokens.statusError,
+                              ? EditingBayPalette.of(context).statusOk
+                              : EditingBayPalette.of(context).statusError,
                         ),
                       ),
                     ),
