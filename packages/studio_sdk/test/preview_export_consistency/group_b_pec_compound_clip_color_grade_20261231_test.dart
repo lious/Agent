@@ -1148,7 +1148,7 @@ void main() {
       expect(multiOut.height, 8);
     });
 
-    test('T5: recursive nest pathClipIds.length > 2 rejected', () async {
+    test('T5: recursive 3-level nest renders 0-LSB; motion mask and depth 9 rejected', () async {
       final doc = _buildDoc(
         rootTracks: [
           _videoTrackJson(_v1Id, 0, 'sequence-main', [
@@ -1175,8 +1175,104 @@ void main() {
           ),
         ],
       );
-      await expectReject(doc: doc, snapshot: gradeNest, matcher: _nestReject, reason: 'recursive single');
-      await expectReject(doc: asMulti(doc), snapshot: gradeNest, matcher: _nestReject, reason: 'recursive multi');
+      Map<String, dynamic> depthNine() {
+        final j = jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>;
+        final seqs = j['sequences'] as List;
+        final grand = seqs.cast<Map>().singleWhere((s) => s['id'] == 'seq-grand');
+        final grandTrack = (grand['tracks'] as List).first as Map;
+        final originalLeaf = Map<String, dynamic>.from((grandTrack['items'] as List).first as Map);
+        var track = grandTrack;
+        for (var d = 4; d <= 9; d++) {
+          final seqId = 'seq-deep-$d';
+          final trackId = 'vt-deep-$d';
+          track['items'] = [
+            <String, dynamic>{
+              ...originalLeaf,
+              'id': 'nest-deep-$d',
+              'trackId': track['id'],
+              'source': <String, dynamic>{
+                'id': seqId,
+                'kind': 'sequence',
+                'streamId': null,
+                'version': '1',
+              },
+            },
+          ];
+          final nextTrack = <String, dynamic>{
+            ...Map<String, dynamic>.from(grandTrack),
+            'id': trackId,
+            'sequenceId': seqId,
+            'items': [
+              <String, dynamic>{...originalLeaf, 'trackId': trackId},
+            ],
+          };
+          seqs.add(<String, dynamic>{
+            ...Map<String, dynamic>.from(grand),
+            'id': seqId,
+            'name': seqId,
+            'tracks': [nextTrack],
+          });
+          track = nextTrack;
+        }
+        return j;
+      }
+
+      final grades = <String, Map<String, dynamic>>{
+        'leaf-v1': _leafGrade,
+        'nest-inner': {'saturation': 1.25},
+        'nest-1': _outerGrade,
+      };
+      final expected = _grade(
+        _grade(_grade(src, _leafGrade), {'saturation': 1.25}),
+        _outerGrade,
+      );
+      // Put an additional plain track below the compound so the multi-track
+      // output still exposes the recursive compound pixels.
+      final multiJson = asMulti(doc).toJson();
+      final multiTracks = multiJson['sequences'][0]['tracks'] as List;
+      (multiTracks[0] as Map)['order'] = 1;
+      (multiTracks[1] as Map)['order'] = 0;
+      final multiDoc = ProjectDocument.fromJson(multiJson);
+      for (final entry in [(name: 'single', value: doc), (name: 'multi', value: multiDoc)]) {
+        final d = entry.value;
+        final before = jsonEncode(d.toJson());
+        final calls = _Calls();
+        final preview = await _render(
+          _source(d, src, calls: calls),
+          _snapshot(grades: grades),
+        );
+        expect(preview.rgba, orderedEquals(expected), reason: entry.name);
+        expect(calls.preview, 0, reason: entry.name);
+        expect(calls.layer, greaterThan(0), reason: entry.name);
+        final exported = await _render(
+          _source(d, src),
+          _snapshot(grades: grades, fixedProjectJson: d.toJson()),
+        );
+        expect(exported.width, preview.width, reason: entry.name);
+        expect(exported.height, preview.height, reason: entry.name);
+        expect(exported.rgba, orderedEquals(expected), reason: entry.name);
+        expect(jsonEncode(d.toJson()), before, reason: entry.name);
+
+        await expectReject(
+          doc: d,
+          snapshot: _snapshot(
+            grades: grades,
+            masks: {'nest-inner': {'mask': 'circle'}},
+          ),
+          matcher: _nestReject,
+          reason: 'recursive motion mask ${entry.name}',
+        );
+        final deep = depthNine();
+        if (entry.name == 'multi') {
+          deep['sequences'][0] = jsonDecode(jsonEncode(multiJson['sequences'][0]));
+        }
+        await expectReject(
+          doc: d,
+          snapshot: _snapshot(grades: grades, fixedProjectJson: deep),
+          matcher: throwsA(isA<StudioException>().having((e) => e.code, 'code', 'NEST_DEPTH')),
+          reason: 'depth 9 ${entry.name}',
+        );
+      }
     });
 
     test('T5: default opaque [0,0,0,1] inner background renders graded inner composite', () async {
