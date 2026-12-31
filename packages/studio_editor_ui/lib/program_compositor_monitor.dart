@@ -12,7 +12,10 @@ import 'workbench_editing_bay_theme.dart';
 import 'package:studio_color_hdr/studio_color_hdr.dart'
     show extractClipColorGradesByClipId;
 import 'package:studio_motion_fx/studio_motion_fx.dart'
-    show extractClipAdjustmentLayersByClipId, extractClipMotionMasksByClipId;
+    show
+        extractClipAdjustmentLayersByClipId,
+        extractClipMotionMasksByClipId,
+        extractClipRetimeByClipId;
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/program_compositor_contract.dart';
 import 'package:studio_document/program_frame_pixels.dart'
@@ -613,6 +616,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         clipIds: {for (final c in clips) c.id},
       ),
       clipAdjustmentLayersByClipId: extractClipAdjustmentLayersByClipId(
+        widget.session.professionalPanelPreview['clips'],
+        clipIds: {for (final c in clips) c.id},
+      ),
+      clipRetimeByClipId: extractClipRetimeByClipId(
         widget.session.professionalPanelPreview['clips'],
         clipIds: {for (final c in clips) c.id},
       ),

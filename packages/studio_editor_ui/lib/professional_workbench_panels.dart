@@ -654,6 +654,20 @@ class ProfessionalInspector extends StatelessWidget {
     ),
     _disabledUnavailableToggle('reverse', '倒放'),
     _disabledUnavailableToggle('freeze', '定格 1 秒'),
+    SwitchListTile(
+      key: const Key('d3-pec-reverse'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('倒放（仅画面）'),
+      value: c.flag('pecReverse'),
+      onChanged: (v) => c.set('pecReverse', v),
+    ),
+    SwitchListTile(
+      key: const Key('d3-pec-freeze'),
+      contentPadding: EdgeInsets.zero,
+      title: const Text('定格（整段保持首帧，仅画面）'),
+      value: c.flag('pecFreeze'),
+      onChanged: (v) => c.set('pecFreeze', v),
+    ),
     _toggle(c, 'preservePitch', '保调请求（需 DSP 后端）'),
     _choice(
       c,
@@ -666,7 +680,7 @@ class ProfessionalInspector extends StatelessWidget {
     _toggle(c, 'maskInvert', '反转蒙版'),
     _toggle(c, 'adjustment', '调节图层'),
     const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，audio.gainDb 曲线已接入节目音频（倒放/定格/保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层，以及 Web 导出含非恒等动效/蒙版/调节图层时显式拒绝）',
+      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（仅画面取样；片段音频仍按原方向与原时间播放），audio.gainDb 曲线已接入节目音频（保调未接入；单轨/底轨转场含非恒等动效/蒙版、全部原生转场含非恒等调节图层或已启用倒放/定格，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -688,7 +702,7 @@ class ProfessionalInspector extends StatelessWidget {
         key: Key('d3-motion-property-status-$id'),
       ),
     const Text(
-      '倒放保持禁用：本切片不实现倒放解码。定格保持禁用：本切片不实现定格。',
+      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（仅画面）」「定格（整段保持首帧，仅画面）」开关（仅作用于 S1 节目画面取样，不影响音频）。',
       key: Key('d3-reverse-freeze-reason'),
     ),
     const Text(

@@ -68,6 +68,18 @@ motion.ClipAdjustmentLayerSpec parseMappedClipAdjustmentLayerSpec(
   }
 }
 
+/// Shared web-safe wrapper: parse clip retime config and map
+/// [motion.ClipRetimeException] to [StudioException] (`CLIP_RETIME_INVALID`).
+motion.ClipRetimeSpec parseMappedClipRetimeSpec(
+  Map<String, dynamic> rawConfig,
+) {
+  try {
+    return motion.parseClipRetimeSpec(rawConfig);
+  } on motion.ClipRetimeException catch (e) {
+    throw StudioException(e.code, e.detail ?? '');
+  }
+}
+
 /// Canonical fingerprint of audio bus topology + audio track busIds from a
 /// ProjectDocument JSON map (used by monitor play re-prepare fingerprinting).
 String programAudioBusGraphFingerprint(Map<String, dynamic> projectJson) {
@@ -1581,6 +1593,12 @@ class ProfessionalWorkbenchController {
             clipIds: {for (final c in clips) c.id},
           ) ??
           <String, Map<String, dynamic>>{},
+      'clipRetimeByClipId':
+          motion.extractClipRetimeByClipId(
+            session.professionalData['clips'],
+            clipIds: {for (final c in clips) c.id},
+          ) ??
+          <String, Map<String, dynamic>>{},
       'programAudioMixerConfig': buildProgramAudioMixerSpec().toJson(),
       'clipAudioGainCurvesByClipId':
           extractMappedClipAudioGainCurvesByClipId(
@@ -1836,6 +1854,7 @@ class ProfessionalWorkbenchController {
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
       clipAdjustmentLayersByClipId: base.clipAdjustmentLayersByClipId,
+      clipRetimeByClipId: base.clipRetimeByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
       burnCaptions: base.burnCaptions,
@@ -1938,6 +1957,7 @@ class ProfessionalWorkbenchController {
       clipColorGradesByClipId: base.clipColorGradesByClipId,
       clipMotionMasksByClipId: base.clipMotionMasksByClipId,
       clipAdjustmentLayersByClipId: base.clipAdjustmentLayersByClipId,
+      clipRetimeByClipId: base.clipRetimeByClipId,
       programAudioMixerConfig: base.programAudioMixerConfig,
       clipAudioGainCurvesByClipId: base.clipAudioGainCurvesByClipId,
       burnCaptions: base.burnCaptions,
@@ -5670,6 +5690,7 @@ class ProfessionalWorkbenchController {
             clipColorGradesByClipId: snapshot.clipColorGradesByClipId,
             clipMotionMasksByClipId: snapshot.clipMotionMasksByClipId,
             clipAdjustmentLayersByClipId: snapshot.clipAdjustmentLayersByClipId,
+            clipRetimeByClipId: snapshot.clipRetimeByClipId,
             programAudioMixerConfig: snapshot.programAudioMixerConfig,
             clipAudioGainCurvesByClipId: snapshot.clipAudioGainCurvesByClipId,
             burnCaptions: snapshot.burnCaptions,
