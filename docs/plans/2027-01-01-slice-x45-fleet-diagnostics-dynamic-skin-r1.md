@@ -60,3 +60,7 @@
 
 ## 五、文档修改记录
 - **R1（2027-01-01，基线 `df7c5c6a`）**：完成 `cross_device_fleet_diagnostics_strip.dart` 174 处静态色清零纯规划与自我审核（零占位符、零文件冲突、完整保留组 A/B 与两项商业化总清单、明确 `palette.statusInfo` 直映与四强调色预设），提请 4/4 独立只读审查。
+- **R2（2027-01-01，编码与云端 Linux 串行实测实证）**：
+  - **纯 RED**：未修改 `lib/` 前实跑 `cross_device_fleet_diagnostics_skin_x45_20270101_test.dart` → `X45_PURE_RED_EXIT_CODE=1`（`+1 -4`，T1/T2/T3/T5 真实断言失败）；
+  - **GREEN 实现**：`packages/studio_editor_ui/lib/cross_device_fleet_diagnostics_strip.dart` 新增 `EditingBayPalette get _palette => EditingBayPalette.of(context);`，清零全部 174/174 处静态 `EditingBayTokens` 颜色引用（含 `statusInfo` 直映 `_palette.statusInfo`），保留布局常量 `cardRadius`/`minTouch`、`permanentHonestyLocks` 与 `directRtcAvailable=false`；
+  - **独立实测**：`flutter analyze --no-pub` 2 文件 → **`No issues found!`**；5 份测试文件严格串行回归（`--concurrency=1`：`x45` `5/5` + `coordinator_sync` `4/4` + `live_transport` `4/4` + `wire_mesh` `4/4` + `EditingBayTokens` `3/3`）→ **`20/20 All tests passed!`**。

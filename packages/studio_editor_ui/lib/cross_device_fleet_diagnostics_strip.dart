@@ -205,6 +205,8 @@ class CrossDeviceFleetDiagnosticsStrip extends StatefulWidget {
 
 class _CrossDeviceFleetDiagnosticsStripState
     extends State<CrossDeviceFleetDiagnosticsStrip> {
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+
   static const ComputeSessionDiagnosticsFleetRemediationPlanner _planner =
       ComputeSessionDiagnosticsFleetRemediationPlanner();
 
@@ -348,17 +350,17 @@ class _CrossDeviceFleetDiagnosticsStripState
     return switch (liveness) {
       ComputePeerDiagnosticsLiveness.fresh => (
         '在线',
-        const Color(EditingBayTokens.statusOk),
+        Color(_palette.statusOk),
         Icons.check_circle_outline,
       ),
       ComputePeerDiagnosticsLiveness.stale => (
         '已过期',
-        const Color(EditingBayTokens.statusWarn),
+        Color(_palette.statusWarn),
         Icons.schedule_outlined,
       ),
       ComputePeerDiagnosticsLiveness.clockSkewed => (
         '时钟偏移',
-        const Color(EditingBayTokens.statusError),
+        Color(_palette.statusError),
         Icons.warning_amber_outlined,
       ),
     };
@@ -370,22 +372,22 @@ class _CrossDeviceFleetDiagnosticsStripState
     return switch (readiness) {
       ComputeFleetRemediationReadiness.idle => (
         '空闲（无节点）',
-        const Color(EditingBayTokens.textSecondary),
+        Color(_palette.textSecondary),
         Icons.hourglass_empty_outlined,
       ),
       ComputeFleetRemediationReadiness.ready => (
         '就绪（无需处置）',
-        const Color(EditingBayTokens.statusOk),
+        Color(_palette.statusOk),
         Icons.verified_outlined,
       ),
       ComputeFleetRemediationReadiness.actionRequired => (
         '需要处置',
-        const Color(EditingBayTokens.statusWarn),
+        Color(_palette.statusWarn),
         Icons.build_circle_outlined,
       ),
       ComputeFleetRemediationReadiness.blockedByPolicy => (
         '策略阻断（fail-closed）',
-        const Color(EditingBayTokens.statusError),
+        Color(_palette.statusError),
         Icons.gpp_bad_outlined,
       ),
     };
@@ -397,17 +399,17 @@ class _CrossDeviceFleetDiagnosticsStripState
     return switch (severity) {
       ComputeFleetRemediationSeverity.critical => (
         '严重',
-        const Color(EditingBayTokens.statusError),
+        Color(_palette.statusError),
         Icons.error_outline,
       ),
       ComputeFleetRemediationSeverity.warning => (
         '警告',
-        const Color(EditingBayTokens.statusWarn),
+        Color(_palette.statusWarn),
         Icons.warning_amber_outlined,
       ),
       ComputeFleetRemediationSeverity.info => (
         '提示',
-        const Color(EditingBayTokens.statusInfo),
+        Color(_palette.statusInfo),
         Icons.info_outline,
       ),
     };
@@ -427,19 +429,19 @@ class _CrossDeviceFleetDiagnosticsStripState
     final Color color;
     if (s == null) {
       label = '状态：暂无集群摘要';
-      color = const Color(EditingBayTokens.textSecondary);
+      color = Color(_palette.textSecondary);
     } else if (s.policyViolationCount > 0) {
       label = '状态：策略违例阻断';
-      color = const Color(EditingBayTokens.statusError);
+      color = Color(_palette.statusError);
     } else if (s.fleetHealth == ComputeSessionFleetHealth.degraded) {
       label = '状态：集群降级';
-      color = const Color(EditingBayTokens.statusWarn);
+      color = Color(_palette.statusWarn);
     } else if (s.fleetHealth == ComputeSessionFleetHealth.healthy) {
       label = '状态：集群健康';
-      color = const Color(EditingBayTokens.statusOk);
+      color = Color(_palette.statusOk);
     } else {
       label = '状态：集群空载';
-      color = const Color(EditingBayTokens.textSecondary);
+      color = Color(_palette.textSecondary);
     }
     return Semantics(
       key: CrossDeviceFleetDiagnosticsStrip.statusBadgeKey,
@@ -469,23 +471,23 @@ class _CrossDeviceFleetDiagnosticsStripState
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: _copiedSummary
-                    ? const Color(EditingBayTokens.accent)
-                    : const Color(EditingBayTokens.surfaceRaised),
+                    ? Color(_palette.accent)
+                    : Color(_palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
                   color: _copiedSummary
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.hairline),
+                      ? Color(_palette.accent)
+                      : Color(_palette.hairline),
                 ),
               ),
               child: Text(
                 '复制集群摘要',
                 style: TextStyle(
                   color: _copiedSummary
-                      ? const Color(EditingBayTokens.onAccent)
-                      : const Color(EditingBayTokens.textPrimary),
+                      ? Color(_palette.onAccent)
+                      : Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -507,7 +509,7 @@ class _CrossDeviceFleetDiagnosticsStripState
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(color: color),
       ),
@@ -538,14 +540,14 @@ class _CrossDeviceFleetDiagnosticsStripState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          color: Color(EditingBayTokens.textPrimary),
+        style: TextStyle(
+          color: Color(_palette.textPrimary),
           fontSize: 11,
         ),
       ),
@@ -581,21 +583,21 @@ class _CrossDeviceFleetDiagnosticsStripState
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: selected
-                ? const Color(EditingBayTokens.accent)
-                : const Color(EditingBayTokens.surfaceRaised),
+                ? Color(_palette.accent)
+                : Color(_palette.surfaceRaised),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
             border: Border.all(
               color: selected
-                  ? const Color(EditingBayTokens.accent)
-                  : const Color(EditingBayTokens.hairline),
+                  ? Color(_palette.accent)
+                  : Color(_palette.hairline),
             ),
           ),
               child: Text(
                 label,
                 style: TextStyle(
                   color: selected
-                      ? const Color(EditingBayTokens.onAccent)
-                      : const Color(EditingBayTokens.textPrimary),
+                      ? Color(_palette.onAccent)
+                      : Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -615,12 +617,12 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(
           color: peer.hasPolicyViolation
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -633,8 +635,8 @@ class _CrossDeviceFleetDiagnosticsStripState
             children: [
               Text(
                 peer.senderPeerId,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -647,7 +649,7 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (peer.hasPolicyViolation)
                 _badge(
                   label: 'POLICY_VIOLATION',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.gpp_bad_outlined,
                 ),
             ],
@@ -659,22 +661,22 @@ class _CrossDeviceFleetDiagnosticsStripState
             children: [
               Text(
                 'seq #${peer.sequenceNumber}',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
               Text(
                 'age ${peer.ageMs}ms',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
               Text(
                 'snap ${_shortDigest(peer.snapshotDigest)}',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
@@ -695,12 +697,12 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(
           color: action.severity == ComputeFleetRemediationSeverity.critical
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -714,8 +716,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               _badge(label: sevLabel, color: sevColor, icon: sevIcon),
               Text(
                 _actionKindLabel(action.actionKind),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -738,24 +740,24 @@ class _CrossDeviceFleetDiagnosticsStripState
               ),
               Text(
                 action.recommendedDirective,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
                   fontSize: 11,
                 ),
               ),
               if (action.observedSequenceNumber != null)
                 Text(
                   'seq #${action.observedSequenceNumber}',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(_palette.textSecondary),
                     fontSize: 11,
                   ),
                 ),
               if (action.observedAgeMs != null)
                 Text(
                   'age ${action.observedAgeMs}ms',
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(_palette.textSecondary),
                     fontSize: 11,
                   ),
                 ),
@@ -779,18 +781,18 @@ class _CrossDeviceFleetDiagnosticsStripState
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.accent),
+                      color: Color(_palette.accent),
                     ),
                   ),
-                  child: const Text(
+                  child: Text(
                     '选择处置',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.accent),
+                      color: Color(_palette.accent),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -830,13 +832,13 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(
           color: plan.readiness ==
                   ComputeFleetRemediationReadiness.blockedByPolicy
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -847,10 +849,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '车队处置计划',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -863,13 +865,13 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (standaloneView)
                 _badge(
                   label: '仅处置计划视图',
-                  color: const Color(EditingBayTokens.statusInfo),
+                  color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (digestMismatch)
                 _badge(
                   label: '摘要不匹配（非当前车队快照）',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
             ],
@@ -911,12 +913,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   child: Row(
@@ -927,15 +929,15 @@ class _CrossDeviceFleetDiagnosticsStripState
                             ? Icons.expand_less_outlined
                             : Icons.expand_more_outlined,
                         size: 16,
-                        color: const Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _remediationExpanded
                             ? '收起处置动作（${plan.actions.length}）'
                             : '展开处置动作（${plan.actions.length}）',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1017,27 +1019,27 @@ class _CrossDeviceFleetDiagnosticsStripState
     return switch (outcome) {
       ComputeRemediationActionOutcome.applied => (
         '已执行',
-        const Color(EditingBayTokens.statusOk),
+        Color(_palette.statusOk),
         Icons.check_circle_outline,
       ),
       ComputeRemediationActionOutcome.skippedAlreadyApplied => (
         '已跳过（重复）',
-        const Color(EditingBayTokens.textSecondary),
+        Color(_palette.textSecondary),
         Icons.fast_forward_outlined,
       ),
       ComputeRemediationActionOutcome.deferred => (
         '已延后',
-        const Color(EditingBayTokens.statusWarn),
+        Color(_palette.statusWarn),
         Icons.schedule_outlined,
       ),
       ComputeRemediationActionOutcome.advisoryOnly => (
         '仅建议',
-        const Color(EditingBayTokens.statusInfo),
+        Color(_palette.statusInfo),
         Icons.info_outline,
       ),
       ComputeRemediationActionOutcome.requiresSessionRebuild => (
         '需重建接收器',
-        const Color(EditingBayTokens.statusError),
+        Color(_palette.statusError),
         Icons.restart_alt_outlined,
       ),
     };
@@ -1060,13 +1062,13 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(
           color: record.outcome ==
                   ComputeRemediationActionOutcome.requiresSessionRebuild
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -1080,8 +1082,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               _badge(label: outLabel, color: outColor, icon: outIcon),
               Text(
                 _actionKindLabel(record.actionKind),
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1107,7 +1109,7 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (record.quarantined)
                 _badge(
                   label: '已隔离',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.gpp_bad_outlined,
                 ),
             ],
@@ -1142,12 +1144,12 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius / 2),
         border: Border.all(
           color: report.requiresRebuildCount > 0
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -1158,10 +1160,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '处置执行报告',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1169,25 +1171,25 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (report.requiresRebuildCount > 0)
                 _badge(
                   label: '需要重建会话接收器',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.restart_alt_outlined,
                 ),
               if (standaloneView)
                 _badge(
                   label: '仅执行报告视图',
-                  color: const Color(EditingBayTokens.statusInfo),
+                  color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (planDigestMismatch)
                 _badge(
                   label: '计划摘要不匹配（非当前处置计划）',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (summaryDigestMismatch)
                 _badge(
                   label: '摘要不匹配（非当前车队快照）',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.sync_problem_outlined,
                 ),
             ],
@@ -1215,10 +1217,10 @@ class _CrossDeviceFleetDiagnosticsStripState
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text(
+                Text(
                   '隔离节点清单',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(_palette.textSecondary),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1227,7 +1229,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _metricPill(peerId),
                   _badge(
                     label: '已隔离',
-                    color: const Color(EditingBayTokens.statusError),
+                    color: Color(_palette.statusError),
                     icon: Icons.gpp_bad_outlined,
                   ),
                   if (onRelease != null)
@@ -1248,18 +1250,18 @@ class _CrossDeviceFleetDiagnosticsStripState
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surface),
+                            color: Color(_palette.surface),
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                             border: Border.all(
-                              color: const Color(EditingBayTokens.accent),
+                              color: Color(_palette.accent),
                             ),
                           ),
-                          child: const Text(
+                          child: Text(
                             '解除隔离',
                             style: TextStyle(
-                              color: Color(EditingBayTokens.accent),
+                              color: Color(_palette.accent),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1297,12 +1299,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   child: Row(
@@ -1313,15 +1315,15 @@ class _CrossDeviceFleetDiagnosticsStripState
                             ? Icons.expand_less_outlined
                             : Icons.expand_more_outlined,
                         size: 16,
-                        color: const Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _executionExpanded
                             ? '收起执行明细（${report.records.length}）'
                             : '展开执行明细（${report.records.length}）',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1407,22 +1409,22 @@ class _CrossDeviceFleetDiagnosticsStripState
     return switch (outcome) {
       ComputeCoordinatorSyncOutcome.markedOfflineAndRebalanced => (
         '已下线并重平衡',
-        const Color(EditingBayTokens.statusOk),
+        Color(_palette.statusOk),
         Icons.swap_horiz_outlined,
       ),
       ComputeCoordinatorSyncOutcome.markedOfflineNoActiveJobs => (
         '已下线（无在途作业）',
-        const Color(EditingBayTokens.statusInfo),
+        Color(_palette.statusInfo),
         Icons.power_settings_new_outlined,
       ),
       ComputeCoordinatorSyncOutcome.alreadyOffline => (
         '原本已离线',
-        const Color(EditingBayTokens.textSecondary),
+        Color(_palette.textSecondary),
         Icons.cloud_off_outlined,
       ),
       ComputeCoordinatorSyncOutcome.peerNotInCoordinator => (
         '调度器未登记',
-        const Color(EditingBayTokens.statusWarn),
+        Color(_palette.statusWarn),
         Icons.help_outline,
       ),
     };
@@ -1449,7 +1451,7 @@ class _CrossDeviceFleetDiagnosticsStripState
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(EditingBayTokens.surface),
+            color: Color(_palette.surface),
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
             border: Border.all(color: accentColor),
           ),
@@ -1482,7 +1484,7 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: outcomeColor),
       ),
@@ -1496,15 +1498,15 @@ class _CrossDeviceFleetDiagnosticsStripState
             children: [
               Text(
                 record.peerId,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               _badge(
                 label: _syncTriggerLabel(record.trigger),
-                color: const Color(EditingBayTokens.statusInfo),
+                color: Color(_palette.statusInfo),
               ),
               _badge(
                 label: outcomeLabel,
@@ -1524,13 +1526,13 @@ class _CrossDeviceFleetDiagnosticsStripState
                   _buildSyncJobChip(
                     jobId: jobId,
                     prefix: '重平衡',
-                    accentColor: const Color(EditingBayTokens.statusOk),
+                    accentColor: Color(_palette.statusOk),
                   ),
                 for (final jobId in record.fallbackToLocalJobIds)
                   _buildSyncJobChip(
                     jobId: jobId,
                     prefix: '本地回退',
-                    accentColor: const Color(EditingBayTokens.statusWarn),
+                    accentColor: Color(_palette.statusWarn),
                   ),
               ],
             ),
@@ -1564,12 +1566,12 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(
           color: syncReport.sessionRebuildRequired
-              ? const Color(EditingBayTokens.statusError)
-              : const Color(EditingBayTokens.hairline),
+              ? Color(_palette.statusError)
+              : Color(_palette.hairline),
         ),
       ),
       child: Column(
@@ -1580,10 +1582,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '调度器同步结果',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1591,31 +1593,31 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (standaloneView)
                 _badge(
                   label: '仅调度同步视图',
-                  color: const Color(EditingBayTokens.statusInfo),
+                  color: Color(_palette.statusInfo),
                   icon: Icons.visibility_outlined,
                 ),
               if (syncReport.sessionRebuildRequired)
                 _badge(
                   label: '调度会话需重建（未静默清空）',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.restart_alt_outlined,
                 ),
               if (reportDigestMismatch)
                 _badge(
                   label: '执行报告摘要不匹配（非当前执行报告）',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (planDigestMismatch)
                 _badge(
                   label: '计划摘要不匹配（非当前处置计划）',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
               if (summaryDigestMismatch)
                 _badge(
                   label: '摘要不匹配（非当前车队快照）',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.sync_problem_outlined,
                 ),
             ],
@@ -1663,12 +1665,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(_palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   child: Row(
@@ -1679,15 +1681,15 @@ class _CrossDeviceFleetDiagnosticsStripState
                             ? Icons.expand_less_outlined
                             : Icons.expand_more_outlined,
                         size: 16,
-                        color: const Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _syncExpanded
                             ? '收起调度同步明细（${syncReport.records.length}）'
                             : '展开调度同步明细（${syncReport.records.length}）',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1796,9 +1798,9 @@ class _CrossDeviceFleetDiagnosticsStripState
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: Color(_palette.surface),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1808,22 +1810,22 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '多端诊断车队摘要',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               _badge(
                 label: CrossDeviceFleetDiagnosticsStrip.directRtcLockLabel,
-                color: const Color(EditingBayTokens.statusWarn),
+                color: Color(_palette.statusWarn),
                 icon: Icons.lock_outline,
               ),
               _badge(
                 label: CrossDeviceFleetDiagnosticsStrip.linuxScopeLockLabel,
-                color: const Color(EditingBayTokens.statusInfo),
+                color: Color(_palette.statusInfo),
                 icon: Icons.verified_outlined,
               ),
               _buildFleetStatusBadge(s),
@@ -1834,7 +1836,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   liveRegion: true,
                   child: _badge(
                     label: '已复制集群摘要',
-                    color: const Color(EditingBayTokens.statusOk),
+                    color: Color(_palette.statusOk),
                     icon: Icons.check_circle_outline,
                   ),
                 ),
@@ -1864,30 +1866,30 @@ class _CrossDeviceFleetDiagnosticsStripState
                 if (s.fleetHealth == ComputeSessionFleetHealth.healthy)
                   _badge(
                     label: '正常',
-                    color: const Color(EditingBayTokens.statusOk),
+                    color: Color(_palette.statusOk),
                     icon: Icons.check_circle_outline,
                   )
                 else
                   _badge(
                     label: '降级',
-                    color: const Color(EditingBayTokens.statusError),
+                    color: Color(_palette.statusError),
                     icon: Icons.error_outline,
                   ),
                 if (s.policyViolationCount > 0)
                   _badge(
                     label: 'POLICY_VIOLATION',
-                    color: const Color(EditingBayTokens.statusError),
+                    color: Color(_palette.statusError),
                     icon: Icons.gpp_bad_outlined,
                   ),
                 if (s.policyViolationCount > 0)
                   _badge(
                     label: '违例节点: ${s.policyViolationCount}',
-                    color: const Color(EditingBayTokens.statusError),
+                    color: Color(_palette.statusError),
                   ),
                 if (s.receiverClosed)
                   _badge(
                     label: '接收器已关闭',
-                    color: const Color(EditingBayTokens.statusWarn),
+                    color: Color(_palette.statusWarn),
                     icon: Icons.portable_wifi_off_outlined,
                   ),
               ],
@@ -1932,12 +1934,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(_palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   child: Row(
@@ -1948,15 +1950,15 @@ class _CrossDeviceFleetDiagnosticsStripState
                             ? Icons.expand_less_outlined
                             : Icons.expand_more_outlined,
                         size: 16,
-                        color: const Color(EditingBayTokens.textPrimary),
+                        color: Color(_palette.textPrimary),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _expanded
                             ? '收起节点明细（${s.peers.length}）'
                             : '展开节点明细（${s.peers.length}）',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.textPrimary),
+                        style: TextStyle(
+                          color: Color(_palette.textPrimary),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2070,9 +2072,9 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2082,10 +2084,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '控制循环与传输桥',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2095,8 +2097,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   label: bridge.isClosed ? '桥接已关闭' : '桥接运行中',
                   color: Color(
                     bridge.isClosed
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? _palette.statusError
+                        : _palette.statusOk,
                   ),
                   icon:
                       bridge.isClosed
@@ -2108,8 +2110,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                   label: snapshot.receiverClosed ? '接收端已关闭' : '接收端正常',
                   color: Color(
                     snapshot.receiverClosed
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? _palette.statusError
+                        : _palette.statusOk,
                   ),
                   icon:
                       snapshot.receiverClosed
@@ -2149,12 +2151,12 @@ class _CrossDeviceFleetDiagnosticsStripState
           if (_transportExpanded) ...[
             const SizedBox(height: 8),
             if (snapshot == null)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 6),
                 child: Text(
                   '尚无控制循环快照（等待首次 runCycle；不伪造快照数据）',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(_palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -2188,7 +2190,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                   if (decodeError != null)
                     _badge(
                       label: '最近拒绝: $decodeError',
-                      color: const Color(EditingBayTokens.statusWarn),
+                      color: Color(_palette.statusWarn),
                       icon: Icons.warning_amber_outlined,
                     ),
                 ],
@@ -2202,11 +2204,11 @@ class _CrossDeviceFleetDiagnosticsStripState
   Widget _buildAuditTrailSection(ComputeSessionFleetAuditTrail trail) {
     final entries = trail.entries;
     final statusColor = trail.isClosed
-        ? const Color(EditingBayTokens.textSecondary)
+        ? Color(_palette.textSecondary)
         : (trail.rejectedSessionMismatchCount > 0 ||
                   trail.nonMonotonicCycleCount > 0)
-            ? const Color(EditingBayTokens.statusWarn)
-            : const Color(EditingBayTokens.statusOk);
+            ? Color(_palette.statusWarn)
+            : Color(_palette.statusOk);
     final statusLabel = trail.isClosed ? '已关闭' : '记录中';
 
     return Container(
@@ -2215,9 +2217,9 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2227,10 +2229,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '车队审计历史时间线',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2249,13 +2251,13 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (trail.rejectedSessionMismatchCount > 0)
                 _badge(
                   label: '跨会话拒绝 ${trail.rejectedSessionMismatchCount}',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.warning_amber_outlined,
                 ),
               if (trail.nonMonotonicCycleCount > 0)
                 _badge(
                   label: '乱序周期 ${trail.nonMonotonicCycleCount}',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.swap_vert_outlined,
                 ),
               MergeSemantics(
@@ -2277,7 +2279,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                       EditingBayTokens.minTouch,
                       EditingBayTokens.minTouch,
                     ),
-                    foregroundColor: const Color(EditingBayTokens.accent),
+                    foregroundColor: Color(_palette.accent),
                   ),
                   icon: Icon(
                     _auditTrailExpanded
@@ -2313,12 +2315,12 @@ class _CrossDeviceFleetDiagnosticsStripState
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(EditingBayTokens.surface),
+                        color: Color(_palette.surface),
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
                         ),
                         border: Border.all(
-                          color: const Color(EditingBayTokens.hairline),
+                          color: Color(_palette.hairline),
                         ),
                       ),
                       child: Wrap(
@@ -2333,27 +2335,27 @@ class _CrossDeviceFleetDiagnosticsStripState
                           if (entry.delta.isBaseline)
                             _badge(
                               label: '基线',
-                              color: const Color(EditingBayTokens.statusInfo),
+                              color: Color(_palette.statusInfo),
                               icon: Icons.flag_outlined,
                             ),
                           if (!entry.delta.cycleSequenceMonotonic)
                             _badge(
                               label: '非单调',
-                              color: const Color(EditingBayTokens.statusWarn),
+                              color: Color(_palette.statusWarn),
                               icon: Icons.warning_amber_outlined,
                             ),
                           if (entry.delta.newlyQuarantinedPeerIds.isNotEmpty)
                             _badge(
                               label:
                                   '新增隔离 ${entry.delta.newlyQuarantinedPeerIds.join(", ")}',
-                              color: const Color(EditingBayTokens.statusError),
+                              color: Color(_palette.statusError),
                               icon: Icons.block_outlined,
                             ),
                           if (entry.delta.clearedQuarantinedPeerIds.isNotEmpty)
                             _badge(
                               label:
                                   '解除隔离 ${entry.delta.clearedQuarantinedPeerIds.join(", ")}',
-                              color: const Color(EditingBayTokens.statusOk),
+                              color: Color(_palette.statusOk),
                               icon: Icons.verified_outlined,
                             ),
                           if (entry.delta.remediationActionCountDelta != 0)
@@ -2363,7 +2365,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                           if (entry.delta.receiverClosedTransition)
                             _badge(
                               label: '接收端关闭跃迁',
-                              color: const Color(EditingBayTokens.statusWarn),
+                              color: Color(_palette.statusWarn),
                               icon: Icons.portable_wifi_off_outlined,
                             ),
                           if (entry.delta.loopDigestChanged)
@@ -2393,10 +2395,10 @@ class _CrossDeviceFleetDiagnosticsStripState
         mesh.droppedByPartitionCount > 0 ||
         mesh.droppedByHoldOverflowCount > 0;
     final statusColor = mesh.isClosed
-        ? const Color(EditingBayTokens.textSecondary)
+        ? Color(_palette.textSecondary)
         : hasFaults
-            ? const Color(EditingBayTokens.statusWarn)
-            : const Color(EditingBayTokens.statusOk);
+            ? Color(_palette.statusWarn)
+            : Color(_palette.statusOk);
     final statusLabel = mesh.isClosed
         ? '已关闭'
         : hasFaults
@@ -2409,9 +2411,9 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2421,10 +2423,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '车队线缆路由与故障注入',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2443,19 +2445,19 @@ class _CrossDeviceFleetDiagnosticsStripState
               if (isolatedSet.isNotEmpty)
                 _badge(
                   label: '隔离 ${isolatedSet.length}',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.block_outlined,
                 ),
               if (partitionedRoutes.isNotEmpty)
                 _badge(
                   label: '分区路由 ${partitionedRoutes.length}',
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(_palette.statusError),
                   icon: Icons.link_off_outlined,
                 ),
               if (mesh.heldFrameCount > 0)
                 _badge(
                   label: '暂存帧 ${mesh.heldFrameCount}',
-                  color: const Color(EditingBayTokens.statusWarn),
+                  color: Color(_palette.statusWarn),
                   icon: Icons.pause_circle_outline,
                 ),
               if (mesh.reorderedFlushCount > 0)
@@ -2479,7 +2481,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                       EditingBayTokens.minTouch,
                       EditingBayTokens.minTouch,
                     ),
-                    foregroundColor: const Color(EditingBayTokens.accent),
+                    foregroundColor: Color(_palette.accent),
                   ),
                   icon: Icon(
                     _wireMeshExpanded ? Icons.expand_less : Icons.expand_more,
@@ -2525,7 +2527,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                     isolatedSet.contains(peerId)
                         ? _badge(
                             label: '$peerId · 已隔离',
-                            color: const Color(EditingBayTokens.statusError),
+                            color: Color(_palette.statusError),
                             icon: Icons.block_outlined,
                           )
                         : _metricPill(peerId),
@@ -2540,13 +2542,13 @@ class _CrossDeviceFleetDiagnosticsStripState
                   for (final route in partitionedRoutes)
                     _badge(
                       label: '${route.fromPeerId} → ${route.toPeerId} · 单向分区',
-                      color: const Color(EditingBayTokens.statusError),
+                      color: Color(_palette.statusError),
                       icon: Icons.link_off_outlined,
                     ),
                   for (final route in heldRoutes)
                     _badge(
                       label: '${route.fromPeerId} → ${route.toPeerId} · 暂存队列',
-                      color: const Color(EditingBayTokens.statusWarn),
+                      color: Color(_palette.statusWarn),
                       icon: Icons.pause_circle_outline,
                     ),
                 ],
@@ -2563,8 +2565,8 @@ class _CrossDeviceFleetDiagnosticsStripState
     final succeededSteps = report.stepResults.where((s) => s.succeeded).length;
     final allSucceeded = succeededSteps == totalSteps;
     final statusColor = allSucceeded
-        ? const Color(EditingBayTokens.statusOk)
-        : const Color(EditingBayTokens.statusWarn);
+        ? Color(_palette.statusOk)
+        : Color(_palette.statusWarn);
     final statusLabel = allSucceeded ? '演练通过' : '存在失败步进';
 
     return Container(
@@ -2573,9 +2575,9 @@ class _CrossDeviceFleetDiagnosticsStripState
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(_palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(_palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2585,10 +2587,10 @@ class _CrossDeviceFleetDiagnosticsStripState
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '车队混沌演练审计报告',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2606,8 +2608,8 @@ class _CrossDeviceFleetDiagnosticsStripState
               _badge(
                 label: report.meshClosedAfterRun ? '网已回收' : '网未关闭',
                 color: report.meshClosedAfterRun
-                    ? const Color(EditingBayTokens.statusOk)
-                    : const Color(EditingBayTokens.statusError),
+                    ? Color(_palette.statusOk)
+                    : Color(_palette.statusError),
                 icon: report.meshClosedAfterRun
                     ? Icons.lock_outline
                     : Icons.lock_open_outlined,
@@ -2631,7 +2633,7 @@ class _CrossDeviceFleetDiagnosticsStripState
                       EditingBayTokens.minTouch,
                       EditingBayTokens.minTouch,
                     ),
-                    foregroundColor: const Color(EditingBayTokens.accent),
+                    foregroundColor: Color(_palette.accent),
                   ),
                   icon: Icon(
                     _chaosReportExpanded
@@ -2667,8 +2669,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                       label:
                           '${peer.peerId} · 收${peer.acceptedInboundFrameCount}/拒${peer.rejectedInboundFrameCount} · 审${peer.auditTotalRecordedCount}(汰${peer.auditEvictedCount}) · ${_shortDigest(peer.auditTrailDigest)}',
                       color: peer.rejectedInboundFrameCount > 0
-                          ? const Color(EditingBayTokens.statusWarn)
-                          : const Color(EditingBayTokens.statusInfo),
+                          ? Color(_palette.statusWarn)
+                          : Color(_palette.statusInfo),
                     ),
                 ],
               ),
@@ -2689,8 +2691,8 @@ class _CrossDeviceFleetDiagnosticsStripState
                       label:
                           '#${step.stepIndex} ${step.kind.name} (${step.affectedCount})${step.note.isEmpty ? '' : ' · ${step.note}'}',
                       color: step.succeeded
-                          ? const Color(EditingBayTokens.statusOk)
-                          : const Color(EditingBayTokens.statusError),
+                          ? Color(_palette.statusOk)
+                          : Color(_palette.statusError),
                       icon: step.succeeded
                           ? Icons.check_outlined
                           : Icons.error_outline,
