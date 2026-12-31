@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/compute_schedule_status_card.dart';
 import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
+import 'package:studio_editor_ui/device_pairing_panel_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_peer_ui/compute_schedule_view_model.dart';
 import 'package:studio_peer_ui/compute_session_coordinator.dart' as peer_compute;
@@ -80,6 +81,7 @@ class DevicePairingPanel extends StatefulWidget {
   static const Key sectionAllKey = Key('device-pairing-section-all');
   static const Key sectionComputeKey = Key('device-pairing-section-compute');
   static const Key sectionHandoffKey = Key('device-pairing-section-handoff');
+  static const Key technicalMetaLtrKey = Key('device-pairing-technical-meta-ltr');
 
   static const List<String> permanentHonestyLocks = <String>[
     'directRtcAvailable=false',
@@ -154,6 +156,9 @@ class DevicePairingPanel extends StatefulWidget {
 
 class _DevicePairingPanelState extends State<DevicePairingPanel> {
   _PairingSectionFilter _section = _PairingSectionFilter.all;
+
+  EditingBayPalette get _palette => EditingBayPalette.of(context);
+  DevicePairingPanelStrings get _s => DevicePairingPanelStrings.of(context);
   bool _copied = false;
 
   void _onExternalListenableChanged() {
@@ -294,14 +299,14 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           EditingBayTokens.minTouch,
         ),
         backgroundColor: Color(
-          active ? EditingBayTokens.accent : EditingBayTokens.surface,
+          active ? _palette.accent : _palette.surface,
         ),
         foregroundColor: Color(
-          active ? EditingBayTokens.onAccent : EditingBayTokens.textPrimary,
+          active ? _palette.onAccent : _palette.textPrimary,
         ),
         side: BorderSide(
           color: Color(
-            active ? EditingBayTokens.accent : EditingBayTokens.hairline,
+            active ? _palette.accent : _palette.hairline,
           ),
         ),
       ),
@@ -317,30 +322,35 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
   ) {
     final hasAlert = diagnostics?.hasActiveAlert ?? false;
     final borderColor = hasAlert
-        ? const Color(EditingBayTokens.statusError)
+        ? Color(_palette.statusError)
         : (snapshot.connectedPeerCount > 0
-              ? const Color(EditingBayTokens.statusOk)
-              : const Color(EditingBayTokens.hairline));
+              ? Color(_palette.statusOk)
+              : Color(_palette.hairline));
     return Semantics(
       liveRegion: true,
       child: Container(
-      key: DevicePairingPanel.legacyStatusBadgeKey,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
-        borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: borderColor),
-      ),
-      child: Text(
-        '角色: ${snapshot.localRole.name} · '
-        '已连 ${snapshot.connectedPeerCount} 台 · '
-        '直接RTC不可用',
-        style: const TextStyle(
-          color: Color(EditingBayTokens.textPrimary),
-          fontSize: 12,
+        key: DevicePairingPanel.legacyStatusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Color(_palette.surface),
+          borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
+          border: Border.all(color: borderColor),
+        ),
+        child: Directionality(
+          key: DevicePairingPanel.technicalMetaLtrKey,
+          textDirection: TextDirection.ltr,
+          child: Text(
+            _s.formatLegacyStatusBadge(
+              roleName: snapshot.localRole.name,
+              connectedPeerCount: snapshot.connectedPeerCount,
+            ),
+            style: TextStyle(
+              color: Color(_palette.textPrimary),
+              fontSize: 12,
+            ),
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -356,11 +366,11 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
       diagnostics: diagnostics,
     );
     final color = switch (label) {
-      '状态：实时告警' => EditingBayTokens.statusError,
-      '状态：协同在线' => EditingBayTokens.statusOk,
-      '状态：Web受限只读' => EditingBayTokens.statusWarn,
-      '状态：宿主已挂载' => EditingBayTokens.statusInfo,
-      _ => EditingBayTokens.textSecondary,
+      '状态：实时告警' => _palette.statusError,
+      '状态：协同在线' => _palette.statusOk,
+      '状态：Web受限只读' => _palette.statusWarn,
+      '状态：宿主已挂载' => _palette.statusInfo,
+      _ => _palette.textSecondary,
     };
     return Semantics(
       liveRegion: true,
@@ -368,12 +378,12 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
         key: DevicePairingPanel.statusBadgeKey,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(EditingBayTokens.surfaceRaised),
+          color: Color(_palette.surfaceRaised),
           borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           border: Border.all(color: Color(color)),
         ),
         child: Text(
-          label,
+          _s.translateOverviewStatus(label),
           style: TextStyle(
             color: Color(color),
             fontSize: 12,
@@ -410,14 +420,14 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
                       EditingBayTokens.minTouch,
                       EditingBayTokens.minTouch,
                     ),
-                    backgroundColor: const Color(EditingBayTokens.surface),
-                    foregroundColor: const Color(EditingBayTokens.textPrimary),
-                    side: const BorderSide(
-                      color: Color(EditingBayTokens.hairline),
+                    backgroundColor: Color(_palette.surface),
+                    foregroundColor: Color(_palette.textPrimary),
+                    side: BorderSide(
+                      color: Color(_palette.hairline),
                     ),
                   ),
                   icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('复制配对摘要'),
+                  label: Text(_s.copySummary),
                 ),
               ),
             ),
@@ -431,18 +441,18 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surface),
+                    color: Color(_palette.surface),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.statusOk),
+                      color: Color(_palette.statusOk),
                     ),
                   ),
-                  child: const Text(
-                    '已复制配对摘要',
+                  child: Text(
+                    _s.copiedSummary,
                     style: TextStyle(
-                      color: Color(EditingBayTokens.statusOk),
+                      color: Color(_palette.statusOk),
                       fontSize: 12,
                     ),
                   ),
@@ -457,17 +467,17 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           children: [
             _buildSectionChip(
               key: DevicePairingPanel.sectionAllKey,
-              label: '全部',
+              label: _s.sectionAll,
               value: _PairingSectionFilter.all,
             ),
             _buildSectionChip(
               key: DevicePairingPanel.sectionComputeKey,
-              label: '配对与调度',
+              label: _s.sectionCompute,
               value: _PairingSectionFilter.compute,
             ),
             _buildSectionChip(
               key: DevicePairingPanel.sectionHandoffKey,
-              label: '工程交接',
+              label: _s.sectionHandoff,
               value: _PairingSectionFilter.handoff,
             ),
           ],
@@ -482,16 +492,16 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
   ) {
     final showHonestyTile = widget.nativePeerPanel == null || widget.isWeb;
     final subtitleText = widget.isWeb
-        ? 'Web：可展示邀请码与手动地址；直接 RTC 当前不可用，跨设备 Web 参与标为受阻。口令不能单独发起。'
+        ? _s.subtitleWeb
         : (widget.nativePeerPanel == null
-              ? '原生配对面板未注入；请从应用宿主提供 PeerPanel。'
-              : '已挂载本机 PeerPanel；口令不能单独发起。');
+              ? _s.subtitleMissingNative
+              : _s.subtitleMountedNative);
 
     return Material(
-      color: const Color(EditingBayTokens.surfaceRaised),
+      color: Color(_palette.surfaceRaised),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(_palette.hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -503,18 +513,18 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
               ListTile(
                 key: DevicePairingPanel.panelTileKey,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(
+                leading: Icon(
                   Icons.devices_other,
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(_palette.textPrimary),
                 ),
-                title: const Text(
-                  '设备配对',
-                  style: TextStyle(color: Color(EditingBayTokens.textPrimary)),
+                title: Text(
+                  _s.panelTitle,
+                  style: TextStyle(color: Color(_palette.textPrimary)),
                 ),
                 subtitle: Text(
                   subtitleText,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(_palette.textSecondary),
                   ),
                 ),
               ),
@@ -580,21 +590,21 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
             Material(
               key: const Key('device-pairing-handoff-empty'),
               clipBehavior: Clip.antiAlias,
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(_palette.surfaceRaised),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
-                side: const BorderSide(
-                  color: Color(EditingBayTokens.hairline),
+                side: BorderSide(
+                  color: Color(_palette.hairline),
                 ),
               ),
-              child: const Padding(
-                padding: EdgeInsets.all(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
                 child: Text(
-                  '当前宿主未挂载工程交接向导。',
+                  _s.handoffEmptyNotice,
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                    color: Color(_palette.textSecondary),
                   ),
                 ),
               ),
