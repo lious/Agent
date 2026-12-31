@@ -42,3 +42,11 @@
 - **修改文档与小节**：新建 `docs/plans/2026-12-31-slice-c41-caption-panel-dynamic-skin-and-style-idempotency-r1.md` 全文。
 - **改前 / 改后**：改前 `CaptionBatchDiagnosticsPanel` 使用静态 `EditingBayTokens` 色值且重复应用相同样式预设会重复入撤销栈；改后全量接入 `EditingBayPalette.of(context)` 动态皮肤、补充单条/全轨零净变化保护（保留 Redo 栈）并展示行内样式状态标签。
 - **对应审核轮次**：R1 初审（响应 `@啾啾` C40 复测非阻塞建议），提请 `@啾啾` `@音频` `@跨端` `@美术设计` 4/4 只读审查。
+
+### R2 编码与测试实证（2026-12-31，4/4 放行后按纯 RED → GREEN 实施）
+- 调整文档与章节：本文档「二、严格 3 文件边界」「三、修改记录」
+- 改前：纯规划 R1（`eaff005c`），零 `.dart` 改动。
+- 改后：
+  1. `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`：将全部 72 处静态 `EditingBayTokens.*` 颜色引用统一升级为 `EditingBayPalette.of(context)`（默认深色专业版 100% 零回归；支持 `lightStudio` / `highContrastDark` / `highContrastLight` 实时切换），新增 `panelRootKey`、`cueStyleBadgeKey(cueId)` 字幕列表行内样式标签，以及 `_hasSameCaptionStyle` 重复应用零净变化保护（单条与批量重复应用同预设不写文档、不压撤销栈、完整保留 Redo 栈，批量仅对未匹配条目发出 `SetCaptionStyle`）。
+  2. `packages/studio_editor_ui/test/caption_batch_dynamic_skin_idempotency_c41_20261231_test.dart`：纯 RED（`C41_PURE_RED_EXIT_CODE=1`）→ GREEN，T1–T4 覆盖零净变化/Redo 保护、批量差量更新与行内样式标签、4 种动态皮肤与 `lightStudio`/`highContrastLight` WCAG 对比度实测、3 视口零溢出及零残留静态颜色常量正则守卫。
+  3. 实测：`flutter analyze --no-pub` 2 文件 `No issues found!`；`caption_batch_*_test.dart` + `strip_editing_bay_tokens_conformance_20261219_test.dart` 全量串行回归全绿（`All tests passed!`）。

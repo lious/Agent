@@ -131,6 +131,9 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     'caption-batch-style-audit-summary',
   );
   static const Key styleResultKey = Key('caption-batch-style-result');
+  static const Key panelRootKey = Key('caption-batch-panel-root');
+  static Key cueStyleBadgeKey(String cueId) =>
+      Key('caption-batch-cue-style-badge-$cueId');
 
   /// Pure batch find & replace planner. Matched cues are updated via
   /// `cue.editText(..., automatic: false)` so `'text'` is automatically added
@@ -1399,12 +1402,13 @@ class _CaptionBatchDiagnosticsPanelState
     required String label,
     required int colorHex,
   }) {
+    final palette = EditingBayPalette.of(context);
     final color = Color(colorHex);
     return Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
         border: Border.all(color: color),
       ),
@@ -1426,6 +1430,7 @@ class _CaptionBatchDiagnosticsPanelState
     bool primary = false,
     bool? selected,
   }) {
+    final palette = EditingBayPalette.of(context);
     final button = ConstrainedBox(
       constraints: const BoxConstraints(
         minWidth: _kMinTouch,
@@ -1440,15 +1445,15 @@ class _CaptionBatchDiagnosticsPanelState
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
           ),
           backgroundColor: primary
-              ? const Color(EditingBayTokens.accent)
-              : const Color(EditingBayTokens.surfaceRaised),
+              ? Color(palette.accent)
+              : Color(palette.surfaceRaised),
           foregroundColor: primary
-              ? const Color(EditingBayTokens.onAccent)
-              : const Color(EditingBayTokens.textPrimary),
+              ? Color(palette.onAccent)
+              : Color(palette.textPrimary),
           side: BorderSide(
             color: primary
-                ? const Color(EditingBayTokens.accent)
-                : const Color(EditingBayTokens.hairline),
+                ? Color(palette.accent)
+                : Color(palette.hairline),
           ),
         ),
         child: Text(label),
@@ -1530,18 +1535,58 @@ class _CaptionBatchDiagnosticsPanelState
     return '样式更新未完成：$message';
   }
 
+  bool _hasSameCaptionStyle(
+    Map<String, Object?>? existing,
+    Map<String, Object?> target,
+  ) {
+    if (existing == null) return false;
+    if (existing['styleEffectId'] != null) return false;
+    final rawParams = existing['parameters'];
+    if (rawParams is! Map) return false;
+    if (rawParams.length != target.length) return false;
+    for (final entry in target.entries) {
+      if (!rawParams.containsKey(entry.key)) return false;
+      final a = rawParams[entry.key];
+      final b = entry.value;
+      if (a is num && b is num) {
+        if (a.toDouble() != b.toDouble()) return false;
+      } else if (a != b) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  String _stylePresetLabelFor(Map<String, Object?> style) {
+    final rawParams = style['parameters'];
+    final presetId = rawParams is Map ? rawParams['presetId'] : style['presetId'];
+    return switch (presetId) {
+      'high_contrast' => '高对比',
+      'top_note' => '顶部注释',
+      'standard' => '标准',
+      _ => '自定义',
+    };
+  }
+
   void _applyStyleToSelected() {
     final targetId = _selectedCueId;
-    final cues = _readCues(widget.controller.nleDocument.toJson());
+    final projectJson = widget.controller.nleDocument.toJson();
+    final cues = _readCues(projectJson);
     if (targetId == null || !cues.any((c) => c.id == targetId)) {
       _setStyleResult('当前没有可应用样式的字幕', isError: true);
       return;
     }
+    final params = _currentStylePresetParams();
     final label = _currentStylePresetLabel();
+    final existing = doc.readProjectCaptionStyle(projectJson, targetId);
+    if (_hasSameCaptionStyle(existing, params)) {
+      _setStyleResult('当前字幕已是样式「$label」，无需重复应用', isError: false);
+      return;
+    }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptionStyle(
         captionId: targetId,
-        parameters: _currentStylePresetParams(),
+        parameters: params,
       ),
       okMessage: '已将样式「$label」应用到当前字幕',
       idPrefix: 'caption_batch_style_selected',
@@ -1557,20 +1602,33 @@ class _CaptionBatchDiagnosticsPanelState
   }
 
   void _applyStyleToAll() {
-    final cues = _readCues(widget.controller.nleDocument.toJson());
+    final projectJson = widget.controller.nleDocument.toJson();
+    final cues = _readCues(projectJson);
     if (cues.isEmpty) {
       _setStyleResult('当前工程没有字幕，无法批量应用样式', isError: true);
       return;
     }
     final params = _currentStylePresetParams();
     final label = _currentStylePresetLabel();
-    final ops = <doc.EditOperation>[
+    final changedCues = <doc.CaptionCue>[
       for (final c in cues)
+        if (!_hasSameCaptionStyle(
+          doc.readProjectCaptionStyle(projectJson, c.id),
+          params,
+        ))
+          c,
+    ];
+    if (changedCues.isEmpty) {
+      _setStyleResult('全部字幕均已是样式「$label」，无需重复应用', isError: false);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final c in changedCues)
         doc.SetCaptionStyle(captionId: c.id, parameters: params),
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops),
-      okMessage: '已将样式「$label」批量应用到全部 ${cues.length} 条字幕',
+      okMessage: '已将样式「$label」批量应用到 ${changedCues.length} 条字幕',
       idPrefix: 'caption_batch_style_all',
     );
     if (outcome.ok) {
@@ -1673,6 +1731,7 @@ class _CaptionBatchDiagnosticsPanelState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final document = widget.controller.nleDocument;
     final docJson = document.toJson();
     final cues = _readCues(docJson);
@@ -1693,10 +1752,10 @@ class _CaptionBatchDiagnosticsPanelState
         ? '状态：无字幕'
         : (overlaps.isNotEmpty ? '状态：发现重叠' : '状态：就绪');
     final statusBadgeColor = cues.isEmpty
-        ? EditingBayTokens.textSecondary
+        ? palette.textSecondary
         : (overlaps.isNotEmpty
-              ? EditingBayTokens.statusWarn
-              : EditingBayTokens.statusOk);
+              ? palette.statusWarn
+              : palette.statusOk);
 
     final manualCount = cues.where((c) => c.manualFields.isNotEmpty).length;
     final unlockedCount = cues.length - manualCount;
@@ -1724,10 +1783,10 @@ class _CaptionBatchDiagnosticsPanelState
               .toList(growable: false);
 
     final styleDiagColor = preview.errorCode != null
-        ? EditingBayTokens.statusError
+        ? palette.statusError
         : (warningLines.isNotEmpty
-              ? EditingBayTokens.statusWarn
-              : EditingBayTokens.statusOk);
+              ? palette.statusWarn
+              : palette.statusOk);
     final styleDiagLabel = preview.errorCode != null
         ? '导出阻断: ${preview.errorCode}'
         : (warningLines.isNotEmpty
@@ -1738,11 +1797,12 @@ class _CaptionBatchDiagnosticsPanelState
     final canCopyPreview = preview.errorCode == null;
 
     return Container(
+      key: CaptionBatchDiagnosticsPanel.panelRootKey,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surface),
+        color: palette.surfaceColor,
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        border: Border.all(color: const Color(EditingBayTokens.hairline)),
+        border: Border.all(color: Color(palette.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1754,10 +1814,10 @@ class _CaptionBatchDiagnosticsPanelState
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 '字幕批量编辑 · I-010 诊断与旁挂导出预览',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                color: Color(palette.textPrimary),
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1781,13 +1841,13 @@ class _CaptionBatchDiagnosticsPanelState
                     ? '无时间重叠'
                     : '发现 ${overlaps.length} 处重叠',
                 colorHex: overlaps.isEmpty
-                    ? EditingBayTokens.statusOk
-                    : EditingBayTokens.statusWarn,
+                    ? palette.statusOk
+                    : palette.statusWarn,
               ),
               _buildDiagBadge(
                 key: const Key('caption-diag-fps'),
                 label: '${fps.num}/${fps.den} fps · Q精确',
-                colorHex: EditingBayTokens.statusInfo,
+                colorHex: palette.statusInfo,
               ),
               _buildDiagBadge(
                 key: const Key('caption-diag-style'),
@@ -1798,8 +1858,8 @@ class _CaptionBatchDiagnosticsPanelState
                 key: const Key('caption-diag-burnin'),
                 label: zeroBurnIn ? '独立旁挂 · 零烧录' : '检测到异常烧录标记',
                 colorHex: zeroBurnIn
-                    ? EditingBayTokens.statusOk
-                    : EditingBayTokens.statusError,
+                    ? palette.statusOk
+                    : palette.statusError,
               ),
             ],
           ),
@@ -1810,12 +1870,12 @@ class _CaptionBatchDiagnosticsPanelState
               key: CaptionBatchDiagnosticsPanel.emptyCardKey,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(palette.hairline),
                 ),
               ),
               child: Wrap(
@@ -1824,10 +1884,10 @@ class _CaptionBatchDiagnosticsPanelState
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     '当前工程暂无字幕条目。',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                     ),
                   ),
                   _buildActionButton(
@@ -1875,20 +1935,20 @@ class _CaptionBatchDiagnosticsPanelState
                         _copiedSummary = false;
                       });
                     },
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textPrimary),
+                    style: TextStyle(
+                      color: Color(palette.textPrimary),
                       fontSize: 13,
                     ),
                     decoration: InputDecoration(
                       isDense: true,
                       labelText:
                           '搜索关键词（${filteredCues.length}/${cues.length}）',
-                      labelStyle: const TextStyle(
-                        color: Color(EditingBayTokens.textSecondary),
+                      labelStyle: TextStyle(
+                        color: Color(palette.textSecondary),
                         fontSize: 12,
                       ),
                       filled: true,
-                      fillColor: const Color(EditingBayTokens.surfaceRaised),
+                      fillColor: Color(palette.surfaceRaised),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(
                           EditingBayTokens.cardRadius,
@@ -1921,20 +1981,20 @@ class _CaptionBatchDiagnosticsPanelState
                   key: CaptionBatchDiagnosticsPanel.filterEmptyKey,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(EditingBayTokens.surfaceRaised),
+                    color: Color(palette.surfaceRaised),
                     borderRadius: BorderRadius.circular(
                       EditingBayTokens.cardRadius,
                     ),
                     border: Border.all(
-                      color: const Color(EditingBayTokens.hairline),
+                      color: Color(palette.hairline),
                     ),
                   ),
                   child: Text(
                     normalizedSearch.isEmpty
                         ? '当前筛选「${_cueFilter.label}」暂无匹配字幕，可切回「全部」查看。'
                         : '当前筛选「${_cueFilter.label}」+ 关键词「${_searchQuery.trim()}」暂无匹配字幕。',
-                    style: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 12,
                     ),
                   ),
@@ -1961,14 +2021,14 @@ class _CaptionBatchDiagnosticsPanelState
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(EditingBayTokens.surfaceRaised),
+                            color: Color(palette.surfaceRaised),
                             borderRadius: BorderRadius.circular(
                               EditingBayTokens.cardRadius,
                             ),
                             border: Border.all(
                               color: cue.id == _selectedCueId
-                                  ? const Color(EditingBayTokens.accent)
-                                  : const Color(EditingBayTokens.hairline),
+                                  ? Color(palette.accent)
+                                  : Color(palette.hairline),
                             ),
                           ),
                           child: Column(
@@ -1981,20 +2041,31 @@ class _CaptionBatchDiagnosticsPanelState
                                 children: [
                                   Text(
                                     '${cue.id} · ${_formatRationalTime(cue.range.start)} – ${_formatRationalTime(cue.range.end)}',
-                                    style: const TextStyle(
-                                      color: Color(
-                                        EditingBayTokens.textSecondary,
-                                      ),
+                                    style: TextStyle(
+                                      color: Color(palette.textSecondary),
                                       fontSize: 12,
                                     ),
                                   ),
                                   if (cue.manualFields.isNotEmpty)
                                     Text(
                                       '已手改: ${(cue.manualFields.toList()..sort()).join(',')}',
-                                      style: const TextStyle(
-                                        color: Color(
-                                          EditingBayTokens.statusInfo,
-                                        ),
+                                      style: TextStyle(
+                                        color: Color(palette.statusInfo),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  if (doc.readProjectCaptionStyle(
+                                        widget.controller.nleDocument.toJson(),
+                                        cue.id,
+                                      )
+                                      case final cueStyle?)
+                                    Text(
+                                      '样式: ${_stylePresetLabelFor(cueStyle)}',
+                                      key: CaptionBatchDiagnosticsPanel
+                                          .cueStyleBadgeKey(cue.id),
+                                      style: TextStyle(
+                                        color: palette.accentColor,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -2004,8 +2075,8 @@ class _CaptionBatchDiagnosticsPanelState
                               const SizedBox(height: 4),
                               Text(
                                 cue.text,
-                                style: const TextStyle(
-                                  color: Color(EditingBayTokens.textPrimary),
+                                style: TextStyle(
+                                  color: Color(palette.textPrimary),
                                   fontSize: 13,
                                 ),
                               ),
@@ -2022,8 +2093,8 @@ class _CaptionBatchDiagnosticsPanelState
               controller: _textController,
               maxLines: 3,
               minLines: 2,
-              style: const TextStyle(
-                color: Color(EditingBayTokens.textPrimary),
+              style: TextStyle(
+                color: Color(palette.textPrimary),
               ),
               decoration: const InputDecoration(
                 labelText: '编辑选中字幕正文（保留 Emoji / RTL / 换行）',
@@ -2067,15 +2138,15 @@ class _CaptionBatchDiagnosticsPanelState
               key: const Key('caption-batch-status-banner'),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
                   color: Color(
                     _statusIsError
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? palette.statusError
+                        : palette.statusOk,
                   ),
                 ),
               ),
@@ -2084,8 +2155,8 @@ class _CaptionBatchDiagnosticsPanelState
                 style: TextStyle(
                   color: Color(
                     _statusIsError
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? palette.statusError
+                        : palette.statusOk,
                   ),
                   fontSize: 12,
                 ),
@@ -2101,10 +2172,10 @@ class _CaptionBatchDiagnosticsPanelState
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 '旁挂字幕导出只读预览（纯内存 · 零烧录）',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                color: Color(palette.textPrimary),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2133,7 +2204,7 @@ class _CaptionBatchDiagnosticsPanelState
             _buildDiagBadge(
               key: CaptionBatchDiagnosticsPanel.copiedBadgeKey,
               label: '已复制旁挂导出摘要',
-              colorHex: EditingBayTokens.statusOk,
+              colorHex: palette.statusOk,
             ),
           ],
           const SizedBox(height: 8),
@@ -2164,18 +2235,18 @@ class _CaptionBatchDiagnosticsPanelState
               key: const Key('caption-batch-export-error'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.statusError),
+                  color: Color(palette.statusError),
                 ),
               ),
               child: Text(
                 '无法导出 ${_previewMode.label}：${preview.errorCode}（需显式配置 AssFontLayoutPolicy）',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.statusError),
+                style: TextStyle(
+                  color: Color(palette.statusError),
                   fontSize: 12,
                 ),
               ),
@@ -2187,12 +2258,12 @@ class _CaptionBatchDiagnosticsPanelState
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   borderRadius: BorderRadius.circular(
                     EditingBayTokens.cardRadius,
                   ),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.statusWarn),
+                    color: Color(palette.statusWarn),
                   ),
                 ),
                 child: Column(
@@ -2201,8 +2272,8 @@ class _CaptionBatchDiagnosticsPanelState
                     for (final line in warningLines)
                       Text(
                         '• $line',
-                        style: const TextStyle(
-                          color: Color(EditingBayTokens.statusWarn),
+                        style: TextStyle(
+                          color: Color(palette.statusWarn),
                           fontSize: 12,
                         ),
                       ),
@@ -2213,18 +2284,18 @@ class _CaptionBatchDiagnosticsPanelState
               key: const Key('caption-batch-export-preview'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(
                   EditingBayTokens.cardRadius,
                 ),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(palette.hairline),
                 ),
               ),
               child: Text(
                 previewText,
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                style: TextStyle(
+                  color: Color(palette.textPrimary),
                   fontSize: 12,
                 ),
               ),
@@ -2236,19 +2307,19 @@ class _CaptionBatchDiagnosticsPanelState
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(palette.hairline),
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     '批量查找替换 · 整轨时码偏移（单步可逆 · 自动防 ASR 覆盖）',
                     style: TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2267,19 +2338,19 @@ class _CaptionBatchDiagnosticsPanelState
                         child: TextField(
                           key: CaptionBatchDiagnosticsPanel.findInputKey,
                           controller: _findController,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                           ),
                           decoration: InputDecoration(
                             isDense: true,
                             labelText: '查找内容',
-                            labelStyle: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            labelStyle: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 12,
                             ),
                             filled: true,
-                            fillColor: const Color(EditingBayTokens.surface),
+                            fillColor: Color(palette.surface),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
@@ -2296,19 +2367,19 @@ class _CaptionBatchDiagnosticsPanelState
                         child: TextField(
                           key: CaptionBatchDiagnosticsPanel.replaceInputKey,
                           controller: _replaceController,
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 13,
                           ),
                           decoration: InputDecoration(
                             isDense: true,
                             labelText: '替换为',
-                            labelStyle: const TextStyle(
-                              color: Color(EditingBayTokens.textSecondary),
+                            labelStyle: TextStyle(
+                              color: Color(palette.textSecondary),
                               fontSize: 12,
                             ),
                             filled: true,
-                            fillColor: const Color(EditingBayTokens.surface),
+                            fillColor: Color(palette.surface),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(
                                 EditingBayTokens.cardRadius,
@@ -2343,10 +2414,10 @@ class _CaptionBatchDiagnosticsPanelState
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         '整轨时码偏移：',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                           fontSize: 12,
                         ),
                       ),
@@ -2378,10 +2449,10 @@ class _CaptionBatchDiagnosticsPanelState
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         '字幕拆分与合并：',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                           fontSize: 12,
                         ),
                       ),
@@ -2403,10 +2474,10 @@ class _CaptionBatchDiagnosticsPanelState
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         '字幕条目与重叠修复：',
                         style: TextStyle(
-                          color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                           fontSize: 12,
                         ),
                       ),
@@ -2438,19 +2509,19 @@ class _CaptionBatchDiagnosticsPanelState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(palette.surfaceRaised),
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(
-                color: const Color(EditingBayTokens.hairline),
+                color: Color(palette.hairline),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   '旁挂字幕导入与安全合并（SRT / VTT / ASS · 自动保护手改）',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2575,19 +2646,19 @@ class _CaptionBatchDiagnosticsPanelState
                   controller: _importTextController,
                   minLines: 2,
                   maxLines: 5,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textPrimary),
+                  style: TextStyle(
+                    color: Color(palette.textPrimary),
                     fontSize: 12,
                   ),
                   decoration: InputDecoration(
                     isDense: true,
                     labelText: '粘贴 SRT / WebVTT / ASS 字幕文本',
-                    labelStyle: const TextStyle(
-                      color: Color(EditingBayTokens.textSecondary),
+                    labelStyle: TextStyle(
+                      color: Color(palette.textSecondary),
                       fontSize: 12,
                     ),
                     filled: true,
-                    fillColor: const Color(EditingBayTokens.surface),
+                    fillColor: Color(palette.surface),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(
                         EditingBayTokens.cardRadius,
@@ -2619,8 +2690,8 @@ class _CaptionBatchDiagnosticsPanelState
                       style: TextStyle(
                         color: Color(
                           _importResultIsError
-                              ? EditingBayTokens.statusError
-                              : EditingBayTokens.statusOk,
+                              ? palette.statusError
+                              : palette.statusOk,
                         ),
                         fontSize: 12,
                       ),
@@ -2635,19 +2706,19 @@ class _CaptionBatchDiagnosticsPanelState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(EditingBayTokens.surfaceRaised),
+              color: Color(palette.surfaceRaised),
               borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
               border: Border.all(
-                color: const Color(EditingBayTokens.hairline),
+                color: Color(palette.hairline),
               ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   '字幕样式预设与跨格式兼容审计（仅存旁挂样式 · 零烧录）',
                   style: TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2726,8 +2797,8 @@ class _CaptionBatchDiagnosticsPanelState
                 Text(
                   _buildStyleSubsetAuditSummary(cues, fps.den != 1),
                   key: CaptionBatchDiagnosticsPanel.styleAuditSummaryKey,
-                  style: const TextStyle(
-                    color: Color(EditingBayTokens.textSecondary),
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
@@ -2741,8 +2812,8 @@ class _CaptionBatchDiagnosticsPanelState
                       style: TextStyle(
                         color: Color(
                           _styleResultIsError
-                              ? EditingBayTokens.statusError
-                              : EditingBayTokens.statusOk,
+                              ? palette.statusError
+                              : palette.statusOk,
                         ),
                         fontSize: 12,
                       ),
