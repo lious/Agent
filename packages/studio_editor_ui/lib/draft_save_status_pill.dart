@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'draft_save_scheduler.dart';
 import 'inspector_status_panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_task_pipeline_chrome_4panels_i18n.dart';
 
 /// Visual state of the in-page draft save status strip (CapCut style:
 /// silent autosave status, never a modal "save" dialog).
@@ -20,24 +21,7 @@ DraftSavePillState draftSavePillStateFor(DraftSaveStatus status) =>
 
 /// Maps the shell's human-readable save status text onto a pill state.
 DraftSavePillState draftSavePillStateForText(String text) {
-  if (text.contains('仅保存在内存')) {
-    return DraftSavePillState.memoryOnly;
-  }
-  if (text.contains('失败') ||
-      text.contains('损坏') ||
-      text.contains('不可用')) {
-    return DraftSavePillState.error;
-  }
-  if (text.contains('正在保存')) return DraftSavePillState.saving;
-  if (text.contains('未保存')) {
-    return text == '尚未保存'
-        ? DraftSavePillState.idle
-        : DraftSavePillState.pending;
-  }
-  if (text.contains('已保存') || text.contains('已恢复')) {
-    return DraftSavePillState.saved;
-  }
-  return DraftSavePillState.idle;
+  return A51DraftSavePillStrings.stateForText(text);
 }
 
 String formatDraftSavedClock(DateTime time) {
@@ -135,22 +119,48 @@ class DraftSaveStatusPill extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            if (saved != null)
-              Directionality(
-                key: const Key('a45-draft-pill-technical-ltr'),
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  '${i18n.draftLastSavedPrefix()} ${formatDraftSavedClock(saved)}',
-                  key: const Key('draft-save-last-saved'),
-                  style: TextStyle(
-                    color: Color(palette.textSecondary),
-                    fontSize: 12,
-                  ),
+            Directionality(
+              key: const Key('a51_draft_save_pill_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text(
+                state.name,
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
+                  fontSize: 10,
                 ),
+              ),
+            ),
+            if (saved != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                key: const Key('draft-save-last-saved'),
+                children: [
+                  Text(
+                    '${i18n.draftLastSavedPrefix()} ',
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 12,
+                    ),
+                  ),
+                  Directionality(
+                    key: const Key('a45-draft-pill-technical-ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      formatDraftSavedClock(saved),
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             if (detailText != null && detailText.isNotEmpty)
               Text(
-                detailText,
+                A51DraftSavePillStrings.localizeDetailOrNotice(
+                  resolveA51Locale(context),
+                  detailText,
+                ),
                 key: const Key('draft-save-status'),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -160,7 +170,10 @@ class DraftSaveStatusPill extends StatelessWidget {
               ),
             if (notice != null && notice.isNotEmpty)
               Text(
-                notice,
+                A51DraftSavePillStrings.localizeDetailOrNotice(
+                  resolveA51Locale(context),
+                  notice,
+                ),
                 key: const Key('draft-save-portability-notice'),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
