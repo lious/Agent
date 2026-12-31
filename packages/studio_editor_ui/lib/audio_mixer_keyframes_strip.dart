@@ -138,6 +138,36 @@ class MixerBatchKeyframeOffsetPlan {
   final int clampedCount;
 }
 
+class MixerBatchKeyframeInterpolationPlan {
+  const MixerBatchKeyframeInterpolationPlan({
+    required this.updated,
+    required this.hasNetChange,
+  });
+
+  final List<MixerKeyframeSample> updated;
+  final bool hasNetChange;
+}
+
+class MixerBatchKeyframeZeroResetPlan {
+  const MixerBatchKeyframeZeroResetPlan({
+    required this.updated,
+    required this.hasNetChange,
+  });
+
+  final List<MixerKeyframeSample> updated;
+  final bool hasNetChange;
+}
+
+class MixerBatchKeyframeClearPlan {
+  const MixerBatchKeyframeClearPlan({
+    required this.localTimes,
+    required this.hasNetChange,
+  });
+
+  final List<doc.Q> localTimes;
+  final bool hasNetChange;
+}
+
 /// Standalone multi-track audio mixer & I-009 volume keyframe control strip.
 class AudioMixerKeyframesStrip extends StatefulWidget {
   const AudioMixerKeyframesStrip({
@@ -171,6 +201,73 @@ class AudioMixerKeyframesStrip extends StatefulWidget {
       ValueKey<String>('a37-mixer-batch-offset-minus-3db');
   static const Key batchOffsetPlus3DbKey =
       ValueKey<String>('a37-mixer-batch-offset-plus-3db');
+  static const Key batchInterpLinearKey =
+      ValueKey<String>('a39-kf-batch-interp-linear');
+  static const Key batchInterpHoldKey =
+      ValueKey<String>('a39-kf-batch-interp-hold');
+  static const Key batchResetZeroDbKey =
+      ValueKey<String>('a39-kf-batch-reset-0db');
+  static const Key batchClearAllKey =
+      ValueKey<String>('a39-kf-batch-clear-all');
+
+  static MixerBatchKeyframeInterpolationPlan planBatchKeyframeInterpolation(
+    List<MixerKeyframeSample> keyframes, {
+    required String interpolation,
+  }) {
+    if (interpolation != 'linear' && interpolation != 'hold') {
+      return const MixerBatchKeyframeInterpolationPlan(
+        updated: <MixerKeyframeSample>[],
+        hasNetChange: false,
+      );
+    }
+    final updated = <MixerKeyframeSample>[];
+    for (final kf in keyframes) {
+      if (kf.interpolation != interpolation) {
+        updated.add(
+          MixerKeyframeSample(
+            localTime: kf.localTime,
+            valueDb: kf.valueDb,
+            interpolation: interpolation,
+          ),
+        );
+      }
+    }
+    return MixerBatchKeyframeInterpolationPlan(
+      updated: updated,
+      hasNetChange: updated.isNotEmpty,
+    );
+  }
+
+  static MixerBatchKeyframeZeroResetPlan planBatchKeyframeZeroReset(
+    List<MixerKeyframeSample> keyframes,
+  ) {
+    final updated = <MixerKeyframeSample>[];
+    for (final kf in keyframes) {
+      if (kf.valueDb != 0.0) {
+        updated.add(
+          MixerKeyframeSample(
+            localTime: kf.localTime,
+            valueDb: 0.0,
+            interpolation: kf.interpolation,
+          ),
+        );
+      }
+    }
+    return MixerBatchKeyframeZeroResetPlan(
+      updated: updated,
+      hasNetChange: updated.isNotEmpty,
+    );
+  }
+
+  static MixerBatchKeyframeClearPlan planBatchKeyframeClear(
+    List<MixerKeyframeSample> keyframes,
+  ) {
+    final times = <doc.Q>[for (final kf in keyframes) kf.localTime];
+    return MixerBatchKeyframeClearPlan(
+      localTimes: times,
+      hasNetChange: times.isNotEmpty,
+    );
+  }
 
   static const double minGainDb = -96.0;
   static const double maxGainDb = 12.0;
@@ -786,11 +883,12 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     required int colorToken,
     bool liveRegion = false,
   }) {
+    final palette = EditingBayPalette.of(context);
     final badge = Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(EditingBayTokens.surfaceRaised),
+        color: Color(palette.surfaceRaised),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Color(colorToken)),
       ),
@@ -816,13 +914,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     Color? borderColor,
     bool active = false,
   }) {
+    final palette = EditingBayPalette.of(context);
     final isEnabled = onPressed != null;
     final isSelected = isEnabled &&
         (active ||
-            background == const Color(EditingBayTokens.accent) ||
-            background == const Color(EditingBayTokens.statusError) ||
-            background == const Color(EditingBayTokens.statusWarn) ||
-            borderColor == const Color(EditingBayTokens.accent));
+            background == Color(palette.accent) ||
+            background == Color(palette.statusError) ||
+            background == Color(palette.statusWarn) ||
+            borderColor == Color(palette.accent));
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -844,7 +943,7 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               backgroundColor: background,
               foregroundColor: foreground,
               side: BorderSide(
-                color: borderColor ?? const Color(EditingBayTokens.hairline),
+                color: borderColor ?? Color(palette.hairline),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -978,8 +1077,141 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
     _setFeedback(outcome.message, isError: !outcome.ok);
   }
 
+  _AudioClipEntry? _guardExplicitAudioClipForBatchEnvelope(
+    _ResolvedMixerTarget target,
+    String actionName,
+  ) {
+    if (target.ambiguousSelection) {
+      _setFeedback(
+        'AMBIGUOUS_AUDIO_SELECTION：当前多选了 ${target.selectedAudioClipIds.length} 条音频片段，请先单选 1 条音频片段后再$actionName，未写入文档',
+        isError: true,
+      );
+      return null;
+    }
+    final clip = target.clip;
+    if (clip == null || target.selectedAudioClipIds.isEmpty) {
+      _setFeedback(
+        '请先选中目标音频片段后再执行$actionName，未写入文档',
+        isError: true,
+      );
+      return null;
+    }
+    if (clip.trackLocked || clip.manualGainLocked) {
+      _setFeedback(
+        'FIELD_LOCKED：目标音频轨或片段增益字段已锁定，拒绝$actionName',
+        isError: true,
+      );
+      return null;
+    }
+    if (clip.keyframes.isEmpty) {
+      _setFeedback('当前音频片段暂无音量关键帧，无需$actionName', isError: false);
+      return null;
+    }
+    return clip;
+  }
+
+  List<MixerKeyframeSample> _samplesOf(_AudioClipEntry clip) => <MixerKeyframeSample>[
+        for (final kf in clip.keyframes)
+          MixerKeyframeSample(
+            localTime: kf.localTime,
+            valueDb: kf.valueDb,
+            interpolation: kf.interpolation,
+          ),
+      ];
+
+  void _applyBatchKeyframeInterpolation(
+    _ResolvedMixerTarget target, {
+    required String interpolation,
+  }) {
+    final modeLabel = interpolation == 'hold' ? '保持' : '线性';
+    final clip = _guardExplicitAudioClipForBatchEnvelope(
+      target,
+      '全部设为$modeLabel',
+    );
+    if (clip == null) return;
+    final plan = AudioMixerKeyframesStrip.planBatchKeyframeInterpolation(
+      _samplesOf(clip),
+      interpolation: interpolation,
+    );
+    if (!plan.hasNetChange) {
+      _setFeedback('全部关键帧均已为$modeLabel模式，无需重复修改', isError: false);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final kf in plan.updated)
+        doc.SetGainKeyframe(
+          clip.id,
+          kf.localTime,
+          kf.valueDb,
+          interpolation: kf.interpolation,
+        ),
+    ];
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: '关键帧全部设为$modeLabel'),
+      okMessage: '已将 ${plan.updated.length} 枚关键帧设为$modeLabel（1 步可撤销）',
+      idPrefix: interpolation == 'hold' ? 'a39-interp-hold' : 'a39-interp-linear',
+    );
+    _setFeedback(outcome.message, isError: !outcome.ok);
+  }
+
+  void _applyBatchKeyframeZeroReset(_ResolvedMixerTarget target) {
+    final clip = _guardExplicitAudioClipForBatchEnvelope(
+      target,
+      '全部归零 0 dB',
+    );
+    if (clip == null) return;
+    final plan = AudioMixerKeyframesStrip.planBatchKeyframeZeroReset(
+      _samplesOf(clip),
+    );
+    if (!plan.hasNetChange) {
+      _setFeedback('全部关键帧增益均已为 0.0 dB，无需重复归零', isError: false);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final kf in plan.updated)
+        doc.SetGainKeyframe(
+          clip.id,
+          kf.localTime,
+          kf.valueDb,
+          interpolation: kf.interpolation,
+        ),
+    ];
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: '关键帧全部归零 0 dB'),
+      okMessage: '已将 ${plan.updated.length} 枚关键帧重置为 0.0 dB（1 步可撤销）',
+      idPrefix: 'a39-reset-0db',
+    );
+    _setFeedback(outcome.message, isError: !outcome.ok);
+  }
+
+  void _applyBatchKeyframeClear(_ResolvedMixerTarget target) {
+    final clip = _guardExplicitAudioClipForBatchEnvelope(
+      target,
+      '清空全部关键帧',
+    );
+    if (clip == null) return;
+    final plan = AudioMixerKeyframesStrip.planBatchKeyframeClear(
+      _samplesOf(clip),
+    );
+    if (!plan.hasNetChange) {
+      _setFeedback('当前音频片段暂无音量关键帧，无需清空', isError: false);
+      return;
+    }
+    final ops = <doc.EditOperation>[
+      for (final localTime in plan.localTimes)
+        doc.RemoveGainKeyframe(clip.id, localTime),
+    ];
+    final outcome = widget.controller.applyDocumentEditOperation(
+      doc.CompoundEditOperation(ops, label: '清空全部音量关键帧'),
+      okMessage: '已清空 ${plan.localTimes.length} 枚音量关键帧（1 步可撤销）',
+      idPrefix: 'a39-clear-all',
+    );
+    _setFeedback(outcome.message, isError: !outcome.ok);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
     final document = widget.controller.nleDocument;
     final tracks = _readTracks(document);
     final visibleTracks = _applyTrackFilter(tracks);
@@ -1017,16 +1249,16 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
 
     return Material(
       key: AudioMixerKeyframesStrip.stripKey,
-      color: const Color(EditingBayTokens.surface),
+      color: Color(palette.surface),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
-        side: const BorderSide(color: Color(EditingBayTokens.hairline)),
+        side: BorderSide(color: Color(palette.hairline)),
       ),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: double.infinity,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(12),
           child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1036,10 +1268,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '多轨混音与音量关键帧',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1048,34 +1280,34 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 key: AudioMixerKeyframesStrip.statusBadgeKey,
                 label: statusSummary,
                 colorToken: target.ambiguousSelection
-                    ? EditingBayTokens.statusWarn
-                    : EditingBayTokens.statusInfo,
+                    ? palette.statusWarn
+                    : palette.statusInfo,
                 liveRegion: true,
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.copySummaryKey,
                 label: '复制混音摘要',
                 onPressed: () => _copyMixerSummary(deterministicSummary),
-                background: const Color(EditingBayTokens.surfaceRaised),
-                foreground: const Color(EditingBayTokens.textPrimary),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
               ),
               if (_copiedSummary)
                 _badge(
                   key: AudioMixerKeyframesStrip.copiedBadgeKey,
                   label: '已复制混音摘要',
-                  colorToken: EditingBayTokens.statusOk,
+                  colorToken: palette.statusOk,
                   liveRegion: true,
                 ),
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             '音频轨走 SetAudioTrackState / I-009 关键帧（1 步撤销）；'
             '视频/字幕轨静音独奏与轨道头使用同一命令，锁定轨道拒绝修改；'
             '本混音面板不改写 syncLock（可在专业时间线轨道头的「同步锁（SL）」切换）；导出默认不启用限幅器。',
             key: Key('audio-mixer-honesty-note'),
             style: TextStyle(
-              color: Color(EditingBayTokens.textSecondary),
+              color: Color(palette.textSecondary),
               fontSize: 12,
             ),
           ),
@@ -1088,14 +1320,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(
                   color: Color(
                     _feedbackIsError
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? palette.statusError
+                        : palette.statusOk,
                   ),
                 ),
               ),
@@ -1104,8 +1336,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 style: TextStyle(
                   color: Color(
                     _feedbackIsError
-                        ? EditingBayTokens.statusError
-                        : EditingBayTokens.statusOk,
+                        ? palette.statusError
+                        : palette.statusOk,
                   ),
                   fontSize: 12,
                 ),
@@ -1119,10 +1351,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
+              Text(
                 '轨道混音（M 静音 / S 独奏）',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textPrimary),
+                  color: Color(palette.textPrimary),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1150,14 +1382,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     });
                   },
                   background: _trackFilter == entry.$1
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.surfaceRaised),
+                      ? Color(palette.accent)
+                      : Color(palette.surfaceRaised),
                   foreground: _trackFilter == entry.$1
-                      ? const Color(EditingBayTokens.onAccent)
-                      : const Color(EditingBayTokens.textPrimary),
+                      ? Color(palette.onAccent)
+                      : Color(palette.textPrimary),
                   borderColor: _trackFilter == entry.$1
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.hairline),
+                      ? Color(palette.accent)
+                      : Color(palette.hairline),
                 ),
             ],
           ),
@@ -1170,17 +1402,17 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(EditingBayTokens.surfaceRaised),
+                color: Color(palette.surfaceRaised),
                 borderRadius:
                     BorderRadius.circular(EditingBayTokens.cardRadius),
                 border: Border.all(
-                  color: const Color(EditingBayTokens.hairline),
+                  color: Color(palette.hairline),
                 ),
               ),
               child: Text(
                 '当前筛选「${_filterLabel(_trackFilter)}」下暂无轨道。',
-                style: const TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                style: TextStyle(
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               ),
@@ -1193,11 +1425,11 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(EditingBayTokens.surfaceRaised),
+                  color: Color(palette.surfaceRaised),
                   borderRadius:
                       BorderRadius.circular(EditingBayTokens.cardRadius),
                   border: Border.all(
-                    color: const Color(EditingBayTokens.hairline),
+                    color: Color(palette.hairline),
                   ),
                 ),
                 child: Wrap(
@@ -1207,8 +1439,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   children: [
                     Text(
                       '${track.name} · ${_kindLabel(track.kind)}',
-                      style: const TextStyle(
-                        color: Color(EditingBayTokens.textPrimary),
+                      style: TextStyle(
+                        color: Color(palette.textPrimary),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1222,13 +1454,13 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color: const Color(EditingBayTokens.statusWarn),
+                            color: Color(palette.statusWarn),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           '已锁定',
                           style: TextStyle(
-                            color: Color(EditingBayTokens.statusWarn),
+                            color: Color(palette.statusWarn),
                             fontSize: 11,
                           ),
                         ),
@@ -1239,14 +1471,14 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       onPressed: () =>
                           _toggleTrackMuteSolo(track, toggleMute: true),
                       background: track.muted
-                          ? const Color(EditingBayTokens.statusWarn)
-                          : const Color(EditingBayTokens.surface),
+                          ? Color(palette.statusWarn)
+                          : Color(palette.surface),
                       foreground: track.muted
-                          ? const Color(EditingBayTokens.onAccent)
-                          : const Color(EditingBayTokens.textPrimary),
+                          ? Color(palette.onAccent)
+                          : Color(palette.textPrimary),
                       borderColor: track.muted
-                          ? const Color(EditingBayTokens.statusWarn)
-                          : const Color(EditingBayTokens.hairline),
+                          ? Color(palette.statusWarn)
+                          : Color(palette.hairline),
                     ),
                     _touchButton(
                       key: AudioMixerKeyframesStrip.soloKey(track.id),
@@ -1254,34 +1486,34 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       onPressed: () =>
                           _toggleTrackMuteSolo(track, toggleMute: false),
                       background: track.solo
-                          ? const Color(EditingBayTokens.accent)
-                          : const Color(EditingBayTokens.surface),
+                          ? Color(palette.accent)
+                          : Color(palette.surface),
                       foreground: track.solo
-                          ? const Color(EditingBayTokens.onAccent)
-                          : const Color(EditingBayTokens.textPrimary),
+                          ? Color(palette.onAccent)
+                          : Color(palette.textPrimary),
                       borderColor: track.solo
-                          ? const Color(EditingBayTokens.accent)
-                          : const Color(EditingBayTokens.hairline),
+                          ? Color(palette.accent)
+                          : Color(palette.hairline),
                     ),
                   ],
                 ),
               ),
             ],
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '音频片段增益与 I-009 音量关键帧',
             style: TextStyle(
-              color: Color(EditingBayTokens.textPrimary),
+              color: Color(palette.textPrimary),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 8),
           if (selectedClip == null)
-            const Text(
+            Text(
               '当前时间线暂无音频片段，请先添加音频素材。',
               style: TextStyle(
-                color: Color(EditingBayTokens.textSecondary),
+                color: Color(palette.textSecondary),
                 fontSize: 12,
               ),
             )
@@ -1306,12 +1538,12 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     },
                     background: !target.ambiguousSelection &&
                             clip.id == selectedClip.id
-                        ? const Color(EditingBayTokens.accent)
-                        : const Color(EditingBayTokens.surfaceRaised),
+                        ? Color(palette.accent)
+                        : Color(palette.surfaceRaised),
                     foreground: !target.ambiguousSelection &&
                             clip.id == selectedClip.id
-                        ? const Color(EditingBayTokens.onAccent)
-                        : const Color(EditingBayTokens.textPrimary),
+                        ? Color(palette.onAccent)
+                        : Color(palette.textPrimary),
                   ),
               ],
             ),
@@ -1323,8 +1555,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
               style: TextStyle(
                 color: Color(
                   target.ambiguousSelection
-                      ? EditingBayTokens.statusWarn
-                      : EditingBayTokens.textSecondary,
+                      ? palette.statusWarn
+                      : palette.textSecondary,
                 ),
                 fontSize: 12,
               ),
@@ -1340,8 +1572,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     label: '${preset >= 0 ? '+' : ''}$preset dB',
                     onPressed: () =>
                         _applyStaticGain(target, preset.toDouble()),
-                    background: const Color(EditingBayTokens.surfaceRaised),
-                    foreground: const Color(EditingBayTokens.textPrimary),
+                    background: Color(palette.surfaceRaised),
+                    foreground: Color(palette.textPrimary),
                   ),
               ],
             ),
@@ -1367,8 +1599,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                       children: [
                         Text(
                           '关键帧编辑：时间 ${_formatQSeconds(_keyframeTime)} · 增益 ${_keyframeGainDb.toStringAsFixed(1)} dB · 插值 $_interpolation',
-                          style: const TextStyle(
-                            color: Color(EditingBayTokens.textPrimary),
+                          style: TextStyle(
+                            color: Color(palette.textPrimary),
                             fontSize: 12,
                           ),
                         ),
@@ -1378,8 +1610,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                               ? '已命中既有关键帧（保存将更新）'
                               : '新关键帧位置',
                           colorToken: matchedKf != null
-                              ? EditingBayTokens.statusOk
-                              : EditingBayTokens.statusInfo,
+                              ? palette.statusOk
+                              : palette.statusInfo,
                           liveRegion: true,
                         ),
                       ],
@@ -1395,10 +1627,10 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                           onPressed: prevKf == null
                               ? null
                               : () => _jumpToKeyframe(target, prevKf),
-                          background: const Color(EditingBayTokens.surfaceRaised),
+                          background: Color(palette.surfaceRaised),
                           foreground: prevKf == null
-                              ? const Color(EditingBayTokens.textSecondary)
-                              : const Color(EditingBayTokens.textPrimary),
+                              ? Color(palette.textSecondary)
+                              : Color(palette.textPrimary),
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.nextKeyframeKey,
@@ -1406,24 +1638,24 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                           onPressed: nextKf == null
                               ? null
                               : () => _jumpToKeyframe(target, nextKf),
-                          background: const Color(EditingBayTokens.surfaceRaised),
+                          background: Color(palette.surfaceRaised),
                           foreground: nextKf == null
-                              ? const Color(EditingBayTokens.textSecondary)
-                              : const Color(EditingBayTokens.textPrimary),
+                              ? Color(palette.textSecondary)
+                              : Color(palette.textPrimary),
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.snapToPlayheadKey,
                           label: '对齐播放头',
                           onPressed: () => _snapToPlayhead(target),
-                          background: const Color(EditingBayTokens.surfaceRaised),
-                          foreground: const Color(EditingBayTokens.textPrimary),
+                          background: Color(palette.surfaceRaised),
+                          foreground: Color(palette.textPrimary),
                         ),
                         _touchButton(
                           key: AudioMixerKeyframesStrip.resetGain0DbKey,
                           label: '0 dB 复位',
                           onPressed: _resetGainToZeroDb,
-                          background: const Color(EditingBayTokens.surfaceRaised),
-                          foreground: const Color(EditingBayTokens.textPrimary),
+                          background: Color(palette.surfaceRaised),
+                          foreground: Color(palette.textPrimary),
                         ),
                       ],
                     ),
@@ -1440,29 +1672,29 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   key: AudioMixerKeyframesStrip.timeStepMinusKey,
                   label: '时间 -0.5s',
                   onPressed: () => _stepTime(-1, selectedClip.duration),
-                  background: const Color(EditingBayTokens.surfaceRaised),
-                  foreground: const Color(EditingBayTokens.textPrimary),
+                  background: Color(palette.surfaceRaised),
+                  foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.timeStepPlusKey,
                   label: '时间 +0.5s',
                   onPressed: () => _stepTime(1, selectedClip.duration),
-                  background: const Color(EditingBayTokens.surfaceRaised),
-                  foreground: const Color(EditingBayTokens.textPrimary),
+                  background: Color(palette.surfaceRaised),
+                  foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.gainStepMinusKey,
                   label: '音量 -3 dB',
                   onPressed: () => _stepGain(-3.0),
-                  background: const Color(EditingBayTokens.surfaceRaised),
-                  foreground: const Color(EditingBayTokens.textPrimary),
+                  background: Color(palette.surfaceRaised),
+                  foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.gainStepPlusKey,
                   label: '音量 +3 dB',
                   onPressed: () => _stepGain(3.0),
-                  background: const Color(EditingBayTokens.surfaceRaised),
-                  foreground: const Color(EditingBayTokens.textPrimary),
+                  background: Color(palette.surfaceRaised),
+                  foreground: Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpLinearKey,
@@ -1472,11 +1704,11 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     _copiedSummary = false;
                   }),
                   background: _interpolation == 'linear'
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.surfaceRaised),
+                      ? Color(palette.accent)
+                      : Color(palette.surfaceRaised),
                   foreground: _interpolation == 'linear'
-                      ? const Color(EditingBayTokens.onAccent)
-                      : const Color(EditingBayTokens.textPrimary),
+                      ? Color(palette.onAccent)
+                      : Color(palette.textPrimary),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.interpHoldKey,
@@ -1486,11 +1718,11 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                     _copiedSummary = false;
                   }),
                   background: _interpolation == 'hold'
-                      ? const Color(EditingBayTokens.accent)
-                      : const Color(EditingBayTokens.surfaceRaised),
+                      ? Color(palette.accent)
+                      : Color(palette.surfaceRaised),
                   foreground: _interpolation == 'hold'
-                      ? const Color(EditingBayTokens.onAccent)
-                      : const Color(EditingBayTokens.textPrimary),
+                      ? Color(palette.onAccent)
+                      : Color(palette.textPrimary),
                 ),
               ],
             ),
@@ -1503,25 +1735,25 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   key: AudioMixerKeyframesStrip.addKeyframeKey,
                   label: '◆ 添加/更新关键帧',
                   onPressed: () => _addOrUpdateKeyframe(target),
-                  background: const Color(EditingBayTokens.accent),
-                  foreground: const Color(EditingBayTokens.onAccent),
-                  borderColor: const Color(EditingBayTokens.accent),
+                  background: Color(palette.accent),
+                  foreground: Color(palette.onAccent),
+                  borderColor: Color(palette.accent),
                 ),
                 _touchButton(
                   key: AudioMixerKeyframesStrip.removeKeyframeKey,
                   label: '移除当前关键帧',
                   onPressed: () => _removeKeyframe(target),
-                  background: const Color(EditingBayTokens.surfaceRaised),
-                  foreground: const Color(EditingBayTokens.textPrimary),
+                  background: Color(palette.surfaceRaised),
+                  foreground: Color(palette.textPrimary),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             if (selectedClip.keyframes.isEmpty)
-              const Text(
+              Text(
                 '当前片段暂无音量关键帧。',
                 style: TextStyle(
-                  color: Color(EditingBayTokens.textSecondary),
+                  color: Color(palette.textSecondary),
                   fontSize: 12,
                 ),
               )
@@ -1550,11 +1782,11 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                             });
                           },
                           background: isSelected
-                              ? const Color(EditingBayTokens.accent)
-                              : const Color(EditingBayTokens.surfaceRaised),
+                              ? Color(palette.accent)
+                              : Color(palette.surfaceRaised),
                           foreground: isSelected
-                              ? const Color(EditingBayTokens.onAccent)
-                              : const Color(EditingBayTokens.textPrimary),
+                              ? Color(palette.onAccent)
+                              : Color(palette.textPrimary),
                         ),
                         );
                       },
@@ -1575,8 +1807,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   clearMute: true,
                   clearSolo: false,
                 ),
-                background: const Color(EditingBayTokens.surfaceRaised),
-                foreground: const Color(EditingBayTokens.textPrimary),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.clearAllSoloKey,
@@ -1586,8 +1818,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   clearMute: false,
                   clearSolo: true,
                 ),
-                background: const Color(EditingBayTokens.surfaceRaised),
-                foreground: const Color(EditingBayTokens.textPrimary),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchOffsetMinus3DbKey,
@@ -1596,8 +1828,8 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   target,
                   deltaDb: -3.0,
                 ),
-                background: const Color(EditingBayTokens.surfaceRaised),
-                foreground: const Color(EditingBayTokens.textPrimary),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
               ),
               _touchButton(
                 key: AudioMixerKeyframesStrip.batchOffsetPlus3DbKey,
@@ -1606,8 +1838,50 @@ class _AudioMixerKeyframesStripState extends State<AudioMixerKeyframesStrip> {
                   target,
                   deltaDb: 3.0,
                 ),
-                background: const Color(EditingBayTokens.surfaceRaised),
-                foreground: const Color(EditingBayTokens.textPrimary),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchInterpLinearKey,
+                label: '全部线性',
+                onPressed: () => _applyBatchKeyframeInterpolation(
+                  target,
+                  interpolation: 'linear',
+                ),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchInterpHoldKey,
+                label: '全部保持',
+                onPressed: () => _applyBatchKeyframeInterpolation(
+                  target,
+                  interpolation: 'hold',
+                ),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchResetZeroDbKey,
+                label: '全部归零 0 dB',
+                onPressed: () => _applyBatchKeyframeZeroReset(target),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.textPrimary),
+              ),
+              _touchButton(
+                key: AudioMixerKeyframesStrip.batchClearAllKey,
+                label: '清空全部关键帧',
+                onPressed: () => _applyBatchKeyframeClear(target),
+                background: Color(palette.surfaceRaised),
+                foreground: Color(palette.statusError),
+                borderColor: Color(palette.statusError),
               ),
             ],
           ),
