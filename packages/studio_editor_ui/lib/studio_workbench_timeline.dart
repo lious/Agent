@@ -307,7 +307,7 @@ class _Ruler extends StatelessWidget {
                       playhead: controller.playheadFrame,
                       tickColor: theme.dividerColor,
                       labelColor: theme.colorScheme.onSurface,
-                      playheadColor: const Color(EditingBayTokens.statusError),
+                      playheadColor: Color(EditingBayPalette.of(context).statusError),
                     ),
                     child: Align(
                       alignment: Alignment(
@@ -641,7 +641,7 @@ class _ClipBlock extends StatelessWidget {
             borderRadius: BorderRadius.circular(EditingBayTokens.cardRadius),
             side: BorderSide(
               color: selected
-                  ? const Color(EditingBayTokens.focusRing)
+                  ? Color(EditingBayPalette.of(context).focusRing)
                   : accent,
               width: selected ? 2 : 1.4,
             ),
@@ -734,8 +734,8 @@ class _TransitionCapsule extends StatelessWidget {
               mark.kind == AdmittedTransitionKind.incomingLuma
                   ? 'Luma wipe'
                   : 'Dissolve',
-              style: const TextStyle(
-                color: Color(EditingBayTokens.onAccent),
+              style: TextStyle(
+                color: Color(EditingBayPalette.of(context).onAccent),
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -764,10 +764,10 @@ class _PlayheadHairline extends StatelessWidget {
       left: x,
       top: 0,
       bottom: 0,
-      child: const IgnorePointer(
+      child: IgnorePointer(
         child: ColoredBox(
-          color: Color(EditingBayTokens.statusError),
-          child: SizedBox(width: 2),
+          color: Color(EditingBayPalette.of(context).statusError),
+          child: const SizedBox(width: 2),
         ),
       ),
     );

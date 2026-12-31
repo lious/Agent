@@ -50,12 +50,9 @@ class EditingBayHonestyFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = Color(EditingBayTokens.colorFor(status));
-    final raised = Color(
-      EditingBayTokens.looksLikeHighContrast(Theme.of(context))
-          ? 0xFFFFFFFF
-          : EditingBayTokens.surfaceRaised,
-    );
+    final palette = EditingBayPalette.of(context);
+    final statusColor = Color(palette.colorFor(status));
+    final raised = Color(palette.surfaceRaised);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: raised.withValues(alpha: 0.65),
@@ -166,7 +163,7 @@ class EditingBayMetricBar extends StatelessWidget {
           const SizedBox(height: 6),
           LinearProgressIndicator(
             value: clamped,
-            color: Color(EditingBayTokens.colorFor(status)),
+            color: Color(EditingBayPalette.of(context).colorFor(status)),
           ),
           const SizedBox(height: 4),
           Text('${status.label} · $percent%'),
