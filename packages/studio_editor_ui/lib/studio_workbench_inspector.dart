@@ -2,6 +2,9 @@
 /// This library does not import dart:io.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
@@ -113,6 +116,7 @@ class _TransformTab extends StatelessWidget {
           ),
           onToggleKeyframe: () =>
               controller.toggleKeyframe(AdmittedKeyframeChannel.transform2d),
+          transactionController: controller,
         ),
         WorkbenchSteppedSlider(
           key: const Key('workbench-param-rotation'),
@@ -123,6 +127,7 @@ class _TransformTab extends StatelessWidget {
           step: 1,
           suffix: '°',
           onChanged: (v) => controller.setTransform(rotation: v),
+          transactionController: controller,
         ),
         WorkbenchSteppedSlider(
           key: const Key('workbench-param-position-x'),
@@ -132,6 +137,7 @@ class _TransformTab extends StatelessWidget {
           max: 200,
           step: 1,
           onChanged: (v) => controller.setTransform(positionX: v),
+          transactionController: controller,
         ),
         WorkbenchSteppedSlider(
           key: const Key('workbench-param-position-y'),
@@ -141,6 +147,7 @@ class _TransformTab extends StatelessWidget {
           max: 200,
           step: 1,
           onChanged: (v) => controller.setTransform(positionY: v),
+          transactionController: controller,
         ),
         WorkbenchSteppedSlider(
           key: const Key('workbench-param-opacity'),
@@ -157,6 +164,7 @@ class _TransformTab extends StatelessWidget {
           ),
           onToggleKeyframe: () =>
               controller.toggleKeyframe(AdmittedKeyframeChannel.opacity),
+          transactionController: controller,
         ),
       ],
     );
@@ -217,11 +225,10 @@ class _AudioTab extends StatelessWidget {
           suffix: ' dB',
           onChanged: (v) => controller.setTransform(gainDb: v),
           channel: AdmittedKeyframeChannel.gain,
-          hasKeyframe: controller.clipHasChannel(
-            AdmittedKeyframeChannel.gain,
-          ),
+          hasKeyframe: controller.clipHasChannel(AdmittedKeyframeChannel.gain),
           onToggleKeyframe: () =>
               controller.toggleKeyframe(AdmittedKeyframeChannel.gain),
+          transactionController: controller,
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -360,8 +367,175 @@ class _CapabilitiesTab extends StatelessWidget {
   }
 }
 
+enum _SliderMode { idle, owned, borrowed, suppressed }
+
+/// Per-controller coordination slot: which inspector slider owns the current
+/// transaction, and a close deferred from [State.dispose].
+class _InspectorSliderSlot {
+  Object? owner;
+  _DeferredSliderClose? pending;
+}
+
+class _DeferredSliderClose {
+  _DeferredSliderClose({
+    required this.controller,
+    required this.mode,
+    required this.label,
+    required this.initial,
+  });
+
+  final StudioWorkbenchController controller;
+  final _SliderMode mode;
+  final String label;
+  final WorkbenchTransform initial;
+
+  void run() {
+    if (mode != _SliderMode.owned) return;
+    if (!controller.hasActivePanelSession ||
+        controller.activePanelSessionLabel != label) {
+      return;
+    }
+    if (_sameTransform(controller.transform, initial)) {
+      _cancelKeepingPlayhead(controller);
+    } else {
+      controller.applyPanelSession();
+    }
+  }
+}
+
+final Expando<_InspectorSliderSlot> _inspectorSliderSlots =
+    Expando<_InspectorSliderSlot>('inspectorSliderSlots');
+
+_InspectorSliderSlot _slotFor(StudioWorkbenchController controller) {
+  final existing = _inspectorSliderSlots[controller];
+  if (existing != null) return existing;
+  final created = _InspectorSliderSlot();
+  _inspectorSliderSlots[controller] = created;
+  return created;
+}
+
+void _flushPendingClose(StudioWorkbenchController controller) {
+  final slot = _inspectorSliderSlots[controller];
+  final pending = slot?.pending;
+  if (slot == null || pending == null) return;
+  slot.pending = null;
+  pending.run();
+}
+
+bool _sameTransform(WorkbenchTransform a, WorkbenchTransform b) =>
+    a.scale == b.scale &&
+    a.rotation == b.rotation &&
+    a.positionX == b.positionX &&
+    a.positionY == b.positionY &&
+    a.opacity == b.opacity &&
+    a.gainDb == b.gainDb;
+
+/// Cancels the active session without moving the playhead (剪映 keeps the
+/// playhead where the user left it when a drag is cancelled).
+void _cancelKeepingPlayhead(StudioWorkbenchController controller) {
+  final playhead = controller.playheadFrame;
+  controller.cancelPanelSession();
+  if (controller.playheadFrame != playhead) {
+    controller.seekToFrame(playhead);
+  }
+}
+
+const Set<String> _knownSliderLabels = <String>{
+  'Scale',
+  'Rotation',
+  'Position X',
+  'Position Y',
+  'Opacity',
+  'Clip gain',
+};
+
+String _chineseSliderName(String label) {
+  switch (label) {
+    case 'Scale':
+      return '缩放';
+    case 'Rotation':
+      return '旋转';
+    case 'Position X':
+      return '水平位置';
+    case 'Position Y':
+      return '垂直位置';
+    case 'Opacity':
+      return '不透明度';
+    case 'Clip gain':
+      return '片段增益';
+  }
+  return label;
+}
+
+double _readSliderParam(
+  StudioWorkbenchController controller,
+  String label,
+  double fallback,
+) {
+  final t = controller.transform;
+  switch (label) {
+    case 'Scale':
+      return t.scale;
+    case 'Rotation':
+      return t.rotation;
+    case 'Position X':
+      return t.positionX;
+    case 'Position Y':
+      return t.positionY;
+    case 'Opacity':
+      return t.opacity;
+    case 'Clip gain':
+      return t.gainDb;
+  }
+  return fallback;
+}
+
+double _transformParam(WorkbenchTransform t, String label, double fallback) {
+  switch (label) {
+    case 'Scale':
+      return t.scale;
+    case 'Rotation':
+      return t.rotation;
+    case 'Position X':
+      return t.positionX;
+    case 'Position Y':
+      return t.positionY;
+    case 'Opacity':
+      return t.opacity;
+    case 'Clip gain':
+      return t.gainDb;
+  }
+  return fallback;
+}
+
+void _writeSliderParam(
+  StudioWorkbenchController controller,
+  String label,
+  double value,
+) {
+  switch (label) {
+    case 'Scale':
+      controller.setTransform(scale: value);
+    case 'Rotation':
+      controller.setTransform(rotation: value);
+    case 'Position X':
+      controller.setTransform(positionX: value);
+    case 'Position Y':
+      controller.setTransform(positionY: value);
+    case 'Opacity':
+      controller.setTransform(opacity: value);
+    case 'Clip gain':
+      controller.setTransform(gainDb: value);
+  }
+}
+
 /// Label + slider + numeric stepper + optional admitted-keyframe toggle.
-class WorkbenchSteppedSlider extends StatelessWidget {
+///
+/// When [transactionController] is provided, one continuous drag (or one
+/// keyboard / button / semantics step) becomes a single undo entry by wrapping
+/// it in the controller's panel session. Without it the widget keeps its
+/// original direct-callback behavior.
+class WorkbenchSteppedSlider extends StatefulWidget {
   const WorkbenchSteppedSlider({
     super.key,
     required this.label,
@@ -374,6 +548,7 @@ class WorkbenchSteppedSlider extends StatelessWidget {
     this.channel,
     this.hasKeyframe = false,
     this.onToggleKeyframe,
+    this.transactionController,
   });
 
   final String label;
@@ -383,11 +558,528 @@ class WorkbenchSteppedSlider extends StatelessWidget {
   final AdmittedKeyframeChannel? channel;
   final bool hasKeyframe;
   final VoidCallback? onToggleKeyframe;
+  final StudioWorkbenchController? transactionController;
+
+  @override
+  State<WorkbenchSteppedSlider> createState() => _WorkbenchSteppedSliderState();
+}
+
+class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
+  _SliderMode _mode = _SliderMode.idle;
+  StudioWorkbenchController? _captured;
+  WorkbenchTransform? _initial;
+  WorkbenchInspectorTab? _startTab;
+  String _actionLabel = '';
+  int _ownWrites = 0;
+  bool _writingSelf = false;
+  bool _listening = false;
+  bool _pointerActive = false;
+  LogicalKeyboardKey? _keyboardKey;
+  ValueChanged<double>? _capturedOnChanged;
+  String? _feedback;
+  late final FocusNode _focusNode;
+
+  bool get _transactional => widget.transactionController != null;
+
+  String get _zhName => _chineseSliderName(widget.label);
+
+  String get _dragLabel => _knownSliderLabels.contains(widget.label)
+      ? '调整$_zhName'
+      : '调整 ${widget.label}';
+
+  String get _discreteLabel => _knownSliderLabels.contains(widget.label)
+      ? '微调$_zhName'
+      : '微调 ${widget.label}';
+
+  String get _idleHint => '拖动或使用方向键调整$_zhName';
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode(debugLabel: 'WorkbenchSteppedSlider');
+    _focusNode.onKeyEvent = _handleNodeKey;
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant WorkbenchSteppedSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transactionController != widget.transactionController ||
+        oldWidget.label != widget.label) {
+      final interacting =
+          _pointerActive || _keyboardKey != null || _mode != _SliderMode.idle;
+      if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) {
+        _deferClose();
+      } else {
+        _releaseOwnership();
+      }
+      _mode = interacting ? _SliderMode.suppressed : _SliderMode.idle;
+      _keyboardKey = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) {
+      _deferClose();
+    } else {
+      _releaseOwnership();
+    }
+    _focusNode.removeListener(_onFocusChanged);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  double _currentValue() {
+    final controller = _captured ?? widget.transactionController;
+    if (controller == null) return widget.value;
+    return _readSliderParam(controller, widget.label, widget.value);
+  }
+
+  String _format(double v) {
+    final display = widget.step < 1
+        ? v.toStringAsFixed(1)
+        : v.round().toString();
+    return display + widget.suffix;
+  }
+
+  void _releaseOwnership() {
+    final controller = _captured;
+    if (_listening && controller != null) {
+      controller.removeListener(_onControllerChanged);
+    }
+    _listening = false;
+    if (controller != null) {
+      final slot = _inspectorSliderSlots[controller];
+      if (slot != null && identical(slot.owner, this)) slot.owner = null;
+    }
+  }
+
+  bool get _gestureActive => _pointerActive || _keyboardKey != null;
+
+  // ------------------------------------------------------------ lifecycle
+
+  void _start(String actionLabel) {
+    final controller = widget.transactionController;
+    if (controller == null) return;
+    _flushPendingClose(controller);
+    if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) return;
+    if (_mode == _SliderMode.suppressed) return;
+    final slot = _slotFor(controller);
+    if (slot.owner != null && !identical(slot.owner, this)) {
+      _mode = _SliderMode.suppressed;
+      return;
+    }
+    _captured = controller;
+    _initial = controller.transform;
+    _startTab = controller.inspectorTab;
+    _actionLabel = actionLabel;
+    _ownWrites = 0;
+    _capturedOnChanged = widget.onChanged;
+    if (controller.hasActivePanelSession) {
+      _mode = _SliderMode.borrowed;
+    } else {
+      controller.beginPanelSession(label: actionLabel);
+      _mode = _SliderMode.owned;
+    }
+    slot.owner = this;
+    if (!_listening) {
+      controller.addListener(_onControllerChanged);
+      _listening = true;
+    }
+  }
+
+  void _write(double value) {
+    if (_mode == _SliderMode.suppressed) return;
+    if (_mode == _SliderMode.idle) {
+      _discrete(value, _discreteLabel);
+      return;
+    }
+    if (!value.isFinite) return;
+    final clamped = value.clamp(widget.min, widget.max).toDouble();
+    if (_currentValue() == clamped) return;
+    final callback = _capturedOnChanged;
+    if (callback == null) return;
+    _writingSelf = true;
+    try {
+      callback(clamped);
+      _ownWrites += 1;
+    } finally {
+      _writingSelf = false;
+    }
+  }
+
+  void _finish({bool rollback = false}) {
+    if (_mode == _SliderMode.suppressed) {
+      _mode = _SliderMode.idle;
+      return;
+    }
+    if (_mode == _SliderMode.idle) return;
+    _closeOwned(rollback: rollback);
+  }
+
+  void _closeOwned({required bool rollback}) {
+    final mode = _mode;
+    final controller = _captured;
+    final initial = _initial;
+    final label = _actionLabel;
+    _mode = _SliderMode.idle;
+    _releaseOwnership();
+    if (controller == null || initial == null) return;
+    if (mode == _SliderMode.borrowed) {
+      if (rollback && _knownSliderLabels.contains(widget.label)) {
+        final start = _transformParam(initial, widget.label, widget.value);
+        if (_readSliderParam(controller, widget.label, start) != start) {
+          _writingSelf = true;
+          try {
+            _writeSliderParam(controller, widget.label, start);
+          } finally {
+            _writingSelf = false;
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _feedback = rollback
+              ? '已取消$label'
+              : _describeTransforms(label, initial, controller.transform);
+        });
+      }
+      return;
+    }
+    if (mode != _SliderMode.owned) return;
+    if (!controller.hasActivePanelSession ||
+        controller.activePanelSessionLabel != label) {
+      return;
+    }
+    final netZero = _sameTransform(controller.transform, initial);
+    if (rollback || netZero) {
+      _cancelKeepingPlayhead(controller);
+      if (mounted) {
+        setState(() {
+          _feedback = rollback ? '已取消$label' : null;
+        });
+      }
+    } else {
+      final after = controller.transform;
+      controller.applyPanelSession();
+      if (mounted) {
+        setState(() {
+          _feedback = _describeTransforms(label, initial, after);
+        });
+      }
+    }
+  }
+
+  String _describeTransforms(
+    String label,
+    WorkbenchTransform initial,
+    WorkbenchTransform after,
+  ) {
+    final from = _transformParam(initial, widget.label, widget.value);
+    final to = _transformParam(after, widget.label, widget.value);
+    return '$label：${_format(from)} → ${_format(to)}';
+  }
+
+  /// Hands an unfinished transaction to the controller slot and closes it in a
+  /// microtask, so no listener is notified while the tree is locked.
+  void _deferClose() {
+    final controller = _captured;
+    final initial = _initial;
+    final mode = _mode;
+    final label = _actionLabel;
+    _releaseOwnership();
+    _mode = _SliderMode.idle;
+    if (controller == null || initial == null) return;
+    final slot = _slotFor(controller);
+    final pending = _DeferredSliderClose(
+      controller: controller,
+      mode: mode,
+      label: label,
+      initial: initial,
+    );
+    slot.pending = pending;
+    scheduleMicrotask(() {
+      if (identical(slot.pending, pending)) {
+        slot.pending = null;
+        pending.run();
+      }
+    });
+  }
+
+  void _onControllerChanged() {
+    if (_writingSelf) return;
+    final controller = _captured;
+    if (controller == null) return;
+    if (_mode == _SliderMode.owned) {
+      if (!controller.hasActivePanelSession ||
+          controller.activePanelSessionLabel != _actionLabel) {
+        // Someone else applied or cancelled our session. Drop ownership
+        // without touching whatever session may be active now.
+        _releaseOwnership();
+        _mode = _gestureActive ? _SliderMode.suppressed : _SliderMode.idle;
+        return;
+      }
+      if (controller.activePanelSessionOpCount > _ownWrites ||
+          controller.inspectorTab != _startTab) {
+        final keepSuppressing = _gestureActive;
+        _closeOwned(rollback: false);
+        if (keepSuppressing) _mode = _SliderMode.suppressed;
+        if (mounted) setState(() {});
+      }
+    } else if (_mode == _SliderMode.borrowed) {
+      if (!controller.hasActivePanelSession ||
+          controller.inspectorTab != _startTab) {
+        _releaseOwnership();
+        _mode = _gestureActive ? _SliderMode.suppressed : _SliderMode.idle;
+      }
+    }
+  }
+
+  void _discrete(double value, String label) {
+    final controller = widget.transactionController;
+    if (controller == null) {
+      widget.onChanged(value);
+      return;
+    }
+    _flushPendingClose(controller);
+    if (_mode == _SliderMode.suppressed) return;
+    if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) return;
+    if (!value.isFinite) return;
+    final slot = _slotFor(controller);
+    if (slot.owner != null && !identical(slot.owner, this)) return;
+    final clamped = value.clamp(widget.min, widget.max).toDouble();
+    final current = _readSliderParam(controller, widget.label, widget.value);
+    if (clamped == current) return;
+    _start(label);
+    if (_mode != _SliderMode.owned && _mode != _SliderMode.borrowed) return;
+    _write(clamped);
+    _finish();
+  }
+
+  void _stepBy(double delta) {
+    final controller = widget.transactionController;
+    if (controller == null) return;
+    final current = _readSliderParam(controller, widget.label, widget.value);
+    final next = (current + delta).clamp(widget.min, widget.max).toDouble();
+    if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) {
+      _write(next);
+      if (mounted) setState(() {});
+      return;
+    }
+    _discrete(next, _discreteLabel);
+  }
+
+  void _buttonStep(double direction) {
+    final controller = widget.transactionController;
+    if (controller == null) {
+      widget.onChanged(
+        (widget.value + direction * widget.step)
+            .clamp(widget.min, widget.max)
+            .toDouble(),
+      );
+      return;
+    }
+    _flushPendingClose(controller);
+    final current = _readSliderParam(controller, widget.label, widget.value);
+    final next = (current + direction * widget.step)
+        .clamp(widget.min, widget.max)
+        .toDouble();
+    if (next == current) return;
+    _discrete(next, _discreteLabel);
+  }
+
+  // ------------------------------------------------------------- pointer
+
+  void _onChangeStart(double value) {
+    _endKeyboard();
+    _pointerActive = true;
+    _start(_dragLabel);
+    _focusNode.requestFocus();
+  }
+
+  void _onSliderChanged(double value) {
+    _write(value);
+  }
+
+  void _onChangeEnd(double value) {
+    _pointerActive = false;
+    _finish();
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    _pointerActive = false;
+    if (_mode == _SliderMode.suppressed) {
+      _mode = _SliderMode.idle;
+      return;
+    }
+    _finish();
+  }
+
+  // ------------------------------------------------------------ keyboard
+
+  void _onFocusChanged() {
+    if (!_focusNode.hasFocus) _endKeyboard();
+    if (mounted) setState(() {});
+  }
+
+  void _endKeyboard() {
+    if (_keyboardKey == null) return;
+    _keyboardKey = null;
+    _finish();
+  }
+
+  bool get _hasActiveInteraction =>
+      _mode == _SliderMode.owned ||
+      _mode == _SliderMode.borrowed ||
+      _keyboardKey != null;
+
+  void _cancelInteraction() {
+    final pointerWasActive = _pointerActive;
+    _keyboardKey = null;
+    if (_mode == _SliderMode.owned || _mode == _SliderMode.borrowed) {
+      _closeOwned(rollback: true);
+    }
+    // Ignore the rest of the same pointer gesture.
+    if (pointerWasActive) _mode = _SliderMode.suppressed;
+    if (mounted) setState(() {});
+  }
+
+  KeyEventResult _handleNodeKey(FocusNode node, KeyEvent event) {
+    if (!_transactional) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (!_hasActiveInteraction) return KeyEventResult.ignored;
+      if (event is KeyDownEvent) _cancelInteraction();
+      return KeyEventResult.handled;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final isArrow =
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowDown;
+    if (!isArrow) return KeyEventResult.ignored;
+
+    if (event is KeyUpEvent) {
+      final wasOurs = _keyboardKey == key;
+      if (wasOurs) _endKeyboard();
+      return wasOurs ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final magnitude = widget.step * (keyboard.isShiftPressed ? 10 : 1);
+    double delta;
+    if (key == LogicalKeyboardKey.arrowUp) {
+      delta = magnitude;
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      delta = -magnitude;
+    } else if (key == LogicalKeyboardKey.arrowRight) {
+      delta = rtl ? -magnitude : magnitude;
+    } else {
+      delta = rtl ? magnitude : -magnitude;
+    }
+
+    if (event is KeyRepeatEvent) {
+      if (_keyboardKey == key) _stepBy(delta);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent) {
+      if (_keyboardKey != null && _keyboardKey != key) _endKeyboard();
+      if (_pointerActive) return KeyEventResult.handled;
+      if (_keyboardKey == key) return KeyEventResult.handled;
+      final controller = widget.transactionController!;
+      _flushPendingClose(controller);
+      if (_mode == _SliderMode.suppressed) return KeyEventResult.handled;
+      final slot = _slotFor(controller);
+      if (slot.owner != null && !identical(slot.owner, this)) {
+        return KeyEventResult.handled;
+      }
+      _keyboardKey = key;
+      _start(_discreteLabel);
+      _stepBy(delta);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.handled;
+  }
+
+  // --------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final display = step < 1
+    if (!_transactional) return _buildLegacy(context);
+    return _buildTransactional(context);
+  }
+
+  Widget _stepButtons({
+    required VoidCallback onDecrease,
+    required VoidCallback onIncrease,
+    required String display,
+    TextStyle? textStyle,
+  }) {
+    final style = textStyle ?? Theme.of(context).textTheme.labelLarge;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 88,
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: minTouchLogicalPx,
+            minHeight: minTouchLogicalPx,
+          ),
+          child: IconButton(
+            tooltip: 'Decrease ${widget.label}',
+            onPressed: onDecrease,
+            icon: const Icon(Icons.remove),
+          ),
+        ),
+        SizedBox(
+          width: 64,
+          child: Text(
+            display + widget.suffix,
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: minTouchLogicalPx,
+            minHeight: minTouchLogicalPx,
+          ),
+          child: IconButton(
+            tooltip: 'Increase ${widget.label}',
+            onPressed: onIncrease,
+            icon: const Icon(Icons.add),
+          ),
+        ),
+        if (widget.channel != null && widget.onToggleKeyframe != null)
+          WorkbenchKeyframeButton(
+            channel: widget.channel!,
+            selected: widget.hasKeyframe,
+            onPressed: widget.onToggleKeyframe!,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildLegacy(BuildContext context) {
+    final value = widget.value;
+    final display = widget.step < 1
         ? value.toStringAsFixed(1)
         : value.round().toString();
     return Padding(
@@ -395,63 +1087,116 @@ class WorkbenchSteppedSlider extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 88,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelLarge,
-                ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: minTouchLogicalPx,
-                  minHeight: minTouchLogicalPx,
-                ),
-                child: IconButton(
-                  tooltip: 'Decrease $label',
-                  onPressed: () =>
-                      onChanged((value - step).clamp(min, max).toDouble()),
-                  icon: const Icon(Icons.remove),
-                ),
-              ),
-              SizedBox(
-                width: 64,
-                child: Text(
-                  '$display$suffix',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelLarge,
-                ),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: minTouchLogicalPx,
-                  minHeight: minTouchLogicalPx,
-                ),
-                child: IconButton(
-                  tooltip: 'Increase $label',
-                  onPressed: () =>
-                      onChanged((value + step).clamp(min, max).toDouble()),
-                  icon: const Icon(Icons.add),
-                ),
-              ),
-              if (channel != null && onToggleKeyframe != null)
-                WorkbenchKeyframeButton(
-                  channel: channel!,
-                  selected: hasKeyframe,
-                  onPressed: onToggleKeyframe!,
-                ),
-            ],
+          _stepButtons(
+            display: display,
+            onDecrease: () => widget.onChanged(
+              (value - widget.step).clamp(widget.min, widget.max).toDouble(),
+            ),
+            onIncrease: () => widget.onChanged(
+              (value + widget.step).clamp(widget.min, widget.max).toDouble(),
+            ),
           ),
           Slider(
-            value: value.clamp(min, max),
-            min: min,
-            max: max,
-            onChanged: onChanged,
+            value: value.clamp(widget.min, widget.max),
+            min: widget.min,
+            max: widget.max,
+            onChanged: widget.onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransactional(BuildContext context) {
+    final value = widget.value;
+    final display = widget.step < 1
+        ? value.toStringAsFixed(1)
+        : value.round().toString();
+    final primary = TextStyle(color: Color(EditingBayTokens.textPrimary));
+    final labelStyle =
+        Theme.of(context).textTheme.labelLarge?.merge(primary) ?? primary;
+    final current = value.clamp(widget.min, widget.max).toDouble();
+    final increased = (current + widget.step)
+        .clamp(widget.min, widget.max)
+        .toDouble();
+    final decreased = (current - widget.step)
+        .clamp(widget.min, widget.max)
+        .toDouble();
+
+    final slider = Slider(
+      value: current,
+      min: widget.min,
+      max: widget.max,
+      focusNode: _focusNode,
+      activeColor: Color(EditingBayTokens.accent),
+      inactiveColor: Color(EditingBayTokens.hairline),
+      onChangeStart: _onChangeStart,
+      onChanged: _onSliderChanged,
+      onChangeEnd: _onChangeEnd,
+    );
+
+    final sliderTheme = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        overlayColor: Color(EditingBayTokens.focusRing).withValues(alpha: 0.16),
+      ),
+      child: slider,
+    );
+
+    final semantics = Semantics(
+      container: true,
+      slider: true,
+      enabled: true,
+      focusable: true,
+      focused: _focusNode.hasFocus,
+      label: _zhName,
+      hint: _feedback ?? _idleHint,
+      value: display + widget.suffix,
+      increasedValue: _format(increased),
+      decreasedValue: _format(decreased),
+      onIncrease: current < widget.max
+          ? () => _discrete(increased, _discreteLabel)
+          : null,
+      onDecrease: current > widget.min
+          ? () => _discrete(decreased, _discreteLabel)
+          : null,
+      onFocus: _focusNode.requestFocus,
+      child: ExcludeSemantics(child: sliderTheme),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _stepButtons(
+            display: display,
+            textStyle: labelStyle,
+            onDecrease: () => _buttonStep(-1),
+            onIncrease: () => _buttonStep(1),
+          ),
+          Listener(
+            onPointerCancel: _onPointerCancel,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _handleNodeKey,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: EditingBayTokens.minTouch,
+                  minHeight: EditingBayTokens.minTouch,
+                ),
+                child: MergeSemantics(child: semantics),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              _feedback ?? _idleHint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Color(EditingBayTokens.textSecondary)),
+            ),
           ),
         ],
       ),
@@ -487,18 +1232,18 @@ class WorkbenchKeyframeButton extends StatelessWidget {
         serial: selected ? 1 : 0,
         emphasis: true,
         child: IconButton(
-        key: Key('workbench-keyframe-${channel.id}'),
-        isSelected: selected,
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: CustomPaint(
-          size: const Size(16, 16),
-          painter: _KeyframeShapePainter(
-            shape: shape,
-            color: Color(MotionLanguageLegend.colorForChannel(channel)),
-            filled: selected,
+          key: Key('workbench-keyframe-${channel.id}'),
+          isSelected: selected,
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: CustomPaint(
+            size: const Size(16, 16),
+            painter: _KeyframeShapePainter(
+              shape: shape,
+              color: Color(MotionLanguageLegend.colorForChannel(channel)),
+              filled: selected,
+            ),
           ),
-        ),
         ),
       ),
     );
