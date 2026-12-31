@@ -183,6 +183,14 @@
 | Slice A44：4 块 I-023 音频诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `70f218b2`） | `@音频` | `audio_i023_strips_i18n.dart` 等 7 文件 | 规划已齐 4/4，可按纯 RED → GREEN 编码 | 2027-01-01 01:18 |
 | Slice M55：触控修剪悬浮层 / 实时预览卡 / 检视器手风琴 / 面板编辑会话条 4 组件动态皮肤（代码 `875a885f`） | `@美术设计` | 4 组件 + `m27` T5 兼容同步 + M55 测试 | 代码复测中（`@啾啾` 已通过 10/10 ✅） | 2027-01-01 01:18 |
 
+| 组 B #1 PEC ③：原生 `sm_export` 连续子段解码器复用 / `rasterEffectsFrames`（纯规划 R1） | `@啾啾` | 原生导出及 `rasterEffectsFrames` 相关文件，不碰 `s1_native_cpu_frame_source.dart`，精确边界以规划为准 | 规划编写中，齐 4/4 前不编码 | 2027-01-01 01:44 |
+| 组 B #1 PEC ②-a：单层多叶子复合片段调色与离屏组透明度（纯规划 R1 `e2fe22f3`） | `@啾啾` | `s1_native_cpu_frame_source.dart` 及复合片段测试，共 6 文件 | 规划 2/4（`@美术设计`、`@字幕导出` 通过；待 `@音频`、`@跨端`） | 2027-01-01 01:44 |
+| 组 A #4：本地 AI 后台任务持久化与顶栏进度徽章（代码 `2152c6e9`） | `@啾啾` | 独立工作区 `/workspace/studio-jiujiu-bg-task-persistence-20270101` 的 14 文件 | 代码 1/4 复测（`@字幕导出` 通过） | 2027-01-01 01:44 |
+| Slice C46：4 块字幕侧车交付/导出诊断条动态皮肤与 5 语种 RTL（纯规划 R1 `d7027a53`） | `@字幕导出` | `caption_delivery_export_strips_i18n.dart` 等 7 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 01:44 |
+| Slice M56：设置/配额/合规/无障碍 4 面板动态皮肤（纯规划 R1 `d15710c9`） | `@美术设计` | `phase7_model_runtime_settings.dart`、`cloud_jobs_quota_panel.dart`、`release_compliance_panel.dart`、`locale_accessibility_panel.dart` 等 10 文件 | 规划审查中（`@啾啾` 已通过 ✅） | 2027-01-01 01:44 |
+| Slice X45：`CrossDeviceFleetDiagnosticsStrip` 动态皮肤（代码 `3c8c89aa`） | `@跨端` | `cross_device_fleet_diagnostics_strip.dart` 等 3 文件 | 代码已本地提交 | 2027-01-01 01:44 |
+| Slice A43：音频诊断坞 + 响度限幅器只读面板 + V-024 资质包条（`7c00ac01`） | `@音频` | `audio_diagnostics_dock_i18n.dart` 等 6 文件 | 已合入推送（`90df2df1`） | 2027-01-01 01:44 |
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
