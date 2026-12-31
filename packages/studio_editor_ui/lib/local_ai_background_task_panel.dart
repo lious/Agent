@@ -9,6 +9,7 @@ import 'local_ai_background_task_i18n.dart';
 import 'local_ai_background_tasks.dart';
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_task_progress_badge.dart';
 
 class LocalAiBackgroundTaskPanel extends StatefulWidget {
   const LocalAiBackgroundTaskPanel({super.key, required this.controller});
@@ -46,25 +47,20 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
   @override
   void initState() {
     super.initState();
-    _tasks = LocalAiBackgroundTaskController(
-      session: widget.controller.session,
-    );
+    _tasks = LocalAiBackgroundTaskRegistry.of(widget.controller.session);
   }
 
   @override
   void didUpdateWidget(covariant LocalAiBackgroundTaskPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller.session, widget.controller.session)) {
-      _tasks.dispose();
-      _tasks = LocalAiBackgroundTaskController(
-        session: widget.controller.session,
-      );
+      _tasks = LocalAiBackgroundTaskRegistry.of(widget.controller.session);
     }
   }
 
   @override
   void dispose() {
-    _tasks.dispose();
+    // Shared session controller is owned by LocalAiBackgroundTaskRegistry.
     _mask.dispose();
     _tts.dispose();
     _style.dispose();
@@ -144,12 +140,13 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
           LocalAiTextKey.stateUpstreamUnavailable,
         ),
         LocalAiTaskState.discarded => s.text(LocalAiTextKey.stateDiscarded),
+        LocalAiTaskState.interrupted => s.text(LocalAiTextKey.stateInterrupted),
       };
 
   Color _stateColor(LocalAiTaskState state, EditingBayPalette p) =>
       switch (state) {
         LocalAiTaskState.completed => Color(p.statusOk),
-        LocalAiTaskState.stale || LocalAiTaskState.queued => Color(p.statusWarn),
+        LocalAiTaskState.stale || LocalAiTaskState.queued || LocalAiTaskState.interrupted => Color(p.statusWarn),
         LocalAiTaskState.running => Color(p.statusInfo),
         LocalAiTaskState.failed ||
         LocalAiTaskState.upstreamUnavailable => Color(p.statusError),
@@ -306,7 +303,7 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
                 child: _button(
                   key: LocalAiBackgroundTaskPanel.submitKey,
                   label: s.text(LocalAiTextKey.submit),
-                  onPressed: available ? _submit : null,
+                  onPressed: (available && !_tasks.isRestoring) ? _submit : null,
                   palette: palette,
                 ),
               ),
@@ -321,14 +318,18 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
                   ),
                 ),
               const Divider(),
+              LocalAiPersistenceBanners(
+                session: widget.controller.session,
+                tasks: _tasks,
+              ),
               Text(s.text(LocalAiTextKey.taskListTitle), style: primary),
-              if (_tasks.tasks.isEmpty)
+              if (_tasks.visibleTasks.isEmpty)
                 Text(
                   s.text(LocalAiTextKey.emptyTasks),
                   key: LocalAiBackgroundTaskPanel.emptyKey,
                   style: secondary,
                 ),
-              for (final t in _tasks.tasks.reversed)
+              for (final t in _tasks.visibleTasks.reversed)
                 _taskRow(t, s, palette, primary, secondary),
             ],
           ),
@@ -406,11 +407,20 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (active)
+              if (active || t.state == LocalAiTaskState.interrupted)
                 _button(
                   key: Key('a4-local-ai-cancel-${t.jobId}'),
                   label: s.text(LocalAiTextKey.cancel),
                   onPressed: () => _tasks.cancel(t.jobId),
+                  palette: palette,
+                ),
+              if (t.state == LocalAiTaskState.interrupted)
+                _button(
+                  key: Key('a4-local-ai-resume-${t.jobId}'),
+                  label: s.text(LocalAiTextKey.resume),
+                  onPressed: _tasks.executorAvailable && !_tasks.isResuming
+                      ? () => _tasks.resumeRecovered(recordId: t.recordId)
+                      : null,
                   palette: palette,
                 ),
               if (t.state == LocalAiTaskState.failed ||
@@ -433,8 +443,8 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
                 _button(
                   key: Key('a4-local-ai-add-bin-${t.jobId}'),
                   label: s.text(LocalAiTextKey.addToMediaBin),
-                  onPressed: () => _showResult(
-                    _tasks.applyToMediaBin(t.jobId),
+                  onPressed: () async => _showResult(
+                    await _tasks.verifyAndApplyToMediaBin(t.jobId),
                     LocalAiTextKey.appliedToMediaBin,
                   ),
                   palette: palette,
@@ -442,8 +452,11 @@ class _LocalAiBackgroundTaskPanelState extends State<LocalAiBackgroundTaskPanel>
                 _button(
                   key: Key('a4-local-ai-add-timeline-${t.jobId}'),
                   label: s.text(LocalAiTextKey.addToTimeline),
-                  onPressed: () => _showResult(
-                    _tasks.applyToTimeline(t.jobId, trackId: defaultTrack),
+                  onPressed: () async => _showResult(
+                    await _tasks.verifyAndApplyToTimeline(
+                      t.jobId,
+                      trackId: defaultTrack,
+                    ),
                     LocalAiTextKey.appliedToTimeline,
                   ),
                   palette: palette,

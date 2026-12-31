@@ -49,6 +49,7 @@ import 'package:studio_editor_ui/export_rail_taskbar.dart';
 import 'package:studio_editor_ui/touch_trim_preview_controller.dart';
 import 'package:studio_editor_ui/touch_trim_preview_overlay.dart';
 import 'package:studio_editor_ui/compact_workbench_drawer.dart';
+import 'package:studio_editor_ui/workbench_task_progress_badge.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
 class DesktopWorkbenchShell extends StatefulWidget {
@@ -139,7 +140,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   bool _historyPanelOpen = false;
   bool _languagePickerOpen = false;
   bool _themeBarOpen = false;
+  bool _taskProgressOpen = false;
   final FocusNode _languageToggleFocusNode = FocusNode();
+  final FocusNode _taskBadgeFocusNode = FocusNode();
   bool _initialLayoutSynced = false;
   String? _lastOpenDraftId;
   double _lastViewportWidth = 1280.0;
@@ -198,6 +201,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   void dispose() {
     _localeStore.detach(widget.controllers.localeA11y);
     _languageToggleFocusNode.dispose();
+    _taskBadgeFocusNode.dispose();
     widget.drafts.removeListener(_onDraftsChanged);
     _ownedLayouts?.dispose();
     super.dispose();
@@ -207,6 +211,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
     final current = widget.drafts.openDraftId;
     if (current != _lastOpenDraftId) {
       _lastOpenDraftId = current;
+      if (_taskProgressOpen) {
+        setState(() => _taskProgressOpen = false);
+      }
       _layouts.onProjectSwitched(current);
       _syncSessionFromLayouts(_lastViewportWidth);
     }
@@ -431,6 +438,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                             _themeBarOpen = false;
                             _layoutBarOpen = false;
                             _historyPanelOpen = false;
+                            _taskProgressOpen = false;
                           }
                         }),
                         themeBarOpen: _themeBarOpen,
@@ -440,6 +448,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                             _languagePickerOpen = false;
                             _layoutBarOpen = false;
                             _historyPanelOpen = false;
+                            _taskProgressOpen = false;
                           }
                         }),
                         layoutBarOpen: _layoutBarOpen,
@@ -449,6 +458,7 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                             _languagePickerOpen = false;
                             _themeBarOpen = false;
                             _historyPanelOpen = false;
+                            _taskProgressOpen = false;
                           }
                         }),
                         historyPanelOpen: _historyPanelOpen,
@@ -458,6 +468,18 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                             _languagePickerOpen = false;
                             _themeBarOpen = false;
                             _layoutBarOpen = false;
+                            _taskProgressOpen = false;
+                          }
+                        }),
+                        taskProgressOpen: _taskProgressOpen,
+                        taskBadgeFocusNode: _taskBadgeFocusNode,
+                        onToggleTaskProgress: () => setState(() {
+                          _taskProgressOpen = !_taskProgressOpen;
+                          if (_taskProgressOpen) {
+                            _languagePickerOpen = false;
+                            _themeBarOpen = false;
+                            _layoutBarOpen = false;
+                            _historyPanelOpen = false;
                           }
                         }),
                       ),
@@ -530,6 +552,15 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
                           onClose: () =>
                               setState(() => _historyPanelOpen = false),
                         ),
+                      ),
+                    if (!shortLandscapeMediaFocus && _taskProgressOpen)
+                      WorkbenchTaskProgressList(
+                        session: session,
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+                        onClose: () {
+                          setState(() => _taskProgressOpen = false);
+                          _taskBadgeFocusNode.requestFocus();
+                        },
                       ),
                     if (!shortLandscapeMediaFocus) ?mediaToolbar,
                     Expanded(
@@ -664,6 +695,9 @@ class _TopBar extends StatelessWidget {
     required this.onToggleLayoutBar,
     required this.historyPanelOpen,
     required this.onToggleHistoryPanel,
+    required this.taskProgressOpen,
+    required this.taskBadgeFocusNode,
+    required this.onToggleTaskProgress,
   });
 
   final DesktopWorkbenchSession session;
@@ -680,6 +714,9 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onToggleLayoutBar;
   final bool historyPanelOpen;
   final VoidCallback onToggleHistoryPanel;
+  final bool taskProgressOpen;
+  final FocusNode taskBadgeFocusNode;
+  final VoidCallback onToggleTaskProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -965,6 +1002,14 @@ class _TopBar extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(width: 4),
+            WorkbenchTaskProgressBadge(
+              session: session,
+              isOpen: taskProgressOpen,
+              compact: width < 1100,
+              focusNode: taskBadgeFocusNode,
+              onToggle: onToggleTaskProgress,
             ),
           ],
         ),

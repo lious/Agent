@@ -1,7 +1,8 @@
 /// Group A #4: five local AI kinds (stem split, inpaint, super resolution,
 /// TTS, local music generation) on the shared background scheduler, with
 /// parameter forwarding, all stems retained, upstream dependency staleness
-/// and cascade rerun, and single-step undo when results are applied.
+/// and cascade rerun, cross-restart persistence, and single-step undo when
+/// results are applied.
 ///
 /// Web-safe: zero dart:io, dart:ffi, dart:isolate, dart:html, DateTime.now, Timer.
 library;
@@ -12,6 +13,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
+import 'effect_dependency_cascade.dart';
+import 'local_ai_task_persistence.dart';
 import 'workbench_session.dart';
 
 enum LocalAiBackgroundKind {
@@ -24,9 +27,11 @@ enum LocalAiBackgroundKind {
   BackgroundTaskKind get taskKind => switch (this) {
     LocalAiBackgroundKind.stemSplit => BackgroundTaskKind.aiStemSplit,
     LocalAiBackgroundKind.inpaint => BackgroundTaskKind.aiInpaint,
-    LocalAiBackgroundKind.superResolution => BackgroundTaskKind.aiSuperResolution,
+    LocalAiBackgroundKind.superResolution =>
+      BackgroundTaskKind.aiSuperResolution,
     LocalAiBackgroundKind.tts => BackgroundTaskKind.aiTts,
-    LocalAiBackgroundKind.musicGeneration => BackgroundTaskKind.localMusicGeneration,
+    LocalAiBackgroundKind.musicGeneration =>
+      BackgroundTaskKind.localMusicGeneration,
   };
 
   String get titleZh => switch (this) {
@@ -45,6 +50,14 @@ enum LocalAiBackgroundKind {
   bool get isVisual =>
       this == LocalAiBackgroundKind.inpaint ||
       this == LocalAiBackgroundKind.superResolution;
+
+  int get topologicalOrder => switch (this) {
+    LocalAiBackgroundKind.stemSplit => 0,
+    LocalAiBackgroundKind.inpaint => 1,
+    LocalAiBackgroundKind.superResolution => 2,
+    LocalAiBackgroundKind.tts => 3,
+    LocalAiBackgroundKind.musicGeneration => 4,
+  };
 }
 
 enum LocalAiTaskState {
@@ -56,6 +69,7 @@ enum LocalAiTaskState {
   stale,
   upstreamUnavailable,
   discarded,
+  interrupted,
 }
 
 final class LocalAiBackgroundRequest {
@@ -142,9 +156,35 @@ abstract final class LocalAiBackgroundExecutorRegistry {
   }
 }
 
+/// Session-scoped shared controller registry (Web-safe via Expando).
+abstract final class LocalAiBackgroundTaskRegistry {
+  static final Expando<LocalAiBackgroundTaskController> _shared =
+      Expando<LocalAiBackgroundTaskController>('localAiBackgroundTasks');
+
+  static LocalAiBackgroundTaskController of(DesktopWorkbenchSession session) {
+    final existing = _shared[session];
+    if (existing != null && !existing.isDisposed) return existing;
+    final created = LocalAiBackgroundTaskController(session: session)
+      .._isShared = true;
+    _shared[session] = created;
+    return created;
+  }
+
+  static LocalAiBackgroundTaskController? peek(
+    DesktopWorkbenchSession session,
+  ) => _shared[session];
+
+  static void release(DesktopWorkbenchSession session) {
+    final c = _shared[session];
+    _shared[session] = null;
+    c?.dispose();
+  }
+}
+
 final class LocalAiTaskRecord {
   LocalAiTaskRecord({
     required this.jobId,
+    String? recordId,
     required this.kind,
     required this.clipId,
     required this.inputPath,
@@ -152,8 +192,11 @@ final class LocalAiTaskRecord {
     required this.draftId,
     required this.generation,
     this.previousJobId,
-  });
+    this.previousRecordId,
+    this.previousSchedulerJobId,
+  }) : recordId = recordId ?? jobId;
 
+  final String recordId;
   final String jobId;
   final LocalAiBackgroundKind kind;
   final String? clipId;
@@ -162,6 +205,8 @@ final class LocalAiTaskRecord {
   final String? draftId;
   final int generation;
   final String? previousJobId;
+  final String? previousRecordId;
+  final String? previousSchedulerJobId;
 
   LocalAiTaskState state = LocalAiTaskState.queued;
   double progress = 0;
@@ -170,8 +215,14 @@ final class LocalAiTaskRecord {
   String? resolvedInputPath;
   String inputFingerprint = '';
   List<String> dependsOnJobs = const [];
+  List<String> dependencyRecordIds = const [];
+  List<String> cascadeNodeIds = const [];
   List<LocalAiArtifact> artifacts = const [];
+  List<LocalAiArtifact> staleArtifactRefs = const [];
+  String? supersededByRecordId;
   bool userCanceled = false;
+  bool restoredFromDisk = false;
+  bool missingUpstreamInpaintMarker = false;
   final Completer<void> cancelSignal = Completer<void>();
 
   bool get isTerminal =>
@@ -185,25 +236,61 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     session.addProjectChangeListener(_onProjectChanged);
     session.addHistoryRestoreListener(_onHistoryRestored);
     session.addListener(_onSessionChanged);
+    session.professional.effectDependencyCascade.addListener(_onCascadeChanged);
   }
 
   final DesktopWorkbenchSession session;
   final List<LocalAiTaskRecord> _tasks = [];
   final Map<String, _CompletedSnapshot> _completedByFingerprint = {};
+  final Map<String, List<Completer<void>>> _terminalWaiters = {};
   final Object _undoOwner = Object();
   String? _draftId;
   int _generation = 0;
   bool _deferredReconcile = false;
   bool _disposed = false;
+  bool _isShared = false;
+  bool _isRestoring = false;
+  bool _resumeInFlight = false;
   int _serial = 0;
+  int _recordSerial = 0;
   String? lastErrorCode;
   String? lastApplyMessageKey;
+  LocalAiRecoverySummary? _recoverySummary;
+  String? _persistenceErrorCode;
+  bool _persistenceReadOnly = false;
+  bool _canArchiveCorrupt = false;
+
+  bool get isDisposed => _disposed;
+  bool get isShared => _isShared;
+  bool get isRestoring => _isRestoring;
+  bool get isResuming => _resumeInFlight;
+  LocalAiRecoverySummary? get recoverySummary => _recoverySummary;
+  String? get persistenceErrorCode => _persistenceErrorCode;
+  bool get isPersistenceReadOnly => _persistenceReadOnly;
+  bool get canArchiveCorrupt => _canArchiveCorrupt;
+  bool get hasUnboundDraftNotice => session.boundDraftId == null;
 
   List<LocalAiTaskRecord> get tasks => List.unmodifiable(_tasks);
+
+  List<LocalAiTaskRecord> get visibleTasks => List.unmodifiable(
+    _tasks.where(
+      (t) =>
+          t.supersededByRecordId == null &&
+          t.state != LocalAiTaskState.discarded &&
+          _sameProject(t),
+    ),
+  );
 
   LocalAiTaskRecord? task(String jobId) {
     for (final t in _tasks) {
       if (t.jobId == jobId) return t;
+    }
+    return null;
+  }
+
+  LocalAiTaskRecord? taskByRecordId(String recordId) {
+    for (final t in _tasks) {
+      if (t.recordId == recordId) return t;
     }
     return null;
   }
@@ -213,18 +300,78 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
 
   bool get executorAvailable => executor.isAvailable;
 
+  String _nextRecordId() {
+    while (true) {
+      final candidate = 'r${++_recordSerial}';
+      if (taskByRecordId(candidate) == null) return candidate;
+    }
+  }
+
+  void setRestoring(bool value) {
+    if (_isRestoring == value) return;
+    _isRestoring = value;
+    _notify();
+  }
+
+  void setPersistenceState({
+    required String? errorCode,
+    required bool readOnly,
+    required bool canArchiveCorrupt,
+  }) {
+    _persistenceErrorCode = errorCode;
+    _persistenceReadOnly = readOnly;
+    _canArchiveCorrupt = canArchiveCorrupt;
+    _notify();
+  }
+
+  void clearAllForFreshStart() {
+    _tasks.clear();
+    _completedByFingerprint.clear();
+    _recoverySummary = null;
+    _notify();
+  }
+
+  Future<void> openDraftForPersistence(String draftId) {
+    return LocalAiTaskPersistenceRegistry.of(session).openDraft(draftId);
+  }
+
   void _notify() {
     if (_disposed || session.isDisposed) return;
+    for (final entry in _terminalWaiters.entries.toList()) {
+      final rec = taskByRecordId(entry.key);
+      if (rec == null || rec.isTerminal) {
+        _terminalWaiters.remove(entry.key);
+        for (final c in entry.value) {
+          if (!c.isCompleted) c.complete();
+        }
+      }
+    }
     notifyListeners();
+  }
+
+  Future<void> _waitForRecordTerminal(LocalAiTaskRecord rec) async {
+    if (rec.isTerminal || _disposed) return;
+    final completer = Completer<void>();
+    _terminalWaiters.putIfAbsent(rec.recordId, () => []).add(completer);
+    await completer.future;
   }
 
   @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    for (final list in _terminalWaiters.values) {
+      for (final c in list) {
+        if (!c.isCompleted) c.complete();
+      }
+    }
+    _terminalWaiters.clear();
     session.removeProjectChangeListener(_onProjectChanged);
     session.removeHistoryRestoreListener(_onHistoryRestored);
     session.removeListener(_onSessionChanged);
+    if (!session.isDisposed) {
+      session.professional.effectDependencyCascade.removeListener(_onCascadeChanged);
+    }
     super.dispose();
   }
 
@@ -236,6 +383,7 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     String? inputPath,
     Map<String, String> params = const {},
     String? previousJobId,
+    String? previousRecordId,
   }) async {
     lastErrorCode = null;
     _syncProjectIdentity();
@@ -269,120 +417,158 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
         return null;
       }
     }
-    String? resolved = inputPath?.trim().isEmpty ?? true ? null : inputPath!.trim();
+
+    String? resolved = inputPath?.trim().isEmpty ?? true
+        ? null
+        : inputPath!.trim();
     String? upstreamLabel;
     final deps = <String>[];
+    final depRecordIds = <String>[];
     var upstreamMissing = false;
+
     if (clip != null && kind.usesClipInput) {
       final upstream = _resolveUpstream(kind, clip);
       upstreamLabel = upstream.label;
-      upstreamMissing = upstream.missing;
-      if (upstream.path != null) resolved = upstream.path;
       if (upstream.jobId != null) deps.add(upstream.jobId!);
-      if (kind == LocalAiBackgroundKind.superResolution && upstream.jobId == null) {
-        final pending = _latestPending(clip.id, LocalAiBackgroundKind.inpaint);
-        if (pending != null) deps.add(pending.jobId);
+      if (upstream.recordId != null) depRecordIds.add(upstream.recordId!);
+      if (upstream.missing) {
+        upstreamMissing = true;
+      } else if (upstream.path != null) {
+        resolved = upstream.path;
       }
       resolved ??= _sourcePathForClip(clip);
     }
-    if (kind.usesClipInput && resolved == null) {
-      lastErrorCode = 'LOCAL_AI_INPUT_REQUIRED';
+
+    if (kind == LocalAiBackgroundKind.superResolution &&
+        clip != null &&
+        !upstreamMissing) {
+      final pendingInpaint = _latestPending(
+        clip.id,
+        LocalAiBackgroundKind.inpaint,
+      );
+      if (pendingInpaint != null) {
+        deps.add(pendingInpaint.jobId);
+        if (!depRecordIds.contains(pendingInpaint.recordId)) {
+          depRecordIds.add(pendingInpaint.recordId);
+        }
+        upstreamLabel = 'inpaint';
+      }
+    }
+
+    if (kind.usesClipInput &&
+        !upstreamMissing &&
+        (resolved == null || resolved.isEmpty)) {
+      lastErrorCode = 'AI_ACTION_INPUT_REQUIRED';
       _notify();
       return null;
     }
 
+    final fingerprint = _fingerprint(
+      kind,
+      clip,
+      resolved,
+      cleanParams,
+      upstreamLabel,
+    );
     session.ensureBackgroundSchedulerReady();
-    final coordinator = session.professional.backgroundCoordinator;
-    final fingerprint = _fingerprint(kind, clip, resolved, cleanParams, upstreamLabel);
-    late final LocalAiTaskRecord record;
-    final completer = Completer<String?>();
     final serial = ++_serial;
+    final req = BackgroundMediaJobRequest(
+      fingerprint: 'local-ai-bg:${kind.name}:${clipId ?? '-'}:$serial:$fingerprint',
+      priority: MediaJobPriority.selectedHighResProxy,
+      kind: kind.taskKind,
+      targetClipId: clipId,
+      estimatedBytes: 4 * 1024 * 1024,
+      userInitiated: true,
+      createdAt: session.backgroundSchedulerClock().toUtc(),
+      dependsOn: deps,
+      metadata: {
+        'operation': 'localAiBackground:${kind.name}',
+        'titleZh': kind.titleZh,
+        'localAiKind': kind.name,
+        'inputFingerprint': fingerprint,
+        'upstreamLabel': ?upstreamLabel,
+      },
+    );
+
+    final completer = Completer<String?>();
+    late LocalAiTaskRecord record;
+    final newRecordId = _nextRecordId();
+
     unawaited(
-      coordinator
+      session.professional.backgroundCoordinator
           .runScheduled<void>(
-            BackgroundMediaJobRequest(
-              fingerprint: 'local-ai-bg:${kind.name}:${clipId ?? '-'}:$serial:$fingerprint',
-              priority: MediaJobPriority.selectedHighResProxy,
-              kind: kind.taskKind,
-              targetClipId: clipId,
-              estimatedBytes: 4 * 1024 * 1024,
-              userInitiated: true,
-              createdAt: session.backgroundSchedulerClock().toUtc(),
-              dependsOn: deps,
-              metadata: {
-                'operation': 'localAiBackground:${kind.name}',
-                'titleZh': kind.titleZh,
-                'localAiKind': kind.name,
-                'inputFingerprint': fingerprint,
-                'upstreamLabel': ?upstreamLabel,
-              },
-            ),
-            (context) async {
-              record.state = LocalAiTaskState.running;
-              _notify();
-              // Dependencies have completed by now: resolve the upstream input
-              // again so a task queued behind an earlier local AI step reads
-              // that step's output, and record the fingerprint actually used.
-              var missingNow = upstreamMissing;
-              var resolvedNow = resolved;
-              if (clipId != null && kind.usesClipInput) {
-                final currentClip = _findClip(clipId);
-                if (currentClip != null) {
-                  final up = _resolveUpstream(kind, currentClip);
-                  missingNow = up.missing;
-                  resolvedNow = up.path ?? _sourcePathForClip(currentClip) ?? resolved;
-                  record.upstreamLabel = up.label;
-                  record.inputFingerprint = _fingerprint(
-                    kind,
-                    currentClip,
-                    resolvedNow,
-                    cleanParams,
-                    up.label,
-                  );
-                }
+            req,
+            (ctx) async {
+              if (_disposed || !_sameProject(record)) {
+                record.state = LocalAiTaskState.discarded;
+                _notify();
+                return;
               }
-              record.resolvedInputPath = resolvedNow;
-              if (missingNow) {
+              if (record.userCanceled || ctx.cancellationToken.isCanceled) {
+                record.state = LocalAiTaskState.canceled;
+                _notify();
+                return;
+              }
+              if (upstreamMissing) {
                 record.state = LocalAiTaskState.upstreamUnavailable;
                 record.errorCode = 'LOCAL_AI_UPSTREAM_UNAVAILABLE';
                 _notify();
                 return;
               }
+              var runInput = record.resolvedInputPath;
+              if (clip != null && kind.usesClipInput) {
+                final fresh = _resolveUpstream(kind, clip);
+                if (fresh.missing) {
+                  record.state = LocalAiTaskState.upstreamUnavailable;
+                  record.errorCode = 'LOCAL_AI_UPSTREAM_UNAVAILABLE';
+                  _notify();
+                  return;
+                }
+                if (fresh.path != null) {
+                  runInput = fresh.path;
+                  record.resolvedInputPath = runInput;
+                  record.upstreamLabel = fresh.label;
+                  record.inputFingerprint = _fingerprint(
+                    kind,
+                    clip,
+                    runInput,
+                    cleanParams,
+                    fresh.label,
+                  );
+                }
+              }
+              record.state = LocalAiTaskState.running;
+              _notify();
               final result = await exec.run(
                 LocalAiBackgroundRequest(
                   kind: kind,
-                  inputPath: resolvedNow,
-                  params: Map.unmodifiable(cleanParams),
+                  inputPath: runInput,
+                  params: cleanParams,
                   cancelled: record.cancelSignal.future,
                 ),
               );
-              if (record.userCanceled || context.cancellationToken.isCanceled) {
-                record.state = LocalAiTaskState.canceled;
-                record.artifacts = const [];
-                _notify();
-                return;
-              }
-              if (!_sameProject(record)) {
+              if (_disposed || !_sameProject(record)) {
                 record.state = LocalAiTaskState.discarded;
                 record.artifacts = const [];
                 _notify();
                 return;
               }
-              if (!result.isOk) {
-                record.state = LocalAiTaskState.failed;
-                record.errorCode = result.errorCode ?? 'LOCAL_AI_FAILED';
+              if (record.userCanceled || ctx.cancellationToken.isCanceled) {
+                record.state = LocalAiTaskState.canceled;
+                record.artifacts = const [];
                 _notify();
                 return;
               }
-              if (result.artifacts.isEmpty) {
+              if (!result.isOk || result.artifacts.isEmpty) {
                 record.state = LocalAiTaskState.failed;
-                record.errorCode = kind == LocalAiBackgroundKind.stemSplit
-                    ? 'STEM_OUTPUT_EMPTY'
-                    : 'LOCAL_AI_FAILED';
+                record.errorCode = result.errorCode ?? 'LOCAL_AI_FAILED';
+                record.artifacts = const [];
                 _notify();
                 return;
               }
               record.artifacts = List.unmodifiable(result.artifacts);
+              record.staleArtifactRefs = const [];
+              record.missingUpstreamInpaintMarker = false;
               record.progress = 1;
               final current = _fingerprintForRecord(record);
               if (record.state == LocalAiTaskState.stale ||
@@ -403,6 +589,7 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
             onJobEnqueued: (id) {
               record = LocalAiTaskRecord(
                 jobId: id,
+                recordId: newRecordId,
                 kind: kind,
                 clipId: clipId,
                 inputPath: inputPath,
@@ -410,14 +597,22 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
                 draftId: session.boundDraftId,
                 generation: session.projectGeneration,
                 previousJobId: previousJobId,
+                previousRecordId: previousRecordId,
               )
                 ..inputFingerprint = fingerprint
                 ..resolvedInputPath = resolved
                 ..upstreamLabel = upstreamLabel
-                ..dependsOnJobs = List.unmodifiable(deps);
+                ..dependsOnJobs = List.unmodifiable(deps)
+                ..dependencyRecordIds = List.unmodifiable(depRecordIds);
               if (upstreamMissing) {
                 record.state = LocalAiTaskState.upstreamUnavailable;
                 record.errorCode = 'LOCAL_AI_UPSTREAM_UNAVAILABLE';
+              }
+              if (previousRecordId != null) {
+                final old = taskByRecordId(previousRecordId);
+                if (old != null) {
+                  old.supersededByRecordId = record.recordId;
+                }
               }
               _tasks.add(record);
               if (!completer.isCompleted) completer.complete(id);
@@ -440,13 +635,58 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
 
   void cancel(String jobId) {
     final record = task(jobId);
-    if (record == null || record.isTerminal) return;
+    if (record == null) return;
+    if (record.state == LocalAiTaskState.interrupted) {
+      record.userCanceled = true;
+      record.state = LocalAiTaskState.canceled;
+      record.errorCode = 'LOCAL_AI_CANCELED';
+      record.artifacts = const [];
+      _notify();
+      return;
+    }
+    if (record.isTerminal) return;
     record.userCanceled = true;
     if (!record.cancelSignal.isCompleted) record.cancelSignal.complete();
     session.professional.backgroundCoordinator.cancel(jobId);
     record.state = LocalAiTaskState.canceled;
     record.artifacts = const [];
     _notify();
+  }
+
+  void cancelAllInterrupted() {
+    var changed = false;
+    for (final t in visibleTasks) {
+      if (t.state == LocalAiTaskState.interrupted) {
+        t.userCanceled = true;
+        t.state = LocalAiTaskState.canceled;
+        t.errorCode = 'LOCAL_AI_CANCELED';
+        t.artifacts = const [];
+        changed = true;
+      }
+    }
+    if (changed) _notify();
+  }
+
+  void clearFinishedRecords() {
+    final referenced = <String>{};
+    for (final t in _tasks) {
+      if (t.state == LocalAiTaskState.queued ||
+          t.state == LocalAiTaskState.running ||
+          t.state == LocalAiTaskState.interrupted ||
+          t.state == LocalAiTaskState.stale ||
+          t.state == LocalAiTaskState.upstreamUnavailable) {
+        referenced.addAll(t.dependencyRecordIds);
+      }
+    }
+    final before = _tasks.length;
+    _tasks.removeWhere((t) {
+      if (referenced.contains(t.recordId)) return false;
+      return t.state == LocalAiTaskState.completed ||
+          t.state == LocalAiTaskState.canceled ||
+          t.state == LocalAiTaskState.failed ||
+          t.state == LocalAiTaskState.discarded;
+    });
+    if (_tasks.length != before) _notify();
   }
 
   Future<String?> retry(String jobId) => _resubmit(jobId);
@@ -462,7 +702,418 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
       inputPath: record.inputPath,
       params: record.params,
       previousJobId: jobId,
+      previousRecordId: record.recordId,
     );
+  }
+
+  // ------------------------------------------------ persistence encode/decode
+
+  Map<String, Object?> encodeSnapshot({
+    required String draftId,
+    required int revision,
+    required String savedAtIso,
+  }) {
+    final cascade = session.professional.effectDependencyCascade;
+    final serializedTasks = <Map<String, Object?>>[];
+    for (final t in _tasks) {
+      if (t.draftId != draftId) continue;
+      if (t.state == LocalAiTaskState.discarded) continue;
+      serializedTasks.add({
+        'recordId': t.recordId,
+        'jobId': t.previousSchedulerJobId ?? t.jobId,
+        'previousRecordId': t.previousRecordId,
+        'supersededByRecordId': t.supersededByRecordId,
+        'kind': t.kind.name,
+        'clipId': t.clipId,
+        'inputPath': t.inputPath,
+        'resolvedInputPath': t.resolvedInputPath,
+        'params': t.params,
+        'state': t.state.name,
+        'progress': t.progress.clamp(0.0, 1.0),
+        'errorCode': t.errorCode,
+        'userCanceled': t.userCanceled,
+        'upstreamLabel': t.upstreamLabel,
+        'inputFingerprint': t.inputFingerprint,
+        'dependencyRecordIds': t.dependencyRecordIds,
+        'cascadeNodeIds': t.cascadeNodeIds,
+        'missingUpstreamInpaintMarker': t.missingUpstreamInpaintMarker,
+        'artifacts': [
+          for (final a in t.artifacts)
+            {
+              'role': a.role,
+              'path': a.path,
+              'sha256': a.sha256Hex,
+              'durationUs': a.durationUs,
+              'mediaType': a.mediaType,
+            },
+        ],
+      });
+    }
+    return <String, Object?>{
+      'format': kLocalAiTasksFormat,
+      'schemaVersion': kLocalAiTasksSchemaVersion,
+      'draftId': draftId,
+      'revision': revision,
+      'savedAt': savedAtIso,
+      'autoRerunEnabled': cascade.autoRerunEnabled,
+      'cascade': cascade.exportPersistentSnapshot(),
+      'tasks': serializedTasks,
+    };
+  }
+
+  void applyRestoredSnapshot(
+    DecodedLocalAiSnapshot decoded,
+    Map<String, LocalAiFileCheck> fileChecks, {
+    bool restoredFromBackup = false,
+  }) {
+    _tasks.clear();
+    _completedByFingerprint.clear();
+    _draftId = session.boundDraftId;
+    _generation = session.projectGeneration;
+
+    final draftNs = (decoded.draftId ?? 'draft').replaceAll(
+      RegExp(r'[^a-zA-Z0-9_-]'),
+      '_',
+    );
+    var maxSerial = _recordSerial;
+    final restoredRecords = <LocalAiTaskRecord>[];
+
+    for (final entry in decoded.tasks) {
+      final m = RegExp(r'^r(\d+)$').firstMatch(entry.recordId);
+      if (m != null) {
+        final n = int.tryParse(m.group(1)!) ?? 0;
+        if (n > maxSerial) maxSerial = n;
+      }
+
+      final rec = LocalAiTaskRecord(
+        jobId: 'restored-$draftNs-${entry.recordId}',
+        recordId: entry.recordId,
+        kind: entry.kind,
+        clipId: entry.clipId,
+        inputPath: entry.inputPath,
+        params: entry.params,
+        draftId: session.boundDraftId,
+        generation: session.projectGeneration,
+        previousRecordId: entry.previousRecordId,
+        previousSchedulerJobId: entry.jobId,
+      )
+        ..resolvedInputPath = entry.resolvedInputPath
+        ..upstreamLabel = entry.upstreamLabel
+        ..inputFingerprint = entry.inputFingerprint
+        ..dependencyRecordIds = entry.dependencyRecordIds
+        ..cascadeNodeIds = entry.cascadeNodeIds
+        ..supersededByRecordId = entry.supersededByRecordId
+        ..userCanceled = entry.userCanceled
+        ..restoredFromDisk = true
+        ..missingUpstreamInpaintMarker = entry.missingUpstreamInpaintMarker;
+
+      restoredRecords.add(rec);
+      _tasks.add(rec);
+    }
+    _recordSerial = maxSerial;
+
+    final sortedPairs =
+        <({DecodedLocalAiTaskEntry entry, LocalAiTaskRecord rec})>[
+          for (var i = 0; i < decoded.tasks.length; i++)
+            (entry: decoded.tasks[i], rec: restoredRecords[i]),
+        ]..sort(
+          (a, b) => a.entry.kind.topologicalOrder.compareTo(
+            b.entry.kind.topologicalOrder,
+          ),
+        );
+
+    var completedCount = 0;
+    var interruptedCount = 0;
+    var staleCount = 0;
+
+    for (final pair in sortedPairs) {
+      final entry = pair.entry;
+      final rec = pair.rec;
+
+      if (entry.clipId != null && _findClip(entry.clipId!) == null) {
+        rec.state = LocalAiTaskState.failed;
+        rec.errorCode = 'LOCAL_AI_CLIP_NOT_FOUND';
+        rec.artifacts = const [];
+        continue;
+      }
+
+      switch (entry.state) {
+        case LocalAiTaskState.queued:
+        case LocalAiTaskState.running:
+        case LocalAiTaskState.interrupted:
+          rec.state = LocalAiTaskState.interrupted;
+          rec.errorCode = 'LOCAL_AI_INTERRUPTED';
+          rec.progress = 0;
+          rec.artifacts = const [];
+          if (rec.supersededByRecordId == null) interruptedCount++;
+        case LocalAiTaskState.canceled:
+          rec.state = LocalAiTaskState.canceled;
+          rec.userCanceled = true;
+          rec.errorCode = entry.errorCode;
+          rec.artifacts = const [];
+        case LocalAiTaskState.failed:
+          rec.state = LocalAiTaskState.failed;
+          rec.errorCode = entry.errorCode ?? 'LOCAL_AI_FAILED';
+          rec.artifacts = const [];
+        case LocalAiTaskState.discarded:
+          rec.state = LocalAiTaskState.discarded;
+          rec.artifacts = const [];
+        case LocalAiTaskState.completed:
+          final fileIssue = _checkEntryArtifacts(entry.artifacts, fileChecks);
+          if (fileIssue != null) {
+            rec.state = LocalAiTaskState.stale;
+            rec.errorCode = fileIssue;
+            rec.staleArtifactRefs = entry.artifacts;
+            rec.artifacts = const [];
+            if (rec.kind == LocalAiBackgroundKind.inpaint) {
+              rec.missingUpstreamInpaintMarker = true;
+            }
+            if (rec.supersededByRecordId == null) staleCount++;
+          } else {
+            final depFailed = _hasInvalidDependency(rec);
+            final currentFp = _fingerprintForRecord(rec);
+            if (depFailed || currentFp != rec.inputFingerprint) {
+              rec.state = LocalAiTaskState.stale;
+              rec.errorCode = depFailed
+                  ? 'LOCAL_AI_UPSTREAM_UNAVAILABLE'
+                  : null;
+              rec.artifacts = entry.artifacts;
+              if (rec.supersededByRecordId == null) staleCount++;
+            } else {
+              rec.state = LocalAiTaskState.completed;
+              rec.progress = 1;
+              rec.errorCode = null;
+              rec.artifacts = entry.artifacts;
+              _completedByFingerprint[_cacheKey(rec)] = _CompletedSnapshot(
+                fingerprint: rec.inputFingerprint,
+                artifacts: rec.artifacts,
+              );
+              if (rec.supersededByRecordId == null) completedCount++;
+            }
+          }
+        case LocalAiTaskState.stale:
+        case LocalAiTaskState.upstreamUnavailable:
+          final fileIssue = entry.artifacts.isEmpty
+              ? 'LOCAL_AI_ARTIFACT_MISSING'
+              : _checkEntryArtifacts(entry.artifacts, fileChecks);
+          final depFailed = _hasInvalidDependency(rec);
+          final currentFp = _fingerprintForRecord(rec);
+          if (fileIssue == null &&
+              !depFailed &&
+              currentFp == rec.inputFingerprint &&
+              entry.artifacts.isNotEmpty) {
+            rec.state = LocalAiTaskState.completed;
+            rec.progress = 1;
+            rec.errorCode = null;
+            rec.artifacts = entry.artifacts;
+            _completedByFingerprint[_cacheKey(rec)] = _CompletedSnapshot(
+              fingerprint: rec.inputFingerprint,
+              artifacts: rec.artifacts,
+            );
+            if (rec.supersededByRecordId == null) completedCount++;
+          } else {
+            rec.state = entry.state;
+            rec.errorCode = entry.errorCode ?? fileIssue;
+            rec.staleArtifactRefs = entry.artifacts;
+            rec.artifacts = fileIssue == null ? entry.artifacts : const [];
+            if (rec.kind == LocalAiBackgroundKind.inpaint &&
+                fileIssue != null) {
+              rec.missingUpstreamInpaintMarker = true;
+            }
+            if (rec.supersededByRecordId == null) staleCount++;
+          }
+      }
+    }
+
+    _recoverySummary = LocalAiRecoverySummary(
+      completedCount: completedCount,
+      interruptedCount: interruptedCount,
+      staleCount: staleCount,
+      restoredFromBackup: restoredFromBackup,
+    );
+    _notify();
+  }
+
+  String? _checkEntryArtifacts(
+    List<LocalAiArtifact> artifacts,
+    Map<String, LocalAiFileCheck> fileChecks,
+  ) {
+    if (artifacts.isEmpty) return 'LOCAL_AI_ARTIFACT_MISSING';
+    for (final a in artifacts) {
+      final res = fileChecks[a.path] ?? LocalAiFileCheck.missing;
+      if (res == LocalAiFileCheck.missing) return 'LOCAL_AI_ARTIFACT_MISSING';
+      if (res == LocalAiFileCheck.mismatch) return 'LOCAL_AI_ARTIFACT_MISMATCH';
+    }
+    return null;
+  }
+
+  bool _hasInvalidDependency(LocalAiTaskRecord rec) {
+    for (final depId in rec.dependencyRecordIds) {
+      final latest = _followSuperseded(depId);
+      if (latest == null || latest.state != LocalAiTaskState.completed) {
+        return true;
+      }
+    }
+    if (rec.clipId != null && rec.kind.usesClipInput) {
+      final clip = _findClip(rec.clipId!);
+      if (clip != null && _resolveUpstream(rec.kind, clip).missing) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  LocalAiTaskRecord? _followSuperseded(String recordId) {
+    var cur = taskByRecordId(recordId);
+    final seen = <String>{};
+    while (cur != null &&
+        cur.supersededByRecordId != null &&
+        seen.add(cur.recordId)) {
+      cur = taskByRecordId(cur.supersededByRecordId!);
+    }
+    return cur;
+  }
+
+  // ------------------------------------------------------- manual resume
+
+  Future<void> resumeRecovered({String? recordId}) async {
+    if (_disposed || _resumeInFlight) return;
+    if (session.hasActivePanelSession) {
+      lastErrorCode = 'LOCAL_AI_PANEL_SESSION_ACTIVE';
+      _notify();
+      return;
+    }
+    if (!executor.isAvailable) {
+      lastErrorCode = 'LOCAL_RUNTIME_UNAVAILABLE';
+      _notify();
+      return;
+    }
+
+    _resumeInFlight = true;
+    lastErrorCode = null;
+    _notify();
+    try {
+      final startDraft = session.boundDraftId;
+      final startGen = session.projectGeneration;
+
+      final selected = <LocalAiTaskRecord>[];
+      if (recordId != null) {
+        final target = _followSuperseded(recordId);
+        if (target != null && target.state == LocalAiTaskState.interrupted) {
+          void addWithDeps(LocalAiTaskRecord r, Set<String> seen) {
+            if (!seen.add(r.recordId)) return;
+            for (final depId in r.dependencyRecordIds) {
+              final dep = _followSuperseded(depId);
+              if (dep != null && dep.state == LocalAiTaskState.interrupted) {
+                addWithDeps(dep, seen);
+              }
+            }
+            if (r.kind == LocalAiBackgroundKind.superResolution &&
+                r.clipId != null) {
+              for (final other in visibleTasks) {
+                if (other.clipId == r.clipId &&
+                    other.kind == LocalAiBackgroundKind.inpaint &&
+                    other.state == LocalAiTaskState.interrupted) {
+                  addWithDeps(other, seen);
+                }
+              }
+            }
+            selected.add(r);
+          }
+
+          addWithDeps(target, <String>{});
+        }
+      } else {
+        for (final t in visibleTasks) {
+          if (t.state == LocalAiTaskState.interrupted) {
+            selected.add(t);
+          }
+        }
+      }
+
+      if (selected.isEmpty) return;
+
+      final clips = <String>[];
+      for (final r in selected) {
+        if (r.clipId != null && !clips.contains(r.clipId!)) {
+          clips.add(r.clipId!);
+        }
+      }
+      final cascade = session.professional.effectDependencyCascade;
+      for (final cid in clips) {
+        if (_disposed ||
+            session.boundDraftId != startDraft ||
+            session.projectGeneration != startGen) {
+          return;
+        }
+        final nodes = cascade.nodesForClip(cid);
+        final needsCascade = nodes.any(
+          (n) =>
+              n.status == EffectCascadeNodeStatus.stale ||
+              n.status == EffectCascadeNodeStatus.upstreamUnavailable ||
+              n.status == EffectCascadeNodeStatus.queued ||
+              n.status == EffectCascadeNodeStatus.failed,
+        );
+        if (needsCascade) {
+          await cascade.resumeCanceledOrPendingForClip(cid);
+        }
+      }
+
+      final originalIndex = <String, int>{
+        for (var i = 0; i < _tasks.length; i++) _tasks[i].recordId: i,
+      };
+      selected.sort((a, b) {
+        final cmp = a.kind.topologicalOrder.compareTo(b.kind.topologicalOrder);
+        if (cmp != 0) return cmp;
+        return (originalIndex[a.recordId] ?? 0).compareTo(
+          originalIndex[b.recordId] ?? 0,
+        );
+      });
+
+      for (final oldRec in selected) {
+        if (_disposed ||
+            session.boundDraftId != startDraft ||
+            session.projectGeneration != startGen) {
+          return;
+        }
+        if (oldRec.state != LocalAiTaskState.interrupted ||
+            oldRec.supersededByRecordId != null) {
+          continue;
+        }
+
+        var depBlocked = false;
+        for (final depId in oldRec.dependencyRecordIds) {
+          final dep = _followSuperseded(depId);
+          if (dep != null && dep.state != LocalAiTaskState.completed) {
+            depBlocked = true;
+            break;
+          }
+        }
+        if (depBlocked) {
+          oldRec.state = LocalAiTaskState.upstreamUnavailable;
+          oldRec.errorCode = 'LOCAL_AI_UPSTREAM_UNAVAILABLE';
+          _notify();
+          continue;
+        }
+
+        final newJobId = await submit(
+          kind: oldRec.kind,
+          clipId: oldRec.clipId,
+          inputPath: oldRec.inputPath,
+          params: oldRec.params,
+          previousJobId: oldRec.jobId,
+          previousRecordId: oldRec.recordId,
+        );
+        if (newJobId == null) continue;
+        final newRec = task(newJobId);
+        if (newRec != null && !newRec.isTerminal) {
+          await _waitForRecordTerminal(newRec);
+        }
+      }
+    } finally {
+      _resumeInFlight = false;
+      _notify();
+    }
   }
 
   // ---------------------------------------------------------- dependencies
@@ -483,7 +1134,8 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     return null;
   }
 
-  String? _sourcePathForClip(WorkbenchClip clip) => _mediaForClip(clip)?.source.uri;
+  String? _sourcePathForClip(WorkbenchClip clip) =>
+      _mediaForClip(clip)?.source.uri;
 
   List<Map<String, Object?>> _visualEffects(String clipId) {
     final nle = session.professionalPanelPreview['nleDocument'];
@@ -525,6 +1177,7 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     for (final t in _tasks) {
       if (t.clipId == clipId &&
           t.kind == kind &&
+          t.supersededByRecordId == null &&
           (t.state == LocalAiTaskState.queued ||
               t.state == LocalAiTaskState.running)) {
         found = t;
@@ -533,13 +1186,15 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     return found;
   }
 
-  LocalAiTaskRecord? _latestUsable(String clipId, LocalAiBackgroundKind kind) {
+  LocalAiTaskRecord? _latestInpaintRecord(String clipId) {
     LocalAiTaskRecord? found;
     for (final t in _tasks) {
-      if (t.clipId == clipId && t.kind == kind && t.artifacts.isNotEmpty) {
-        if (t.state == LocalAiTaskState.completed || t.state == LocalAiTaskState.stale) {
-          found = t;
-        }
+      if (t.clipId == clipId &&
+          t.kind == LocalAiBackgroundKind.inpaint &&
+          t.supersededByRecordId == null &&
+          t.state != LocalAiTaskState.discarded &&
+          _sameProject(t)) {
+        found = t;
       }
     }
     return found;
@@ -549,13 +1204,22 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     final cascade = session.professional.effectDependencyCascade;
     if (kind == LocalAiBackgroundKind.stemSplit) {
       final nodes = cascade.nodesForClip(clip.id);
-      final denoise = nodes.where((n) => n.stage == EffectDependencyStage.aiDenoise);
+      final denoise = nodes.where(
+        (n) => n.stage == EffectDependencyStage.aiDenoise,
+      );
       if (denoise.isNotEmpty) {
-        final path = cascade.artifactFor(clip.id, EffectDependencyStage.aiDenoise);
+        final path = cascade.artifactFor(
+          clip.id,
+          EffectDependencyStage.aiDenoise,
+        );
         if (path == null || path.isEmpty) {
           return const _Upstream(label: 'denoise', missing: true);
         }
-        return _Upstream(path: path, label: 'denoise', jobId: denoise.first.lastJobId);
+        return _Upstream(
+          path: path,
+          label: 'denoise',
+          jobId: denoise.first.lastJobId,
+        );
       }
       return const _Upstream(label: 'sourceAudio');
     }
@@ -563,27 +1227,49 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
       String? path;
       String? label;
       String? jobId;
+      String? recordId;
       if (kind == LocalAiBackgroundKind.superResolution) {
-        final inp = _latestUsable(clip.id, LocalAiBackgroundKind.inpaint);
+        final inp = _latestInpaintRecord(clip.id);
         if (inp != null) {
-          if (inp.state == LocalAiTaskState.stale) {
-            return const _Upstream(label: 'inpaint', missing: true);
+          if (inp.missingUpstreamInpaintMarker ||
+              inp.state == LocalAiTaskState.stale ||
+              inp.state == LocalAiTaskState.interrupted ||
+              inp.state == LocalAiTaskState.upstreamUnavailable ||
+              inp.state == LocalAiTaskState.failed ||
+              inp.state == LocalAiTaskState.canceled) {
+            return _Upstream(
+              label: 'inpaint',
+              missing: true,
+              recordId: inp.recordId,
+            );
           }
-          path = inp.artifacts.first.path;
-          label = 'inpaint';
-          jobId = inp.jobId;
+          if (inp.state == LocalAiTaskState.completed &&
+              inp.artifacts.isNotEmpty) {
+            path = inp.artifacts.first.path;
+            label = 'inpaint';
+            jobId = inp.restoredFromDisk ? null : inp.jobId;
+            recordId = inp.recordId;
+          }
         }
       }
       final effects = _visualEffects(clip.id);
       if (path == null && effects.isNotEmpty) {
-        final fx = cascade.resolveUpstreamInputPath(clip.id, BackgroundTaskKind.aiCutout);
+        final fx = cascade.resolveUpstreamInputPath(
+          clip.id,
+          BackgroundTaskKind.aiCutout,
+        );
         if (fx == null || fx.isEmpty) {
           return const _Upstream(label: 'visualEffects', missing: true);
         }
         path = fx;
         label = 'visualEffects';
       }
-      return _Upstream(path: path, label: label ?? 'sourceVisual', jobId: jobId);
+      return _Upstream(
+        path: path,
+        label: label ?? 'sourceVisual',
+        jobId: jobId,
+        recordId: recordId,
+      );
     }
     return const _Upstream();
   }
@@ -604,7 +1290,9 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
       'sourceIn': clip?.sourceInUs,
       'duration': clip?.durationUs,
       'rate': clip?.rate,
-      'effects': clip != null && kind.isVisual ? _visualEffects(clip.id) : const [],
+      'effects': clip != null && kind.isVisual
+          ? _visualEffects(clip.id)
+          : const [],
       'upstream': upstreamLabel,
       'input': resolved,
       'params': {for (final k in keys) k: params[k]},
@@ -614,7 +1302,9 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
   String _fingerprintForRecord(LocalAiTaskRecord r) {
     final clip = r.clipId == null ? null : _findClip(r.clipId!);
     if (r.clipId != null && clip == null) return 'clip-missing';
-    String? resolved = r.inputPath?.trim().isEmpty ?? true ? null : r.inputPath!.trim();
+    String? resolved = r.inputPath?.trim().isEmpty ?? true
+        ? null
+        : r.inputPath!.trim();
     String? label;
     if (clip != null && r.kind.usesClipInput) {
       final up = _resolveUpstream(r.kind, clip);
@@ -625,17 +1315,21 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     return _fingerprint(r.kind, clip, resolved, r.params, label);
   }
 
-  String _cacheKey(LocalAiTaskRecord r) => '${r.kind.name}|${r.clipId ?? '-'}|${r.inputFingerprint}';
+  String _cacheKey(LocalAiTaskRecord r) =>
+      '${r.kind.name}|${r.clipId ?? '-'}|${r.inputFingerprint}';
 
   bool _sameProject(LocalAiTaskRecord r) =>
-      r.draftId == session.boundDraftId && r.generation == session.projectGeneration;
+      r.draftId == session.boundDraftId &&
+      r.generation == session.projectGeneration;
 
   bool _syncProjectIdentity() {
-    if (_draftId == session.boundDraftId && _generation == session.projectGeneration) {
+    if (_draftId == session.boundDraftId &&
+        _generation == session.projectGeneration) {
       return false;
     }
     _draftId = session.boundDraftId;
     _generation = session.projectGeneration;
+    _recoverySummary = null;
     for (final t in _tasks) {
       if (!_sameProject(t) && t.state != LocalAiTaskState.discarded) {
         t.state = LocalAiTaskState.discarded;
@@ -679,19 +1373,45 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     }
   }
 
-  /// Marks tasks stale when their input fingerprint changed, restores tasks
-  /// whose fingerprint matches a cached completion (Undo/Redo), and reruns
-  /// stale tasks in dependency order when automatic rerun is enabled.
+  void _onCascadeChanged() {
+    if (_disposed || _isRestoring || _resumeInFlight) return;
+    if (session.hasActivePanelSession) {
+      _deferredReconcile = true;
+      return;
+    }
+    if (!session.professional.effectDependencyCascade.autoRerunEnabled) return;
+    // If any active-project task was waiting on upstream cascade materialization
+    // (stale or upstreamUnavailable) and its upstream is now available, rerun it.
+    final ready = <LocalAiTaskRecord>[];
+    for (final t in visibleTasks) {
+      if (!t.kind.usesClipInput || t.clipId == null) continue;
+      if (t.state != LocalAiTaskState.stale &&
+          t.state != LocalAiTaskState.upstreamUnavailable) {
+        continue;
+      }
+      final clip = _findClip(t.clipId!);
+      if (clip == null) continue;
+      if (!_resolveUpstream(t.kind, clip).missing) {
+        t.state = LocalAiTaskState.stale;
+        ready.add(t);
+      }
+    }
+    if (ready.isNotEmpty) {
+      ready.sort(
+        (a, b) => a.kind.topologicalOrder.compareTo(b.kind.topologicalOrder),
+      );
+      unawaited(_rerunInOrder(ready));
+    }
+  }
+
   void _reconcile() {
-    final order = [
-      LocalAiBackgroundKind.stemSplit,
-      LocalAiBackgroundKind.inpaint,
-      LocalAiBackgroundKind.superResolution,
-    ];
-    final sorted = [..._tasks]..sort((a, b) => order.indexOf(a.kind).compareTo(order.indexOf(b.kind)));
+    final sorted = [..._tasks]
+      ..sort(
+        (a, b) => a.kind.topologicalOrder.compareTo(b.kind.topologicalOrder),
+      );
     final rerun = <LocalAiTaskRecord>[];
     for (final t in sorted) {
-      if (!_sameProject(t)) continue;
+      if (!_sameProject(t) || t.supersededByRecordId != null) continue;
       if (t.state == LocalAiTaskState.canceled ||
           t.state == LocalAiTaskState.failed ||
           t.state == LocalAiTaskState.discarded ||
@@ -708,6 +1428,10 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
             t.state = LocalAiTaskState.completed;
           }
         }
+        continue;
+      }
+      if (t.state == LocalAiTaskState.interrupted) {
+        t.errorCode = 'LOCAL_AI_INTERRUPTED';
         continue;
       }
       if (t.state == LocalAiTaskState.completed ||
@@ -727,20 +1451,21 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
   Future<void> _rerunInOrder(List<LocalAiTaskRecord> stale) async {
     for (final t in stale) {
       if (_disposed) return;
-      if (t.state != LocalAiTaskState.stale) continue;
+      if (t.state != LocalAiTaskState.stale || t.supersededByRecordId != null) {
+        continue;
+      }
       final id = await submit(
         kind: t.kind,
         clipId: t.clipId,
         inputPath: t.inputPath,
         params: t.params,
         previousJobId: t.jobId,
+        previousRecordId: t.recordId,
       );
       if (id == null) continue;
       final next = task(id);
-      while (next != null && !next.isTerminal) {
-        await Future<void>.delayed(Duration.zero);
-        final job = session.backgroundScheduler.job(id);
-        if (job != null && !job.status.isActive && !next.isTerminal) break;
+      if (next != null && !next.isTerminal) {
+        await _waitForRecordTerminal(next);
       }
     }
   }
@@ -752,15 +1477,20 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
       if (roles == null || roles.contains(a.role)) a,
   ];
 
-  String _assetIdFor(LocalAiArtifact a) => 'local-ai-${a.role}-${a.sha256Hex.substring(0, 16)}';
+  String _assetIdFor(LocalAiArtifact a) =>
+      'local-ai-${a.role}-${a.sha256Hex.substring(0, 16)}';
 
   bool _alreadyInBin(LocalAiArtifact a) {
     final id = _assetIdFor(a);
-    return session.media.any((m) => m.id == id && m.source.sourceHash == a.sha256Hex);
+    return session.media.any(
+      (m) => m.id == id && m.source.sourceHash == a.sha256Hex,
+    );
   }
 
   String? _checkApplicable(LocalAiTaskRecord? t) {
-    if (t == null || t.state != LocalAiTaskState.completed || t.artifacts.isEmpty) {
+    if (t == null ||
+        t.state != LocalAiTaskState.completed ||
+        t.artifacts.isEmpty) {
       return 'LOCAL_AI_TASK_NOT_READY';
     }
     if (!_sameProject(t)) return 'LOCAL_AI_TASK_NOT_READY';
@@ -785,6 +1515,68 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     );
   }
 
+  Future<String?> verifyAndApplyToMediaBin(
+    String jobId, {
+    Set<String>? roles,
+  }) async {
+    final t = task(jobId);
+    final refusal = _checkApplicable(t);
+    if (refusal != null) return refusal;
+    final verifyError = await _verifyArtifactsBeforeApply(t!, roles);
+    if (verifyError != null) return verifyError;
+    return applyToMediaBin(jobId, roles: roles);
+  }
+
+  Future<String?> verifyAndApplyToTimeline(
+    String jobId, {
+    required String trackId,
+    Set<String>? roles,
+  }) async {
+    final t = task(jobId);
+    final refusal = _checkApplicable(t);
+    if (refusal != null) return refusal;
+    final verifyError = await _verifyArtifactsBeforeApply(t!, roles);
+    if (verifyError != null) return verifyError;
+    return applyToTimeline(jobId, trackId: trackId, roles: roles);
+  }
+
+  Future<String?> _verifyArtifactsBeforeApply(
+    LocalAiTaskRecord t,
+    Set<String>? roles,
+  ) async {
+    final port = LocalAiTaskStorageRegistry.of(session);
+    if (port == null) return null;
+    final items = _selected(t, roles);
+    if (items.isEmpty) return 'LOCAL_AI_TASK_NOT_READY';
+    for (final a in items) {
+      final check = await port.checkArtifact(
+        a.path,
+        a.sha256Hex.isEmpty ? null : a.sha256Hex,
+      );
+      if (_disposed || !_sameProject(t)) return 'LOCAL_AI_TASK_NOT_READY';
+      if (check != LocalAiFileCheck.valid) {
+        final code = check == LocalAiFileCheck.mismatch
+            ? 'LOCAL_AI_ARTIFACT_MISMATCH'
+            : 'LOCAL_AI_ARTIFACT_MISSING';
+        t.state = LocalAiTaskState.stale;
+        t.errorCode = code;
+        t.staleArtifactRefs = t.artifacts;
+        t.artifacts = const [];
+        if (t.kind == LocalAiBackgroundKind.inpaint) {
+          t.missingUpstreamInpaintMarker = true;
+        }
+        _notify();
+        return code;
+      }
+    }
+    if (_fingerprintForRecord(t) != t.inputFingerprint) {
+      t.state = LocalAiTaskState.stale;
+      _notify();
+      return 'LOCAL_AI_TASK_NOT_READY';
+    }
+    return null;
+  }
+
   String? applyToMediaBin(String jobId, {Set<String>? roles}) {
     final t = task(jobId);
     final refusal = _checkApplicable(t);
@@ -804,11 +1596,17 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
     return null;
   }
 
-  String? applyToTimeline(String jobId, {required String trackId, Set<String>? roles}) {
+  String? applyToTimeline(
+    String jobId, {
+    required String trackId,
+    Set<String>? roles,
+  }) {
     final t = task(jobId);
     final refusal = _checkApplicable(t);
     if (refusal != null) return refusal;
-    if (!session.tracks.any((tr) => tr.id == trackId)) return 'LOCAL_AI_TRACK_NOT_FOUND';
+    if (!session.tracks.any((tr) => tr.id == trackId)) {
+      return 'LOCAL_AI_TRACK_NOT_FOUND';
+    }
     if (session.isTrackLocked(trackId)) return 'LOCAL_AI_TRACK_LOCKED';
     final items = _selected(t!, roles);
     session.beginUndoCoalesce(_undoOwner);
@@ -833,15 +1631,25 @@ class LocalAiBackgroundTaskController extends ChangeNotifier {
 }
 
 final class _Upstream {
-  const _Upstream({this.path, this.label, this.jobId, this.missing = false});
+  const _Upstream({
+    this.path,
+    this.label,
+    this.jobId,
+    this.recordId,
+    this.missing = false,
+  });
   final String? path;
   final String? label;
   final String? jobId;
+  final String? recordId;
   final bool missing;
 }
 
 final class _CompletedSnapshot {
-  const _CompletedSnapshot({required this.fingerprint, required this.artifacts});
+  const _CompletedSnapshot({
+    required this.fingerprint,
+    required this.artifacts,
+  });
   final String fingerprint;
   final List<LocalAiArtifact> artifacts;
 }
