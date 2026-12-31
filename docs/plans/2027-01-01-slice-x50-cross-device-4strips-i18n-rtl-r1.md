@@ -73,3 +73,14 @@
 ## 六、R1 自我审核与修改记录
 
 - **R1 自审（2027-01-01）**：已逐文件核对 4 份目标源码硬编码中文数（41 + 43 + 46 + 55 = 185 处）与最新远端基线 `3b0053a6`，确认零 TODO/TBD、严格 7 文件与全部在途切片零冲突、纯 RED 无需引用未建符号即可干净编译。
+
+## 10. R2 实施与云端 Linux 串行实测记录（2027-01-01）
+
+- **纯 RED 验证**（未改 `lib/` 前仅新增 `test/cross_device_4strips_5locale_rtl_i18n_x50_20270101_test.dart`）：`X50_PURE_RED_EXIT_CODE=1`（`+2 -4`：T2/T3/T5/T6 真实运行期断言失败、零编译错误）。
+- **实现变更**：
+  1. 新增 `packages/studio_editor_ui/lib/cross_device_governance_4strips_i18n.dart`（5 语 `zhHans`/`en`/`ja`/`es`/`ar` 强类型文案表，无 `WorkbenchLocaleScope` 默认简体中文）。
+  2. 完成 4 份治理/审计条全量硬编码中文清零（零残留中文代码行），补齐 4 处技术字段 LTR 隔离（`x50_watchdog_technical_ltr`、`x50_drain_technical_ltr`、`x50_quarantine_technical_ltr`、`x50_audit_bundle_technical_ltr`），并将 Fail-Closed 错误文案改为 build 期按当前语种格式化。
+  3. 顺带修复 T4 在 390px 阿拉伯语 RTL 下真实捕获的 2 处按钮 `Row` 溢出（`cross_device_lease_watchdog_strip.dart` 角色切换按钮与 `cross_device_peer_drain_strip.dart` 排空操作按钮改为支持 `softWrap: true` 的 `Text`）。
+- **静态分析**：`flutter analyze --no-pub` 6 项 → `No issues found!`。
+- **串行回归**（`flutter test --no-pub --concurrency=1`）：`x50`（`6/6`）+ `x46`/`x47`/`x48` + 4 条既有基础与剪映对齐测试共 12 份套件 → **`53/53 All tests passed!`**，零既有测试改动。
+- **边界声明**：仅限云端 Linux 静态检查与串行 Flutter 测试口径；不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、六端全量完成或直接 RTC 可用（`directRtcAvailable == false` 保持不变）。
