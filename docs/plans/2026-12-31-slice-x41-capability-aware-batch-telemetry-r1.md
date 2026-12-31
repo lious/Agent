@@ -86,3 +86,4 @@ X40 已打通受限并发池与代次守卫断路器，但在真实多设备异�
 | 版本 | 日期（UTC+8） | 修改人 | 修改内容 | 审查状态 |
 | --- | --- | --- | --- | --- |
 | R1 | 2026-12-31 | `@跨端` | 基于 `6998c7a6` 核对 `HANDOFF.md` 新建 Slice X41 纯规划 R1：同会话跨对端能力匹配路由（`ComputePeerCapabilityProfile` / `requiredCapabilities` / `gplBlocked` 过滤）与零墙钟批次进度遥测（`ComputeBatchProgressSnapshot`）（完整保留组 A/B 及两项商业化总清单，严格 3 文件边界）。 | 待 4/4 只读审查 |
+| R2 | 2026-12-31 | `@跨端` | 4/4 通过后按纯 RED（`X41_PURE_RED_EXIT_CODE=255`，零改 `lib/`）→ GREEN 完成编码实现：新增 `ComputePeerCapabilityProfile`、`ComputeCapabilityChunkInput`、`ComputeBatchProgressSnapshot`、`ComputeCapabilityBatchOutcome` 与 `runCapabilityAwareConcurrentBatch(...)`；`dart analyze` 2 文件 `No issues found!`，串行 8 文件回归 `44/44 All tests passed!`。 | 待 4/4 代码复测 |

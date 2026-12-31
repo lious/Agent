@@ -606,6 +606,173 @@ class ComputeConcurrentBatchOutcome {
   final String? abortedErrorMessage;
 }
 
+
+/// Immutable capability and compliance profile for a peer in same-session
+/// heterogeneous compute routing (Slice X41).
+final class ComputePeerCapabilityProfile {
+  const ComputePeerCapabilityProfile({
+    required this.peerId,
+    required this.capabilities,
+    this.gplBlocked = false,
+    this.directRtcAvailable = false,
+  });
+
+  final String peerId;
+  final Set<String> capabilities;
+  final bool gplBlocked;
+  final bool directRtcAvailable;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'peerId': peerId,
+    'capabilities': capabilities.toList()..sort(),
+    'gplBlocked': gplBlocked,
+    'directRtcAvailable': directRtcAvailable,
+  };
+}
+
+/// Chunk input paired with hardware/runtime capabilities required for peer dispatch.
+final class ComputeCapabilityChunkInput {
+  const ComputeCapabilityChunkInput({
+    required this.chunk,
+    this.requiredCapabilities = const <String>{},
+  });
+
+  final ComputeBatchChunkInput chunk;
+  final Set<String> requiredCapabilities;
+}
+
+/// Zero-wall-clock monotonic progress telemetry snapshot for a capability-aware
+/// concurrent compute batch (Slice X41).
+final class ComputeBatchProgressSnapshot {
+  const ComputeBatchProgressSnapshot({
+    required this.batchOperationId,
+    required this.sequence,
+    required this.totalChunks,
+    required this.completedChunks,
+    required this.failedChunks,
+    required this.inFlightChunks,
+    required this.remoteChunks,
+    required this.localFallbackChunks,
+    required this.resumedSkippedChunks,
+    required this.cancelledChunks,
+    required this.circuitStates,
+    this.directRtcAvailable = false,
+  });
+
+  final String batchOperationId;
+  final int sequence;
+  final int totalChunks;
+  final int completedChunks;
+  final int failedChunks;
+  final int inFlightChunks;
+  final int remoteChunks;
+  final int localFallbackChunks;
+  final int resumedSkippedChunks;
+  final int cancelledChunks;
+  final Map<String, String> circuitStates;
+  final bool directRtcAvailable;
+
+  Map<String, Object?> toJson() {
+    final sortedKeys = circuitStates.keys.toList()..sort();
+    return <String, Object?>{
+      'batchOperationId': batchOperationId,
+      'sequence': sequence,
+      'totalChunks': totalChunks,
+      'completedChunks': completedChunks,
+      'failedChunks': failedChunks,
+      'inFlightChunks': inFlightChunks,
+      'remoteChunks': remoteChunks,
+      'localFallbackChunks': localFallbackChunks,
+      'resumedSkippedChunks': resumedSkippedChunks,
+      'cancelledChunks': cancelledChunks,
+      'circuitStates': <String, String>{
+        for (final k in sortedKeys) k: circuitStates[k]!,
+      },
+      'directRtcAvailable': directRtcAvailable,
+    };
+  }
+}
+
+/// Immutable outcome of a capability-aware concurrent compute batch with
+/// per-chunk capability filter audit and zero-wall-clock progress telemetry.
+final class ComputeCapabilityBatchOutcome {
+  const ComputeCapabilityBatchOutcome({
+    required this.batchOperationId,
+    required this.allSucceeded,
+    required this.cancelled,
+    required this.maxConcurrency,
+    required this.peakInFlight,
+    required this.totalChunks,
+    required this.succeededChunkCount,
+    required this.failedChunkCount,
+    required this.remoteChunkCount,
+    required this.localFallbackChunkCount,
+    required this.resumedSkippedChunkCount,
+    required this.cancelledChunkCount,
+    required this.peerDistribution,
+    required this.offlinePeerIds,
+    required this.recoveredPeerIds,
+    required this.circuitStates,
+    required this.chunkOutcomes,
+    required this.checkpoint,
+    required this.capabilityFilteredByChunkId,
+    required this.progressSnapshots,
+    required this.snapshot,
+    this.cancellationReason,
+    this.directRtcAvailable = false,
+  });
+
+  final String batchOperationId;
+  final bool allSucceeded;
+  final bool cancelled;
+  final String? cancellationReason;
+  final int maxConcurrency;
+  final int peakInFlight;
+  final int totalChunks;
+  final int succeededChunkCount;
+  final int failedChunkCount;
+  final int remoteChunkCount;
+  final int localFallbackChunkCount;
+  final int resumedSkippedChunkCount;
+  final int cancelledChunkCount;
+  final Map<String, int> peerDistribution;
+  final List<String> offlinePeerIds;
+  final List<String> recoveredPeerIds;
+  final Map<String, String> circuitStates;
+  final List<ComputeChunkFailoverOutcome> chunkOutcomes;
+  final ComputeBatchCheckpoint checkpoint;
+  final Map<String, List<String>> capabilityFilteredByChunkId;
+  final List<ComputeBatchProgressSnapshot> progressSnapshots;
+  final ComputeLiveScheduleSnapshot snapshot;
+  final bool directRtcAvailable;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'batchOperationId': batchOperationId,
+    'allSucceeded': allSucceeded,
+    'cancelled': cancelled,
+    'cancellationReason': cancellationReason,
+    'maxConcurrency': maxConcurrency,
+    'peakInFlight': peakInFlight,
+    'totalChunks': totalChunks,
+    'succeededChunkCount': succeededChunkCount,
+    'failedChunkCount': failedChunkCount,
+    'remoteChunkCount': remoteChunkCount,
+    'localFallbackChunkCount': localFallbackChunkCount,
+    'resumedSkippedChunkCount': resumedSkippedChunkCount,
+    'cancelledChunkCount': cancelledChunkCount,
+    'peerDistribution': peerDistribution,
+    'offlinePeerIds': offlinePeerIds,
+    'recoveredPeerIds': recoveredPeerIds,
+    'circuitStates': circuitStates,
+    'chunkOutcomes': [for (final c in chunkOutcomes) c.toJson()],
+    'checkpoint': checkpoint.toJson(),
+    'capabilityFilteredByChunkId': capabilityFilteredByChunkId,
+    'progressSnapshots': [for (final p in progressSnapshots) p.toJson()],
+    'directRtcAvailable': directRtcAvailable,
+    'snapshot': snapshot.toJson(),
+  };
+}
+
 final class ComputeLiveFailoverRunner {
   const ComputeLiveFailoverRunner(this.emitter);
 
@@ -2078,6 +2245,562 @@ final class ComputeLiveFailoverRunner {
           completedNodeByChunkId,
         ),
         offlinePeerIds: List<String>.unmodifiable(offlinePeers),
+      ),
+      snapshot: emitter.bridge.snapshot,
+    );
+  }
+
+
+  /// Schedules a capability-aware bounded-concurrency batch across heterogeneous
+  /// weighted peers with zero-wall-clock monotonic progress telemetry (Slice X41).
+  ///
+  /// Pre-dispatch policy and argument guards throw [StudioException] fail-closed
+  /// before any network call or local fallback executes.
+  Future<ComputeCapabilityBatchOutcome> runCapabilityAwareConcurrentBatch(
+    List<ComputeWeightedPeerCandidate> peers,
+    List<ComputeCapabilityChunkInput> chunks, {
+    required List<ComputePeerCapabilityProfile> capabilityProfiles,
+    required String batchOperationId,
+    int maxConcurrency = 2,
+    bool allowLocalFallback = true,
+    bool stopOnChunkFailure = false,
+    ComputePeerCircuitBreaker? circuitBreaker,
+    ComputeBatchCancellationToken? cancellationToken,
+    ComputeBatchCheckpoint? resumeFrom,
+    List<Map<String, Object?>> peerCapabilityAdvertisements = const [],
+    void Function(ComputeChunkFailoverOutcome outcome)? onChunkCompleted,
+    void Function(ComputeBatchProgressSnapshot snapshot)? onProgress,
+  }) async {
+    final trimmedBatchOpId = batchOperationId.trim();
+    if (trimmedBatchOpId.isEmpty ||
+        peers.isEmpty ||
+        chunks.isEmpty ||
+        maxConcurrency < 1) {
+      throw const StudioException(
+        'INVALID_ARGUMENT',
+        'batchOperationId, peers, chunks must be non-empty and maxConcurrency >= 1.',
+      );
+    }
+
+    if (emitter.bridge.snapshot.directRtcAvailable) {
+      throw const StudioException(
+        'DIRECT_RTC_POLICY_DISABLED',
+        'Direct RTC candidates are unavailable under hosted network policy.',
+      );
+    }
+
+    for (final adv in peerCapabilityAdvertisements) {
+      emitter.bridge.ingestPeerCapabilityAdvertisement(adv);
+    }
+
+    final profileByPeerId = <String, ComputePeerCapabilityProfile>{};
+    for (final profile in capabilityProfiles) {
+      final pid = profile.peerId.trim();
+      if (pid.isEmpty) {
+        throw const StudioException(
+          'INVALID_ARGUMENT',
+          'Each capability profile must have a non-empty peerId.',
+        );
+      }
+      if (profile.directRtcAvailable) {
+        throw const StudioException(
+          'DIRECT_RTC_POLICY_DISABLED',
+          'Direct RTC candidates are unavailable under hosted network policy.',
+        );
+      }
+      if (profileByPeerId.containsKey(pid)) {
+        throw StudioException(
+          'INVALID_ARGUMENT',
+          'Duplicate capability profile peerId: $pid.',
+        );
+      }
+      profileByPeerId[pid] = profile;
+    }
+
+    final seenPeerIds = <String>{};
+    final normalizedPeers =
+        <({String peerId, ComputePeerFailoverCandidate raw, int weight})>[];
+    for (final entry in peers) {
+      final peerId = entry.candidate.peerId.trim();
+      if (peerId.isEmpty || entry.weight < 1) {
+        throw const StudioException(
+          'INVALID_ARGUMENT',
+          'Each weighted peer must have a non-empty peerId and weight >= 1.',
+        );
+      }
+      if (!seenPeerIds.add(peerId)) {
+        throw StudioException(
+          'INVALID_ARGUMENT',
+          'Duplicate weighted peerId: $peerId.',
+        );
+      }
+      if (entry.candidate.invite['directRtcAvailable'] == true) {
+        throw const StudioException(
+          'DIRECT_RTC_POLICY_DISABLED',
+          'Direct RTC candidates are unavailable under hosted network policy.',
+        );
+      }
+      normalizedPeers.add((
+        peerId: peerId,
+        raw: entry.candidate,
+        weight: entry.weight,
+      ));
+    }
+
+    final normalizedChunks = <({
+      String chunkId,
+      String nodeId,
+      String operationId,
+      Set<String> requiredCapabilities,
+    })>[];
+    final seenChunkIds = <String>{};
+    for (var i = 0; i < chunks.length; i++) {
+      final c = chunks[i].chunk;
+      final cid = c.chunkId.trim();
+      final nid = c.nodeId.trim();
+      if (cid.isEmpty || nid.isEmpty) {
+        throw StudioException(
+          'INVALID_ARGUMENT',
+          'Chunk at index $i must have non-empty chunkId and nodeId.',
+        );
+      }
+      if (!seenChunkIds.add(cid)) {
+        throw StudioException('INVALID_ARGUMENT', 'Duplicate chunkId: $cid.');
+      }
+      final rawOpOverride = c.operationIdOverride;
+      if (rawOpOverride != null && rawOpOverride.trim().isEmpty) {
+        throw const StudioException(
+          'INVALID_ARGUMENT',
+          'Chunk operationIdOverride must be non-empty when provided.',
+        );
+      }
+      final opId = rawOpOverride != null
+          ? rawOpOverride.trim()
+          : '$trimmedBatchOpId:$cid';
+      final reqCaps = chunks[i].requiredCapabilities
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+      normalizedChunks.add((
+        chunkId: cid,
+        nodeId: nid,
+        operationId: opId,
+        requiredCapabilities: reqCaps,
+      ));
+    }
+
+    if (resumeFrom != null) {
+      if (resumeFrom.batchOperationId.trim() != trimmedBatchOpId) {
+        throw StudioException(
+          'CHECKPOINT_MISMATCH',
+          'Checkpoint batchOperationId (${resumeFrom.batchOperationId}) does not '
+          'match requested batchOperationId ($trimmedBatchOpId).',
+        );
+      }
+      for (final chunk in normalizedChunks) {
+        final recordedNode = resumeFrom.completedNodeByChunkId[chunk.chunkId];
+        if (recordedNode != null && recordedNode != chunk.nodeId) {
+          throw StudioException(
+            'CHECKPOINT_MISMATCH',
+            'Checkpoint nodeId ($recordedNode) for chunk ${chunk.chunkId} '
+            'does not match requested nodeId (${chunk.nodeId}).',
+          );
+        }
+      }
+    }
+
+    final breaker = circuitBreaker ?? ComputePeerCircuitBreaker();
+    final peerIds = normalizedPeers.map((p) => p.peerId).toList(growable: false);
+    final currentWeights = <String, int>{
+      for (final peer in normalizedPeers) peer.peerId: 0,
+    };
+    final offlinePeers = <String>[];
+    final offlinePeerSet = <String>{};
+    void recordOffline(String peerId) {
+      if (offlinePeerSet.add(peerId)) {
+        offlinePeers.add(peerId);
+      }
+    }
+
+    final completedChunkIds = <String>[];
+    final completedChunkSet = <String>{};
+    final completedPeerByChunkId = <String, String>{};
+    final completedNodeByChunkId = <String, String>{};
+    if (resumeFrom != null) {
+      for (final cid in resumeFrom.completedChunkIds) {
+        if (completedChunkSet.add(cid)) {
+          completedChunkIds.add(cid);
+          final recordedPeer = resumeFrom.completedPeerByChunkId[cid];
+          if (recordedPeer != null && recordedPeer.isNotEmpty) {
+            completedPeerByChunkId[cid] = recordedPeer;
+          }
+          final recordedNode = resumeFrom.completedNodeByChunkId[cid];
+          if (recordedNode != null && recordedNode.isNotEmpty) {
+            completedNodeByChunkId[cid] = recordedNode;
+          }
+        }
+      }
+    }
+
+    final peerDistribution = <String, int>{};
+    final capabilityFilteredByChunkId = <String, List<String>>{};
+    final progressSnapshots = <ComputeBatchProgressSnapshot>[];
+    final orderedOutcomes = List<ComputeChunkFailoverOutcome?>.filled(
+      normalizedChunks.length,
+      null,
+    );
+    var succeededChunkCount = 0;
+    var failedChunkCount = 0;
+    var remoteChunkCount = 0;
+    var localFallbackChunkCount = 0;
+    var resumedSkippedChunkCount = 0;
+    var cancelledChunkCount = 0;
+    var batchCancelled = false;
+    var stopTriggered = false;
+    var inFlight = 0;
+    var peakInFlight = 0;
+    var nextIndex = 0;
+    var telemetrySequence = 0;
+
+    void emitProgress() {
+      telemetrySequence++;
+      final rawStates = breaker.snapshotStates(includePeers: peerIds);
+      final snap = ComputeBatchProgressSnapshot(
+        batchOperationId: trimmedBatchOpId,
+        sequence: telemetrySequence,
+        totalChunks: normalizedChunks.length,
+        completedChunks: succeededChunkCount,
+        failedChunks: failedChunkCount,
+        inFlightChunks: inFlight,
+        remoteChunks: remoteChunkCount,
+        localFallbackChunks: localFallbackChunkCount,
+        resumedSkippedChunks: resumedSkippedChunkCount,
+        cancelledChunks: cancelledChunkCount,
+        circuitStates: Map<String, String>.unmodifiable(rawStates),
+        directRtcAvailable: false,
+      );
+      progressSnapshots.add(snap);
+      onProgress?.call(snap);
+    }
+
+    Future<void> runWorker() async {
+      while (true) {
+        if (stopTriggered || nextIndex >= normalizedChunks.length) {
+          return;
+        }
+        final i = nextIndex++;
+        final chunk = normalizedChunks[i];
+
+        if (completedChunkSet.contains(chunk.chunkId)) {
+          capabilityFilteredByChunkId[chunk.chunkId] = const <String>[];
+          resumedSkippedChunkCount++;
+          succeededChunkCount++;
+          final resumedOutcome = ComputeChunkFailoverOutcome(
+            chunkIndex: i,
+            chunkId: chunk.chunkId,
+            nodeId: chunk.nodeId,
+            succeeded: true,
+            skippedOfflinePeerIds: breaker.openPeerIds,
+          );
+          orderedOutcomes[i] = resumedOutcome;
+          onChunkCompleted?.call(resumedOutcome);
+          emitProgress();
+          continue;
+        }
+
+        if (cancellationToken?.isCancelled ?? false) {
+          capabilityFilteredByChunkId[chunk.chunkId] = const <String>[];
+          batchCancelled = true;
+          cancelledChunkCount++;
+          final cancelledOutcome = ComputeChunkFailoverOutcome(
+            chunkIndex: i,
+            chunkId: chunk.chunkId,
+            nodeId: chunk.nodeId,
+            succeeded: false,
+            errorCode: 'BATCH_CANCELLED',
+            errorMessage:
+                cancellationToken?.reason ?? 'Batch compute was cancelled.',
+            skippedOfflinePeerIds: breaker.openPeerIds,
+          );
+          orderedOutcomes[i] = cancelledOutcome;
+          onChunkCompleted?.call(cancelledOutcome);
+          emitProgress();
+          continue;
+        }
+
+        inFlight++;
+        if (inFlight > peakInFlight) {
+          peakInFlight = inFlight;
+        }
+        emitProgress();
+
+        try {
+          breaker.advanceTick();
+
+          final capablePeers =
+              <({String peerId, ComputePeerFailoverCandidate raw, int weight})>[];
+          final filteredPeerIds = <String>[];
+          for (final p in normalizedPeers) {
+            final profile = profileByPeerId[p.peerId];
+            final gplBlocked = profile?.gplBlocked ?? false;
+            final peerCaps = profile?.capabilities ?? const <String>{};
+            final matchesCaps =
+                chunk.requiredCapabilities.isEmpty ||
+                peerCaps.containsAll(chunk.requiredCapabilities);
+            if (gplBlocked || !matchesCaps) {
+              filteredPeerIds.add(p.peerId);
+            } else {
+              capablePeers.add(p);
+            }
+          }
+          capabilityFilteredByChunkId[chunk.chunkId] = List<String>.unmodifiable(
+            filteredPeerIds,
+          );
+
+          final dispatchable =
+              <({String peerId, ComputePeerFailoverCandidate raw, int weight})>[];
+          final skippedForChunk = <String>[];
+          final acquiredEpochs = <String, int>{};
+          for (final p in capablePeers) {
+            final epoch = breaker.tryAcquireDispatch(p.peerId);
+            if (epoch != null) {
+              dispatchable.add(p);
+              acquiredEpochs[p.peerId] = epoch;
+            } else {
+              skippedForChunk.add(p.peerId);
+            }
+          }
+
+          if (dispatchable.isEmpty) {
+            final noCapable = capablePeers.isEmpty;
+            final reasonCode = noCapable
+                ? 'NO_CAPABLE_PEER'
+                : 'ALL_PEERS_CIRCUIT_OPEN';
+            final reasonMessage = noCapable
+                ? 'No compliant peer satisfies required capabilities for chunk ${chunk.chunkId}.'
+                : 'All capable peers have open circuit breakers for chunk ${chunk.chunkId}.';
+            if (allowLocalFallback) {
+              final localDigest = await emitter.runLocalNodeAndEmit(chunk.nodeId);
+              succeededChunkCount++;
+              localFallbackChunkCount++;
+              if (completedChunkSet.add(chunk.chunkId)) {
+                completedChunkIds.add(chunk.chunkId);
+              }
+              completedPeerByChunkId[chunk.chunkId] = 'local';
+              completedNodeByChunkId[chunk.chunkId] = chunk.nodeId;
+              final localOutcome = ComputeChunkFailoverOutcome(
+                chunkIndex: i,
+                chunkId: chunk.chunkId,
+                nodeId: chunk.nodeId,
+                succeeded: true,
+                outcome: ComputeFailoverOutcome(
+                  nodeId: chunk.nodeId,
+                  digest: localDigest,
+                  executedOnPeer: false,
+                  fellBackToLocal: true,
+                  peerFailureCode: reasonCode,
+                  peerFailureMessage: reasonMessage,
+                  snapshot: emitter.bridge.snapshot,
+                ),
+                skippedOfflinePeerIds: skippedForChunk,
+              );
+              orderedOutcomes[i] = localOutcome;
+              onChunkCompleted?.call(localOutcome);
+            } else {
+              failedChunkCount++;
+              final failOutcome = ComputeChunkFailoverOutcome(
+                chunkIndex: i,
+                chunkId: chunk.chunkId,
+                nodeId: chunk.nodeId,
+                succeeded: false,
+                errorCode: reasonCode,
+                errorMessage: reasonMessage,
+                skippedOfflinePeerIds: skippedForChunk,
+              );
+              orderedOutcomes[i] = failOutcome;
+              onChunkCompleted?.call(failOutcome);
+              if (stopOnChunkFailure) {
+                stopTriggered = true;
+              }
+            }
+            continue;
+          }
+
+          var totalWeight = 0;
+          for (final p in dispatchable) {
+            totalWeight += p.weight;
+            currentWeights[p.peerId] =
+                (currentWeights[p.peerId] ?? 0) + p.weight;
+          }
+          var primary = dispatchable.first;
+          var bestWeight = currentWeights[primary.peerId]!;
+          for (var j = 1; j < dispatchable.length; j++) {
+            final candidate = dispatchable[j];
+            final cw = currentWeights[candidate.peerId]!;
+            if (cw > bestWeight) {
+              bestWeight = cw;
+              primary = candidate;
+            }
+          }
+          currentWeights[primary.peerId] = bestWeight - totalWeight;
+
+          final backups = dispatchable
+              .where((p) => p.peerId != primary.peerId)
+              .toList(growable: true)
+            ..sort((a, b) => b.weight.compareTo(a.weight));
+          final orderedCandidates = <ComputePeerFailoverCandidate>[
+            ComputePeerFailoverCandidate(
+              peerId: primary.peerId,
+              client: primary.raw.client,
+              invite: primary.raw.invite,
+            ),
+            for (final backup in backups)
+              ComputePeerFailoverCandidate(
+                peerId: backup.peerId,
+                client: backup.raw.client,
+                invite: backup.raw.invite,
+              ),
+          ];
+
+          try {
+            final result = await runMultiPeerDigestWithFailover(
+              orderedCandidates,
+              chunk.nodeId,
+              operationId: chunk.operationId,
+              allowLocalFallback: allowLocalFallback,
+            );
+            final attemptedPeerIds = <String>{};
+            for (final attempt in result.attempts) {
+              attemptedPeerIds.add(attempt.peerId);
+              final expectedEpoch = acquiredEpochs[attempt.peerId];
+              if (attempt.succeeded) {
+                breaker.recordSuccess(
+                  attempt.peerId,
+                  expectedEpoch: expectedEpoch,
+                );
+              } else {
+                breaker.recordFailure(
+                  attempt.peerId,
+                  expectedEpoch: expectedEpoch,
+                );
+                recordOffline(attempt.peerId);
+              }
+            }
+            for (final peerId in acquiredEpochs.keys) {
+              if (!attemptedPeerIds.contains(peerId)) {
+                breaker.releaseDispatch(peerId);
+              }
+            }
+            succeededChunkCount++;
+            if (completedChunkSet.add(chunk.chunkId)) {
+              completedChunkIds.add(chunk.chunkId);
+            }
+            completedNodeByChunkId[chunk.chunkId] = chunk.nodeId;
+            if (result.executedOnPeer && result.succeededPeerId != null) {
+              remoteChunkCount++;
+              final winner = result.succeededPeerId!;
+              peerDistribution[winner] = (peerDistribution[winner] ?? 0) + 1;
+              completedPeerByChunkId[chunk.chunkId] = winner;
+            } else if (result.fellBackToLocal) {
+              localFallbackChunkCount++;
+              completedPeerByChunkId[chunk.chunkId] = 'local';
+            }
+            final chunkOutcome = ComputeChunkFailoverOutcome(
+              chunkIndex: i,
+              chunkId: chunk.chunkId,
+              nodeId: chunk.nodeId,
+              succeeded: true,
+              outcome: result,
+              skippedOfflinePeerIds: skippedForChunk,
+            );
+            orderedOutcomes[i] = chunkOutcome;
+            onChunkCompleted?.call(chunkOutcome);
+          } catch (error) {
+            for (final entry in orderedCandidates) {
+              breaker.recordFailure(
+                entry.peerId,
+                expectedEpoch: acquiredEpochs[entry.peerId],
+              );
+              recordOffline(entry.peerId);
+            }
+            for (final peerId in acquiredEpochs.keys) {
+              breaker.releaseDispatch(peerId);
+            }
+            failedChunkCount++;
+            final chunkOutcome = ComputeChunkFailoverOutcome(
+              chunkIndex: i,
+              chunkId: chunk.chunkId,
+              nodeId: chunk.nodeId,
+              succeeded: false,
+              errorCode: _classifyFailureCode(error),
+              errorMessage: error.toString(),
+              skippedOfflinePeerIds: skippedForChunk,
+            );
+            orderedOutcomes[i] = chunkOutcome;
+            onChunkCompleted?.call(chunkOutcome);
+            if (stopOnChunkFailure) {
+              stopTriggered = true;
+            }
+          }
+        } finally {
+          inFlight--;
+          emitProgress();
+        }
+      }
+    }
+
+    final workerCount = maxConcurrency < normalizedChunks.length
+        ? maxConcurrency
+        : normalizedChunks.length;
+    await Future.wait(<Future<void>>[
+      for (var w = 0; w < workerCount; w++) runWorker(),
+    ]);
+
+    final finalOutcomes = orderedOutcomes
+        .whereType<ComputeChunkFailoverOutcome>()
+        .toList(growable: false);
+
+    return ComputeCapabilityBatchOutcome(
+      batchOperationId: trimmedBatchOpId,
+      allSucceeded:
+          !batchCancelled &&
+          failedChunkCount == 0 &&
+          cancelledChunkCount == 0 &&
+          succeededChunkCount == normalizedChunks.length,
+      cancelled: batchCancelled,
+      cancellationReason: batchCancelled ? cancellationToken?.reason : null,
+      maxConcurrency: maxConcurrency,
+      peakInFlight: peakInFlight,
+      totalChunks: normalizedChunks.length,
+      succeededChunkCount: succeededChunkCount,
+      failedChunkCount: failedChunkCount,
+      remoteChunkCount: remoteChunkCount,
+      localFallbackChunkCount: localFallbackChunkCount,
+      resumedSkippedChunkCount: resumedSkippedChunkCount,
+      cancelledChunkCount: cancelledChunkCount,
+      peerDistribution: Map<String, int>.unmodifiable(peerDistribution),
+      offlinePeerIds: List<String>.unmodifiable(offlinePeers),
+      recoveredPeerIds: breaker.recoveredPeerIds,
+      circuitStates: breaker.snapshotStates(includePeers: peerIds),
+      chunkOutcomes: List<ComputeChunkFailoverOutcome>.unmodifiable(
+        finalOutcomes,
+      ),
+      checkpoint: ComputeBatchCheckpoint(
+        batchOperationId: trimmedBatchOpId,
+        completedChunkIds: List<String>.unmodifiable(completedChunkIds),
+        completedPeerByChunkId: Map<String, String>.unmodifiable(
+          completedPeerByChunkId,
+        ),
+        completedNodeByChunkId: Map<String, String>.unmodifiable(
+          completedNodeByChunkId,
+        ),
+        offlinePeerIds: List<String>.unmodifiable(offlinePeers),
+      ),
+      capabilityFilteredByChunkId: Map<String, List<String>>.unmodifiable(
+        capabilityFilteredByChunkId,
+      ),
+      progressSnapshots: List<ComputeBatchProgressSnapshot>.unmodifiable(
+        progressSnapshots,
       ),
       snapshot: emitter.bridge.snapshot,
     );
