@@ -248,7 +248,7 @@ final class PlayPresentationController extends ChangeNotifier {
   }
 
   void setStatus(String value) {
-    status = value;
+    _setStatus(value, (_) => value);
     notifyListeners();
   }
 }

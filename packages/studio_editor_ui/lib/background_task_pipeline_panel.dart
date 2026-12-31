@@ -467,7 +467,7 @@ class _BackgroundTaskPipelinePanelState
                 children: [
                   Flexible(
                     child: Text(
-                      '${item.titleZh} · ${item.id}',
+                      '${i18n.taskTitle(item, job)} · ${item.id}',
                       style: TextStyle(
                         color: Color(palette.textPrimary),
                         fontSize: 13,
@@ -485,7 +485,7 @@ class _BackgroundTaskPipelinePanelState
                   _badge(
                 palette: palette,
                     key: Key('m3-task-state-${item.id}'),
-                    text: item.state.labelZh,
+                    text: i18n.rowStateLabel(item.state),
                     colorHex: stateColor.toARGB32(),
                   ),
                   if (job != null && job.attempt > 1)
@@ -514,7 +514,7 @@ class _BackgroundTaskPipelinePanelState
                 palette: palette,
                     key: Key('m3-task-cascade-topo-${item.id}'),
                     text:
-                        i18n.topoLabel((int.tryParse(job.metadata['cascadeTopoIndex'] ?? '') ?? 0) + 1, job.metadata['cascadeUpstreamLabel'] ?? ''),
+                        i18n.topoLabel((int.tryParse(job.metadata['cascadeTopoIndex'] ?? '') ?? 0) + 1, i18n.localizeDynamicText(job.metadata['cascadeUpstreamLabel'] ?? '', fallbackKind: 'upstream')),
                     colorHex: palette.statusInfo,
                   ),
                 if (dependsOn.isNotEmpty)
@@ -548,7 +548,7 @@ class _BackgroundTaskPipelinePanelState
           ],
           if (waitReason != null && waitReason.isNotEmpty) ...[
             Text(
-              i18n.waitReasonLabel(waitReason),
+              i18n.waitReasonLabel(i18n.localizeDynamicText(waitReason, fallbackKind: 'wait')),
               key: Key('m3-task-wait-${item.id}'),
               style: TextStyle(
                 color: Color(palette.statusWarn),
@@ -571,7 +571,7 @@ class _BackgroundTaskPipelinePanelState
                   ),
                 ),
                 child: Text(
-                  i18n.staleNotice(staleReason ?? item.reasonZh),
+                  i18n.staleNotice(i18n.localizeOptionalReason(staleReason ?? item.reasonZh)),
                   style: TextStyle(
                     color: Color(palette.statusWarn),
                     fontSize: 12,
@@ -582,7 +582,7 @@ class _BackgroundTaskPipelinePanelState
             const SizedBox(height: 6),
           ] else if (item.reasonZh != null && item.reasonZh!.isNotEmpty) ...[
             Text(
-              item.reasonZh!,
+              i18n.localizeDynamicText(item.reasonZh!, fallbackKind: 'reason'),
               style: TextStyle(
                 color:
                     item.state == TaskCenterRowState.failed ||
@@ -624,7 +624,7 @@ class _BackgroundTaskPipelinePanelState
                 palette: palette,
                   key: Key('m3-task-rerun-${item.id}'),
                   label: i18n.recomputeNow,
-                  tooltip: i18n.recomputeTooltip(item.titleZh),
+                  tooltip: i18n.recomputeTooltip(i18n.taskTitle(item, job)),
                   primary: true,
                   onPressed: () {
                     c.backgroundCoordinator.rerunStaleJob(item.id);
@@ -647,7 +647,7 @@ class _BackgroundTaskPipelinePanelState
                 palette: palette,
                   key: Key('m3-task-retry-${item.id}'),
                   label: i18n.retry,
-                  tooltip: i18n.retryTooltip(item.titleZh),
+                  tooltip: i18n.retryTooltip(i18n.taskTitle(item, job)),
                   foregroundHex: palette.accent,
                   onPressed: () {
                     if (item.isExportJob) {
@@ -663,7 +663,7 @@ class _BackgroundTaskPipelinePanelState
                 palette: palette,
                   key: Key('m3-task-cancel-${item.id}'),
                   label: i18n.cancel,
-                  tooltip: i18n.cancelTooltip(item.titleZh),
+                  tooltip: i18n.cancelTooltip(i18n.taskTitle(item, job)),
                   foregroundHex: palette.statusError,
                   onPressed: () async {
                     if (item.isExportJob) {
@@ -692,18 +692,31 @@ final class _M63PipelineI18n {
     int? resolved;
     context.visitAncestorElements((element) {
       final widget = element.widget;
-      if (element is InheritedElement && widget is InheritedNotifier<ChangeNotifier>) {
+      if (element is InheritedElement &&
+          widget is InheritedNotifier<ChangeNotifier>) {
         final dynamic notifier = widget.notifier;
         if (notifier != null) {
           try {
+            // Verify WorkbenchLocaleStore contract structurally (minify-safe, zero extra imports)
+            // so unrelated InheritedNotifiers are ignored.
             final dynamic locale = notifier.locale;
-            if (locale is Enum && locale.index >= 0 && locale.index <= 4) {
+            final dynamic dir = notifier.chromeDirection;
+            final dynamic rtlPreview = notifier.forceRtlPreview;
+            final dynamic selectFn = notifier.selectLocale;
+            final dynamic translateFn = notifier.t;
+            if (locale is Enum &&
+                locale.index >= 0 &&
+                locale.index <= 4 &&
+                dir is TextDirection &&
+                rtlPreview is bool &&
+                selectFn is Function &&
+                translateFn is Function) {
               context.dependOnInheritedElement(element);
               resolved = locale.index;
               return false;
             }
           } catch (_) {
-            // Not a locale InheritedNotifier; keep walking ancestors.
+            // Not a WorkbenchLocaleStore InheritedNotifier; keep walking ancestors.
           }
         }
       }
@@ -797,5 +810,97 @@ final class _M63PipelineI18n {
       ar: '${summary.runningCount} قيد التشغيل · ${summary.queuedCount} بالانتظار · ${summary.overallProgressPercent}%',
     );
   }
+
+  static final RegExp _cjkRe = RegExp(r'[\u4e00-\u9fff]');
+
+  String rowStateLabel(TaskCenterRowState state) => switch (state) {
+    TaskCenterRowState.queued => _pick(zh: '排队中', en: 'Queued', ja: '待機中', es: 'En cola', ar: 'في الانتظار'),
+    TaskCenterRowState.running => _pick(zh: '进行中', en: 'Running', ja: '実行中', es: 'En curso', ar: 'قيد التشغيل'),
+    TaskCenterRowState.playbackPaused => _pick(zh: '播放暂停', en: 'Paused for Playback', ja: '再生優先停止', es: 'Pausa por reproducción', ar: 'متوقف للتشغيل'),
+    TaskCenterRowState.manuallyPaused => _pick(zh: '已暂停', en: 'Paused', ja: '一時停止', es: 'En pausa', ar: 'متوقف'),
+    TaskCenterRowState.throttledPaused => _pick(zh: '已暂停', en: 'Throttled', ja: '抑制停止', es: 'Limitado', ar: 'متوقف مؤقتاً'),
+    TaskCenterRowState.stale => _pick(zh: '已失效', en: 'Stale', ja: '失効', es: 'Obsoleta', ar: 'قديمة'),
+    TaskCenterRowState.completed => _pick(zh: '已完成', en: 'Completed', ja: '完了', es: 'Completada', ar: 'مكتملة'),
+    TaskCenterRowState.failed => _pick(zh: '失败', en: 'Failed', ja: '失敗', es: 'Fallida', ar: 'فاشلة'),
+    TaskCenterRowState.canceled => _pick(zh: '已取消', en: 'Canceled', ja: 'キャンセル済み', es: 'Cancelada', ar: 'ملغاة'),
+    TaskCenterRowState.blockedByDependency => _pick(zh: '依赖失败', en: 'Blocked by Dependency', ja: '依存タスク失敗', es: 'Bloqueada por dependencia', ar: 'متوقفة بسبب الاعتماد'),
+  };
+
+  String taskTitle(TaskCenterItem item, BackgroundMediaJob? job) {
+    if (_idx == 1) return item.titleZh;
+    final raw = item.titleZh;
+    if (raw.contains('音频波形') || raw.contains('波形')) {
+      return _pick(zh: raw, en: 'Audio Waveform', ja: '音声波形', es: 'Forma de onda de audio', ar: 'الموجة الصوتية');
+    }
+    if (raw.contains('代理')) {
+      return _pick(zh: raw, en: 'Proxy Media', ja: 'プロキシ生成', es: 'Medio proxy', ar: 'وسائط بديلة');
+    }
+    if (raw.contains('缩略图')) {
+      return _pick(zh: raw, en: 'Video Thumbnails', ja: 'サムネイル生成', es: 'Miniaturas de vídeo', ar: 'مصغرات الفيديو');
+    }
+    if (raw.contains('预渲染') || raw.contains('渲染缓存')) {
+      return _pick(zh: raw, en: 'Timeline Prerender', ja: 'プリレンダー', es: 'Prerrenderizado', ar: 'التصيير المسبق');
+    }
+    if (raw.contains('响度') || raw.contains('LUFS')) {
+      return _pick(zh: raw, en: 'Loudness Analysis', ja: 'ラウドネス解析', es: 'Análisis de sonoridad', ar: 'تحليل الجهارة');
+    }
+    if (raw.contains('导出')) {
+      return _pick(zh: raw, en: 'Export Render', ja: '書き出し処理', es: 'Exportación', ar: 'تصدير المشروع');
+    }
+    if (raw.contains('字幕') || raw.contains('语音')) {
+      return _pick(zh: raw, en: 'Caption Task', ja: '字幕処理', es: 'Tarea de subtítulos', ar: 'مهمة الترجمة');
+    }
+    if (raw.contains('特效') || raw.contains('调色') || raw.contains('滤镜')) {
+      return _pick(zh: raw, en: 'Effect Cache', ja: 'エフェクトキャッシュ', es: 'Caché de efectos', ar: 'ذاكرة المؤثرات');
+    }
+    final kindName = job?.kind?.name;
+    if (kindName != null && kindName.isNotEmpty) {
+      return _pick(
+        zh: raw,
+        en: 'Task ($kindName)',
+        ja: 'タスク ($kindName)',
+        es: 'Tarea ($kindName)',
+        ar: 'مهمة ($kindName)',
+      );
+    }
+    return localizeDynamicText(raw, fallbackKind: 'title');
+  }
+
+  String? localizeOptionalReason(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    return localizeDynamicText(raw, fallbackKind: 'reason');
+  }
+
+  String localizeDynamicText(String raw, {required String fallbackKind}) {
+    if (_idx == 1 || raw.isEmpty) return raw;
+    if (raw.contains('音频增益') || raw.contains('音量')) {
+      return _pick(zh: raw, en: 'Audio gain curve changed', ja: '音声ゲインカーブが変更されました', es: 'Curva de ganancia de audio modificada', ar: 'تغير منحنى كسب الصوت');
+    }
+    if (raw.contains('调色') || raw.contains('色彩') || raw.contains('曝光')) {
+      return _pick(zh: raw, en: 'Color parameters changed', ja: 'カラー設定が変更されました', es: 'Parámetros de color modificados', ar: 'تغيرت معاملات الألوان');
+    }
+    if (raw.contains('变换') || raw.contains('裁剪') || raw.contains('不透明度')) {
+      return _pick(zh: raw, en: 'Transform or crop parameters changed', ja: '変形またはクロップ設定が変更されました', es: 'Parámetros de transformación o recorte modificados', ar: 'تغيرت معاملات التحويل أو القص');
+    }
+    if (raw.contains('播放')) {
+      return _pick(zh: raw, en: 'Paused for active playback', ja: '再生優先のため一時停止中', es: 'En pausa por reproducción activa', ar: 'متوقف مؤقتاً لأولوية التشغيل');
+    }
+    if (raw.contains('上游') || raw.contains('依赖')) {
+      return _pick(zh: raw, en: 'Waiting for upstream dependency', ja: '上流依存タスクを待機中', es: 'Esperando dependencia previa', ar: 'بانتظار المهمة السابقة');
+    }
+    if (raw.contains('资源') || raw.contains('互斥') || raw.contains('锁')) {
+      return _pick(zh: raw, en: 'Waiting for exclusive resource slot', ja: '排他リソース枠を待機中', es: 'Esperando ranura de recurso exclusiva', ar: 'بانتظار مورد التنفيذ الحصري');
+    }
+    if (_cjkRe.hasMatch(raw)) {
+      return switch (fallbackKind) {
+        'wait' => _pick(zh: raw, en: 'Queued for background worker slot', ja: 'バックグラウンド実行枠を待機中', es: 'En cola para ejecución en segundo plano', ar: 'في انتظار فتحة التنفيذ الخلفي'),
+        'upstream' => _pick(zh: raw, en: 'Upstream effect', ja: '上流エフェクト', es: 'Efecto previo', ar: 'المؤثر السابق'),
+        'title' => _pick(zh: raw, en: 'Background Task', ja: 'バックグラウンドタスク', es: 'Tarea en segundo plano', ar: 'مهمة خلفية'),
+        _ => _pick(zh: raw, en: 'Parameters updated; recompute required', ja: '設定変更のため再計算が必要です', es: 'Parámetros actualizados; requiere recalcular', ar: 'تم تحديث المعاملات؛ يلزم إعادة الحساب'),
+      };
+    }
+    return raw;
+  }
 }
 // m63-inline-i18n-end
+

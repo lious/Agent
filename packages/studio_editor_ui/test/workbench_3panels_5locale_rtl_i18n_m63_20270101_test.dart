@@ -10,6 +10,61 @@ import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'package:studio_media_cache/studio_media_cache.dart';
+
+enum _M63DecoyLocale { a, b, c, d, e }
+
+class _M63DecoyNotifier extends ChangeNotifier {
+  final _M63DecoyLocale locale = _M63DecoyLocale.values[3]; // index 3 == es
+}
+
+class _M63DecoyScope extends InheritedNotifier<_M63DecoyNotifier> {
+  const _M63DecoyScope({
+    required _M63DecoyNotifier notifier,
+    required super.child,
+  }) : super(notifier: notifier);
+}
+
+final DateTime _m63T0 = DateTime.utc(2027, 1, 1, 0, 0, 0);
+
+void _seedNonEmptyTasks(
+  DesktopWorkbenchSession session,
+  ProfessionalWorkbenchController controller,
+) {
+  session.backgroundSchedulerClock = () => _m63T0;
+  session.refreshBackgroundSchedulerStatus();
+  controller.backgroundCoordinator.enqueue(
+    BackgroundMediaJobRequest(
+      jobId: 'm63-job-wave',
+      fingerprint: 'fp-m63-wave',
+      priority: MediaJobPriority.selectedHighResProxy,
+      kind: BackgroundTaskKind.waveform,
+      targetClipId: 'clip-a',
+      estimatedBytes: 512,
+      createdAt: _m63T0,
+    ),
+  );
+  controller.backgroundCoordinator.enqueue(
+    BackgroundMediaJobRequest(
+      jobId: 'm63-job-stale',
+      fingerprint: 'fp-m63-stale',
+      priority: MediaJobPriority.selectedHighResProxy,
+      kind: BackgroundTaskKind.waveform,
+      targetClipId: 'clip-a',
+      estimatedBytes: 512,
+      createdAt: _m63T0,
+    ),
+  );
+  session.backgroundScheduler.complete('m63-job-stale');
+  session.backgroundScheduler.invalidateByDomain(
+    const ChangeEvent(
+      domain: ChangeDomain.audioSourceOrStem,
+      affectedClipIds: {'clip-a'},
+      reason: '音频增益曲线已调整',
+    ),
+  );
+  session.refreshUi();
+}
 
 Widget _wrap({
   WorkbenchLocaleStore? localeStore,
@@ -134,6 +189,7 @@ void main() {
         addTearDown(session.dispose);
         session.selectClip(session.clips.first.id);
         final controller = ProfessionalWorkbenchController(session);
+        _seedNonEmptyTasks(session, controller);
         final playController = PlayPresentationController(kind: PlayPresentationKind.crew);
         addTearDown(playController.dispose);
         final theme = EditingBayThemeController();
@@ -185,6 +241,12 @@ void main() {
             );
           }
         }
+
+        // Regression check: public PlayPresentationController.setStatus updates rendered UI.
+        playController.setStatus('m63-custom-status-check');
+        await tester.pumpAndSettle();
+        expect(find.text('m63-custom-status-check'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 
@@ -326,5 +388,50 @@ void main() {
         }
       }
     });
+
+    testWidgets(
+      'T7: unrelated InheritedNotifier with locale enum is ignored with or without WorkbenchLocaleScope',
+      (tester) async {
+        final session = DesktopWorkbenchSession();
+        addTearDown(session.dispose);
+        final controller = ProfessionalWorkbenchController(session);
+        final decoy = _M63DecoyNotifier();
+        addTearDown(decoy.dispose);
+        final theme = EditingBayThemeController();
+        addTearDown(theme.dispose);
+
+        // Case A: no WorkbenchLocaleScope + decoy InheritedNotifier -> stays zh-CN
+        await tester.pumpWidget(
+          _wrap(
+            themeController: theme,
+            child: _M63DecoyScope(
+              notifier: decoy,
+              child: BackgroundTaskPipelinePanel(controller: controller, onClose: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('后台任务中心与队列管线'), findsOneWidget);
+        expect(find.text('Cola de tareas en segundo plano'), findsNothing);
+
+        // Case B: outer English WorkbenchLocaleScope + inner decoy InheritedNotifier -> stays English
+        final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.en);
+        addTearDown(localeStore.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            localeStore: localeStore,
+            themeController: theme,
+            child: _M63DecoyScope(
+              notifier: decoy,
+              child: BackgroundTaskPipelinePanel(controller: controller, onClose: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Background Task Pipeline'), findsOneWidget);
+        expect(find.text('Cola de tareas en segundo plano'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
