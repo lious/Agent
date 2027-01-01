@@ -4,6 +4,8 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'media_archive_lut_3panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_relink_handoff_2panels_i18n.dart';
+export 'workbench_relink_handoff_2panels_i18n.dart' show A53RelinkHandoffJobKind, WorkbenchRelinkHandoffI18n;
 import 'workbench_session.dart';
 
 /// Lists files inside a directory (host injected; UI stays free of dart:io).
@@ -584,7 +586,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     'operation': 'relink',
                     'assetId': old.id,
                     'path': value,
-                    'titleZh': '重新链接素材',
+                    'titleZh': WorkbenchRelinkHandoffI18n.jobTitle(A53RelinkHandoffJobKind.relink),
                   },
                 ),
                 (context) async {
@@ -700,7 +702,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                     'operation': 'replace',
                     'assetId': old.id,
                     'path': value,
-                    'titleZh': '替换素材',
+                    'titleZh': WorkbenchRelinkHandoffI18n.jobTitle(A53RelinkHandoffJobKind.replace),
                   },
                 ),
                 (context) async {
@@ -819,7 +821,7 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
                   metadata: {
                     'operation': 'batch_directory_relink',
                     'path': value,
-                    'titleZh': '批量同目录重链',
+                    'titleZh': WorkbenchRelinkHandoffI18n.jobTitle(A53RelinkHandoffJobKind.batchDirectoryRelink),
                   },
                 ),
                 (context) async {
@@ -1357,13 +1359,31 @@ class _OfflineMediaRelinkPanelState extends State<OfflineMediaRelinkPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _t.relinkTitle(totalOffline),
-                  key: OfflineMediaRelinkPanel.titleKey,
-                  style: TextStyle(
-                    color: Color(palette.statusError),
-                    fontWeight: FontWeight.w600,
-                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      _t.relinkTitle(totalOffline),
+                      key: OfflineMediaRelinkPanel.titleKey,
+                      style: TextStyle(
+                        color: Color(palette.statusError),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Directionality(
+                      key: const Key('a53_offline_relink_technical_ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        'OFFLINE ${offline.length}/${widget.session.media.length} · CAP ${offlineCaptions.length}',
+                        style: TextStyle(
+                          color: Color(palette.textSecondary),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (!hasProbe)
                   Padding(

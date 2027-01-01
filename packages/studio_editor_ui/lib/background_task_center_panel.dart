@@ -10,6 +10,7 @@ import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'professional_workbench_controller.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_relink_handoff_2panels_i18n.dart';
 import 'workbench_locale.dart';
 import 'workbench_task_pipeline_chrome_4panels_i18n.dart';
 
@@ -102,6 +103,13 @@ String _localizeItemTitle(StudioUiLocale locale, TaskCenterItem item) {
       'outputName': outputName,
     });
   }
+  final a53Title = WorkbenchRelinkHandoffI18n.localizeJobTitleZh(
+    item.titleZh,
+    locale,
+  );
+  if (a53Title != null) {
+    return a53Title;
+  }
   final fixedKey = WorkbenchOpsCatalog.fixedTextKeys[item.titleZh];
   if (fixedKey != null) {
     return _opsCatalog.text(locale, fixedKey);
@@ -111,6 +119,10 @@ String _localizeItemTitle(StudioUiLocale locale, TaskCenterItem item) {
   if (sepIdx > 0) {
     final head = item.titleZh.substring(0, sepIdx);
     final tail = item.titleZh.substring(sepIdx + sep.length);
+    final a53Head = WorkbenchRelinkHandoffI18n.localizeJobTitleZh(head, locale);
+    if (a53Head != null && tail == item.targetLabel) {
+      return '$a53Head · $tail';
+    }
     final headKey = WorkbenchOpsCatalog.fixedTextKeys[head];
     if (headKey != null && tail == item.targetLabel) {
       return '${_opsCatalog.text(locale, headKey)} · $tail';
