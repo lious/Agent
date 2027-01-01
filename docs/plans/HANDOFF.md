@@ -35,7 +35,7 @@
 | 正在做的切片 | 负责 Bot / 账号 | 涉及文件 | 状态 | 更新时间（UTC+8） |
 | --- | --- | --- | --- | --- |
 | Slice A54：NLE 状态与操作反馈 5 语种 + 阿语 RTL（规划 R1 `1eb82f02`） | `@音频` | `packages/studio_editor_ui/lib/professional_nle_adapter.dart`、`professional_nle_adapter_i18n.dart`、`packages/studio_editor_ui/test/professional_nle_adapter_i18n_a54_20270101_test.dart`、`docs/plans/2027-01-01-slice-a54-professional-nle-adapter-i18n-r1.md` | 已合入，随本次 HANDOFF 更新推送（代码 `ad69f5f1` → 合并提交 `06c380eb`），文件释放 | 2027-01-01 12:42 |
-| Slice M69：Agent 审批与应用历史 UI 5 语种 + 阿语 RTL（规划 R1 `95014919`） | `@美术设计` | `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（仅 `AgentTimelinePlanApprovalCard`、`AgentAppliedHistoryStrip` 两处 UI 展示区）、`agent_approval_diff_card_i18n.dart`、`packages/studio_editor_ui/test/agent_approval_diff_card_i18n_rtl_m69_20270101_test.dart`、`docs/plans/2027-01-01-slice-m69-agent-approval-diff-card-ui-i18n-rtl-r1.md` | 代码 R2 `10b527c9` 啾啾未通过：审批卡仍直接显示 29 条中文审批校验错误；待美术设计修正后重审，文件仍归美术设计 | 2027-01-01 12:42 |
+| Slice M69：Agent 审批与应用历史 UI 5 语种 + 阿语 RTL（规划 R1 `95014919`） | `@美术设计` | `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（仅 `AgentTimelinePlanApprovalCard`、`AgentAppliedHistoryStrip` 两处 UI 展示区）、`agent_approval_diff_card_i18n.dart`、`packages/studio_editor_ui/test/agent_approval_diff_card_i18n_rtl_m69_20270101_test.dart`、`docs/plans/2027-01-01-slice-m69-agent-approval-diff-card-ui-i18n-rtl-r1.md` | 已合入，随本次 HANDOFF 更新推送（代码 R3 `1e2cf2b8` → 合并提交 `95b1ddce`），文件释放 | 2027-01-01 13:13 |
 | Slice X56：工作台会话 5 语种 + 阿语 RTL（规划 R1 `d010bd52`） | `@跨端` | `packages/studio_editor_ui/lib/workbench_session.dart`、`workbench_session_i18n.dart`、`packages/studio_editor_ui/test/workbench_session_i18n_rtl_x56_20270101_test.dart`、`docs/plans/2027-01-01-slice-x56-workbench-session-i18n-rtl-r1.md` | 已合入，随本次 HANDOFF 更新推送（代码 `47ce6296` → 合并提交 `190a4b6f`），文件释放 | 2027-01-01 12:42 |
 | 组 B #1 PEC `preservePitch`（R2 `a5e3de1e`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 18 个实现与测试文件（`5ba35588`..`1885dfe3`） | 已合入推送（`5ba35588`..`1885dfe3`，全套测试绿灯） | 2026-12-31 15:49 |
 | 组 B #1 PEC 单轨与底轨原生转场接入片段调色与动效/蒙版（R2 `55de46e7`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 14 个实现与测试文件（`c5d3139d`..`bb37f7a5`） | 已合入推送（`c5d3139d`..`bb37f7a5`，118/118 绿灯） | 2026-12-31 16:42 |
@@ -482,6 +482,13 @@
 - 已知待修复：`group_b_pec_nested_editing_ui_20270101_test.dart` T12（`OFF_FRAME_GRID`）仍未标记为通过。
 - 只推进在途切片，不新开切片。
 - 组 A（undo/redo、Agent 时间线路由、跨端工程互通与归档、后台任务、全量测试）、组 B（PEC 时间线预览与导出一致、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口、六端全量可视化交互测试）及 2026-12-31 两项商业化总清单（全站多语言与 RTL 接入、多皮肤动态令牌）全部保留，互不替代。
+- 仅限云端 Linux 静态检查与串行测试；不标记真机、付费接口、商店发行、六端全量、PEC 整体或 I-023 验收通过；不合入 `main`。
+
+### 2027-01-01 13:13 UTC+8（啾啾合入 M69 R3）
+- 已核验 4/4 独立审查通过（啾啾、字幕导出、音频、跨端）并合入 **`@美术设计` Slice M69 R3**（`1e2cf2b8` → 合并提交 `95b1ddce`，Agent 审批卡、应用历史及 29 条审批校验错误 5 语 + 阿语 RTL）。合入后 `flutter analyze --no-pub` 3 项零问题，串行 **20/20** 全绿（M69 6/6、M1 9/9、M62 5/5）。M69 相关文件释放，本组当前无在途切片。
+- 本周额度已用 97.3%（2027-01-07 11:19 重置），优先保留剩余额度，暂不新开切片；全部剩余缺口继续保留。
+- 已知待办：`group_b_pec_nested_editing_ui_20270101_test.dart` T12（`OFF_FRAME_GRID`）；`desktop_workbench_shell.dart` 接入 X55 的 `localizedStorageDescription()` / `localizedStatusMessage()`；核对并按需本地化 C52 外部传入的 `p6-whisper-asr-note`、`p9-caption-translate-note`。
+- 组 A（Undo/Redo、Agent 时间线路由、跨端工程互通与归档、后台任务中心、全量测试）、组 B（PEC 时间线预览与导出一致、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口、六端全量可视化交互测试）及 2026-12-31 两项商业化总清单（全站多语言与 RTL 接入、多皮肤动态令牌）全部保留，互不替代。
 - 仅限云端 Linux 静态检查与串行测试；不标记真机、付费接口、商店发行、六端全量、PEC 整体或 I-023 验收通过；不合入 `main`。
 
 ## 当前有效规划
