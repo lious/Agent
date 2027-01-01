@@ -598,14 +598,27 @@ class _CollapsibleCrossDeviceHandoffMountState
                           ),
                         ),
                       ),
-                      Directionality(
-                        key: const Key('m68_shell_panel_host_technical_ltr'),
-                        textDirection: TextDirection.ltr,
-                        child: Icon(
-                          _expanded ? Icons.expand_less : Icons.expand_more,
-                          size: 18,
-                          color: Color(palette.textSecondary),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Directionality(
+                          key: const Key('m68_shell_panel_host_technical_ltr'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            _expanded ? 'HOST:X2 · OPEN' : 'HOST:X2 · FOLD',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontFamily: 'monospace',
+                              color: Color(palette.textSecondary),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                      ),
+                      Icon(
+                        _expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: Color(palette.textSecondary),
                       ),
                     ],
                   ),

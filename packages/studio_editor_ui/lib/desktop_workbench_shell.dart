@@ -786,12 +786,25 @@ class _TopBar extends StatelessWidget {
                       minHeight: EditingBayTokens.minTouch,
                     ),
                     onPressed: onToggleThemeBar,
-                    icon: const Directionality(
-                      key: Key('m68_desktop_workbench_shell_technical_ltr'),
-                      textDirection: TextDirection.ltr,
-                      child: Icon(Icons.palette_outlined),
-                    ),
+                    icon: const Icon(Icons.palette_outlined),
                   ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Directionality(
+                key: const Key('m68_desktop_workbench_shell_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'STUDIO:SHELL',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                    color: Color(EditingBayPalette.of(context).textSecondary),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),

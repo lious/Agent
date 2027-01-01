@@ -757,7 +757,16 @@ class _CrossDeviceDispatchDiagnosticsDockState
           Directionality(
             key: const Key('m68_dispatch_diagnostics_dock_technical_ltr'),
             textDirection: TextDirection.ltr,
-            child: const SizedBox.shrink(),
+            child: Text(
+              'RTC:FALSE · LOCKS:${CrossDeviceDispatchDiagnosticsDock.honestyLocks.length}',
+              style: TextStyle(
+                fontSize: 10,
+                fontFamily: 'monospace',
+                color: Color(EditingBayPalette.of(context).textSecondary),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           Wrap(
             spacing: 8,

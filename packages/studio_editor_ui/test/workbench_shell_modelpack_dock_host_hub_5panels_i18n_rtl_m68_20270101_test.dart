@@ -235,17 +235,48 @@ void main() {
             TextDirection.rtl,
           );
 
-          for (final guardKey in const <Key>[
-            Key('m68_desktop_workbench_shell_technical_ltr'),
-            Key('m68_model_pack_manager_technical_ltr'),
-            Key('m68_dispatch_diagnostics_dock_technical_ltr'),
-            Key('m68_shell_panel_host_technical_ltr'),
-            Key('m68_creation_hub_technical_ltr'),
-          ]) {
-            final finder = find.byKey(guardKey);
-            expect(finder, findsWidgets, reason: 'Missing LTR guard $guardKey');
+          final arModelPackTitle = find.text(
+            'حزم النماذج وجاهزية قدرات الذكاء الاصطناعي المحلي',
+          );
+          expect(arModelPackTitle, findsOneWidget);
+          expect(
+            Directionality.of(tester.element(arModelPackTitle)),
+            TextDirection.rtl,
+          );
+
+          const guardExpected = <String, String>{
+            'm68_desktop_workbench_shell_technical_ltr': 'STUDIO:SHELL',
+            'm68_model_pack_manager_technical_ltr': 'LOCAL_ONLY',
+            'm68_dispatch_diagnostics_dock_technical_ltr': 'RTC:FALSE',
+            'm68_shell_panel_host_technical_ltr': 'HOST:X2',
+            'm68_creation_hub_technical_ltr': 'HUB:STUDIO',
+          };
+          for (final entry in guardExpected.entries) {
+            final finder = find.byKey(Key(entry.key));
+            expect(finder, findsWidgets, reason: 'Missing LTR guard ${entry.key}');
             final dir = tester.widget<Directionality>(finder.first);
             expect(dir.textDirection, TextDirection.ltr);
+            final textFinder = find.descendant(
+              of: finder.first,
+              matching: find.byType(Text),
+            );
+            expect(
+              textFinder,
+              findsWidgets,
+              reason: '${entry.key} must wrap real pure-technical Text',
+            );
+            final text = tester.widget<Text>(textFinder.first).data ?? '';
+            expect(text.trim(), isNotEmpty);
+            expect(
+              text.contains(entry.value),
+              isTrue,
+              reason: '${entry.key} expected ${entry.value}, got $text',
+            );
+            expect(
+              RegExp(r'[\u4e00-\u9fff]').hasMatch(text),
+              isFalse,
+              reason: '${entry.key} must contain zero CJK',
+            );
           }
         },
       );

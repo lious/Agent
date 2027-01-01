@@ -82,3 +82,14 @@
   - 诚实注明：`desktop_workbench_shell.dart:2432–2442` 调用侧接入 X55 的 `localizedStatusMessage()` / `localizedStorageDescription()` 因本切片基线 `69dc1e4a` 尚未合入 X55，严格不发明缺失接口，留归 X55 合入后的后续切片收口。
 
 | R4 | 2027-01-01 | 美术设计 | 完成 5 面板 30 行中文 5 语 + 阿语 RTL 实现与纯 RED → GREEN 实测（analyze 7 项 0 告警，串行回归全绿） |
+
+## R5 整改记录（按 `@啾啾` R4 审查意见闭环，2027-01-01）
+
+1. **5 处 LTR 守卫全部改为真实纯技术标识 + `ModelPackManager` 标题 5 语化**：
+   - `model_pack_manager.dart`：面板标题改为 `m68ModelPackPanelTitleOf(context)`（有 `WorkbenchLocaleScope` 时 5 语热切并跟随外层 `Directionality`，无 Scope 时保持既有 `'Model packs and AI capability readiness'` 兼容 M36）；`m68_model_pack_manager_technical_ltr` 移至 `subtitle` 包裹纯技术标识 `PACKS:<n> · LOCAL_ONLY`。
+   - 其余 4 处常驻 LTR 守卫均替换为真实纯技术标识文本：`STUDIO:SHELL`（`desktop_workbench_shell.dart`）、`RTC:FALSE · LOCKS:5`（`cross_device_dispatch_diagnostics_dock.dart`）、`HOST:X2 · OPEN/FOLD`（`shell_panel_host.dart`）、`HUB:STUDIO`（`creation_hub.dart`）。
+   - T3 补实：断言阿语下 `ModelPackManager` 标题为阿语且外层方向为 `TextDirection.rtl`，并逐一断言全部 5 处 `m68_*_technical_ltr` 守卫均为 `TextDirection.ltr` 且内部包含非空、无中文的真实纯技术 `Text`。
+2. **X55 布局状态调用侧边界**：本分支基线为 `69dc1e4a`（严守不 rebase 规则，本地尚无 X55 合入的 `localizedStatusMessage()` / `localizedStorageDescription()`），为保持零额外合入冲突与严格 8 文件边界，明确留归 M68 合入后基于 `72fefeaa+` 的下一微切片统一接入 `desktop_workbench_shell.dart:2437–2447`。
+3. **R5 实测**：`flutter analyze --no-pub` 7 项零问题；串行 4 套件 `22/22 All tests passed!`（`M68 6/6` + `X43 6/6` + `M62 5/5` + `M36 5/5`）。
+
+| R5 | 2027-01-01 | 美术设计 | 按 `@啾啾` R4 意见将 `ModelPackManager` 标题 5 语化并跟随界面方向、5 处 LTR 守卫全部改为真实纯技术标识文本、补实 T3 守卫内文本断言并明确 X55 布局状态调用侧留归后续微切片 |

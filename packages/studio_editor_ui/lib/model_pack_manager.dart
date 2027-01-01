@@ -582,10 +582,20 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
       child: ExpansionTile(
         leading: editingBayPanelLeading(EditingBayPanelId.modelPackManager),
         key: const Key('model-pack-manager-panel'),
-        title: const Directionality(
-          key: Key('m68_model_pack_manager_technical_ltr'),
+        title: Text(m68ModelPackPanelTitleOf(context)),
+        subtitle: Directionality(
+          key: const Key('m68_model_pack_manager_technical_ltr'),
           textDirection: TextDirection.ltr,
-          child: Text('Model packs and AI capability readiness'),
+          child: Text(
+            'PACKS:${catalog.packs.length} · LOCAL_ONLY',
+            style: TextStyle(
+              fontSize: 10,
+              fontFamily: 'monospace',
+              color: Color(_palette.textSecondary),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         children: [
           _darkSectionCard(

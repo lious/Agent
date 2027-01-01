@@ -165,3 +165,18 @@ String m68ShellPanelHostX2Title(StudioUiLocale locale) => _pick(
   es: 'Cómputo multidispositivo en sesión y entrega de proyecto (X2)',
   ar: 'الحوسبة عبر الأجهزة وتسليم المشروع داخل الجلسة (X2)',
 );
+
+String m68ModelPackPanelTitleOf(BuildContext context) {
+  final scope = WorkbenchLocaleScope.maybeOf(context);
+  if (scope == null) {
+    return 'Model packs and AI capability readiness';
+  }
+  return _pick(
+    scope.locale,
+    zh: '模型包与本地 AI 能力就绪',
+    en: 'Model packs and AI capability readiness',
+    ja: 'モデルパックとローカル AI 準備状況',
+    es: 'Paquetes de modelos y preparación de IA local',
+    ar: 'حزم النماذج وجاهزية قدرات الذكاء الاصطناعي المحلي',
+  );
+}

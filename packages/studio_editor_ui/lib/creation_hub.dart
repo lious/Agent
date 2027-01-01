@@ -205,34 +205,50 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   }
 
   Widget _themeToggleButton(BuildContext context) {
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: _themeBarOpen,
-        enabled: true,
-        label: m68AppearanceThemeLabel(m68LocaleOf(context)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: EditingBayTokens.minTouch,
-            minHeight: EditingBayTokens.minTouch,
-          ),
-          child: IconButton(
-            key: CreationHubScreen.themeToggleKey,
-            tooltip: m68AppearanceThemeLabel(m68LocaleOf(context)),
-            icon: const Directionality(
-              key: Key('m68_creation_hub_technical_ltr'),
-              textDirection: TextDirection.ltr,
-              child: Icon(Icons.palette_outlined),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Directionality(
+          key: const Key('m68_creation_hub_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text(
+            'HUB:STUDIO',
+            style: TextStyle(
+              fontSize: 10,
+              fontFamily: 'monospace',
+              color: Color(EditingBayPalette.of(context).textSecondary),
             ),
-            onPressed: () {
-              setState(() {
-                _themeBarOpen = !_themeBarOpen;
-                if (_themeBarOpen) _languagePickerOpen = false;
-              });
-            },
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
+        const SizedBox(width: 4),
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: _themeBarOpen,
+            enabled: true,
+            label: m68AppearanceThemeLabel(m68LocaleOf(context)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: IconButton(
+                key: CreationHubScreen.themeToggleKey,
+                tooltip: m68AppearanceThemeLabel(m68LocaleOf(context)),
+                icon: const Icon(Icons.palette_outlined),
+                onPressed: () {
+                  setState(() {
+                    _themeBarOpen = !_themeBarOpen;
+                    if (_themeBarOpen) _languagePickerOpen = false;
+                  });
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
