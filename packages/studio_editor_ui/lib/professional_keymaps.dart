@@ -4,7 +4,10 @@ import 'package:studio_interchange/studio_interchange.dart';
 
 import 'professional_workbench_controller.dart';
 import 'desktop_interaction.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_locale.dart';
+import 'workbench_mediabin_keymaps_monitor_3panels_i18n.dart';
 
 KeymapPlatform professionalKeymapPlatform(
   DesktopInteractionPlatform platform,
@@ -14,12 +17,7 @@ KeymapPlatform professionalKeymapPlatform(
           platform == DesktopInteractionPlatform.webWindows
     ? KeymapPlatform.windows
     : KeymapPlatform.linux;
-const _names = {
-  'defaultStudio': 'Studio 默认',
-  'jianyingStyle': '剪映风格',
-  'premiereStyle': 'Premiere',
-  'resolveStyle': 'DaVinci Resolve',
-};
+const _builtInPresetIds = A52KeymapsStrings.builtInPresetIds;
 
 const _catalog = KeymapPresetCatalog();
 
@@ -217,7 +215,7 @@ bool professionalKeymapTakesOver(Map<String, dynamic> data) =>
     _hasCustom(data['keymapCustomPreset']);
 
 String _presetIdOf(Map<String, dynamic> data) =>
-    _names.containsKey(data['keymap'])
+    _builtInPresetIds.contains(data['keymap'])
     ? data['keymap'] as String
     : 'defaultStudio';
 
@@ -332,7 +330,7 @@ KeymapPreset? _customBase(Object? raw, KeymapPlatform platform) {
       platform: platform,
       bindings: bindings,
       basePreset:
-          json['basePreset'] is String && _names.containsKey(json['basePreset'])
+          json['basePreset'] is String && _builtInPresetIds.contains(json['basePreset'])
           ? json['basePreset'] as String
           : null,
     );
@@ -417,7 +415,7 @@ List<ProfessionalKeymapConflict> professionalKeymapConflicts(
 // Reserved keys (R5 4.3)
 // ---------------------------------------------------------------------------
 
-String? professionalReservedKeyReason(
+String? _reservedKeyLabel(
   String key,
   Set<KeyModifier> modifiers,
   DesktopInteractionPlatform platform,
@@ -429,34 +427,44 @@ String? professionalReservedKeyReason(
     KeyBinding(actionId: '', key: k, modifiers: modifiers),
     p,
   );
-  String reason() => '$label 为系统/浏览器保留键，无法绑定';
   final onlyShiftOrNone =
       mods.isEmpty || (mods.length == 1 && mods.contains(KeyModifier.shift));
   if (onlyShiftOrNone && (k == 'Tab' || k == 'Escape' || k == 'Enter')) {
-    return reason();
+    return label;
   }
-  if (k == 'F12') return reason();
+  if (k == 'F12') return label;
   if (p == KeymapPlatform.macOS) {
     const metaKeys = {'Q', 'W', 'H', 'M', 'Tab', 'Space', 'T', 'N', 'L'};
     if (mods.length == 1 &&
         mods.contains(KeyModifier.meta) &&
         metaKeys.contains(k)) {
-      return reason();
+      return label;
     }
   } else {
     const ctrlKeys = {'W', 'Q', 'T', 'N', 'L', 'Tab'};
     if (mods.length == 1 &&
         mods.contains(KeyModifier.ctrl) &&
         ctrlKeys.contains(k)) {
-      return reason();
+      return label;
     }
     if (mods.length == 1 &&
         mods.contains(KeyModifier.alt) &&
         (k == 'F4' || k == 'Tab')) {
-      return reason();
+      return label;
     }
   }
   return null;
+}
+
+String? professionalReservedKeyReason(
+  String key,
+  Set<KeyModifier> modifiers,
+  DesktopInteractionPlatform platform, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
+  final label = _reservedKeyLabel(key, modifiers, platform);
+  if (label == null) return null;
+  return A52KeymapsStrings(locale).reservedKeyReason(label);
 }
 
 // ---------------------------------------------------------------------------
@@ -537,10 +545,12 @@ class ProfessionalKeymapEditResult {
   const ProfessionalKeymapEditResult._(
     this.ok, {
     this.error,
+    this.structuredError,
     this.conflicts = const [],
   });
   final bool ok;
   final String? error;
+  final A52KeymapEditError? structuredError;
   final List<KeyBinding> conflicts;
   bool get needsReplace => conflicts.isNotEmpty;
 }
@@ -556,19 +566,25 @@ ProfessionalKeymapEditResult setProfessionalKeyBinding(
   required String key,
   Set<KeyModifier> modifiers = const {},
   bool replace = false,
+  StudioUiLocale locale = StudioUiLocale.zhHans,
 }) {
+  final strings = A52KeymapsStrings(locale);
   final p = professionalKeymapPlatform(platform);
   final canonical = canonicalKeyName(key);
   if (canonical.isEmpty) {
-    return const ProfessionalKeymapEditResult._(false, error: '请选择键名');
+    return ProfessionalKeymapEditResult._(
+      false,
+      error: strings.selectKeyError,
+      structuredError: const A52KeymapEditError.selectKey(),
+    );
   }
-  final reserved = professionalReservedKeyReason(
-    canonical,
-    modifiers,
-    platform,
-  );
-  if (reserved != null) {
-    return ProfessionalKeymapEditResult._(false, error: reserved);
+  final reservedLabel = _reservedKeyLabel(canonical, modifiers, platform);
+  if (reservedLabel != null) {
+    return ProfessionalKeymapEditResult._(
+      false,
+      error: strings.reservedKeyReason(reservedLabel),
+      structuredError: A52KeymapEditError.reservedKey(reservedLabel),
+    );
   }
   final effective = selectedProfessionalKeymap(c, p);
   final target = _resolvedId(canonical, modifiers, p);
@@ -602,7 +618,7 @@ ProfessionalKeymapEditResult setProfessionalKeyBinding(
   final chord = storedChord(canonical, modifiers);
   if (!begin.suppressed.contains(chord)) begin.suppressed.add(chord);
   begin.next['keymapOverrides'] = overrides;
-  _commit(c, begin.next, begin.suppressed, '快捷键已修改：$actionId');
+  _commit(c, begin.next, begin.suppressed, strings.keyUpdated(actionId));
   return const ProfessionalKeymapEditResult._(true);
 }
 
@@ -612,6 +628,7 @@ void clearProfessionalKeyBinding(
   DesktopInteractionPlatform platform, {
   required String actionId,
   String context = 'global',
+  StudioUiLocale locale = StudioUiLocale.zhHans,
 }) {
   final p = professionalKeymapPlatform(platform);
   final begin = _beginMutation(c, p);
@@ -619,7 +636,7 @@ void clearProfessionalKeyBinding(
     ..removeWhere((o) => _sameTarget(o, actionId, context))
     ..add(_overrideMap('remove', actionId, context));
   begin.next['keymapOverrides'] = overrides;
-  _commit(c, begin.next, begin.suppressed, '快捷键已清除：$actionId');
+  _commit(c, begin.next, begin.suppressed, A52KeymapsStrings(locale).keyCleared(actionId));
 }
 
 /// Restores one action to the base scheme by deleting its override records.
@@ -628,35 +645,39 @@ void restoreProfessionalKeyBinding(
   DesktopInteractionPlatform platform, {
   required String actionId,
   String context = 'global',
+  StudioUiLocale locale = StudioUiLocale.zhHans,
 }) {
   final p = professionalKeymapPlatform(platform);
   final begin = _beginMutation(c, p);
   final overrides = _rawOverrides(c.data)
     ..removeWhere((o) => _sameTarget(o, actionId, context));
   begin.next['keymapOverrides'] = overrides;
-  _commit(c, begin.next, begin.suppressed, '快捷键已恢复默认：$actionId');
+  _commit(c, begin.next, begin.suppressed, A52KeymapsStrings(locale).keyRestored(actionId));
 }
 
 /// Restores every action of the current preset to its default.
 void resetAllProfessionalKeyBindings(
   ProfessionalWorkbenchController c,
-  DesktopInteractionPlatform platform,
-) {
+  DesktopInteractionPlatform platform, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
   final p = professionalKeymapPlatform(platform);
   final begin = _beginMutation(c, p);
   begin.next.remove('keymapOverrides');
   begin.next.remove('keymapCustomPreset');
   _mergeChords(begin.suppressed, professionalKeymapBase(c, p).bindings);
-  _commit(c, begin.next, begin.suppressed, '快捷键已恢复全部默认');
+  _commit(c, begin.next, begin.suppressed, A52KeymapsStrings(locale).allRestored);
 }
 
 /// Switches the built-in preset, clearing overrides and the custom preset.
 void selectProfessionalKeymapPreset(
   ProfessionalWorkbenchController c,
   DesktopInteractionPlatform platform,
-  String presetId,
-) {
-  if (!_names.containsKey(presetId)) return;
+  String presetId, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
+  if (!_builtInPresetIds.contains(presetId)) return;
+  final strings = A52KeymapsStrings(locale);
   final p = professionalKeymapPlatform(platform);
   final begin = _beginMutation(c, p, seedCurrent: false);
   begin.next['keymap'] = presetId;
@@ -666,7 +687,7 @@ void selectProfessionalKeymapPreset(
     begin.suppressed,
     _catalog.builtIn(presetId, platform: p).bindings,
   );
-  _commit(c, begin.next, begin.suppressed, '快捷键方案：${_names[presetId]}');
+  _commit(c, begin.next, begin.suppressed, strings.presetSelected(strings.presetName(presetId)));
 }
 
 String exportProfessionalKeymapJson(
@@ -680,10 +701,12 @@ class ProfessionalKeymapImportResult {
   const ProfessionalKeymapImportResult({
     required this.ok,
     this.errors = const [],
+    this.structuredErrors = const [],
     this.warnings = const [],
   });
   final bool ok;
   final List<String> errors;
+  final List<A52KeymapImportError> structuredErrors;
   final List<String> warnings;
 }
 
@@ -692,13 +715,18 @@ class ProfessionalKeymapImportResult {
 ProfessionalKeymapImportResult importProfessionalKeymapJson(
   ProfessionalWorkbenchController c,
   DesktopInteractionPlatform platform,
-  String text,
-) {
+  String text, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) {
+  final strings = A52KeymapsStrings(locale);
   final p = professionalKeymapPlatform(platform);
   final result = _catalog.importJson(text);
   final errors = <String>[
     for (final w in result.warnings)
       if (w.severity == WarningSeverity.error) w.message,
+  ];
+  final structuredErrors = <A52KeymapImportError>[
+    for (final e in errors) A52KeymapImportError.raw(e),
   ];
   final warnings = <String>[
     for (final w in result.warnings)
@@ -706,17 +734,32 @@ ProfessionalKeymapImportResult importProfessionalKeymapJson(
   ];
   final preset = result.preset;
   if (preset == null || errors.isNotEmpty) {
+    final finalStructured = structuredErrors.isEmpty
+        ? const [A52KeymapImportError.cannotParseJson()]
+        : structuredErrors;
     return ProfessionalKeymapImportResult(
       ok: false,
-      errors: errors.isEmpty ? const ['无法解析快捷键 JSON'] : errors,
+      errors: errors.isEmpty ? [strings.cannotParseJson] : errors,
+      structuredErrors: finalStructured,
     );
   }
   for (final b in preset.bindings) {
-    final reason = professionalReservedKeyReason(b.key, b.modifiers, platform);
-    if (reason != null) errors.add('${b.actionId}：$reason');
+    final reservedLabel = _reservedKeyLabel(b.key, b.modifiers, platform);
+    if (reservedLabel != null) {
+      final item = A52KeymapImportError.reservedKeyForAction(
+        b.actionId,
+        reservedLabel,
+      );
+      structuredErrors.add(item);
+      errors.add(strings.formatImportError(item));
+    }
   }
   if (errors.isNotEmpty) {
-    return ProfessionalKeymapImportResult(ok: false, errors: errors);
+    return ProfessionalKeymapImportResult(
+      ok: false,
+      errors: errors,
+      structuredErrors: structuredErrors,
+    );
   }
   final begin = _beginMutation(c, p);
   // Imported chords and chords of the effective scheme before import.
@@ -725,9 +768,9 @@ ProfessionalKeymapImportResult importProfessionalKeymapJson(
   // the preset is read back.
   begin.next['keymapCustomPreset'] = preset.toJson();
   begin.next.remove('keymapOverrides');
-  _commit(c, begin.next, begin.suppressed, '快捷键方案已导入：${preset.name}');
+  _commit(c, begin.next, begin.suppressed, strings.presetImported(preset.name));
   if (warnings.isNotEmpty) {
-    c.session.professionalStatus('快捷键导入完成，有提示：${warnings.join('；')}');
+    c.session.professionalStatus(strings.importCompletedWithWarnings(warnings));
   }
   return ProfessionalKeymapImportResult(ok: true, warnings: warnings);
 }
@@ -945,10 +988,10 @@ class _ProfessionalKeymapsInlinePanelState
   /// Explicit ctrl on macOS or explicit meta elsewhere, kept as imported.
   KeyModifier? _explicitOther;
   bool _capturing = false;
-  String? _error;
+  A52KeymapEditError? _error;
   List<KeyBinding> _pendingConflicts = const [];
   final _importController = TextEditingController();
-  List<String> _importErrors = const [];
+  List<A52KeymapImportError> _importErrors = const [];
   bool _showExport = false;
   final _captureFocus = FocusNode(debugLabel: 'pro-keymap-capture');
 
@@ -1019,7 +1062,8 @@ class _ProfessionalKeymapsInlinePanelState
       return;
     }
     setState(() {
-      _error = result.error;
+      _error = result.structuredError ??
+          (result.error == null ? null : A52KeymapEditError.raw(result.error!));
       _pendingConflicts = result.conflicts;
     });
   }
@@ -1041,7 +1085,7 @@ class _ProfessionalKeymapsInlinePanelState
             ? KeyModifier.meta
             : null;
         _capturing = false;
-        _error = selectable ? null : '该按键不能在表单中选择：${captured.key}';
+        _error = selectable ? null : A52KeymapEditError.unselectableCapturedKey(captured.key);
       });
     }
     // Consume every key while capturing so nothing reaches the workbench.
@@ -1071,7 +1115,7 @@ class _ProfessionalKeymapsInlinePanelState
     ),
   );
 
-  Widget _editor(KeyBinding b) {
+  Widget _editor(KeyBinding b, A52KeymapsStrings strings) {
     return Focus(
       focusNode: _captureFocus,
       onKeyEvent: _onCaptureKey,
@@ -1093,7 +1137,7 @@ class _ProfessionalKeymapsInlinePanelState
               children: [
                 _check(
                   'pro-keymap-mod-primary',
-                  'Primary（⌘/Ctrl）',
+                  strings.primaryModifierLabel,
                   _primary,
                   (v) => setState(() => _primary = v),
                 ),
@@ -1134,13 +1178,13 @@ class _ProfessionalKeymapsInlinePanelState
                     setState(() => _capturing = true);
                     _captureFocus.requestFocus();
                   },
-                  child: Text(_capturing ? '请按下快捷键…' : '按键录入'),
+                  child: Text(_capturing ? strings.pressShortcutPrompt : strings.captureKey),
                 ),
                 TextButton(
                   key: const Key('pro-keymap-apply'),
                   style: _buttonStyle,
                   onPressed: () => _apply(b),
-                  child: const Text('应用'),
+                  child: Text(strings.apply),
                 ),
                 TextButton(
                   key: const Key('pro-keymap-clear'),
@@ -1154,25 +1198,25 @@ class _ProfessionalKeymapsInlinePanelState
                     );
                     _closeEdit();
                   },
-                  child: const Text('清除绑定'),
+                  child: Text(strings.clearBinding),
                 ),
                 TextButton(
                   key: const Key('pro-keymap-cancel'),
                   style: _buttonStyle,
                   onPressed: _closeEdit,
-                  child: const Text('取消'),
+                  child: Text(strings.cancel),
                 ),
               ],
             ),
             if (_error != null)
               Text(
-                _error!,
+                strings.formatEditError(_error!),
                 key: const Key('pro-keymap-edit-error'),
                 style: const TextStyle(color: Colors.redAccent),
               ),
             if (_pendingConflicts.isNotEmpty) ...[
               Text(
-                '快捷键冲突：已被 ${_pendingConflicts.map((o) => o.description.isEmpty ? o.actionId : o.description).join(' / ')} 占用',
+                strings.conflictOccupiedBy(_pendingConflicts.map((o) => o.description.isEmpty ? o.actionId : o.description).join(' / ')),
                 key: const Key('pro-keymap-edit-conflict'),
               ),
               Wrap(
@@ -1183,13 +1227,13 @@ class _ProfessionalKeymapsInlinePanelState
                     style: _buttonStyle,
                     onPressed: () =>
                         setState(() => _pendingConflicts = const []),
-                    child: const Text('取消'),
+                    child: Text(strings.cancel),
                   ),
                   TextButton(
                     key: const Key('pro-keymap-conflict-replace'),
                     style: _buttonStyle,
                     onPressed: () => _apply(b, replace: true),
-                    child: const Text('替换（清除原动作绑定）'),
+                    child: Text(strings.replaceClearOriginal),
                   ),
                 ],
               ),
@@ -1205,18 +1249,22 @@ class _ProfessionalKeymapsInlinePanelState
     return AnimatedBuilder(
       animation: c.session,
       builder: (context, _) {
+        final locale =
+            WorkbenchLocaleScope.maybeOf(context)?.locale ??
+            StudioUiLocale.zhHans;
+        final strings = A52KeymapsStrings(locale);
         final preset = selectedProfessionalKeymap(c, p);
         final conflicts = professionalKeymapConflicts(preset, p);
         final conflictIds = <String>{
           for (final conflict in conflicts) conflict.resolvedId,
         };
         final custom = professionalKeymapUsesCustomPreset(c, p);
-        final showCustomItem = custom && !_names.containsKey(preset.id);
+        final showCustomItem = custom && !_builtInPresetIds.contains(preset.id);
         final dropdownValue = showCustomItem
             ? 'custom'
-            : _names.containsKey(preset.id)
+            : _builtInPresetIds.contains(preset.id)
             ? preset.id
-            : custom && _names.containsKey(preset.basePreset)
+            : custom && _builtInPresetIds.contains(preset.basePreset)
             ? preset.basePreset!
             : 'defaultStudio';
         final ignored = ignoredProfessionalKeymapOverrides(c);
@@ -1255,9 +1303,27 @@ class _ProfessionalKeymapsInlinePanelState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                '快捷键方案',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    strings.keymapPresetsTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Directionality(
+                    key: const Key('a52_professional_keymaps_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${p.name} · ${preset.id} · ${conflicts.length}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(EditingBayPalette.of(context).textSecondary),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               DropdownButton<String>(
@@ -1265,10 +1331,16 @@ class _ProfessionalKeymapsInlinePanelState
                 isExpanded: true,
                 value: dropdownValue,
                 items: [
-                  for (final e in _names.entries)
-                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  for (final id in _builtInPresetIds)
+                    DropdownMenuItem(
+                      value: id,
+                      child: Text(strings.presetName(id)),
+                    ),
                   if (showCustomItem)
-                    const DropdownMenuItem(value: 'custom', child: Text('自定义')),
+                    DropdownMenuItem(
+                      value: 'custom',
+                      child: Text(strings.customPreset),
+                    ),
                 ],
                 onChanged: (v) {
                   if (v != null && v != 'custom') {
@@ -1278,7 +1350,7 @@ class _ProfessionalKeymapsInlinePanelState
                 },
               ),
               Text(
-                '冲突检测：${conflicts.length}',
+                strings.conflictCheck(conflicts.length),
                 key: const Key('pro-keymap-conflicts'),
               ),
               for (final conflict in conflicts)
@@ -1287,9 +1359,9 @@ class _ProfessionalKeymapsInlinePanelState
                   key: Key('pro-keymap-conflict-${conflict.resolvedId}'),
                 ),
               if (ignored > 0)
-                const Text('已忽略无效自定义绑定', key: Key('pro-keymap-ignored')),
-              const Text('未接通动作会明确提示，不冒充已执行；输入框保持防误触。原有未覆盖快捷键保留。'),
-              if (isWeb) const Text('浏览器可能优先拦截 Ctrl/⌘+W/T/N/L 等标签页快捷键。'),
+                Text(strings.ignoredInvalidOverrides, key: const Key('pro-keymap-ignored')),
+              Text(strings.unconnectedActionHint),
+              if (isWeb) Text(strings.webBrowserInterceptHint),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
@@ -1299,7 +1371,7 @@ class _ProfessionalKeymapsInlinePanelState
                     resetAllProfessionalKeyBindings(c, platform);
                     _closeEdit();
                   },
-                  child: const Text('恢复全部默认'),
+                  child: Text(strings.resetAllDefaults),
                 ),
               ),
               for (final b in rows) ...[
@@ -1321,16 +1393,16 @@ class _ProfessionalKeymapsInlinePanelState
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            b.key.isEmpty ? '未绑定' : _catalog.displayLabel(b, p),
+                            b.key.isEmpty ? strings.unbound : _catalog.displayLabel(b, p),
                             key: Key('pro-keymap-label-${b.actionId}'),
                           ),
                           if (!professionalActionConnected(b.actionId))
-                            const Text('未接入执行器'),
+                            Text(strings.executorUnconnected),
                           TextButton(
                             key: Key('pro-keymap-edit-${b.actionId}'),
                             style: _buttonStyle,
                             onPressed: () => _startEdit(b),
-                            child: const Text('修改'),
+                            child: Text(strings.edit),
                           ),
                           TextButton(
                             key: Key('pro-keymap-restore-${b.actionId}'),
@@ -1341,14 +1413,14 @@ class _ProfessionalKeymapsInlinePanelState
                               actionId: b.actionId,
                               context: b.context,
                             ),
-                            child: const Text('恢复默认'),
+                            child: Text(strings.restoreDefault),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                if (_editing == _rowId(b)) _editor(b),
+                if (_editing == _rowId(b)) _editor(b, strings),
               ],
               const Divider(),
               Align(
@@ -1357,7 +1429,7 @@ class _ProfessionalKeymapsInlinePanelState
                   key: const Key('pro-keymap-export-toggle'),
                   style: _buttonStyle,
                   onPressed: () => setState(() => _showExport = !_showExport),
-                  child: const Text('导出 JSON'),
+                  child: Text(strings.exportJson),
                 ),
               ),
               if (_showExport) ...[
@@ -1375,7 +1447,7 @@ class _ProfessionalKeymapsInlinePanelState
                         text: exportProfessionalKeymapJson(c, platform),
                       ),
                     ),
-                    child: const Text('复制 JSON'),
+                    child: Text(strings.copyJson),
                   ),
                 ),
               ],
@@ -1384,7 +1456,7 @@ class _ProfessionalKeymapsInlinePanelState
                 controller: _importController,
                 minLines: 2,
                 maxLines: 6,
-                decoration: const InputDecoration(labelText: '导入 JSON'),
+                decoration: InputDecoration(labelText: strings.importJsonLabel),
               ),
               Align(
                 alignment: Alignment.centerLeft,
@@ -1397,15 +1469,15 @@ class _ProfessionalKeymapsInlinePanelState
                       platform,
                       _importController.text,
                     );
-                    setState(() => _importErrors = r.ok ? const [] : r.errors);
+                    setState(() => _importErrors = r.ok ? const [] : r.structuredErrors);
                     if (r.ok) _closeEdit();
                   },
-                  child: const Text('校验并导入'),
+                  child: Text(strings.validateAndImport),
                 ),
               ),
               for (final e in _importErrors)
                 Text(
-                  e,
+                  strings.formatImportError(e),
                   key: const Key('pro-keymap-import-error'),
                   style: const TextStyle(color: Colors.redAccent),
                 ),
@@ -1423,28 +1495,33 @@ Future<void> showProfessionalKeymaps(
   DesktopInteractionPlatform platform,
 ) => showDialog<void>(
   context: context,
-  builder: (context) => AlertDialog(
-    title: const Text('快捷键方案'),
-    content: SizedBox(
-      width: (MediaQuery.sizeOf(context).width - 64).clamp(240.0, 600.0),
-      child: SingleChildScrollView(
-        child: ProfessionalKeymapsInlinePanel(
-          controller: c,
-          platform: platform,
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(
-            EditingBayTokens.minTouch,
-            EditingBayTokens.minTouch,
+  builder: (context) {
+    final locale =
+        WorkbenchLocaleScope.maybeOf(context)?.locale ?? StudioUiLocale.zhHans;
+    final strings = A52KeymapsStrings(locale);
+    return AlertDialog(
+      title: Text(strings.keymapPresetsTitle),
+      content: SizedBox(
+        width: (MediaQuery.sizeOf(context).width - 64).clamp(240.0, 600.0),
+        child: SingleChildScrollView(
+          child: ProfessionalKeymapsInlinePanel(
+            controller: c,
+            platform: platform,
           ),
         ),
-        onPressed: () => Navigator.pop(context),
-        child: const Text('关闭'),
       ),
-    ],
-  ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(
+              EditingBayTokens.minTouch,
+              EditingBayTokens.minTouch,
+            ),
+          ),
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.close),
+        ),
+      ],
+    );
+  },
 );

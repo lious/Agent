@@ -12,6 +12,7 @@ import 'professional_nle_adapter.dart';
 import 'project_asset_lifecycle_controls.dart';
 import 'streaming_archive_panel.dart';
 import 'workbench_locale.dart';
+import 'workbench_mediabin_keymaps_monitor_3panels_i18n.dart';
 import 'workbench_session.dart';
 
 /// Slice 2: inherit an ancestor language scope, otherwise bind the shared
@@ -186,11 +187,10 @@ class MediaProxyToolbar extends StatelessWidget {
   }
 }
 
-String proxyLabel(ProxyMode mode) => switch (mode) {
-  ProxyMode.original => '原片',
-  ProxyMode.half => '1/2 代理',
-  ProxyMode.quarter => '1/4 代理',
-};
+String proxyLabel(
+  ProxyMode mode, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) => A52MediaBinStrings(locale).proxyLabel(mode);
 
 class MediaBinPanel extends StatefulWidget {
   const MediaBinPanel({
@@ -594,7 +594,7 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
       final nowUtc = session.backgroundSchedulerClock().toUtc();
       final seq = ++_cacheCleanupSeq;
       final operation = clearUnpinned ? 'clear_unpinned' : 'enforce_quota_lru';
-      final titleZh = clearUnpinned ? '清空非 pin 媒体缓存' : '按配额清理 LRU 媒体缓存';
+      final titleZh = const A52MediaBinStrings(StudioUiLocale.zhHans).cacheCleanupTitle(clearUnpinned: clearUnpinned);
 
       bool isCanceledOrStale() =>
           !isSameContext() ||
@@ -964,9 +964,9 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
             estimatedBytes: 256 * 1024,
             userInitiated: true,
             createdAt: nowUtc,
-            metadata: const {
+            metadata: {
               'operation': 'collect_external_media',
-              'titleZh': '收纳工程素材',
+              'titleZh': const A52MediaBinStrings(StudioUiLocale.zhHans).collectExternalMediaTitle,
             },
           ),
           (context) async {
@@ -1124,6 +1124,17 @@ class _MediaBinPanelState extends State<MediaBinPanel> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        Directionality(
+                          key: const Key('a52_media_bin_technical_ltr'),
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '$totalMedia/$offlineMedia · ${widget.session.proxyMode.name}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(palette.textSecondary),
+                            ),
+                          ),
+                        ),
                         Semantics(
                           key: MediaBinPanel.statusBadgeKey,
                           liveRegion: true,
