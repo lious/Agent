@@ -146,6 +146,11 @@ void main() {
           final liveRestore = layoutCtrl.localizedStatusMessage(locale);
           final liveAi = LocalAiBackgroundKind.stemSplit.localizedTitle(locale);
           expect(liveEdge, isNotNull);
+          expect(find.byKey(const Key('x55_live_panel_status')), findsOneWidget);
+          expect(
+            tester.widget<Text>(find.byKey(const Key('x55_live_panel_status'))).data,
+            liveEdge,
+          );
           expect(liveRestore, isNotNull);
           expect(liveAi, isNotEmpty);
           if (locale == StudioUiLocale.en ||
@@ -195,6 +200,13 @@ void main() {
         );
         await tester.pump();
 
+        expect(
+          Directionality.of(
+            tester.element(find.byType(ProfessionalEditingToolbar)),
+          ),
+          TextDirection.rtl,
+          reason: 'Outer Arabic locale tree must resolve to TextDirection.rtl',
+        );
         for (final guardKey in const <Key>[
           Key('x55_pro_panels_technical_ltr'),
           Key('x55_state_view_technical_ltr'),
@@ -296,8 +308,41 @@ void main() {
         final forbidden = <RegExp>[
           RegExp(r"import\s+'dart:(io|ffi|html)'"),
           RegExp(r"import\s+'package:flutter/material\.dart'"),
+          RegExp(r"import\s+'package:studio_sdk/studio_sdk\.dart'"),
           RegExp(r'runtimeType\.toString\(\)'),
+          RegExp(r'showModalBottomSheet\b'),
+          RegExp(r'剪映式'),
         ];
+        const strictUiFiles = <String>[
+          'lib/workbench_propanels_models_localai_stateview_4panels_i18n.dart',
+          'lib/studio_workbench_models.dart',
+          'lib/local_ai_background_tasks.dart',
+          'lib/workbench_state_view.dart',
+        ];
+        final strictOnly = <RegExp>[
+          RegExp(r'Color\(0x'),
+          RegExp(r'\bshowDialog\b'),
+          RegExp(r'\bAlertDialog\b'),
+        ];
+        const strictClockFreeFiles = <String>[
+          'lib/workbench_propanels_models_localai_stateview_4panels_i18n.dart',
+          'lib/workbench_state_view.dart',
+        ];
+        for (final rel in strictClockFreeFiles) {
+          final src = File(rel).readAsStringSync();
+          expect(RegExp(r'DateTime\.now\(').hasMatch(src), isFalse, reason: '$rel uses DateTime.now');
+          expect(RegExp(r'\bTimer\.').hasMatch(src), isFalse, reason: '$rel uses Timer.');
+        }
+        for (final rel in strictUiFiles) {
+          final src = File(rel).readAsStringSync();
+          for (final pat in strictOnly) {
+            expect(
+              pat.hasMatch(src),
+              isFalse,
+              reason: '$rel matched strict forbidden pattern ${pat.pattern}',
+            );
+          }
+        }
         for (final rel in targets) {
           final src = File(rel).readAsStringSync();
           for (final pat in forbidden) {

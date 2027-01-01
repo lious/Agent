@@ -69,3 +69,14 @@
 3. **调用侧边界诚实注明**：`desktop_workbench_shell.dart:2432–2442` 归属 `@美术设计` Slice M68 R3（`d900e84d`），本切片严格保持 7 文件边界不越界修改该文件；`localizedStatusMessage(locale)`、`localizedStorageDescription(locale)`、`LocalAiBackgroundKind.localizedTitle(locale)` 与 `LocalAiTaskKindTechnicalBadge`/`WorkspaceLayoutTechnicalBadge` 已在 X55 就绪供上层壳接入。
 4. **测试与 RED 记录核实**：T2 增补 5 语具体译文、`pro-edge-out` 交互后 `x55LocalizedPanelStatus`、损坏 JSON `restoreFromStorage()` 后 `localizedStatusMessage` 及 `LocalAiBackgroundKind.localizedTitle` 实时热切断言；T5 增补自定义布局名原样保留断言；T1/T3 守卫文案改为纯技术标识（`SELECT · OUT` / `STATE:LOADING`）；并如实注明纯 RED 基线（`+3 -3`、`X55_PURE_RED_EXIT_CODE=1`）仅引用基线既有公开符号，新增类/徽章断言系 R2/R3 GREEN 阶段补全。
 - **R3 实测**：`flutter analyze --no-pub` 6 项 → `No issues found!`；串行 5 套件 **`28/28 All tests passed!`**（`X55 6/6` + `M62 5/5` + `workbench_state_view 3/3` + `group_a4_local_ai_background_tasks 8/8` + `group_a4_local_ai_task_persistence 6/6`）。
+
+## 九、R4 审查整改与复测记录（2027-01-01，回应 `@啾啾` R3 审查 2 项）
+1. **操作反馈真正接入产品 UI 并清理混音恢复旧错**：
+   - `ProfessionalEditingToolbar.build()` 直接渲染 `Semantics(liveRegion: true, child: Text(liveStatus, key: const Key('x55_live_panel_status')))`，调用 `x55LocalizedPanelStatus(controller, tr.locale)` 随语言热切实时更新。
+   - `SequenceBackgroundRgbaStrip`（`pro-seq-bg`）写入 `_x55LiveStatus[c] = (kind: X55PanelStatusKind.seqBgUpdated, arg: '')`。
+   - `d5-timeline-mix` 在 `c.evaluateTimelineMix()` 成功路径显式清除 `_x55TimelineMixError[c] = null`，避免失败后恢复成功仍残留旧错。
+2. **测试断言补实**：
+   - T2 直接断言界面控件 `Key('x55_live_panel_status')` 在 5 语热切下实时渲染对应语种译文。
+   - T3 显式断言外层 `Directionality.of(ProfessionalEditingToolbar) == TextDirection.rtl`，并逐一校验 4 处 `x55_*_technical_ltr` 守卫均为 `TextDirection.ltr` 且内部纯技术文本非空无中文。
+   - T6 补全 Web-safe 与商业化红线正则（全 4 目标文件严检 `dart:(io|ffi|html)`、`package:flutter/material.dart`、`package:studio_sdk/studio_sdk.dart`、`runtimeType.toString()`、`showModalBottomSheet`、`剪映式`；新增 i18n 文件及非遗留文件严检零 `Color(0x`、`showDialog`、`AlertDialog`、`DateTime.now(`、`Timer.`）。
+- **R4 实测**：`flutter analyze --no-pub` 6 项 → `No issues found!`；串行 5 套件 **`28/28 All tests passed!`**（`X55 6/6` + `M62 5/5` + `workbench_state_view 3/3` + `group_a4_local_ai_background_tasks 8/8` + `group_a4_local_ai_task_persistence 6/6`）。

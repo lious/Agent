@@ -258,6 +258,21 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (x55LocalizedPanelStatus(controller, tr.locale)
+                  case final String liveStatus) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    liveStatus,
+                    key: const Key('x55_live_panel_status'),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -337,11 +352,17 @@ class ProfessionalInspector extends StatelessWidget {
               InspectorBasicTransformCropOpacityControls(controller: c),
               SequenceBackgroundRgbaStrip(
                 document: c.nleDocument,
-                onEmitOperation: (op) => c.applyDocumentEditOperation(
-                  op,
-                  okMessage: tr.seqBgUpdated,
-                  idPrefix: 'pro-seq-bg',
-                ),
+                onEmitOperation: (op) {
+                  _x55LiveStatus[c] = (
+                    kind: X55PanelStatusKind.seqBgUpdated,
+                    arg: '',
+                  );
+                  c.applyDocumentEditOperation(
+                    op,
+                    okMessage: tr.seqBgUpdated,
+                    idPrefix: 'pro-seq-bg',
+                  );
+                },
               ),
               InspectorRasterKeyframeControls(
                 controller: c,
@@ -1082,6 +1103,7 @@ class ProfessionalInspector extends StatelessWidget {
             : () {
                 try {
                   c.evaluateTimelineMix();
+                  _x55TimelineMixError[c] = null;
                 } catch (e) {
                   c.timelineMixBuffer = null;
                   c.timelineMixAudibleTracks = [];
