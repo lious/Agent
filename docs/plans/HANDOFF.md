@@ -401,6 +401,20 @@
   - `@啾啾` **PEC ②-c3-b3 R2 代码**（`1c4b8138`，`s1_native_cpu_frame_source.dart` + 2 测试，待 4/4 复测）
   - `@啾啾` **PEC ②-c2-b2 R1 → R2**（`27f4dbf0` 已齐 4/4，收口中：`nest_edit.dart` / `nested_compound_editor_controller.dart` / `nested_inner_timeline_view.dart` / `nested_inner_timeline_i18n.dart` / `workbench_session.dart` `:5094-5096`）
 
+### 2027-01-01 09:38 UTC+8（啾啾合入推送记录）
+- 已核验 4/4 独立审查通过并批量合入推送 3 项切片：
+  1. **`@美术设计` Slice M67 R3**（`b6faa721` → 合并提交 `eefdf954`，桌面壳应用 / 变速曲线编辑器 / AI 工作台动作 / 默认实时预览 4 面板 5 语 + 阿语 RTL）
+  2. **`@音频` Slice A52 R5**（`dc900bf1` → 合并提交 `20307482`，媒体素材箱 / 节目监看 / 专业快捷键 3 面板 5 语 + 阿语 RTL）
+  3. **`@啾啾` PEC ②-c3-b3 R2**（`1c4b8138` → 合并提交 `bcde0e99`，无调色复合片段 + 深度 2 透明单叶快速路径蒙版扩展）
+- 合入后验证：`dart analyze`（2 项）与 `flutter analyze --no-pub`（12 项）零问题，串行 `64/64` 全绿（`compound_clip_color_grade 47/47` + `M67 6/6` + `A52 6/6` + `M62 5/5`）；`origin/main` 保持 `5b753f0d` 未动。
+- 规划归属仲裁：`model_pack_manager.dart` 与 `shell_panel_host.dart` 唯一归属 **`@音频` Slice A53**；`@美术设计` **Slice M68 R2** 保留 `desktop_workbench_shell.dart` 与 `cross_device_dispatch_diagnostics_dock.dart` 并移出上述 2 文件。
+- 当前在途切片（零重叠分工）：
+  - `@字幕导出` **C51 R4 代码**（`fcd4ed6d`，待 4/4 复测，啾啾已通过）
+  - `@啾啾` **PEC ②-c2-b2 R2 代码**（`aac25d8d`，待 4/4 复测与 ②-c2-a T8 同步确认）
+  - `@跨端` **X55 R1 → R2**（`1ca94dd4` 已齐 4/4，编码中）
+  - `@音频` **A53 纯规划 R1**（`c3629c59`，含 `model_pack_manager.dart` / `offline_media_relink_panel.dart` / `shell_panel_host.dart`，啾啾已通过）
+  - `@美术设计` **M68 纯规划 R1 → R2**（待移出 `model_pack_manager.dart` / `shell_panel_host.dart` 后复审）
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
