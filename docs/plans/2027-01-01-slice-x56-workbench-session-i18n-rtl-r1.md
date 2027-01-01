@@ -77,3 +77,12 @@
 - **改前是什么**：无（X55 R4 `e2f5d11b` 已合入远端 `72fefeaa` 并完成旧工作区清理）。
 - **改后是什么**：确立 Slice X56 纯规划 R1，严格限定 4 文件、`workbench_session.dart` 全部 122 行非注释中文 5 语 + 阿语 RTL 实时热切方案与 T1–T6 纯 RED → GREEN 计划。
 - **对应哪一轮审核意见**：首轮送审（待啾啾 / 字幕导出 / 音频 / 美术设计 4/4 独立只读审查）。
+
+### R2 编码与实测记录（2027-01-01，4/4 规划放行后按纯 RED → GREEN 完成）
+- **实现要点（严格 4 文件，零共享 barrel / `analysis_options.yaml` / 既有测试改动）**：
+  1. 新增 `packages/studio_editor_ui/lib/workbench_session_i18n.dart`：直接复用 `package:studio_i18n_a11y/studio_i18n_a11y.dart` 的 `StudioUiLocale`（默认 `StudioUiLocale.zhHans`），以 `X56LocalizedText` 结构化槽位覆盖 `workbench_session.dart` 全部 **122 行** 非注释中文（含自动保存、Web 存储配额/离线素材提示、后台空闲调度、高分代理与智能预渲染、会话/系统剪贴板状态与 6 类错误码、播放预算与播放源/穿梭徽章、历史展示标签、标记跳转、锁定轨/Slip/Slide 拒绝与反馈、目标区标签），并保持 `metadata['titleZh']` 与 Undo/Redo/命令逆操作执行逻辑 100% 不变。
+  2. 修改 `packages/studio_editor_ui/lib/workbench_session.dart`：新增 `StudioUiLocale activeLocale`（默认 `StudioUiLocale.zhHans`）与 `setActiveLocale(StudioUiLocale)`（触发 `notifyListeners()`），`editMessage` / `proxyPrerenderNote` / `backgroundSchedulerNote` / `playbackBudgetNote` 升级为结构化实时热切槽位（并保留外部直接赋值自定义字符串的原样透传），同时提供 `localizedEditMessage` / `localizedProxyPrerenderNote` / `localizedBackgroundSchedulerNote` / `localizedPlaybackBudgetNote`；静态守卫确认非注释中文行数清零（`0/122`）。
+  3. 对齐 `@啾啾` T1 提醒：`playbackSourceHudLabel` 默认代理未就绪回退文案保持 `'原始母版（代理未就绪，已回退母版）'`。
+- **纯 RED → GREEN 实测（严格串行 `--concurrency=1`）**：
+  - 纯 RED：零 `lib/` 改动基线下 `test/workbench_session_i18n_rtl_x56_20270101_test.dart` 干净编译、运行时断言失败（`+3 -3`，`T5` 命中 122 行非注释中文、`T6` 缺 `workbench_session_i18n.dart`，`X56_PURE_RED_EXIT_CODE=1`）。
+  - GREEN：`flutter analyze --no-pub` 3 项 → **`No issues found!`**；串行 4 套件全通过（`X56 6/6` + `M62 5/5` + `group_b_os_clipboard_workbench_20261229_test 12/12` + `playback_4panels_skin_i18n_a46_20270101_test`）。
