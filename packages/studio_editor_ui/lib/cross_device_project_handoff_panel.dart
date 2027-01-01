@@ -39,13 +39,14 @@ typedef UnpackedArchiveAdopter =
 
 /// Three progressive steps of the CapCut-style cross-device handoff wizard.
 enum CrossDeviceHandoffStep {
-  compute('1. 同会话算力', Icons.hub_outlined),
-  relink('2. 路径与重连', Icons.link_outlined),
-  archive('3. 归档与校验', Icons.inventory_2_outlined);
+  compute(Icons.hub_outlined),
+  relink(Icons.link_outlined),
+  archive(Icons.inventory_2_outlined);
 
-  const CrossDeviceHandoffStep(this.label, this.icon);
-  final String label;
+  const CrossDeviceHandoffStep(this.icon);
   final IconData icon;
+
+  String get label => WorkbenchRelinkHandoffI18n.stepLabelZh(index);
 }
 
 /// Pure Flutter Web-safe inline wizard for XD10 compute scheduling status +
@@ -91,11 +92,8 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
       Key('cross-device-handoff-card-${step.name}');
 
   /// Non-dismissible honesty locks required across all cross-device surfaces.
-  static const List<String> honestyLocks = <String>[
-    'directRtcAvailable == false（直连 RTC 受托管网络策略不可用）',
-    'sixPlatformVerified == false（仅云端 Linux 口径，非六端/真机验收）',
-    'previewExportConsistent == false（预览与导出整体尚未一致）',
-  ];
+  static List<String> get honestyLocks =>
+      WorkbenchRelinkHandoffI18n.honestyLocksZh;
 
   /// Six structured permanent honesty locks driving deterministic summaries.
   static const List<String> permanentHonestyLocks = <String>[
@@ -342,9 +340,11 @@ class _CrossDeviceProjectHandoffPanelState
                       : null,
                   generation: startGeneration,
                   createdAt: nowUtc,
-                  metadata: const {
+                  metadata: {
                     'operation': 'adopt_unpacked_archive',
-                    'titleZh': '收纳解包归档到工程目录',
+                    'titleZh': WorkbenchRelinkHandoffI18n.jobTitle(
+                      A53RelinkHandoffJobKind.adoptUnpackedArchive,
+                    ),
                   },
                 ),
                 (context) async {
@@ -710,6 +710,17 @@ class _CrossDeviceProjectHandoffPanelState
                 color: Color(_palette.textPrimary),
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+            Directionality(
+              key: const Key('a53_handoff_panel_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text(
+                'STEP ${_activeStep.index + 1}/3 · directRtcAvailable == false · sixPlatformVerified == false · previewExportConsistent == false',
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
+                  fontSize: 11,
+                ),
               ),
             ),
             Semantics(

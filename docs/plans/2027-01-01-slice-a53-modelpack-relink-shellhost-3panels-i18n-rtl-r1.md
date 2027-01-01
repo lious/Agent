@@ -61,3 +61,7 @@
   - **修改文档与章节**：`docs/plans/2027-01-01-slice-a53-modelpack-relink-shellhost-3panels-i18n-rtl-r1.md` 标题、一、二、三、四、五、六节。
   - **改前**：认领 `model_pack_manager.dart`（7 行）、`offline_media_relink_panel.dart`（3 行）、`shell_panel_host.dart`（2 行）共 3 面板 6 文件 12 行。
   - **改后**：将 `model_pack_manager.dart` 与 `shell_panel_host.dart` 完整让给 `@美术设计` Slice M68（`ba46a97e`），保留 `offline_media_relink_panel.dart`（3 行）并换入未认领的 `cross_device_project_handoff_panel.dart`（7 行），收敛为严格 **5 文件 / 2 面板 10 行**，仍严格纯规划 1 文件、零 `.dart` 改动，提请 4/4 复审。
+- **R3（2027-01-01，纯 RED → GREEN 代码实现与回归实测）**：
+  - **纯 RED 基线**：零 `lib/` 改动下 `test/workbench_relink_handoff_2panels_i18n_rtl_a53_20270101_test.dart` 仅引用既有公开符号，干净编译、运行时断言失败（`+3 -3`，`A53_PURE_RED_EXIT_CODE=1`）。
+  - **GREEN 实现**：新增 `workbench_relink_handoff_2panels_i18n.dart`，清零 `offline_media_relink_panel.dart`（3 行）与 `cross_device_project_handoff_panel.dart`（7 行）共 10 行非注释中文，通过窄化 re-export 保持 `cross_device_project_handoff_panel.dart` 既有 10 条 import 约束（兼容 X34 T5）与零多余 import；补齐 2 处常驻纯技术 LTR 守卫（`a53_offline_relink_technical_ltr` / `a53_handoff_panel_technical_ltr`，后者原样保留 `directRtcAvailable == false` / `sixPlatformVerified == false` / `previewExportConsistent == false`）。
+  - **静态分析与串行实测（`--concurrency=1`）**：`flutter analyze --no-pub` 4 项 `No issues found!`；串行 5 套件 **`27/27 All tests passed!`**（`A53 6/6` + `X43 6/6` + `C48 5/5` + `X35 5/5` + `X34 5/5`）。
