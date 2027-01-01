@@ -1574,6 +1574,45 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     ).ok;
   }
 
+  /// Deletes (or ripple-deletes) the currently selected inner clip.
+  bool deleteNestedEditorClip({bool ripple = false, String? clipId}) {
+    final st = nestedEditorState;
+    if (!st.isActive) return false;
+    final targetId = clipId ?? st.selectedClipId;
+    if (targetId == null) {
+      setInnerTimelineError('errNoSelection');
+      return false;
+    }
+    return editNestedEditorStructure(
+      NestedInnerEditRequest(
+        clipId: targetId,
+        kind: ripple
+            ? doc.NestedStructuralEditKind.rippleDelete
+            : doc.NestedStructuralEditKind.delete,
+        time: doc.Q.of(0),
+      ),
+    ).ok;
+  }
+
+  /// Duplicates the currently selected inner clip into the next available gap
+  /// on the same track without shifting other clips or changing sequence duration.
+  bool duplicateNestedEditorClip({String? clipId}) {
+    final st = nestedEditorState;
+    if (!st.isActive) return false;
+    final targetId = clipId ?? st.selectedClipId;
+    if (targetId == null) {
+      setInnerTimelineError('errNoSelection');
+      return false;
+    }
+    return editNestedEditorStructure(
+      NestedInnerEditRequest(
+        clipId: targetId,
+        kind: doc.NestedStructuralEditKind.duplicate,
+        time: doc.Q.of(0),
+      ),
+    ).ok;
+  }
+
   /// Validates (and when [dryRun] is false, atomically commits) a structural
   /// edit (split, move, trimIn, trimOut) inside the active nested sequence.
   NestedInnerEditResult editNestedEditorStructure(
@@ -1672,10 +1711,11 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     }
 
     final isMove = request.kind == doc.NestedStructuralEditKind.move;
+    final isDeleteOrDup =
+        request.kind == doc.NestedStructuralEditKind.delete ||
+        request.kind == doc.NestedStructuralEditKind.rippleDelete ||
+        request.kind == doc.NestedStructuralEditKind.duplicate;
     if (!isMove) {
-      if (_isSpeedUnsupportedForCompound(raw, clip)) {
-        return failInner('errSpeed');
-      }
       final profClips = data['clips'];
       if (profClips is Map) {
         final clipProf = profClips[request.clipId];
@@ -1683,14 +1723,19 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
           return failInner('errProfessional');
         }
       }
-      final src = clip['source'];
-      if (src is Map && src['kind'] == 'sequence') {
-        final childSeq = _findSequenceInRaw(raw, src['id'] as String? ?? '');
-        final liveVer = childSeq?['version']?.toString();
-        if (src['sourceDocumentJson'] != null ||
-            liveVer == null ||
-            liveVer != src['version']?.toString()) {
-          return failInner('errHistorical');
+      if (!isDeleteOrDup) {
+        if (_isSpeedUnsupportedForCompound(raw, clip)) {
+          return failInner('errSpeed');
+        }
+        final src = clip['source'];
+        if (src is Map && src['kind'] == 'sequence') {
+          final childSeq = _findSequenceInRaw(raw, src['id'] as String? ?? '');
+          final liveVer = childSeq?['version']?.toString();
+          if (src['sourceDocumentJson'] != null ||
+              liveVer == null ||
+              liveVer != src['version']?.toString()) {
+            return failInner('errHistorical');
+          }
         }
       }
     }
@@ -1700,6 +1745,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       return failShared(NestedCompoundEditorTextKey.errLocked);
     }
     if (!isMove &&
+        !isDeleteOrDup &&
         (_isFieldLocked(clip, 'sourceRange') ||
             _isFieldLocked(clip, 'timeMap'))) {
       return failShared(NestedCompoundEditorTextKey.errLocked);
@@ -1789,6 +1835,65 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
         newS = s;
         newE = t;
         newU = u;
+      case doc.NestedStructuralEditKind.delete:
+        newS = s;
+        newE = e;
+        newU = u;
+      case doc.NestedStructuralEditKind.rippleDelete:
+        for (final item in (track['items'] as List? ?? const [])) {
+          if (item is! Map || item['source'] == null) continue;
+          if (item['id'] == request.clipId) continue;
+          final os = doc.Q.fromJson(
+            Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+          );
+          if (os >= e) {
+            final other = Map<String, dynamic>.from(item);
+            if (_isClipLinked(raw, other)) {
+              return failInner('errLinked');
+            }
+            if (_isClipAnchored(raw, other['id'] as String)) {
+              return failInner('errAnchored');
+            }
+            if (_isFieldLocked(other, 'timelineRange')) {
+              return failShared(NestedCompoundEditorTextKey.errLocked);
+            }
+          }
+        }
+        newS = s;
+        newE = e;
+        newU = u;
+      case doc.NestedStructuralEditKind.duplicate:
+        final trackClips = <({doc.Q start, doc.Q end})>[];
+        for (final item in (track['items'] as List? ?? const [])) {
+          if (item is! Map || item['source'] == null) continue;
+          final cs = doc.Q.fromJson(
+            Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+          );
+          final cd = doc.Q.fromJson(
+            Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+          );
+          trackClips.add((start: cs, end: cs + cd));
+        }
+        trackClips.sort((a, b) => a.start.compareTo(b.start));
+        doc.Q? dupStart;
+        var cursor = e;
+        for (final c in trackClips) {
+          if (c.end <= cursor) continue;
+          if (c.start > cursor && c.start - cursor >= d && cursor + d <= seqDur) {
+            dupStart = cursor;
+            break;
+          }
+          if (c.end > cursor) cursor = c.end;
+        }
+        if (dupStart == null && cursor + d <= seqDur) {
+          dupStart = cursor;
+        }
+        if (dupStart == null) {
+          return failInner('errNoRoomForDuplicate');
+        }
+        newS = dupStart;
+        newE = dupStart + d;
+        newU = u;
     }
 
     if (isNoOp) {
@@ -1800,7 +1905,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     }
 
     // Same-track overlap check (for move, trimIn, trimOut).
-    if (request.kind != doc.NestedStructuralEditKind.split) {
+    if (request.kind != doc.NestedStructuralEditKind.split && !isDeleteOrDup) {
       for (final item in (track['items'] as List? ?? const [])) {
         if (item is! Map || item['source'] == null) continue;
         if (item['id'] == request.clipId) continue;
@@ -1850,6 +1955,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     }
 
     String? rightClipId;
+    String? duplicateClipId;
     if (request.kind == doc.NestedStructuralEditKind.split) {
       final t = request.time;
       rightClipId = allocId('nested-split-');
@@ -1866,6 +1972,42 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
         (i) => i is Map && i['id'] == request.clipId,
       );
       items.insert(idx + 1, right);
+    } else if (request.kind == doc.NestedStructuralEditKind.delete) {
+      (track['items'] as List).removeWhere(
+        (i) => i is Map && i['id'] == request.clipId,
+      );
+      _rebuildInnerTrackGaps(track, seqDur, () => allocId('nested-wb-'));
+    } else if (request.kind == doc.NestedStructuralEditKind.rippleDelete) {
+      final items = (track['items'] as List);
+      items.removeWhere((i) => i is Map && i['id'] == request.clipId);
+      for (final item in items) {
+        if (item is! Map || item['source'] == null) continue;
+        final os = doc.Q.fromJson(
+          Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+        );
+        final od = doc.Q.fromJson(
+          Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+        );
+        if (os >= e) {
+          setRange(Map<String, dynamic>.from(item), 'timelineRange', os - d, od);
+          item['timelineRange'] = {
+            'start': (os - d).toJson(),
+            'duration': od.toJson(),
+          };
+          item['version'] = allocator(item['id'] as String);
+        }
+      }
+      _rebuildInnerTrackGaps(track, seqDur, () => allocId('nested-wb-'));
+    } else if (request.kind == doc.NestedStructuralEditKind.duplicate) {
+      duplicateClipId = allocId('nested-dup-');
+      final dup = _deepCopyJsonMap(clip);
+      dup['id'] = duplicateClipId;
+      dup['version'] = allocator(duplicateClipId);
+      dup['selectionGroupId'] = null;
+      dup['linkGroupId'] = null;
+      setRange(dup, 'timelineRange', newS, d);
+      (track['items'] as List).add(dup);
+      _rebuildInnerTrackGaps(track, seqDur, () => allocId('nested-wb-'));
     } else {
       setRange(clip, 'timelineRange', newS, newE - newS);
       setRange(clip, 'sourceRange', newU, newE - newS);
@@ -1894,6 +2036,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
             clipId: request.clipId,
             kind: request.kind,
             rightClipId: rightClipId,
+            duplicateClipId: duplicateClipId,
           ),
         ),
         nextVersion: allocator,
@@ -1932,8 +2075,13 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       raw,
       afterRaw,
       path: refreshedPath,
+      kind: request.kind,
       targetClipId: request.clipId,
+      targetTrackId: track['id'] as String,
+      targetEnd: e,
+      targetDuration: d,
       rightClipId: rightClipId,
+      duplicateClipId: duplicateClipId,
     )) {
       return failShared(NestedCompoundEditorTextKey.errDurationSideEffect);
     }
@@ -1944,7 +2092,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       session.attachNestedEditContextToLastUndo(
         NestedEditorEditContext(
           pathClipIds: [for (final s in refreshedPath) s.nestClipId],
-          targetClipId: request.clipId,
+          targetClipId: duplicateClipId ?? request.clipId,
           operationKind: request.kind.name,
         ),
       );
@@ -1952,6 +2100,11 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     _refreshPathPinsFromRaw(afterRaw);
     if (request.kind == doc.NestedStructuralEditKind.split) {
       nestedEditorState.selectedClipId = request.clipId;
+    } else if (request.kind == doc.NestedStructuralEditKind.delete ||
+        request.kind == doc.NestedStructuralEditKind.rippleDelete) {
+      nestedEditorState.selectedClipId = null;
+    } else if (request.kind == doc.NestedStructuralEditKind.duplicate) {
+      nestedEditorState.selectedClipId = duplicateClipId;
     }
     clearNestedEditorFeedback();
     session.bumpClosedItems();
@@ -2053,6 +2206,18 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       final owner = fx['owner'];
       if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clipId) {
         return 'errWriteFailed';
+      }
+      final isDeleteOrDup =
+          kind == doc.NestedStructuralEditKind.delete ||
+          kind == doc.NestedStructuralEditKind.rippleDelete ||
+          kind == doc.NestedStructuralEditKind.duplicate;
+      if (isDeleteOrDup) {
+        if ((kind == doc.NestedStructuralEditKind.delete ||
+                kind == doc.NestedStructuralEditKind.rippleDelete) &&
+            hasFxLock(null)) {
+          return 'FIELD_LOCKED';
+        }
+        continue;
       }
       final type = fx['type'] as String?;
       final kfs = (fx['keyframes'] as List?) ?? const [];
@@ -2158,8 +2323,13 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     Map<String, dynamic> before,
     Map<String, dynamic> after, {
     required List<NestedEditorStep> path,
+    required doc.NestedStructuralEditKind kind,
     required String targetClipId,
+    required String targetTrackId,
+    required doc.Q targetEnd,
+    required doc.Q targetDuration,
     required String? rightClipId,
+    required String? duplicateClipId,
   }) {
     final beforeSeqs = <String, Map<String, dynamic>>{
       for (final s in (before['sequences'] as List? ?? const []))
@@ -2173,6 +2343,9 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     };
     if (beforeSeqs.length != afterSeqs.length) return false;
     final pathNestIds = {for (final s in path) s.nestClipId};
+    final isDelete =
+        kind == doc.NestedStructuralEditKind.delete ||
+        kind == doc.NestedStructuralEditKind.rippleDelete;
 
     for (final entry in beforeSeqs.entries) {
       final a = afterSeqs[entry.key];
@@ -2196,20 +2369,65 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
           }
         }
       }
-      final expectedCount =
-          bClips.length +
-          (rightClipId != null && entry.key == path.last.childSequenceId
+      final isEditedSeq = entry.key == path.last.childSequenceId;
+      final delta = !isEditedSeq
+          ? 0
+          : (rightClipId != null || duplicateClipId != null)
               ? 1
-              : 0);
-      if (aClips.length != expectedCount) return false;
+              : isDelete
+                  ? -1
+                  : 0;
+      if (aClips.length != bClips.length + delta) return false;
+      if (isEditedSeq &&
+          duplicateClipId != null &&
+          !aClips.containsKey(duplicateClipId)) {
+        return false;
+      }
 
       for (final ce in bClips.entries) {
         final cid = ce.key;
         final bc = ce.value;
         final ac = aClips[cid];
+        if (isEditedSeq && cid == targetClipId) {
+          if (isDelete) {
+            if (ac != null) return false;
+            continue;
+          }
+          if (ac == null) return false;
+          if (kind == doc.NestedStructuralEditKind.duplicate) {
+            if (jsonEncode(bc['timelineRange']) !=
+                    jsonEncode(ac['timelineRange']) ||
+                jsonEncode(bc['sourceRange']) !=
+                    jsonEncode(ac['sourceRange'])) {
+              return false;
+            }
+          }
+          continue;
+        }
         if (ac == null) return false;
-        if (cid == targetClipId) continue;
-        if (jsonEncode(bc['timelineRange']) !=
+        if (kind == doc.NestedStructuralEditKind.rippleDelete &&
+            isEditedSeq &&
+            bc['trackId'] == targetTrackId) {
+          final bStart = doc.Q.fromJson(
+            Map<String, dynamic>.from(bc['timelineRange']['start'] as Map),
+          );
+          final bDur = doc.Q.fromJson(
+            Map<String, dynamic>.from(bc['timelineRange']['duration'] as Map),
+          );
+          final aStart = doc.Q.fromJson(
+            Map<String, dynamic>.from(ac['timelineRange']['start'] as Map),
+          );
+          final aDur = doc.Q.fromJson(
+            Map<String, dynamic>.from(ac['timelineRange']['duration'] as Map),
+          );
+          final expectedStart =
+              bStart >= targetEnd ? bStart - targetDuration : bStart;
+          if (aStart != expectedStart ||
+              aDur != bDur ||
+              jsonEncode(bc['sourceRange']) != jsonEncode(ac['sourceRange'])) {
+            return false;
+          }
+        } else if (jsonEncode(bc['timelineRange']) !=
                 jsonEncode(ac['timelineRange']) ||
             jsonEncode(bc['sourceRange']) != jsonEncode(ac['sourceRange'])) {
           return false;

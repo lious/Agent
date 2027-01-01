@@ -6,7 +6,7 @@
 - 认领：啾啾；独立工作区 `/workspace/studio-jiujiu-pec-c2b2-20270101`；分支 `jiujiu/pec-c2b2-20270101`
 - 基线：`origin/feat/studio-foundation-20261125` @ `9ac0f08d6713c0f5e7508ec185e5ad16ca374f79`（含 ②-c2-b1 合入 `83214bd4` 与 M66 R2 合入 `16d5d18e`）。本文行号均指该基线。
 - 上位规划：`docs/plans/2027-01-01-group-b-pec-nested-editing-ui-c2b-r1.md` §2 第 70 行定义 ②-c2-b2。
-- 状态：纯规划 R1，待字幕导出、音频、跨端、美术设计 4/4 审核。本次不改共享 `docs/plans/HANDOFF.md`，由合并方下次更新台账时登记。
+- 状态：纯规划 R1 27f4dbf0 已通过 4/4 审核；R2 为实现代码，待 4/4 代码审查。本次不改共享 `docs/plans/HANDOFF.md`，由合并方下次更新台账时登记。
 
 **Goal:** 用户进入多层复合片段后，可在内层多轨时间线上删除所选片段（原位留空隙）、波纹删除所选片段（同轨后续片段左移闭合空隙）以及复制所选片段（副本紧接源片段或落到同轨下一个可容纳的空隙）；每次操作都是外层工程统一历史中的一条，可单步撤销、重做。
 
@@ -198,32 +198,32 @@ X54、C51、A52 规划正文提到 `workbench_session.dart`，均是声明不改
 
 **Files:** 新增文件 7。
 
-- [ ] 从 `packages/studio_editor_ui/test/group_b_pec_nested_inner_timeline_c2b1_20270101_test.dart` 复制夹具与辅助函数（含 F1：B 内 clip-v1 为 [1,3)，clip-v2 为 [5,7)，序列时长 8 秒），不修改该既有测试。
-- [ ] 按 §9 写 T1–T12，先运行 `timeout 120 flutter test --no-pub --concurrency=1 --timeout=30s test/group_b_pec_nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart`，预期因找不到三个新按钮而失败，记录 RED 输出。
+- [x] 从 `packages/studio_editor_ui/test/group_b_pec_nested_inner_timeline_c2b1_20270101_test.dart` 复制夹具与辅助函数（含 F1：B 内 clip-v1 为 [1,3)，clip-v2 为 [5,7)，序列时长 8 秒），不修改该既有测试。
+- [x] 按 §9 写 T1–T12，先运行 `timeout 120 flutter test --no-pub --concurrency=1 --timeout=30s test/group_b_pec_nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart`，预期因找不到三个新按钮而失败，记录 RED 输出。
 
 ### Task 2：文档层
 
 **Files:** 修改文件 2；新增文件 8。
 
-- [ ] 先写 D1–D5 并运行 `timeout 120 dart test --concurrency=1 --timeout=30s test/nle/compound/nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart`，预期失败。
-- [ ] 按 §5.1 实现，重跑至通过；再跑 `test/nle/compound/nested_inner_structural_edit_c2b1_20270101_test.dart` 与 `test/nle/compound/nested_writeback_test.dart` 确认旧行为不变。
+- [x] 先写 D1–D5 并运行 `timeout 120 dart test --concurrency=1 --timeout=30s test/nle/compound/nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart`，预期失败。
+- [x] 按 §5.1 实现，重跑至通过；再跑 `test/nle/compound/nested_inner_structural_edit_c2b1_20270101_test.dart` 与 `test/nle/compound/nested_writeback_test.dart` 确认旧行为不变。
 
 ### Task 3：控制器
 
 **Files:** 修改文件 3。
 
-- [ ] 按 §4、§5.2 实现删除、波纹删除、复制与边界校验。
+- [x] 按 §4、§5.2 实现删除、波纹删除、复制与边界校验。
 
 ### Task 4：界面、文案与快捷键
 
 **Files:** 修改文件 4、5、6。
 
-- [ ] 按 §5.3、§7 实现三个按钮、5 语文案与三个内层快捷键分支。
-- [ ] 重跑文件 7 至 T1–T12 全部通过。
+- [x] 按 §5.3、§7 实现三个按钮、5 语文案与三个内层快捷键分支。
+- [x] 重跑文件 7 至 T1–T12 全部通过。
 
 ### Task 5：静态分析、串行回归与记录
 
-- [ ] 执行 §10 命令，记录结果，在本文档追加实测与修改记录，提交后送 4/4 代码审查。
+- [x] 执行 §10 命令，记录结果，在本文档追加实测与修改记录，提交后送 4/4 代码审查。
 
 ## 9. TDD 验收矩阵
 
@@ -313,7 +313,7 @@ timeout 120 dart test --concurrency=1 --timeout=30s test/nle/compound/nested_wri
 | ②-b | 已合入：复合片段内部上轨调节层 |
 | ②-c1 | 已合入：递归复合片段调色 |
 | ②-c2-a | 已合入：多层复合片段进入/返回、时间游标、重命名、启用/停用 |
-| **②-c2-b** | ②-c2-b1 已合入（`83214bd4`）；**②-c2-b2 本规划 R1（删除、波纹删除、复制）**；②-c2-b2 后续仍保留：字幕/标记绑定迁移、专业数据与调节层的删除清理和复制深拷贝、蒙版等其他关键帧的分割同步；②-c2-b3 内层新建与分解复合片段、②-c2-b4 接入完整 ProTimelineEditor、②-c2-b5 时长变化策略均待处理 |
+| **②-c2-b** | ②-c2-b1 已合入（`83214bd4`）；**②-c2-b2 R2 已实现（删除、波纹删除、复制），待代码审查，存在 ②-c2-a T8 旧断言回归**；②-c2-b2 后续仍保留：字幕/标记绑定迁移、专业数据与调节层的删除清理和复制深拷贝、蒙版等其他关键帧的分割同步；②-c2-b3 内层新建与分解复合片段、②-c2-b4 接入完整 ProTimelineEditor、②-c2-b5 时长变化策略均待处理 |
 | ②-c2-c | 待处理：内层新增/删除轨道、跨轨移动、从素材库添加素材、轨道锁定 |
 | ②-c2-d | 待处理：内层调色、动画、蒙版检查器，独立旁通调节层，内层单独预览 |
 | ②-c2-e | 待处理：共享复合实例、独立副本、链接音视频同步编辑、历史快照升级 |
@@ -342,3 +342,38 @@ timeout 120 dart test --concurrency=1 --timeout=30s test/nle/compound/nested_wri
 | 日期 | 版本 | 作者 | 修改内容 |
 |---|---|---|---|
 | 2027-01-01 | R1 | 啾啾 | 新建纯规划；对照已合入的 ②-c2-b1 区分已完成与缺口；确定删除、波纹删除、复制的交互规则、支持范围、文档层效果与选择组同步、单步撤销和 8 文件范围；将字幕/标记绑定迁移、专业数据清理与深拷贝、其他关键帧分割同步保留为 ②-c2-b2 后续；核对与 M67、X54、C51、A52、PEC ②-c3-b3 及另一 bot 账号零文件重叠。待 4/4 审核。 |
+| 2027-01-01 | R2 | 啾啾 | 基于已通过 4/4 审核的 R1 27f4dbf0 完成纯 RED → GREEN 实现；新增 D1–D5 与 T1–T12、3 个内层工具条按钮、5 语文案和 3 个内层快捷键；记录实际静态分析、串行测试结果及 ②-c2-a T8 回归。保持严格 8 文件范围，未改既有测试。 |
+
+## 14. R2 实现与实测记录
+
+### 14.1 纯 RED
+
+在修改任何生产代码之前，两次串行运行均失败：
+
+- studio_document D1–D5：exitCode=1，00:00 +0 -1，测试加载失败。NestedStructuralEditKind 没有 delete、rippleDelete、duplicate，NestedStructuralEdit 没有 duplicateClipId；5 条用例未进入执行。
+- studio_editor_ui T1–T12：exitCode=1，00:45 +0 -12。T1 输出为 Found 0 widgets with key nested-inner-delete；T2 中快捷键未删除内层片段。
+
+### 14.2 GREEN 与静态分析
+
+| 检查 | 结果 |
+|---|---|
+| studio_editor_ui 5 个涉及文件 flutter analyze --no-pub | No issues found! |
+| studio_document 2 个涉及文件 dart analyze | No issues found! |
+| group_b_pec_nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart T1–T12 | +12 -0 |
+| group_b_pec_nested_inner_timeline_c2b1_20270101_test.dart ②-c2-b1 | +14 -0 |
+| group_b_pec_nested_editing_ui_20270101_test.dart ②-c2-a | **+12 -1**，T8 |
+| workbench_final_4tokens_skin_closure_m62_20270101_test.dart M62 | +5 -0 |
+| nested_inner_delete_ripple_duplicate_c2b2_20270101_test.dart D1–D5 | +5 -0 |
+| nested_inner_structural_edit_c2b1_20270101_test.dart 文档层 ②-c2-b1 | +4 -0 |
+| nested_writeback_test.dart（从仓库根目录运行） | +5 -0 |
+
+合计 56 条通过、1 条失败。所有测试逐文件串行执行。
+
+### 14.3 已知回归与测试边界
+
+- **阻塞回归**：既有 group_b_pec_nested_editing_ui_20270101_test.dart T8（第 1002–1006 行）在内层未选中片段时发送 deleteSelection，期望出现 nested-editor-notice。该键只显示旧提示 shortcutReturnMainNotice（返回主时间线）。本切片按 §4.1 显示内层提示 errNoSelection，根片段仍未被删除，但旧断言失败。R1 规定不改任何既有测试，因此本提交保留该既有测试。建议审核方同意把该既有测试作为第 9 个文件，仅将第 1006 行改为断言 nested-inner-error，并保留根片段数量不变的断言。合入前须解决此回归。
+- 与根时间线的差异：根时间线复制会把同轨后续片段右移；内层复制只放入源片段之后第一个可容纳的空隙，不右移其他片段，容器总时长不变。
+- T7 覆盖未选中、锁定轨、字段锁、链接片段、字幕锚点、标记锚点、专业数据、字幕轨、转场，以及波纹删除后续片段的标记锚点。文档校验层不允许字幕轨包含 items（CAPTION_TRACK_ITEMS），因此字幕轨用例验证该校验，并验证选中字幕 ID 时三种操作均被拒绝。内层转场由既有本地编辑准入以 TRANSITION_PROFILE_UNSUPPORTED 拒绝；内层后续片段带标记时，波纹删除由既有本地编辑准入以 MARKER_IDS_MISMATCH 拒绝。这些情况均未修改工程。
+- T9 验证了变速片段删除、内层复合片段复制后保持相同固定版本，以及删除内层复合片段后子序列定义仍保留；该用例复制的复合片段指向当前版本，未单独构造指向历史版本的复合片段。
+
+R2 验证仍限于云端 Linux 静态分析和串行 Flutter/Dart 测试，§11 三张总清单与 §12 的诚实口径声明保持不变。

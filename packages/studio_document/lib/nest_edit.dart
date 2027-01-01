@@ -670,26 +670,38 @@ final class NestLayerPolicy {
   };
 }
 
-/// Structural edit kind for PEC ②-c2-b1 nested inner timeline writeback.
-enum NestedStructuralEditKind { move, split, trimIn, trimOut }
+/// Structural edit kind for PEC ②-c2-b1/b2 nested inner timeline writeback.
+enum NestedStructuralEditKind {
+  move,
+  split,
+  trimIn,
+  trimOut,
+  delete,
+  rippleDelete,
+  duplicate,
+}
 
 /// Describes an atomic in-child structural edit so [CommitNestedWriteback]
-/// can synchronize top-level clip-owned effects in the same transaction.
+/// can synchronize top-level clip-owned effects and selection groups in the
+/// same transaction.
 final class NestedStructuralEdit {
   const NestedStructuralEdit({
     required this.clipId,
     required this.kind,
     this.rightClipId,
+    this.duplicateClipId,
   });
 
   final String clipId;
   final NestedStructuralEditKind kind;
   final String? rightClipId;
+  final String? duplicateClipId;
 
   Map<String, Object?> toJson() => {
     'clipId': clipId,
     'kind': kind.name,
     if (rightClipId != null) 'rightClipId': rightClipId,
+    if (duplicateClipId != null) 'duplicateClipId': duplicateClipId,
   };
 }
 
@@ -1247,10 +1259,177 @@ void _syncNestedStructuralEffects(
     return false;
   }
 
+  Q tStart(Map c) => Q.fromJson(c['timelineRange']['start']);
+  Q tDur(Map c) => Q.fromJson(c['timelineRange']['duration']);
+  Q sStart(Map c) => Q.fromJson(c['sourceRange']['start']);
+  Q sDur(Map c) => Q.fromJson(c['sourceRange']['duration']);
+
+  if (se.kind != NestedStructuralEditKind.split && se.rightClipId != null) {
+    throw const StudioException('INVALID_RANGE', 'rightClipId');
+  }
+  if (se.kind != NestedStructuralEditKind.duplicate &&
+      se.duplicateClipId != null) {
+    throw const StudioException('INVALID_RANGE', 'duplicateClipId');
+  }
+
   final oldChild = _sequenceOf(beforeJson, childId);
   final newChild = _sequenceOf(d, childId);
   final oldLoc = findClipInSeq(oldChild, se.clipId);
   final newLoc = findClipInSeq(newChild, se.clipId);
+
+  if (se.kind == NestedStructuralEditKind.delete ||
+      se.kind == NestedStructuralEditKind.rippleDelete) {
+    if (oldLoc == null) {
+      throw StudioException('REF_NOT_FOUND', se.clipId);
+    }
+    if (oldLoc.clip['source'] == null) {
+      throw const StudioException('INVALID_RANGE', 'deleteSource');
+    }
+    if (newLoc != null || clipExistsInDoc(d, se.clipId)) {
+      throw const StudioException('INVALID_RANGE', 'deleteTargetExists');
+    }
+
+    if (se.kind == NestedStructuralEditKind.rippleDelete) {
+      final oldS = tStart(oldLoc.clip);
+      final oldD = tDur(oldLoc.clip);
+      final oldE = oldS + oldD;
+      Map? newTrack;
+      for (final t in newChild['tracks'] as List) {
+        if ((t as Map)['id'] == oldLoc.track['id']) {
+          newTrack = t;
+          break;
+        }
+      }
+      if (newTrack == null) {
+        throw const StudioException('INVALID_RANGE', 'rippleTrack');
+      }
+      final oldTrackClips = <String, Map>{
+        for (final item in oldLoc.track['items'] as List)
+          if (item is Map && item['source'] != null && item['id'] != se.clipId)
+            item['id'] as String: item,
+      };
+      final newTrackClips = <String, Map>{
+        for (final item in newTrack['items'] as List)
+          if (item is Map && item['source'] != null)
+            item['id'] as String: item,
+      };
+      if (oldTrackClips.length != newTrackClips.length) {
+        throw const StudioException('INVALID_RANGE', 'rippleCount');
+      }
+      for (final entry in oldTrackClips.entries) {
+        final nc = newTrackClips[entry.key];
+        if (nc == null) {
+          throw const StudioException('INVALID_RANGE', 'rippleMissing');
+        }
+        final oc = entry.value;
+        final cOldS = tStart(oc);
+        final cOldD = tDur(oc);
+        final cNewS = tStart(nc);
+        final cNewD = tDur(nc);
+        if (cNewD != cOldD ||
+            sStart(nc) != sStart(oc) ||
+            sDur(nc) != sDur(oc)) {
+          throw const StudioException('INVALID_RANGE', 'rippleRange');
+        }
+        final expectedS = cOldS >= oldE ? cOldS - oldD : cOldS;
+        if (expectedS < Q.of(0) || cNewS != expectedS) {
+          throw const StudioException('INVALID_RANGE', 'rippleShift');
+        }
+      }
+    }
+
+    // Remove all effects owned by the deleted clip.
+    final effects = d['effects'] as List;
+    effects.removeWhere((e) {
+      if (e is! Map) return false;
+      final owner = e['owner'];
+      return owner is Map && owner['kind'] == 'clip' && owner['id'] == se.clipId;
+    });
+
+    // Remove clip from selectionGroups; drop groups that become empty.
+    final selectionGroups = d['selectionGroups'] as List;
+    for (final g in selectionGroups) {
+      if (g is Map && g['memberClipIds'] is List) {
+        (g['memberClipIds'] as List).removeWhere((id) => id == se.clipId);
+      }
+    }
+    selectionGroups.removeWhere(
+      (g) => g is Map && (g['memberClipIds'] as List? ?? const []).isEmpty,
+    );
+    return;
+  }
+
+  if (se.kind == NestedStructuralEditKind.duplicate) {
+    final dupId = se.duplicateClipId;
+    if (dupId == null || dupId.isEmpty || clipExistsInDoc(beforeJson, dupId)) {
+      throw const StudioException('INVALID_RANGE', 'duplicateClipId');
+    }
+    if (oldLoc == null || newLoc == null) {
+      throw StudioException('REF_NOT_FOUND', se.clipId);
+    }
+    final oldClip = oldLoc.clip;
+    final newClip = newLoc.clip;
+    if (oldLoc.track['id'] != newLoc.track['id'] ||
+        oldClip['source'] == null ||
+        newClip['source'] == null) {
+      throw const StudioException('INVALID_RANGE', 'track');
+    }
+    if (tStart(newClip) != tStart(oldClip) ||
+        tDur(newClip) != tDur(oldClip) ||
+        sStart(newClip) != sStart(oldClip) ||
+        sDur(newClip) != sDur(oldClip)) {
+      throw const StudioException('INVALID_RANGE', 'duplicateSourceChanged');
+    }
+    final dupLoc = findClipInSeq(newChild, dupId);
+    if (dupLoc == null ||
+        dupLoc.track['id'] != oldLoc.track['id'] ||
+        dupLoc.clip['source'] == null) {
+      throw const StudioException('INVALID_RANGE', 'duplicateTarget');
+    }
+    final dupClip = dupLoc.clip;
+    dupClip['selectionGroupId'] = null;
+    dupClip['linkGroupId'] = null;
+
+    final oldEffectIds =
+        (oldClip['effectIds'] as List? ?? const []).cast<String>();
+    final effects = d['effects'] as List;
+    final effectIndexById = <String, int>{
+      for (var i = 0; i < effects.length; i++)
+        (effects[i] as Map)['id'] as String: i,
+    };
+    final dupEffectIds = <String>[];
+    for (final fxId in oldEffectIds) {
+      final idx = effectIndexById[fxId];
+      if (idx == null) {
+        throw StudioException('REF_NOT_FOUND', fxId);
+      }
+      final origEffect =
+          jsonDecode(jsonEncode(effects[idx])) as Map<String, dynamic>;
+      final owner = origEffect['owner'];
+      if (owner is! Map ||
+          owner['kind'] != 'clip' ||
+          owner['id'] != se.clipId) {
+        throw StudioException('REF_NOT_FOUND', fxId);
+      }
+      final newFxId = newId();
+      origEffect['id'] = newFxId;
+      origEffect['version'] = version(newFxId);
+      origEffect['owner'] = {'kind': 'clip', 'id': dupId};
+      final kfs = origEffect['keyframes'];
+      if (kfs is List) {
+        for (final kf in kfs) {
+          if (kf is Map) {
+            kf['id'] = newId();
+          }
+        }
+      }
+      effects.add(origEffect);
+      dupEffectIds.add(newFxId);
+    }
+    dupClip['effectIds'] = dupEffectIds;
+    return;
+  }
+
   if (oldLoc == null || newLoc == null) {
     throw StudioException('REF_NOT_FOUND', se.clipId);
   }
@@ -1261,11 +1440,6 @@ void _syncNestedStructuralEffects(
       newClip['source'] == null) {
     throw const StudioException('INVALID_RANGE', 'track');
   }
-
-  Q tStart(Map c) => Q.fromJson(c['timelineRange']['start']);
-  Q tDur(Map c) => Q.fromJson(c['timelineRange']['duration']);
-  Q sStart(Map c) => Q.fromJson(c['sourceRange']['start']);
-  Q sDur(Map c) => Q.fromJson(c['sourceRange']['duration']);
 
   final oldS = tStart(oldClip);
   final oldD = tDur(oldClip);
@@ -1347,6 +1521,10 @@ void _syncNestedStructuralEffects(
           throw const StudioException('INVALID_RANGE', 'splitEffectIds');
         }
       }
+    case NestedStructuralEditKind.delete:
+    case NestedStructuralEditKind.rippleDelete:
+    case NestedStructuralEditKind.duplicate:
+      return;
   }
 
   final oldEffectIds =

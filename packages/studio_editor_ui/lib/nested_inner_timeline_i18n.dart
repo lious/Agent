@@ -7,6 +7,9 @@ import 'workbench_locale.dart';
 enum NestedInnerTimelineTextKey {
   title,
   split,
+  delete,
+  rippleDelete,
+  duplicate,
   snap,
   zoomIn,
   zoomOut,
@@ -41,6 +44,8 @@ enum NestedInnerTimelineTextKey {
   errProfessional,
   errCaption,
   errTrackItem,
+  errNoSelection,
+  errNoRoomForDuplicate,
 }
 
 /// Five-locale catalog (zh-CN / en / ja / es / ar) for [NestedInnerTimeline].
@@ -117,6 +122,10 @@ final class NestedInnerTimelineI18n {
         return NestedInnerTimelineTextKey.errCaption;
       case 'errTrackItem':
         return NestedInnerTimelineTextKey.errTrackItem;
+      case 'errNoSelection':
+        return NestedInnerTimelineTextKey.errNoSelection;
+      case 'errNoRoomForDuplicate':
+        return NestedInnerTimelineTextKey.errNoRoomForDuplicate;
       default:
         return null;
     }
@@ -134,6 +143,9 @@ final class NestedInnerTimelineI18n {
   static const Map<NestedInnerTimelineTextKey, String> _zhHans = {
     NestedInnerTimelineTextKey.title: '内层多轨时间线',
     NestedInnerTimelineTextKey.split: '分割',
+    NestedInnerTimelineTextKey.delete: '删除',
+    NestedInnerTimelineTextKey.rippleDelete: '波纹删除',
+    NestedInnerTimelineTextKey.duplicate: '复制',
     NestedInnerTimelineTextKey.snap: '吸附',
     NestedInnerTimelineTextKey.zoomIn: '放大',
     NestedInnerTimelineTextKey.zoomOut: '缩小',
@@ -169,11 +181,16 @@ final class NestedInnerTimelineI18n {
     NestedInnerTimelineTextKey.errProfessional: '含专业数据或调节层的片段暂不支持在内层分割或修剪。',
     NestedInnerTimelineTextKey.errCaption: '字幕轨道上的片段暂不支持在内层编辑。',
     NestedInnerTimelineTextKey.errTrackItem: '此轨道包含暂不支持编辑的内容',
+    NestedInnerTimelineTextKey.errNoSelection: '请先在内层时间线选中一个片段。',
+    NestedInnerTimelineTextKey.errNoRoomForDuplicate: '当前轨道右侧没有可容纳副本的空隙。',
   };
 
   static const Map<NestedInnerTimelineTextKey, String> _en = {
     NestedInnerTimelineTextKey.title: 'Inner Multi-Track Timeline',
     NestedInnerTimelineTextKey.split: 'Split',
+    NestedInnerTimelineTextKey.delete: 'Delete',
+    NestedInnerTimelineTextKey.rippleDelete: 'Ripple Delete',
+    NestedInnerTimelineTextKey.duplicate: 'Duplicate',
     NestedInnerTimelineTextKey.snap: 'Snap',
     NestedInnerTimelineTextKey.zoomIn: 'Zoom In',
     NestedInnerTimelineTextKey.zoomOut: 'Zoom Out',
@@ -225,11 +242,18 @@ final class NestedInnerTimelineI18n {
         'Caption track items cannot be edited here.',
     NestedInnerTimelineTextKey.errTrackItem:
         'This track contains unsupported items.',
+    NestedInnerTimelineTextKey.errNoSelection:
+        'Select a clip in the inner timeline first.',
+    NestedInnerTimelineTextKey.errNoRoomForDuplicate:
+        'No available gap on this track to place the duplicate.',
   };
 
   static const Map<NestedInnerTimelineTextKey, String> _ja = {
     NestedInnerTimelineTextKey.title: '内側マルチトラックタイムライン',
     NestedInnerTimelineTextKey.split: '分割',
+    NestedInnerTimelineTextKey.delete: '削除',
+    NestedInnerTimelineTextKey.rippleDelete: 'リップル削除',
+    NestedInnerTimelineTextKey.duplicate: '複製',
     NestedInnerTimelineTextKey.snap: 'スナップ',
     NestedInnerTimelineTextKey.zoomIn: '拡大',
     NestedInnerTimelineTextKey.zoomOut: '縮小',
@@ -265,11 +289,18 @@ final class NestedInnerTimelineI18n {
     NestedInnerTimelineTextKey.errProfessional: '専門データまたは調整レイヤー付きクリップは分割・トリムできません。',
     NestedInnerTimelineTextKey.errCaption: '字幕トラックの項目はここで編集できません。',
     NestedInnerTimelineTextKey.errTrackItem: 'このトラックには編集未対応の項目が含まれています。',
+    NestedInnerTimelineTextKey.errNoSelection:
+        '先に内側タイムラインでクリップを選択してください。',
+    NestedInnerTimelineTextKey.errNoRoomForDuplicate:
+        'このトラックに複製を配置できる空きがありません。',
   };
 
   static const Map<NestedInnerTimelineTextKey, String> _es = {
     NestedInnerTimelineTextKey.title: 'Línea de tiempo multipista interna',
     NestedInnerTimelineTextKey.split: 'Dividir',
+    NestedInnerTimelineTextKey.delete: 'Eliminar',
+    NestedInnerTimelineTextKey.rippleDelete: 'Eliminar con rizo',
+    NestedInnerTimelineTextKey.duplicate: 'Duplicar',
     NestedInnerTimelineTextKey.snap: 'Ajustar',
     NestedInnerTimelineTextKey.zoomIn: 'Acercar',
     NestedInnerTimelineTextKey.zoomOut: 'Alejar',
@@ -322,11 +353,18 @@ final class NestedInnerTimelineI18n {
         'Los elementos de pista de subtítulos no se pueden editar aquí.',
     NestedInnerTimelineTextKey.errTrackItem:
         'Esta pista contiene elementos no compatibles.',
+    NestedInnerTimelineTextKey.errNoSelection:
+        'Selecciona primero un clip en la línea de tiempo interna.',
+    NestedInnerTimelineTextKey.errNoRoomForDuplicate:
+        'No hay espacio disponible en esta pista para el duplicado.',
   };
 
   static const Map<NestedInnerTimelineTextKey, String> _ar = {
     NestedInnerTimelineTextKey.title: 'الخط الزمني الداخلي متعدد المسارات',
     NestedInnerTimelineTextKey.split: 'تقسيم',
+    NestedInnerTimelineTextKey.delete: 'حذف',
+    NestedInnerTimelineTextKey.rippleDelete: 'حذف متتابع',
+    NestedInnerTimelineTextKey.duplicate: 'تكرار',
     NestedInnerTimelineTextKey.snap: 'محاذاة',
     NestedInnerTimelineTextKey.zoomIn: 'تكبير',
     NestedInnerTimelineTextKey.zoomOut: 'تصغير',
@@ -378,5 +416,9 @@ final class NestedInnerTimelineI18n {
         'عناصر مسار الترجمة لا تدعم التحرير هنا.',
     NestedInnerTimelineTextKey.errTrackItem:
         'يحتوي هذا المسار على عناصر غير مدعومة.',
+    NestedInnerTimelineTextKey.errNoSelection:
+        'يرجى تحديد مقطع في الخط الزمني الداخلي أولاً.',
+    NestedInnerTimelineTextKey.errNoRoomForDuplicate:
+        'لا توجد مساحة فارغة كافية على هذا المسار لوضع النسخة.',
   };
 }

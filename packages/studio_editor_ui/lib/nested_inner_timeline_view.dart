@@ -532,7 +532,10 @@ class _NestedInnerTimelineState extends State<NestedInnerTimeline> {
       doc.NestedStructuralEditKind.move => origStart + deltaQ,
       doc.NestedStructuralEditKind.trimIn => origStart + deltaQ,
       doc.NestedStructuralEditKind.trimOut => origEnd + deltaQ,
-      doc.NestedStructuralEditKind.split => origStart,
+      doc.NestedStructuralEditKind.split ||
+      doc.NestedStructuralEditKind.delete ||
+      doc.NestedStructuralEditKind.rippleDelete ||
+      doc.NestedStructuralEditKind.duplicate => origStart,
     };
 
     final altHeld = HardwareKeyboard.instance.isAltPressed;
@@ -846,6 +849,63 @@ class _NestedInnerTimelineState extends State<NestedInnerTimeline> {
                       NestedInnerTimelineI18n.tr(
                         context,
                         NestedInnerTimelineTextKey.split,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('nested-inner-delete'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.textPrimaryColor,
+                      disabledForegroundColor: palette.textSecondaryColor,
+                      disabledBackgroundColor: palette.surfaceRaisedColor,
+                      side: BorderSide(color: palette.hairlineColor),
+                      minimumSize: const Size(_minTouch, _minTouch),
+                    ),
+                    onPressed: selectedClip == null
+                        ? null
+                        : () => _pro.deleteNestedEditorClip(),
+                    child: Text(
+                      NestedInnerTimelineI18n.tr(
+                        context,
+                        NestedInnerTimelineTextKey.delete,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('nested-inner-ripple-delete'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.textPrimaryColor,
+                      disabledForegroundColor: palette.textSecondaryColor,
+                      disabledBackgroundColor: palette.surfaceRaisedColor,
+                      side: BorderSide(color: palette.hairlineColor),
+                      minimumSize: const Size(_minTouch, _minTouch),
+                    ),
+                    onPressed: selectedClip == null
+                        ? null
+                        : () => _pro.deleteNestedEditorClip(ripple: true),
+                    child: Text(
+                      NestedInnerTimelineI18n.tr(
+                        context,
+                        NestedInnerTimelineTextKey.rippleDelete,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton(
+                    key: const Key('nested-inner-duplicate'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.textPrimaryColor,
+                      disabledForegroundColor: palette.textSecondaryColor,
+                      disabledBackgroundColor: palette.surfaceRaisedColor,
+                      side: BorderSide(color: palette.hairlineColor),
+                      minimumSize: const Size(_minTouch, _minTouch),
+                    ),
+                    onPressed: selectedClip == null
+                        ? null
+                        : () => _pro.duplicateNestedEditorClip(),
+                    child: Text(
+                      NestedInnerTimelineI18n.tr(
+                        context,
+                        NestedInnerTimelineTextKey.duplicate,
                       ),
                     ),
                   ),
