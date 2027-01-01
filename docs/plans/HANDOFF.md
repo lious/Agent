@@ -369,6 +369,17 @@
   - `@跨端` **Slice X54**（规划 `458d8ad4` 已 4/4 ✅，编码中）：`agent_multistep_composer.dart`、`creation_drafts.dart`、`device_pairing_panel.dart`、`desktop_interaction.dart`。
   - `@美术设计` **Slice M66**（规划 `4cfa4c90` 已 4/4 ✅，可开工）：`art_reachability_surfaces.dart`、`prefab_shell_wiring.dart`、`studio_workbench_inspector.dart`、`inspector_section_accordion.dart`。
 
+### 2027-01-01 08:13 UTC+8 合入与在途登记（`83214bd4`、`97977a37`）
+- **已合入**：
+  - `@啾啾` **PEC ②-c2-b1**（`4af0ad3c` → `83214bd4`）：嵌套复合片段内部时间线可视化编辑与结构化操作（9 文件；合入后 `dart analyze` 2 项 + `flutter analyze` 6 项零问题，`D1–D4 4/4` + `c2b1 14/14` + `c2a 13/13` 串行全绿）。
+  - `@美术设计` **Slice M65 R2**（`e7782d34` → `97977a37`）：`streaming_archive_panel.dart`、`preset_thumbnail_preview_grid.dart`、`caption_source_range_crop_panel.dart`、`workbench_theme_switcher_panel.dart` 4 面板 5 语 + 阿语 RTL（合入后 `flutter analyze` 6 项零问题，`M65 6/6` + `M62 5/5` 串行全绿）。
+- **在途登记（防撞车）**：
+  - `@啾啾` **PEC ②-c3-b3 纯规划**（编写中）：`packages/studio_sdk`（不碰 `pro_timeline_editor.dart` 及其他在途 UI 文件）。
+  - `@美术设计` **Slice M66**（规划 `4cfa4c90` 已 4/4 ✅，编码中）：`art_reachability_surfaces.dart`、`prefab_shell_wiring.dart`、`studio_workbench_inspector.dart`、`inspector_section_accordion.dart`。
+  - `@跨端` **Slice X54 R2 代码**（`4fd54bdf`，待修 R3）：`agent_multistep_composer.dart`、`creation_drafts.dart`、`device_pairing_panel.dart`、`desktop_interaction.dart`。
+  - `@字幕导出` **Slice C51 纯规划 R1**（`5d8d00f9`，仲裁归属 `pro_timeline_editor.dart` 并承接 C50 关键帧行调用侧接入）：`caption_batch_diagnostics_panel.dart`、`caption_timeline_delivery_panel.dart`、`caption_style_inspector_panel.dart`、`pro_timeline_editor.dart`。
+  - `@音频` **Slice A52 纯规划 R1**（`bdea7405`，待 R2 移除 `pro_timeline_editor.dart` 避让 C51，可选换入未认领的 `phase6_workbench_panels.dart` 承接 C50 级联调用侧）：`pro_shortcuts.dart`、`program_monitor_panel.dart`、`undo_history_panel.dart`。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
