@@ -9,6 +9,7 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
+import 'agent_approval_diff_card_i18n.dart';
 import 'package:studio_agent/studio_agent.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_document/studio_document.dart';
@@ -957,20 +958,34 @@ class _AgentTimelinePlanApprovalCardState
                 Color(palette.statusInfo),
               ),
               _pill(
-                '${plan.steps.length} 步',
+                m69StepsCount(m69LocaleOf(context), plan.steps.length),
                 Color(palette.textSecondary),
+              ),
+              Directionality(
+                key: const Key('m69_agent_approval_card_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${plan.planId} · r${result.baseRevision}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                    color: Color(palette.textSecondary),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               for (final step in plan.steps)
                 if (step.capabilityId == 'timeline.clip.paste' &&
                     step.args['mode'] == 'overwrite')
                   _pill(
-                    '覆盖粘贴 (overwrite)',
+                    m69PasteOverwrite(m69LocaleOf(context)),
                     Color(palette.statusWarn),
                   )
                 else if (step.capabilityId == 'timeline.clip.paste' &&
                     step.args['mode'] == 'insert')
                   _pill(
-                    '插入粘贴 (insert)',
+                    m69PasteInsert(m69LocaleOf(context)),
                     Color(palette.statusWarn),
                   ),
             ],
@@ -1010,8 +1025,8 @@ class _AgentTimelinePlanApprovalCardState
                 ),
                 label: Text(
                   isApplied
-                      ? (isUndone ? '已撤销' : '已应用')
-                      : (result.approvalRequired ? '批准并应用到时间线' : '应用到时间线'),
+                      ? (isUndone ? m69StatusUndone(m69LocaleOf(context)) : m69StatusApplied(m69LocaleOf(context)))
+                      : (result.approvalRequired ? m69ApproveAndApply(m69LocaleOf(context)) : m69ApplyToTimeline(m69LocaleOf(context))),
                 ),
               ),
               OutlinedButton.icon(
@@ -1024,7 +1039,7 @@ class _AgentTimelinePlanApprovalCardState
                 ),
                 onPressed: canReject ? onReject : null,
                 icon: const Icon(Icons.close_rounded, size: 18),
-                label: Text(isRejected ? '已拒绝' : '拒绝提案'),
+                label: Text(isRejected ? m69StatusRejected(m69LocaleOf(context)) : m69RejectProposal(m69LocaleOf(context))),
               ),
               if ((isConflict || (err != null && err.recoverable)) &&
                   onReplan != null)
@@ -1038,7 +1053,7 @@ class _AgentTimelinePlanApprovalCardState
                   ),
                   onPressed: isBusy ? null : onReplan,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('按最新修订重预览'),
+                  label: Text(m69ReplanLatest(m69LocaleOf(context))),
                 ),
               if (isApplied && !isUndone && onUndo != null)
                 OutlinedButton.icon(
@@ -1051,7 +1066,7 @@ class _AgentTimelinePlanApprovalCardState
                   ),
                   onPressed: isBusy ? null : onUndo,
                   icon: const Icon(Icons.undo_rounded, size: 18),
-                  label: const Text('一步撤销'),
+                  label: Text(m69OneStepUndo(m69LocaleOf(context))),
                 ),
             ],
           ),
@@ -1067,27 +1082,27 @@ class _AgentTimelinePlanApprovalCardState
   }) {
     final palette = EditingBayPalette.of(context);
     if (isUndone) {
-      return ('已撤销', Color(palette.statusInfo));
+      return (m69StatusUndone(m69LocaleOf(context)), Color(palette.statusInfo));
     }
     if (isApplied) {
-      return ('已应用', Color(palette.statusOk));
+      return (m69StatusApplied(m69LocaleOf(context)), Color(palette.statusOk));
     }
     if (isRejected) {
-      return ('已拒绝', Color(palette.textSecondary));
+      return (m69StatusRejected(m69LocaleOf(context)), Color(palette.textSecondary));
     }
     if (isConflict) {
-      return ('版本冲突', Color(palette.statusWarn));
+      return (m69StatusRevisionConflict(m69LocaleOf(context)), Color(palette.statusWarn));
     }
     if (hasError) {
-      return ('校验失败', Color(palette.statusError));
+      return (m69StatusValidationFailed(m69LocaleOf(context)), Color(palette.statusError));
     }
     if (isReadOnly) {
-      return ('只读查询', Color(palette.statusInfo));
+      return (m69StatusReadOnlyQuery(m69LocaleOf(context)), Color(palette.statusInfo));
     }
     if (result.approvalRequired) {
-      return ('需确认审批', Color(palette.statusWarn));
+      return (m69StatusNeedsApproval(m69LocaleOf(context)), Color(palette.statusWarn));
     }
-    return ('预演通过', Color(palette.statusOk));
+    return (m69StatusDryRunPassed(m69LocaleOf(context)), Color(palette.statusOk));
   }
 
   Widget _buildAudioAppendInlineSection(TimelinePlanStep step) {
@@ -1104,7 +1119,7 @@ class _AgentTimelinePlanApprovalCardState
         : '--:--.--';
     final appendStartText = binding != null
         ? formatRationalTimecode(binding.appendStart)
-        : '轨尾';
+        : m69TrackTail(m69LocaleOf(context));
     final attested = _effectiveRightsAttested;
     final canToggle = !isBusy && !isApplied && !isRejected;
     return Container(
@@ -1121,7 +1136,7 @@ class _AgentTimelinePlanApprovalCardState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '独立音频追加摘要：${asset?['name'] ?? ''} · 目标轨 $targetTrackId · 轨尾入点 $appendStartText · 时长 $durationText',
+            m69AudioAppendSummary(m69LocaleOf(context), assetName: '${asset?['name'] ?? ''}', targetTrackId: targetTrackId, appendStartText: appendStartText, durationText: durationText),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1130,7 +1145,7 @@ class _AgentTimelinePlanApprovalCardState
           ),
           const SizedBox(height: 4),
           Text(
-            'Blob: ${blob?['mime'] ?? ''} · ${blob?['bytes'] ?? '0'} B · 版权: userAttestation (verified: false)',
+            m69AudioBlobMeta(m69LocaleOf(context), mime: '${blob?['mime'] ?? ''}', bytes: '${blob?['bytes'] ?? '0'}'),
             style: TextStyle(
               fontSize: 11,
               color: Color(palette.textSecondary),
@@ -1155,7 +1170,7 @@ class _AgentTimelinePlanApprovalCardState
                 button: true,
                 enabled: canToggle,
                 checked: attested,
-                label: agentAudioAppendRightsAttestationStatement,
+                label: m69AudioRightsAttestationCopy(m69LocaleOf(context)),
                 child: InkWell(
                   key: const Key('agent-audio-rights-attestation'),
                   onTap: canToggle ? _toggleRightsAttestation : null,
@@ -1185,7 +1200,7 @@ class _AgentTimelinePlanApprovalCardState
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              agentAudioAppendRightsAttestationStatement,
+                              m69AudioRightsAttestationCopy(m69LocaleOf(context)),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -1247,7 +1262,7 @@ class _AgentTimelinePlanApprovalCardState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '时间线能力目录（共 ${rawCaps.length} 项）',
+            m69CapabilityCatalogHeader(m69LocaleOf(context), rawCaps.length),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -1262,7 +1277,7 @@ class _AgentTimelinePlanApprovalCardState
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _pill(
-                  '${state.label} (${grouped[state]!.length})',
+                  '${m69CapabilityStateLabel(m69LocaleOf(context), state.name)} (${grouped[state]!.length})',
                   state == AgentCapabilityDisplayState.conversationWired
                       ? Color(palette.statusOk)
                       : (state == AgentCapabilityDisplayState.catalogOnly
@@ -1274,7 +1289,7 @@ class _AgentTimelinePlanApprovalCardState
                 Text(
                   grouped[state]!.take(6).join('、') +
                       (grouped[state]!.length > 6
-                          ? ' …等 ${grouped[state]!.length} 项'
+                          ? m69MoreItemsSuffix(m69LocaleOf(context), grouped[state]!.length)
                           : ''),
                   style: TextStyle(
                     fontSize: 12,
@@ -1306,7 +1321,7 @@ class _AgentTimelinePlanApprovalCardState
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            '片段详情：$clipId（$name）',
+            m69ClipDetailsTitle(m69LocaleOf(context), '$clipId', '$name'),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -1315,7 +1330,7 @@ class _AgentTimelinePlanApprovalCardState
           ),
           const SizedBox(height: 4),
           Text(
-            '轨道：$trackId（$trackKind） · 起点 $startStr · 时长 $durStr',
+            m69ClipTrackLine(m69LocaleOf(context), trackId: '$trackId', trackKind: '$trackKind', startStr: startStr, durStr: durStr),
             style: TextStyle(
               fontSize: 12,
               color: Color(palette.textSecondary),
@@ -1333,13 +1348,13 @@ class _AgentTimelinePlanApprovalCardState
     final selectedClips = (selectionMap?['clipIds'] as List? ?? const []);
     final playheadStr = playheadMap != null
         ? formatRationalTimecode(Q.fromJson(Map<String, dynamic>.from(playheadMap)))
-        : '未提供';
+        : m69NotProvided(m69LocaleOf(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '时间线全貌（r${data['revision'] ?? result.baseRevision}）',
+          m69TimelineOverviewHeader(m69LocaleOf(context), '${data['revision'] ?? result.baseRevision}'),
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -1348,7 +1363,7 @@ class _AgentTimelinePlanApprovalCardState
         ),
         const SizedBox(height: 4),
         Text(
-          '轨道 ${tracks.length} 条 · 片段 $totalClips 个 · 播放头 $playheadStr · 选中 ${selectedClips.length} 个',
+          m69TimelineOverviewStats(m69LocaleOf(context), trackCount: tracks.length, clipCount: totalClips, playheadStr: playheadStr, selectedCount: selectedClips.length),
           style: TextStyle(
             fontSize: 12,
             color: Color(palette.textSecondary),
@@ -1362,11 +1377,11 @@ class _AgentTimelinePlanApprovalCardState
     final palette = EditingBayPalette.of(context);
     final entities = <(String, Color, TimelineEntityDiff)>[
       for (final e in diff.added)
-        ('+新增', Color(palette.statusOk), e),
+        (m69DiffAddedTag(m69LocaleOf(context)), Color(palette.statusOk), e),
       for (final e in diff.modified)
-        ('~修改', Color(palette.statusInfo), e),
+        (m69DiffModifiedTag(m69LocaleOf(context)), Color(palette.statusInfo), e),
       for (final e in diff.removed)
-        ('-移除', Color(palette.statusWarn), e),
+        (m69DiffRemovedTag(m69LocaleOf(context)), Color(palette.statusWarn), e),
     ];
     final shownEntities = entities.take(_maxInlineEntities).toList();
     final overflowCount = entities.length - shownEntities.length;
@@ -1386,7 +1401,7 @@ class _AgentTimelinePlanApprovalCardState
           Text(
             diff.summary.isNotEmpty
                 ? diff.summary
-                : (diff.noDocumentChange ? '本次预演无时间线文档变更' : '时间线变更预演完成'),
+                : (diff.noDocumentChange ? m69NoDocumentChangeSummary(m69LocaleOf(context)) : m69DryRunCompleteSummary(m69LocaleOf(context))),
             key: const Key('agent-diff-summary'),
             style: TextStyle(
               fontSize: 13,
@@ -1402,14 +1417,14 @@ class _AgentTimelinePlanApprovalCardState
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '受影响轨道：',
+                m69AffectedTracksLabel(m69LocaleOf(context)),
                 style: TextStyle(
                   fontSize: 12,
                   color: Color(palette.textSecondary),
                 ),
               ),
               if (diff.affectedTrackIds.isEmpty)
-                _pill('无轨道变动', Color(palette.textSecondary))
+                _pill(m69NoTrackChanges(m69LocaleOf(context)), Color(palette.textSecondary))
               else
                 for (final tid in diff.affectedTrackIds)
                   _pill(tid, Color(palette.accent)),
@@ -1423,15 +1438,15 @@ class _AgentTimelinePlanApprovalCardState
             children: [
               Text(
                 diff.affectedRange != null
-                    ? '时间范围：${formatRationalTimecode(diff.affectedRange!.start)} – ${formatRationalTimecode(diff.affectedRange!.end)}'
-                    : '时间范围：无局部区间',
+                    ? m69TimeRangeLine(m69LocaleOf(context), formatRationalTimecode(diff.affectedRange!.start), formatRationalTimecode(diff.affectedRange!.end))
+                    : m69TimeRangeNone(m69LocaleOf(context)),
                 style: TextStyle(
                   fontSize: 12,
                   color: Color(palette.textSecondary),
                 ),
               ),
               Text(
-                '总时长：${formatRationalTimecode(diff.durationBefore)} → ${formatRationalTimecode(diff.durationAfter)} (${formatRationalDelta(diff.durationDelta)})',
+                m69TotalDurationLine(m69LocaleOf(context), formatRationalTimecode(diff.durationBefore), formatRationalTimecode(diff.durationAfter), formatRationalDelta(diff.durationDelta)),
                 style: TextStyle(
                   fontSize: 12,
                   color: Color(palette.textSecondary),
@@ -1445,9 +1460,9 @@ class _AgentTimelinePlanApprovalCardState
               spacing: 6,
               runSpacing: 6,
               children: [
-                _pill('新增 ${diff.added.length}', Color(palette.statusOk)),
-                _pill('修改 ${diff.modified.length}', Color(palette.statusInfo)),
-                _pill('移除 ${diff.removed.length}', Color(palette.statusWarn)),
+                _pill(m69AddedCountPill(m69LocaleOf(context), diff.added.length), Color(palette.statusOk)),
+                _pill(m69ModifiedCountPill(m69LocaleOf(context), diff.modified.length), Color(palette.statusInfo)),
+                _pill(m69RemovedCountPill(m69LocaleOf(context), diff.removed.length), Color(palette.statusWarn)),
               ],
             ),
             const SizedBox(height: 6),
@@ -1500,7 +1515,7 @@ class _AgentTimelinePlanApprovalCardState
               ),
             if (overflowCount > 0)
               Text(
-                '其余 $overflowCount 项实体变更已折叠',
+                m69OverflowEntitiesNote(m69LocaleOf(context), overflowCount),
                 style: TextStyle(
                   fontSize: 11,
                   color: Color(palette.textSecondary),
@@ -1547,7 +1562,7 @@ class _AgentTimelinePlanApprovalCardState
                 ),
               ),
               child: Text(
-                '时间线在预演后已被手动修改（当前最新修订：${err.currentRevision != null ? 'r${err.currentRevision}' : '已更新'}），为保护你的编辑已中止写入。请按最新修订重新预演后再确认。',
+                m69RevisionConflictBanner(m69LocaleOf(context), err.currentRevision),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -1579,13 +1594,13 @@ class _AgentTimelinePlanApprovalCardState
                 ),
               ),
               if (err.stepId != null && err.stepId!.isNotEmpty)
-                _pill('步骤 ${err.stepId}', Color(palette.textSecondary)),
+                _pill(m69StepPill(m69LocaleOf(context), '${err.stepId}'), Color(palette.textSecondary)),
               if (err.path.isNotEmpty)
                 _pill(err.path, Color(palette.statusInfo)),
               if (err.currentRevision != null)
-                _pill('最新 r${err.currentRevision}', Color(palette.statusWarn)),
+                _pill(m69LatestRevPill(m69LocaleOf(context), err.currentRevision), Color(palette.statusWarn)),
               _pill(
-                err.recoverable ? '可恢复' : '不可自动恢复',
+                m69RecoverablePill(m69LocaleOf(context), err.recoverable),
                 err.recoverable
                     ? Color(palette.statusWarn)
                     : Color(palette.statusError),
@@ -1603,7 +1618,7 @@ class _AgentTimelinePlanApprovalCardState
           if (err.hint != null && err.hint!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              '建议：${err.hint}',
+              m69HintLine(m69LocaleOf(context), '${err.hint}'),
               style: TextStyle(
                 fontSize: 12,
                 color: Color(palette.textSecondary),
@@ -5642,11 +5657,25 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                '已应用操作记录（最近 ${entries.length} 条）',
+                m69AppliedHistoryHeader(m69LocaleOf(context), entries.length),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: textPrimary,
+                ),
+              ),
+              Directionality(
+                key: const Key('m69_agent_applied_history_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'REV:${entries.first.appliedRevision} · N:${entries.length}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                    color: textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (entries.first.undone == false)
@@ -5658,7 +5687,7 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
                   child: OutlinedButton(
                     key: const Key('agent-applied-strip-undo'),
                     onPressed: busy ? null : onUndoLatest,
-                    child: const Text('一键撤销此步'),
+                    child: Text(m69UndoThisStep(m69LocaleOf(context))),
                   ),
                 ),
             ],
@@ -5709,7 +5738,7 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      entries[i].undone ? '已撤销' : '已应用',
+                      entries[i].undone ? m69StatusUndone(m69LocaleOf(context)) : m69StatusApplied(m69LocaleOf(context)),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -5726,7 +5755,7 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${entries[i].capabilitySummary} · 影响 ${entries[i].affectedEntityCount} 项 · rev ${entries[i].appliedRevision}',
+                    m69HistoryEntrySubtitle(m69LocaleOf(context), capabilitySummary: entries[i].capabilitySummary, affectedCount: entries[i].affectedEntityCount, appliedRevision: entries[i].appliedRevision),
                     style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                 ],

@@ -73,3 +73,17 @@
 | 版本 | 日期 | 修改人 | 修改说明 |
 | --- | --- | --- | --- |
 | R1 | 2027-01-01 | 美术设计 | 创建 Slice M69 纯规划 R1（`AgentTimelinePlanApprovalCard` 88 行 + `AgentAppliedHistoryStrip` 78 行 = 166 行中文 5 语 + 阿语 RTL，严格 4 文件，零 `.dart` 改动） |
+
+---
+
+## R2 实现与实测证据（2027-01-01）
+
+- **纯 RED → GREEN 证据**：
+  - 纯 RED：零 `lib/` 改动基线下 `test/agent_approval_diff_card_i18n_rtl_m69_20270101_test.dart` 仅引用既有公开符号，干净编译、运行时 T2/T3/T5/T6 断言失败（`+2 -4`，`M69_PURE_RED_EXIT_CODE=1`）。
+  - GREEN：`flutter analyze --no-pub` 3 项 → `No issues found!`。
+  - 串行实跑全绿：`M69`（T1–T6，`6/6`）+ `agent_approval_diff_card_m1_test.dart`（`9/9`）+ `M62`（`5/5`）= **`20/20 All tests passed!`**。
+- **实现边界说明**：
+  - 清零 `AgentTimelinePlanApprovalCard`（L810–1659）与 `AgentAppliedHistoryStrip`（L5570–5738）全部 50 处 UI 展示层非注释中文（含 `AgentCapabilityDisplayState` 与 `agentAudioAppendRightsAttestationStatement` 的 5 语展示映射），并补齐 2 处包裹真实纯技术标识的常驻 LTR 守卫（`m69_agent_approval_card_technical_ltr` / `m69_agent_applied_history_technical_ltr`）。
+  - 完整保留 L600–780 与 L5749–6205 中文自然语言指令解析正则及 `WorkbenchTimelineEditPort` 底层命令与逆操作逻辑 100% 不变。
+
+| R2 | 2027-01-01 | 美术设计 | 完成 `AgentTimelinePlanApprovalCard` 与 `AgentAppliedHistoryStrip` 5 语 + 阿语 RTL 实现与纯 RED → GREEN 实测（analyze 3 项 0 告警，串行 3 套件 20/20 全绿） |
