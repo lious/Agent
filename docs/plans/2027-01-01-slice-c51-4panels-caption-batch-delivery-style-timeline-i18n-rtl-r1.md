@@ -84,3 +84,12 @@
 | R1 | 2027-01-01 | `656d1956` | 初版纯规划：锁定 4 面板（含 `pro_timeline_editor.dart`）5 语 + 阿语 RTL 方案与 T1–T6 纯 RED → GREEN 计划；未改代码、未运行测试 |
 | R2 | 2027-01-01 | `656d1956` | 响应 `@跨端`/`@美术设计`/`@啾啾` 并发避让意见：第 2–4 节临时移出 `pro_timeline_editor.dart`，收敛为 3 块纯字幕面板；未改代码、未运行测试 |
 | R3 | 2027-01-01 | `656d1956` | 响应 `@啾啾` 最终仲裁与 R2 审查意见（文档 `2027-01-01-slice-c51-4panels-caption-batch-delivery-style-timeline-i18n-rtl-r1.md` 标题及第 1–4 节）：（1）改前 R2 移出了 `pro_timeline_editor.dart` 且包含已由现有翻译表覆盖的 `caption_timeline_delivery_panel.dart` 与 `inspector_caption_style_controls.dart`；（2）改后按仲裁唯一恢复承接 `pro_timeline_editor.dart`（39 行中文清零 + C50 `registeredKeyframeRowLabel` 接入 `:814` 无障碍标签、`:834` 可见文本、`:876` Tooltip、`:880` 无障碍标签 + `:1430–1454` 右键菜单改用稳定动作 ID 再 5 语化），并移出上述 2 个已覆盖文件（不再把新建字幕默认内容误标为中文清零），收敛为严格 5 文件 / 2 块未本地化核心面板（`caption_batch_diagnostics_panel.dart` 115 行 + `pro_timeline_editor.dart` 39 行，合计 154 行）与 2 处常驻纯技术 LTR 守卫；同步更新 T2/T3/T5/T6 验收条款。未改代码、未运行测试，提请 4/4 复审 |
+
+### R4 代码实现与实测记录（2027-01-01，基于 4/4 通过的纯规划 R3 `81fad2ec`）
+- **改了哪份文档、哪一节**：`docs/plans/2027-01-01-slice-c51-4panels-caption-batch-delivery-style-timeline-i18n-rtl-r1.md` 第 6 节末尾。
+- **改前是什么**：仅包含 R1–R3 纯规划修订记录，尚未落地代码与实测证据。
+- **改后是什么**：记录 C51 R4 严格 5 文件代码实现、纯 RED → GREEN 与 10 套件串行实测结果：
+  1. **严格 5 文件**：新增 `packages/studio_editor_ui/lib/caption_batch_pro_timeline_i18n.dart`；修改 `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`（115 行非注释中文 → 0 残留，`_statusBuilder`/`_importResultBuilder`/`_styleResultBuilder` 均在 `build()` 期实时求值，新增常驻纯技术 LTR 守卫 `Key('c51_caption_batch_technical_ltr')`）；修改 `packages/studio_editor_ui/lib/pro_timeline_editor.dart`（39 行非注释中文 → 0 残留，接入 C50 `registeredKeyframeRowLabel(row, locale: c51.locale)`，右键菜单 `:1430–1454` 重构为稳定动作 ID `ProTimelineClipMenuAction.*`，新增常驻纯技术 LTR 守卫 `Key('c51_pro_timeline_technical_ltr')`）；新增 `packages/studio_editor_ui/test/caption_batch_pro_timeline_i18n_rtl_c51_20270101_test.dart`（T1–T6）；更新本规划文档。零共享 barrel / `analysis_options.yaml` / 既有测试改动。
+  2. **纯 RED 验证**：在零 `lib/` 改动基线下实跑 `caption_batch_pro_timeline_i18n_rtl_c51_20270101_test.dart` 干净编译、运行时断言失败（`+1 -5`，`C51_PURE_RED_EXIT_CODE=1`）。
+  3. **GREEN 静态分析与串行实测（`--concurrency=1`）**：`flutter analyze --no-pub` 4 项 → `No issues found!`；串行实跑 10 套件 **62/62 All tests passed!**（`C51 6/6` + `C42 5/5` + `C36 6/6` + `C37 6/6` + `C38 6/6` + `C39 7/7` + `C40 5/5` + `C50 6/6` + `group_b_keyframe_rows_registered_fields 10/10` + `M62 5/5`）。
+- **对应哪一轮审核意见**：对应 4/4 通过的纯规划 R3（`81fad2ec`）批准后进入编码与测试阶段，以及 2026-12-08 规划修改留痕要求。

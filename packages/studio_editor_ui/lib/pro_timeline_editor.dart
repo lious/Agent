@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_session.dart';
+import 'caption_batch_pro_timeline_i18n.dart';
 import 'registered_keyframe_rows.dart';
 import 'workbench_motion_language.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -297,25 +298,26 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
         0,
         s.timelineDurationUs,
       );
+      final c51 = CaptionBatchProTimelineStrings.of(context);
       final toolbar = SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 TextButton(
                   onPressed: s.splitAtPlayhead,
-                  child: const Text('分割'),
+                  child: Text(c51.proSplit),
                 ),
                 TextButton(
                   onPressed: s.deleteSelected,
-                  child: const Text('提升删除'),
+                  child: Text(c51.proLiftDelete),
                 ),
                 TextButton(
                   onPressed: s.extractSelected,
-                  child: const Text('提取删除'),
+                  child: Text(c51.proExtractDelete),
                 ),
                 TextButton(
                   onPressed: s.duplicateSelected,
-                  child: const Text('复制片段'),
+                  child: Text(c51.proDuplicateClip),
                 ),
                 TextButton(
                   key: const Key('pro-timeline-copy'),
@@ -329,7 +331,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       ),
                     );
                   },
-                  child: const Text('复制'),
+                  child: Text(c51.proCopy),
                 ),
                 TextButton(
                   key: const Key('pro-timeline-paste'),
@@ -345,13 +347,22 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       ),
                     );
                   },
-                  child: const Text('粘贴'),
+                  child: Text(c51.proPaste),
                 ),
-                for (final rate in [0.5, 1.0, 1.5, 2.0])
-                  TextButton(
-                    onPressed: () => s.rateStretchSelected(rate),
-                    child: Text('${rate}x'),
+                Directionality(
+                  key: const Key('c51_pro_timeline_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final rate in [0.5, 1.0, 1.5, 2.0])
+                        TextButton(
+                          onPressed: () => s.rateStretchSelected(rate),
+                          child: Text('${rate}x'),
+                        ),
+                    ],
                   ),
+                ),
                 if (s.pendingRetimeTransitionRemoval?.kind ==
                     PendingRetimeKind.constantRate)
                   FilledButton(
@@ -362,11 +373,11 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     onPressed: () {
                       s.applyPendingRetimeRemovingConflictingTransitions();
                     },
-                    child: const Text('移除冲突转场并变速'),
+                    child: Text(c51.proRemoveConflictingTransitionsRetime),
                   ),
                 TextButton(
                   onPressed: s.toggleSnapping,
-                  child: Text('磁吸 ${s.snapping ? "ON" : "OFF"}'),
+                  child: Text(c51.proSnappingLabel(s.snapping)),
                 ),
                 Semantics(
                   button: true,
@@ -379,13 +390,13 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                     onPressed: () =>
                         s.setAutoCloseMoveEnabled(!s.autoCloseMoveEnabled),
                     child: Text(
-                      s.autoCloseMoveEnabled ? '磁吸闭合：开' : '磁吸闭合：关',
+                      c51.proAutoCloseMoveLabel(s.autoCloseMoveEnabled),
                     ),
                   ),
                 ),
                 TextButton(
                   onPressed: s.toggleMarker,
-                  child: const Text('标记 M'),
+                  child: Text(c51.proMarkerM),
                 ),
                 Semantics(
                   button: true,
@@ -396,16 +407,16 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       minimumSize: const Size(48, 48),
                     ),
                     onPressed: s.toggleKeyframesExpanded,
-                    child: Text('关键帧行 ${s.keyframesExpanded ? "开" : "关"}'),
+                    child: Text(c51.proKeyframesRowToggle(s.keyframesExpanded)),
                   ),
                 ),
                 for (final kind in ['V', 'A', 'C', 'FX'])
                   TextButton(
                     onPressed: () => s.addTrack(kind),
-                    child: Text('+$kind 轨'),
+                    child: Text(c51.proAddTrack(kind)),
                   ),
-                TextButton(onPressed: s.undo, child: const Text('撤销')),
-                TextButton(onPressed: s.redo, child: const Text('重做')),
+                TextButton(onPressed: s.undo, child: Text(c51.undoButton)),
+                TextButton(onPressed: s.redo, child: Text(c51.redoButton)),
               ],
             ),
       );
@@ -451,11 +462,11 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
       );
       final trackRows = <Widget>[
         if (s.keyframesExpanded && !anyKeyframeRows)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Text(
-              '当前工程暂无已登记字段的关键帧；可在检视器动效、裁剪、调色或混音面板添加',
-              key: Key('pro-timeline-keyframes-empty-note'),
+              c51.proEmptyKeyframesHint,
+              key: const Key('pro-timeline-keyframes-empty-note'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -525,7 +536,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                       keyName: 'workbench-track-lock-${track.id}',
                                     ),
                                     Tooltip(
-                                      message: '同步锁',
+                                      message: c51.proSyncLockTooltip,
                                       child: _flag(
                                         'SL',
                                         track.syncLock,
@@ -609,7 +620,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                                             borderRadius: BorderRadius.circular(8),
                                           ),
                                           child: Text(
-                                            '切点',
+                                            c51.proCutPoint,
                                             style: TextStyle(
                                               color: Color(_palette.textPrimary),
                                               fontSize: 10,
@@ -793,6 +804,11 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
     RegisteredKeyframeRow row,
     double pps,
   ) {
+    final c51 = CaptionBatchProTimelineStrings.of(context);
+    final localizedRowLabel = registeredKeyframeRowLabel(
+      row,
+      locale: c51.locale,
+    );
     final shapeName = MotionLanguageLegend.shapeForChannel(row.channel);
     double xOf(RegisteredKeyframePoint p) =>
         p.timelineUs / 1e6 * pps - s.scrollOffset;
@@ -811,7 +827,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
             height: 48,
             child: Semantics(
               button: true,
-              label: row.label,
+              label: localizedRowLabel,
               child: InkWell(
                 key: Key('pro-keyframe-row-head-${track.id}-${row.fieldId}'),
                 onTap: () {
@@ -831,7 +847,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          row.label,
+                          localizedRowLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12),
@@ -872,12 +888,21 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                             height: 48,
                             child: IgnorePointer(
                               child: Tooltip(
-                                message:
-                                    '${row.label} · ${(row.points[i].timelineUs / 1e6).toStringAsFixed(3)}s · 值 ${row.points[i].valueSummary} · ${row.points[i].interpolation} · $shapeName',
+                                message: c51.proKeyframeTooltip(
+                                  rowLabel: localizedRowLabel,
+                                  timeSeconds: (row.points[i].timelineUs / 1e6).toStringAsFixed(3),
+                                  valueSummary: row.points[i].valueSummary,
+                                  interpolation: row.points[i].interpolation,
+                                  shapeName: shapeName,
+                                ),
                                 child: Semantics(
                                   button: true,
-                                  label:
-                                      '${row.label}，${(row.points[i].timelineUs / 1e6).toStringAsFixed(3)} 秒，值 ${row.points[i].valueSummary}，形状 $shapeName',
+                                  label: c51.proKeyframeSemantics(
+                                    rowLabel: localizedRowLabel,
+                                    timeSeconds: (row.points[i].timelineUs / 1e6).toStringAsFixed(3),
+                                    valueSummary: row.points[i].valueSummary,
+                                    shapeName: shapeName,
+                                  ),
                                   child: SizedBox(
                                     key: Key(
                                       'pro-keyframe-point-${track.id}-${row.fieldId}-$i',
@@ -1127,7 +1152,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                 opacity: .55,
                 child: audio
                     ? peaks == null
-                          ? const Center(child: Text('未生成 PCM 波形'))
+                          ? Center(child: Text(CaptionBatchProTimelineStrings.of(context).proNoPcmWaveform))
                           : CustomPaint(
                               key: Key('waveform-${c.id}'),
                               painter: AudioWaveformPainter(
@@ -1250,17 +1275,17 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                 onHorizontalDragCancel: _cancelDrag,
                 child: Center(
                   child: Text(
-                    '${s.appliedPrefabs.where((a) => a.clipId == c.id).isNotEmpty ? '◆ ' : ''}${c.label} ${(c.durationUs / 1e6).toStringAsFixed(2)}s ${c.rate}x${c.muted ? " 静音" : ""}\n${active == c.id
+                    '${s.appliedPrefabs.where((a) => a.clipId == c.id).isNotEmpty ? '◆ ' : ''}${c.label} ${(c.durationUs / 1e6).toStringAsFixed(2)}s ${c.rate}x${c.muted ? CaptionBatchProTimelineStrings.of(context).proClipMutedSuffix : ""}\n${active == c.id
                         ? "Δ ${(delta / pps).toStringAsFixed(3)}s"
                         : audio
                         ? (peaks == null
                               ? (waveformProgress == null
                                     ? ""
-                                    : "波形 ${(waveformProgress * 100).round()}%")
+                                    : CaptionBatchProTimelineStrings.of(context).proWaveformProgress((waveformProgress * 100).round()))
                               : "")
                         : frames != null && frames.isNotEmpty
-                        ? "真实抽取帧"
-                        : "参考帧瓦片（非解码帧）"}${cacheError == null ? '' : ' $cacheError'}',
+                        ? CaptionBatchProTimelineStrings.of(context).proDecodedFrames
+                        : CaptionBatchProTimelineStrings.of(context).proReferenceTiles}${cacheError == null ? '' : ' $cacheError'}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1284,7 +1309,7 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      '离线',
+                      CaptionBatchProTimelineStrings.of(context).proOfflineBadge,
                       style: TextStyle(
                         color: Color(_palette.canvas),
                         fontSize: 10,
@@ -1422,36 +1447,32 @@ class _ProTimelineEditorState extends State<ProTimelineEditor> {
 
   Future<void> _menu(BuildContext context, WorkbenchClip c, Offset pos) async {
     s.selectClip(c.id);
+    final c51 = CaptionBatchProTimelineStrings.of(context);
     final action = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx, pos.dy),
       items: [
-        for (final label in [
-          '分割',
-          '复制',
-          '静音',
-          '提升删除',
-          '提取删除',
-          '增益 +3 dB',
-          '增益 -3 dB',
-        ])
-          PopupMenuItem(value: label, child: Text(label)),
+        for (final actionId in ProTimelineClipMenuAction.all)
+          PopupMenuItem<String>(
+            value: actionId,
+            child: Text(c51.proClipMenuLabel(actionId)),
+          ),
       ],
     );
     switch (action) {
-      case '增益 +3 dB':
+      case ProTimelineClipMenuAction.gainUp3Db:
         s.setClipGain(c.id, (c.gainDb + 3).clamp(-60, 12));
-      case '增益 -3 dB':
+      case ProTimelineClipMenuAction.gainDown3Db:
         s.setClipGain(c.id, (c.gainDb - 3).clamp(-60, 12));
-      case '分割':
+      case ProTimelineClipMenuAction.split:
         s.splitAtPlayhead();
-      case '复制':
+      case ProTimelineClipMenuAction.duplicate:
         s.duplicateSelected();
-      case '静音':
+      case ProTimelineClipMenuAction.mute:
         s.toggleMuteSelected();
-      case '提升删除':
+      case ProTimelineClipMenuAction.liftDelete:
         s.deleteSelected();
-      case '提取删除':
+      case ProTimelineClipMenuAction.extractDelete:
         s.extractSelected();
     }
   }
