@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_document/studio_document.dart';
 import 'package:studio_editor_ui/agent_multistep_composer.dart';
+import 'package:studio_editor_ui/workbench_art_inspector_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
@@ -65,7 +66,7 @@ class ArtSurfaceScaffold extends StatelessWidget {
                     ),
                     child: IconButton(
                       key: const Key('shell-surface-back'),
-                      tooltip: '返回首页',
+                      tooltip: m66BackHomeTooltip(m66LocaleOf(context)),
                       icon: const Icon(Icons.arrow_back),
                       onPressed: onBack,
                     ),
@@ -188,7 +189,7 @@ class AgentConversationPage extends StatefulWidget {
 }
 
 class _AgentConversationPageState extends State<AgentConversationPage> {
-  final _sessions = <String>['默认会话'];
+  int _sessionCount = 1;
   int _selected = 0;
   String? _proposal;
   bool _confirmed = false;
@@ -808,7 +809,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       if (!mounted) return;
       setState(() {
         _planBusy = false;
-        _msBannerError = _formatUndoFailure(err);
+        _msBannerError = _formatUndoFailure(m66LocaleOf(context), err);
       });
     }
   }
@@ -836,7 +837,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       if (!mounted) return;
       setState(() {
         _planBusy = false;
-        _msBannerError = _formatUndoFailure(err);
+        _msBannerError = _formatUndoFailure(m66LocaleOf(context), err);
       });
     }
   }
@@ -1094,16 +1095,15 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     await _runDryRunPreview(rebuilt);
   }
 
-  static String _formatUndoFailure(Object error) {
+  static String _formatUndoFailure(StudioUiLocale locale, Object error) {
     if (error is StudioException) {
       return switch (error.code) {
-        'PANEL_SESSION_ACTIVE' =>
-          '工作台面板会话正在编辑中（PANEL_SESSION_ACTIVE），请先应用或取消面板后再撤销。',
-        'NOTHING_TO_UNDO' => '当前没有可撤销的历史记录（NOTHING_TO_UNDO）。',
-        _ => '撤销被拒绝（${error.code}），工程未改动。',
+        'PANEL_SESSION_ACTIVE' => m66AgentUndoPanelActive(locale),
+        'NOTHING_TO_UNDO' => m66AgentUndoNothing(locale),
+        _ => m66AgentUndoRejected(locale, error.code),
       };
     }
-    return '撤销未完成，工程未改动。';
+    return m66AgentUndoIncomplete(locale);
   }
 
   Future<void> _undoAppliedPlan() async {
@@ -1127,7 +1127,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       if (!mounted) return;
       setState(() {
         _planBusy = false;
-        _historyUndoError = _formatUndoFailure(err);
+        _historyUndoError = _formatUndoFailure(m66LocaleOf(context), err);
       });
     }
   }
@@ -1155,7 +1155,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       if (!mounted) return;
       setState(() {
         _planBusy = false;
-        _historyUndoError = _formatUndoFailure(err);
+        _historyUndoError = _formatUndoFailure(m66LocaleOf(context), err);
       });
     }
   }
@@ -1165,12 +1165,12 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
     _stageProposal();
   }
 
-  static const _quickIntents = <({String keyId, String label, String prompt})>[
-    (keyId: 'caption', label: '播放头加字幕', prompt: '加一条字幕：开场字幕'),
-    (keyId: 'marker', label: '播放头打点', prompt: '在播放头打点标记：转场点'),
-    (keyId: 'split', label: '播放头切分', prompt: '在播放头切分'),
-    (keyId: 'gain', label: '压低音频增益', prompt: '降低音频增益'),
-    (keyId: 'rename', label: '重命名工程', prompt: '重命名工程：剪辑成片'),
+  static const _quickIntentIds = <String>[
+    'caption',
+    'marker',
+    'split',
+    'gain',
+    'rename',
   ];
 
   int _fallbackPlanSeq = 0;
@@ -1245,35 +1245,41 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
             ],
           );
 
+    final locale = m66LocaleOf(context);
     return ArtSurfaceScaffold(
-      title: 'Agent 对话',
+      title: m66AgentChatTitle(locale),
       bodyKey: const Key('shell-agent-surface'),
       onBack: widget.onBack,
       compact: widget.compact,
-      honesty: '确认前不写时间线 · 禁止自动写回',
+      honesty: m66AgentChatHonesty(locale),
       child: body,
     );
   }
 
   Widget _sessionList() {
+    final locale = m66LocaleOf(context);
     return ListView(
       padding: const EdgeInsets.all(8),
       children: [
-        for (var i = 0; i < _sessions.length; i++)
+        for (var i = 0; i < _sessionCount; i++)
           ListTile(
             key: Key('agent-session-$i'),
             selected: _selected == i,
-            title: Text(_sessions[i]),
+            title: Text(
+              i == 0
+                  ? m66DefaultSessionTitle(locale)
+                  : m66SessionTitle(locale, i + 1),
+            ),
             onTap: () => setState(() => _selected = i),
           ),
         const Divider(),
         ListTile(
           key: const Key('agent-session-new'),
           leading: const Icon(Icons.add),
-          title: const Text('新建会话'),
+          title: Text(m66NewSession(locale)),
           onTap: () => setState(() {
-            _sessions.add('会话 ${_sessions.length + 1}');
-            _selected = _sessions.length - 1;
+            _sessionCount += 1;
+            _selected = _sessionCount - 1;
             _proposal = null;
             _confirmed = false;
             _activePlan = null;
@@ -1299,12 +1305,16 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   }
 
   Widget _dialoguePane() {
+    final locale = m66LocaleOf(context);
     final proposalContent = _buildProposalBody();
     final inner = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        Text('对话与提案', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          m66ConversationAndProposals(locale),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         if (widget.compact)
           proposalContent
@@ -1318,18 +1328,20 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final item in _quickIntents)
+            for (final keyId in _quickIntentIds)
               ConstrainedBox(
                 constraints: const BoxConstraints(
                   minHeight: minTouchLogicalPx,
                   minWidth: minTouchLogicalPx,
                 ),
                 child: OutlinedButton(
-                  key: Key('agent-quick-intent-${item.keyId}'),
+                  key: Key('agent-quick-intent-$keyId'),
                   onPressed: _planBusy
                       ? null
-                      : () => _triggerQuickIntent(item.prompt),
-                  child: Text(item.label),
+                      : () => _triggerQuickIntent(
+                            m66QuickPromptText(locale, keyId),
+                          ),
+                  child: Text(m66QuickPromptLabel(locale, keyId)),
                 ),
               ),
           ],
@@ -1338,9 +1350,9 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
         TextField(
           key: const Key('agent-input'),
           controller: _input,
-          decoration: const InputDecoration(
-            hintText: '描述想改的剪辑意图…',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: m66AgentPromptHint(locale),
+            border: const OutlineInputBorder(),
             isDense: true,
           ),
           minLines: 1,
@@ -1379,7 +1391,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
               child: OutlinedButton(
                 key: const Key('shell-agent-stage-demo'),
                 onPressed: _planBusy ? null : _stageProposal,
-                child: const Text('放入候选'),
+                child: Text(m66PutInCandidate(locale)),
               ),
             ),
             ConstrainedBox(
@@ -1405,7 +1417,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
                     : (_proposal == null || _confirmed
                           ? null
                           : () => setState(() => _confirmed = true))),
-                child: const Text('确认'),
+                child: Text(m66Confirm(locale)),
               ),
             ),
             ConstrainedBox(
@@ -1427,7 +1439,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
                               _proposal = null;
                               _confirmed = false;
                             }))),
-                child: const Text('拒绝'),
+                child: Text(m66Reject(locale)),
               ),
             ),
           ],
@@ -1483,18 +1495,20 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
         onUndo: _undoAppliedPlan,
       );
     } else if (_proposal == null) {
-      primary = const _EmptyState(
+      primary = _EmptyState(
         icon: Icons.forum_outlined,
-        title: '还没有提案',
-        body: '输入意图后点「放入候选」。确认前不会写入时间线。',
+        title: m66NoProposalTitle(m66LocaleOf(context)),
+        body: m66NoProposalBody(m66LocaleOf(context)),
       );
     } else {
       primary = Card(
         key: const Key('agent-proposal-card'),
         child: ListTile(
-          title: const Text('候选提案'),
+          title: Text(m66CandidateProposal(m66LocaleOf(context))),
           subtitle: Text(_proposal!),
-          trailing: Text(_confirmed ? '已确认' : '待确认'),
+          trailing: Text(
+            m66ProposalStatus(m66LocaleOf(context), confirmed: _confirmed),
+          ),
         ),
       );
     }
@@ -1517,19 +1531,20 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
   }
 
   Widget _briefPane() {
+    final locale = m66LocaleOf(context);
     final String policyText;
     if (_activeResult != null && _activeResult!.error != null) {
       policyText = _activeResult!.error!.code == revisionConflict
-          ? '检测到时间线版本冲突，请按最新修订重预览后再确认。'
-          : '预演校验未通过，请查看结构化错误提示。';
+          ? m66PolicyConflict(locale)
+          : m66PolicyDryRunFailed(locale);
     } else if (_planRejected) {
-      policyText = '已拒绝当前提案，未写入时间线。';
+      policyText = m66PolicyRejected(locale);
     } else if (_planUndone) {
-      policyText = '已一步撤销最近应用的 Agent 变更。';
+      policyText = m66PolicyUndone(locale);
     } else if (_proposal == null) {
-      policyText = '确认后可带到剪辑台精修。本页不自动应用。';
+      policyText = m66PolicyNoProposal(locale);
     } else {
-      policyText = _confirmed ? '已确认，可带到剪辑台。' : '请先确认或拒绝提案。';
+      policyText = m66PolicyProposalReady(locale, confirmed: _confirmed);
     }
 
     return ListView(
@@ -1537,7 +1552,10 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
       physics: widget.compact ? const NeverScrollableScrollPhysics() : null,
       padding: EdgeInsets.all(widget.compact ? 4 : 16),
       children: [
-        Text('Brief / 候选', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          m66BriefCandidates(locale),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         Text(policyText, key: const Key('shell-agent-policy')),
         const SizedBox(height: 16),
@@ -1549,7 +1567,7 @@ class _AgentConversationPageState extends State<AgentConversationPage> {
           child: FilledButton(
             key: const Key('shell-agent-to-workbench'),
             onPressed: _confirmed ? widget.onOpenWorkbench : null,
-            child: const Text('带到剪辑台'),
+            child: Text(m66BringToWorkbench(locale)),
           ),
         ),
       ],
@@ -1579,7 +1597,7 @@ class SceneWorkflowPage extends StatefulWidget {
 }
 
 class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
-  static const _steps = ['槽位', '预检', '镜头表', '批准', '生成 / QA', '交付'];
+  List<String> _stepsFor(BuildContext ctx) => m66SceneWorkflowSteps(m66LocaleOf(ctx));
   int _step = 0;
   bool _shotsConfirmed = false;
 
@@ -1623,11 +1641,14 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
           );
 
     return ArtSurfaceScaffold(
-      title: '${featureEntryTitle(widget.entry)} · 场景工作流',
+      title: m66SceneWorkflowTitle(
+        m66LocaleOf(context),
+        featureEntryTitle(widget.entry),
+      ),
       bodyKey: const Key('shell-scene-surface'),
       onBack: widget.onBack,
       compact: widget.compact,
-      honesty: '未确认镜头不可付费 · 交付在本页完成',
+      honesty: m66SceneWorkflowHonesty(m66LocaleOf(context)),
       child: body,
     );
   }
@@ -1637,10 +1658,10 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (var i = 0; i < _steps.length; i++)
+        for (var i = 0; i < _stepsFor(context).length; i++)
           ChoiceChip(
             key: Key('scene-step-$i'),
-            label: Text('${i + 1}. ${_steps[i]}'),
+            label: Text('${i + 1}. ${_stepsFor(context)[i]}'),
             selected: _step == i,
             onSelected: (_) {
               if (i > _step && i > 0 && !_shotsConfirmed && i >= 3) {
@@ -1658,31 +1679,31 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '草稿：${widget.draft.title}（${draftKindLabel(widget.draft.kind)}）',
+          m66SceneDraftSummary(m66LocaleOf(context), widget.draft.title, draftKindLabel(widget.draft.kind)),
           key: const Key('shell-scene-draft'),
         ),
         const SizedBox(height: 12),
         Text(
-          '当前步骤：${_steps[_step]}',
+          m66SceneCurrentStep(m66LocaleOf(context), _stepsFor(context)[_step]),
           key: const Key('shell-scene-note'),
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 12),
         if (_step == 0)
-          const _EmptyState(
+          _EmptyState(
             icon: Icons.view_agenda_outlined,
-            title: '填写槽位',
-            body: '用途、素材和脚本槽位在本页完成。不会打开空剪辑台。',
+            title: m66SceneFillSlotsTitle(m66LocaleOf(context)),
+            body: m66SceneFillSlotsBody(m66LocaleOf(context)),
           )
         else if (_step < 3)
-          Text(_shotsConfirmed ? '镜头表已确认。' : '请确认镜头表后再进入批准与生成。')
+          Text(m66SceneShotStatus(m66LocaleOf(context), confirmed: _shotsConfirmed))
         else if (_step == 5)
-          const Text(
-            '交付区：使用已有导出预设与渲染队列。本页壳不新开导出协议。',
-            key: Key('shell-scene-delivery-zone'),
+          Text(
+            m66SceneDeliveryBody(m66LocaleOf(context)),
+            key: const Key('shell-scene-delivery-zone'),
           )
         else
-          Text(_shotsConfirmed ? '可继续生成 / QA。' : '请先确认镜头。'),
+          Text(m66SceneNextReady(m66LocaleOf(context), confirmed: _shotsConfirmed)),
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,
@@ -1699,7 +1720,7 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
                   _shotsConfirmed = true;
                   if (_step < 3) _step = 3;
                 }),
-                child: const Text('确认全部镜头'),
+                child: Text(m66ConfirmAllShots(m66LocaleOf(context))),
               ),
             ),
             ConstrainedBox(
@@ -1710,11 +1731,11 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
               child: OutlinedButton(
                 key: const Key('shell-scene-next'),
                 onPressed: () {
-                  if (_step >= _steps.length - 1) return;
+                  if (_step >= _stepsFor(context).length - 1) return;
                   if (_step >= 2 && !_shotsConfirmed) return;
                   setState(() => _step += 1);
                 },
-                child: const Text('下一步'),
+                child: Text(m66NextStep(m66LocaleOf(context))),
               ),
             ),
             ConstrainedBox(
@@ -1725,7 +1746,7 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
               child: OutlinedButton(
                 key: const Key('shell-scene-to-workbench'),
                 onPressed: widget.onOpenWorkbench,
-                child: const Text('打开剪辑台精修'),
+                child: Text(m66OpenWorkbenchRefine(m66LocaleOf(context))),
               ),
             ),
           ],
@@ -1738,11 +1759,11 @@ class _SceneWorkflowPageState extends State<SceneWorkflowPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('侧栏', style: Theme.of(context).textTheme.titleMedium),
+        Text(m66SidebarTitle(m66LocaleOf(context)), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Text('镜头确认：${_shotsConfirmed ? '是' : '否'}'),
+        Text(m66ShotConfirmedSummary(m66LocaleOf(context), confirmed: _shotsConfirmed)),
         const SizedBox(height: 8),
-        const Text('付费 CTA 在未确认前保持禁用（本页壳）。'),
+        Text(m66PaidCtaDisabledNote(m66LocaleOf(context))),
       ],
     );
   }
@@ -1789,34 +1810,35 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
             audience: PlayPresentationAudience.mysteryPublicScreen,
           );
 
+    final locale = m66LocaleOf(context);
     final sampleCards = [
       PlayRoleCard(
         characterId: 'role-a',
-        name: '角色 A',
+        name: m66PlayRoleName(locale, true),
         scriptVersionId: 'script-demo',
-        bibleSlots: const {
-          'motive': '找出真相',
-          'relationship': '与 B 对立',
-          'accent': '标准',
-          'action': '搜查现场',
-          'emotionArc': '冷静 → 动摇',
+        bibleSlots: {
+          'motive': m66PlayMotive(locale, true),
+          'relationship': m66PlayRelationship(locale, true),
+          'accent': m66PlayAccent(locale, true),
+          'action': m66PlayAction(locale, true),
+          'emotionArc': m66PlayEmotionArc(locale, true),
         },
-        sides: '仅本牌台词',
+        sides: m66PlaySidesOnly(locale),
         showsFullScript: director.seesFullScript,
         showsMysteryTruth: director.seesMysteryTruth,
       ),
       PlayRoleCard(
         characterId: 'role-b',
-        name: '角色 B',
+        name: m66PlayRoleName(locale, false),
         scriptVersionId: 'script-demo',
-        bibleSlots: const {
-          'motive': '隐瞒行踪',
-          'relationship': '与 A 对立',
-          'accent': '轻口音',
-          'action': '转移视线',
-          'emotionArc': '防备 → 崩溃',
+        bibleSlots: {
+          'motive': m66PlayMotive(locale, false),
+          'relationship': m66PlayRelationship(locale, false),
+          'accent': m66PlayAccent(locale, false),
+          'action': m66PlayAction(locale, false),
+          'emotionArc': m66PlayEmotionArc(locale, false),
         },
-        sides: '仅本牌台词',
+        sides: m66PlaySidesOnly(locale),
         showsFullScript: false,
         showsMysteryTruth: false,
       ),
@@ -1826,16 +1848,16 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
       PlaySceneMarker(
         kind: PlaySceneMarkerKind.scene,
         id: 'scene-1',
-        title: '开场',
+        title: m66PlayMarkerTitle(locale, true),
         isPublic: true,
-        body: '公共通告',
+        body: m66PlayMarkerBody(locale, true),
       ),
       PlaySceneMarker(
         kind: PlaySceneMarkerKind.publishedClue,
         id: 'clue-1',
-        title: '公开线索',
+        title: m66PlayMarkerTitle(locale, false),
         isPublic: true,
-        body: '大厅发现的纸条',
+        body: m66PlayMarkerBody(locale, false),
       ),
     ];
 
@@ -1866,13 +1888,13 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
         _roleCardsPane(
           [sampleCards.first],
           performer,
-          title: '玩家本牌',
+          title: m66PlayPlayerCardTitle(locale),
         ),
         _gmPane(director, sampleCards),
         _publicPane(publicScreen!, markers),
       ];
       if (widget.compact) {
-        const labels = ['玩家', '主持', '公开屏'];
+        final labels = m66PlayMysteryTabs(locale);
         return Column(
           children: [
             Padding(
@@ -1911,7 +1933,7 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
       bodyKey: Key(_isCast ? 'shell-cast-surface' : 'shell-murder-surface'),
       onBack: widget.onBack,
       compact: widget.compact,
-      honesty: '页内呈现 · 不改 LAN / 信任域 / schema v10 · 加入角色 ≠ 肖像或声线授权',
+      honesty: m66PlayHonesty(locale),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1919,8 +1941,8 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
               _isCast
-                  ? '剧组：角色牌 / 通告与场景标记 / 脚本版本只读'
-                  : '剧本杀：玩家 / 主持 / 公开屏。不可见内容标为不可见。',
+                  ? m66PlayModeSummary(locale, isCrew: true)
+                  : m66PlayModeSummary(locale, isCrew: false),
               key: const Key('shell-play-policy'),
             ),
           ),
@@ -1933,15 +1955,18 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
   Widget _roleCardsPane(
     List<PlayRoleCard> cards,
     PlayPresentationViewer viewer, {
-    String title = '角色牌',
+    String? title,
   }) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          title ?? m66RoleCardsHeading(m66LocaleOf(context)),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         Text(
-          '观众：${viewer.audience.name}',
+          m66AudienceLabel(m66LocaleOf(context), viewer.audience.name),
           key: const Key('shell-play-performer'),
         ),
         const SizedBox(height: 8),
@@ -1960,8 +1985,7 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
                       Text('$slot：${card.bibleSlots[slot]}'),
                   Text('sides：${card.sides}'),
                   Text(
-                    '肖像授权：${card.portraitReuseConsentGranted ? '已授' : '未授'} · '
-                    '声线授权：${card.voiceReuseConsentGranted ? '已授' : '未授'}',
+                    m66ConsentSummary(m66LocaleOf(context), portrait: card.portraitReuseConsentGranted, voice: card.voiceReuseConsentGranted),
                   ),
                 ],
               ),
@@ -1975,14 +1999,14 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('通告与场景标记', style: Theme.of(context).textTheme.titleMedium),
+        Text(m66CallSheetHeading(m66LocaleOf(context)), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         for (final marker in markers)
           ListTile(
             key: Key('play-marker-${marker.id}'),
             title: Text(marker.title),
             subtitle: Text(marker.body),
-            trailing: Text(marker.isPublic ? '公开' : '不可见'),
+            trailing: Text(m66VisibilityLabel(m66LocaleOf(context), isPublic: marker.isPublic)),
           ),
       ],
     );
@@ -1992,15 +2016,15 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('脚本版本', style: Theme.of(context).textTheme.titleMedium),
+        Text(m66ScriptVersionHeading(m66LocaleOf(context)), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Text(
-          '导演/GM 可见全本：${director.seesFullScript}',
+          m66DirectorSeesFullScript(m66LocaleOf(context), director.seesFullScript),
           key: const Key('shell-play-director'),
         ),
         const SizedBox(height: 8),
-        const Text('绑定：script-demo（只读）'),
-        const Text('不发送剪辑命令。'),
+        Text(m66ScriptBindingReadOnly(m66LocaleOf(context))),
+        Text(m66NoEditCommands(m66LocaleOf(context))),
       ],
     );
   }
@@ -2009,16 +2033,16 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('主持人', style: Theme.of(context).textTheme.titleMedium),
+        Text(m66HostHeading(m66LocaleOf(context)), style: Theme.of(context).textTheme.titleMedium),
         Text(
-          'GM 可见真相：${gm.seesMysteryTruth}',
+          m66GmSeesTruth(m66LocaleOf(context), gm.seesMysteryTruth),
           key: const Key('shell-play-truth'),
         ),
         const SizedBox(height: 8),
         for (final card in cards)
           ListTile(
             title: Text(card.name),
-            subtitle: Text(card.showsMysteryTruth ? '含真相注记' : '本牌'),
+            subtitle: Text(m66CardTruthNote(m66LocaleOf(context), showsTruth: card.showsMysteryTruth)),
           ),
       ],
     );
@@ -2031,15 +2055,15 @@ class _PlayPresentationPageState extends State<PlayPresentationPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('公开屏', style: Theme.of(context).textTheme.titleMedium),
-        Text('公开屏：${screen.isPublicScreen}'),
+        Text(m66PublicScreenHeading(m66LocaleOf(context)), style: Theme.of(context).textTheme.titleMedium),
+        Text(m66PublicScreenFlag(m66LocaleOf(context), screen.isPublicScreen)),
         const SizedBox(height: 8),
         for (final marker in markers.where((m) => m.isPublic))
           ListTile(title: Text(marker.title), subtitle: Text(marker.body)),
-        const ListTile(
-          key: Key('play-hidden-truth'),
-          title: Text('真相'),
-          subtitle: Text('不可见'),
+        ListTile(
+          key: const Key('play-hidden-truth'),
+          title: Text(m66TruthLabel(m66LocaleOf(context))),
+          subtitle: Text(m66VisibilityLabel(m66LocaleOf(context), isPublic: false)),
         ),
       ],
     );
@@ -2078,16 +2102,18 @@ class _CharactersPageState extends State<CharactersPage> {
   bool _showVoice = false;
   bool _lastGenerateOk = false;
   int _attemptSeq = 0;
-  String? _status;
+  M66VoiceStatusKind? _statusKind;
+  int _statusRunCount = 0;
+  String? _statusRawRefusal;
   late VoiceCloneSurface _voiceSurface;
 
   static const _lane = [
-    ('look-anchor', '安可', 'look_example_traveler'),
-    ('look-blaze', '布莱兹', 'look_mystery_detective'),
-    ('look-cove', '寇芙', 'look_urban_director'),
+    ('look-anchor', 'look_example_traveler'),
+    ('look-blaze', 'look_mystery_detective'),
+    ('look-cove', 'look_urban_director'),
   ];
 
-  String _selectedLookId = _lane.first.$3;
+  String _selectedLookId = _lane.first.$2;
 
   VoiceCloneSurface _createDefaultSurface() => VoiceCloneSurface(
     ledger: VoiceConsentLedger(),
@@ -2122,18 +2148,19 @@ class _CharactersPageState extends State<CharactersPage> {
   Widget build(BuildContext context) {
     if (_showVoice) return _voiceCloneSurface();
 
+    final locale = m66LocaleOf(context);
     return ArtSurfaceScaffold(
-      title: '人物',
+      title: m66CharactersTitle(locale),
       bodyKey: const Key('shell-characters-surface'),
       onBack: widget.onBack,
       compact: widget.compact,
-      honesty: '预制角色巷 · 完整人物库由 I-036 工程提供 · 本页不接内核',
+      honesty: m66CharactersHonesty(locale),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-          Text('预制角色巷', style: Theme.of(context).textTheme.titleMedium),
+          Text(m66PrefabCharacterLane(locale), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,
@@ -2150,7 +2177,7 @@ class _CharactersPageState extends State<CharactersPage> {
                     child: Card(
                       key: Key('character-lane-${item.$1}'),
                       color: Color(
-                        _selectedLookId == item.$3
+                        _selectedLookId == item.$2
                             ? _palette.surfaceRaised
                             : _palette.surface,
                       ),
@@ -2158,16 +2185,16 @@ class _CharactersPageState extends State<CharactersPage> {
                         borderRadius: BorderRadius.circular(10),
                         side: BorderSide(
                           color: Color(
-                            _selectedLookId == item.$3
+                            _selectedLookId == item.$2
                                 ? _palette.accent
                                 : _palette.hairline,
                           ),
-                          width: _selectedLookId == item.$3 ? 1.5 : 1,
+                          width: _selectedLookId == item.$2 ? 1.5 : 1,
                         ),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
-                        onTap: () => setState(() => _selectedLookId = item.$3),
+                        onTap: () => setState(() => _selectedLookId = item.$2),
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Column(
@@ -2179,7 +2206,7 @@ class _CharactersPageState extends State<CharactersPage> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                item.$2,
+                                m66LookName(locale, item.$1),
                                 style: TextStyle(
                                   color: Color(_palette.textPrimary),
                                   fontWeight: FontWeight.w600,
@@ -2187,13 +2214,14 @@ class _CharactersPageState extends State<CharactersPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                _selectedLookId == item.$3
-                                    ? '当前预览'
-                                    : '点击预览三视图',
+                                m66LookPreviewHint(
+                                  locale,
+                                  selected: _selectedLookId == item.$2,
+                                ),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Color(
-                                    _selectedLookId == item.$3
+                                    _selectedLookId == item.$2
                                         ? _palette.accent
                                         : _palette.textSecondary,
                                   ),
@@ -2209,7 +2237,7 @@ class _CharactersPageState extends State<CharactersPage> {
             ],
           ),
           const SizedBox(height: 24),
-          Text('声线', style: Theme.of(context).textTheme.titleMedium),
+          Text(m66VoiceSectionHeading(locale), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -2222,15 +2250,16 @@ class _CharactersPageState extends State<CharactersPage> {
                 key: const Key('characters-open-voice-clone'),
                 onPressed: () => setState(() {
                   _showVoice = true;
-                  _status = null;
+                  _statusKind = null;
+                  _statusRawRefusal = null;
                 }),
                 icon: const Icon(Icons.record_voice_over_outlined),
-                label: const Text('声线克隆'),
+                label: Text(m66VoiceCloneTitle(locale)),
               ),
             ),
           ),
           const SizedBox(height: 24),
-          Text('三视图与表情预览', style: Theme.of(context).textTheme.titleMedium),
+          Text(m66TurnaroundHeading(locale), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           CharacterLookPreview(
             loader: widget.prefabLoader,
@@ -2248,12 +2277,13 @@ class _CharactersPageState extends State<CharactersPage> {
   Widget _voiceCloneSurface() {
     final view = _voiceSurface.view;
     final sampleAvailability = _voiceSurface.sampleAvailability;
+    final locale = m66LocaleOf(context);
     return ArtSurfaceScaffold(
-      title: '声线克隆',
+      title: m66VoiceCloneTitle(locale),
       bodyKey: const Key('shell-voice-clone-surface'),
       onBack: () => setState(() => _showVoice = false),
       compact: widget.compact,
-      honesty: '不下载模型权重 · 不调用付费 API · 不把 TTS 当唱歌 · 不接 I-036',
+      honesty: m66VoiceCloneHonesty(locale),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -2277,8 +2307,8 @@ class _CharactersPageState extends State<CharactersPage> {
             ),
           SwitchListTile(
             key: const Key('voice-consent-switch'),
-            title: const Text('我同意用于本人声线克隆'),
-            subtitle: const Text('未同意时采集与生成不可用；同意与撤销不依赖本地运行时'),
+            title: Text(m66VoiceConsentTitle(locale)),
+            subtitle: Text(m66VoiceConsentSubtitle(locale)),
             value: view.consented,
             onChanged: _voiceSurface.canGrantConsent
                 ? (v) => setState(() {
@@ -2288,9 +2318,9 @@ class _CharactersPageState extends State<CharactersPage> {
                     );
                     if (!v) {
                       _lastGenerateOk = false;
-                      _status = '已撤销同意';
+                      _statusKind = M66VoiceStatusKind.consentRevoked;
                     } else {
-                      _status = '已记录同意';
+                      _statusKind = M66VoiceStatusKind.consentRecorded;
                     }
                   })
                 : null,
@@ -2316,11 +2346,11 @@ class _CharactersPageState extends State<CharactersPage> {
                               widget.sampleProvider?.call() ??
                               const <int>[1, 2, 3, 4];
                           _voiceSurface.recordSample(pcm);
-                          _status = _voiceSurface.view.hasSample
-                              ? '已记录样本（不下载权重、不上传付费服务）'
-                              : '样本为空，未记录';
+                          _statusKind = _voiceSurface.view.hasSample
+                              ? M66VoiceStatusKind.sampleRecorded
+                              : M66VoiceStatusKind.sampleEmpty;
                         }),
-                  child: const Text('采集或上传'),
+                  child: Text(m66VoiceCaptureButton(locale)),
                 ),
               ),
               ConstrainedBox(
@@ -2340,20 +2370,23 @@ class _CharactersPageState extends State<CharactersPage> {
                           );
                           _lastGenerateOk = outcome.ok;
                           if (outcome.ok) {
-                            _status =
-                                '已执行本地声线克隆（第 ${_voiceSurface.view.executionCount} 次，无结果缓存）';
+                            _statusRunCount = _voiceSurface.view.executionCount;
+                            _statusKind = M66VoiceStatusKind.executed;
                           } else {
                             final parts = <String>[
                               if (outcome.refusalCodes.isNotEmpty)
                                 outcome.refusalCodes.join(', '),
                               ...outcome.statusMessages,
                             ];
-                            _status = parts.isEmpty
-                                ? '已诚实拒绝'
-                                : parts.join(' · ');
+                            if (parts.isEmpty) {
+                              _statusKind = M66VoiceStatusKind.honestlyRefused;
+                            } else {
+                              _statusRawRefusal = parts.join(' · ');
+                              _statusKind = M66VoiceStatusKind.rawRefusal;
+                            }
                           }
                         }),
-                  child: const Text('生成'),
+                  child: Text(m66VoiceGenerateButton(locale)),
                 ),
               ),
               ConstrainedBox(
@@ -2369,22 +2402,30 @@ class _CharactersPageState extends State<CharactersPage> {
                             at: DateTime.now().toUtc(),
                           );
                           _lastGenerateOk = false;
-                          _status = '已撤销同意';
+                          _statusKind = M66VoiceStatusKind.consentRevoked;
                         })
                       : null,
-                  child: const Text('撤销'),
+                  child: Text(m66VoiceRevokeButton(locale)),
                 ),
               ),
             ],
           ),
-          if (_status != null) ...[
+          if (_statusKind != null) ...[
             const SizedBox(height: 12),
-            Text(_status!, key: const Key('voice-status')),
+            Text(
+              m66VoiceStatusText(
+                locale,
+                _statusKind!,
+                executionCount: _statusRunCount,
+                rawRefusal: _statusRawRefusal,
+              ),
+              key: const Key('voice-status'),
+            ),
           ],
           if (_lastGenerateOk && !view.v015Passed)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('V-015 未通过，无结果缓存，非商业声线模型输出。'),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(m66VoiceV015Disclaimer(locale)),
             ),
         ],
       ),
@@ -2429,20 +2470,36 @@ class _Preview3dToolPageState extends State<Preview3dToolPage> {
 
   @override
   Widget build(BuildContext context) {
+    final locale = m66LocaleOf(context);
     return ArtSurfaceScaffold(
-      title: '3D 预览',
+      title: m66Preview3dTitle(locale),
       bodyKey: const Key('shell-preview3d-surface'),
       onBack: widget.onBack,
       compact: widget.compact,
-      honesty: '受限 glTF / 线框工具面 · NeRF/3DGS 另拆立项 · I-061 仍为 planned',
+      honesty: m66Preview3dHonesty(locale),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 4),
-            child: Text(
-              'L0 · 3D 线框 / 受限 glTF 预览（不是 NeRF/3DGS）',
-              key: Key('preview3d-l0-layer-label'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  m66Preview3dL0Label(locale),
+                  key: const Key('preview3d-l0-layer-label'),
+                ),
+                const Directionality(
+                  key: Key('m66_art_reachability_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    'L0 / glTF / I-061',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
             ),
           ),
           Preview3DPanel(controller: _controller),

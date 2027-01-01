@@ -3,6 +3,7 @@
 // Pure Flutter/Dart, EditingBayTokens, >= 48x48dp touch targets, zero popups.
 import 'package:material_ui/material_ui.dart';
 
+import 'workbench_art_inspector_4panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 class InspectorSectionGroup {
@@ -32,11 +33,11 @@ class InspectorSectionAccordion extends StatefulWidget {
   const InspectorSectionAccordion({
     super.key,
     required this.groups,
-    this.searchHint = '搜索动效、蒙版、几何、模糊或转场…',
+    this.searchHint,
   });
 
   final List<InspectorSectionGroup> groups;
-  final String searchHint;
+  final String? searchHint;
 
   @override
   State<InspectorSectionAccordion> createState() =>
@@ -62,6 +63,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final locale = m66LocaleOf(context);
     final visible = [
       for (final g in widget.groups)
         if (g.matches(_query)) g,
@@ -86,7 +88,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                     fontSize: 13,
                   ),
                   decoration: InputDecoration(
-                    hintText: widget.searchHint,
+                    hintText: widget.searchHint ?? m66AccordionSearchHint(locale),
                     hintStyle: TextStyle(
                       color: Color(palette.textSecondary),
                       fontSize: 12,
@@ -129,7 +131,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                 height: 48,
                 child: IconButton(
                   key: const Key('inspector-motion-search-clear'),
-                  tooltip: '清空检索',
+                  tooltip: m66AccordionClearSearchTooltip(locale),
                   onPressed: _clearSearch,
                   icon: Icon(
                     Icons.clear,
@@ -145,12 +147,35 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                '显示 ${visible.length}/${widget.groups.length} 组',
-                style: TextStyle(
-                  color: Color(palette.textSecondary),
-                  fontSize: 12,
-                ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      m66AccordionShowingCount(
+                        locale,
+                        visible.length,
+                        widget.groups.length,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Directionality(
+                    key: const Key('m66_inspector_accordion_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${visible.length}/${widget.groups.length}',
+                      style: TextStyle(
+                        color: Color(palette.textSecondary),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             ConstrainedBox(
@@ -174,7 +199,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                   foregroundColor: Color(palette.accent),
                   minimumSize: const Size(48, 48),
                 ),
-                child: Text(anyExpanded ? '全部折叠' : '全部展开'),
+                child: Text(m66AccordionToggleAll(locale, anyExpanded: anyExpanded)),
               ),
             ),
           ],
@@ -195,7 +220,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '未找到匹配的检查器分组',
+                  m66AccordionEmpty(locale),
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 13,
@@ -213,7 +238,7 @@ class _InspectorSectionAccordionState extends State<InspectorSectionAccordion> {
                       foregroundColor: Color(palette.accent),
                       minimumSize: const Size(48, 48),
                     ),
-                    child: const Text('清空筛选'),
+                    child: Text(m66AccordionClearFilter(locale)),
                   ),
                 ),
               ],

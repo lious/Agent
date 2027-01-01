@@ -6,24 +6,14 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_art_inspector_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_locale.dart';
 import 'package:studio_editor_ui/workbench_session.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
 
-/// Chinese lane labels used by the hub gallery and workbench drawer.
-const shellPrefabLaneLabels = <String, String>{
-  'all': '全部',
-  'lutCube': '滤镜',
-  'sticker': '贴纸',
-  'captionStyle': '花字',
-  'transitionPreset': '转场',
-  'playCover': '模板',
-  'lookView': '角色外观',
-  'playScene': '场景背景',
-  'playProp': '道具贴片',
-  'appVisual': '应用视觉',
-};
+/// Default zh-CN lane labels used by the hub gallery and workbench drawer.
+const shellPrefabLaneLabels = m66ShellPrefabLaneLabels;
 
 const workbenchPrefabLanes = <PrefabCatalogLane>[
   PrefabCatalogLane.filters,
@@ -420,16 +410,16 @@ class WorkbenchPrefabMediaPane extends StatefulWidget {
 class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
   String? _filter = 'playCover';
 
-  static const _lanes = <(String?, String, String)>[
-    ('lutCube', '滤镜', 'workbench-prefab-lane-lutCube'),
-    ('sticker', '贴纸', 'workbench-prefab-lane-sticker'),
-    ('captionStyle', '花字', 'workbench-prefab-lane-captionStyle'),
-    ('transitionPreset', '转场', 'workbench-prefab-lane-transitionPreset'),
-    ('playCover', '模板', 'workbench-prefab-lane-playCover'),
-    ('lookView', '角色', 'workbench-prefab-lane-looks'),
-    ('playScene', '场景', 'workbench-prefab-lane-scenes'),
-    ('playProp', '道具', 'workbench-prefab-lane-props'),
-    (null, '全部', 'workbench-prefab-lane-all'),
+  static const _lanes = <(String?, String)>[
+    ('lutCube', 'workbench-prefab-lane-lutCube'),
+    ('sticker', 'workbench-prefab-lane-sticker'),
+    ('captionStyle', 'workbench-prefab-lane-captionStyle'),
+    ('transitionPreset', 'workbench-prefab-lane-transitionPreset'),
+    ('playCover', 'workbench-prefab-lane-playCover'),
+    ('lookView', 'workbench-prefab-lane-looks'),
+    ('playScene', 'workbench-prefab-lane-scenes'),
+    ('playProp', 'workbench-prefab-lane-props'),
+    (null, 'workbench-prefab-lane-all'),
   ];
 
   String _activeLaneLabel(BuildContext context) {
@@ -517,6 +507,17 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                               ),
                             ),
                           ),
+                          Directionality(
+                            key: const Key('m66_prefab_shell_technical_ltr'),
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              _filter ?? 'all',
+                              style: TextStyle(
+                                color: palette.textSecondaryColor,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -557,7 +558,7 @@ class _WorkbenchPrefabMediaPaneState extends State<WorkbenchPrefabMediaPane> {
                                   button: true,
                                   selected: _filter == lane.$1,
                                   child: ChoiceChip(
-                                    key: Key(lane.$3),
+                                    key: Key(lane.$2),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
                                     label: Text(

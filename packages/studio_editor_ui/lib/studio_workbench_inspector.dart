@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/shell_panel_host.dart';
 import 'package:studio_editor_ui/studio_workbench_models.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
+import 'package:studio_editor_ui/workbench_art_inspector_4panels_i18n.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_editor_ui/workbench_live_preview.dart';
@@ -449,23 +450,8 @@ const Set<String> _knownSliderLabels = <String>{
   'Clip gain',
 };
 
-String _chineseSliderName(String label) {
-  switch (label) {
-    case 'Scale':
-      return '缩放';
-    case 'Rotation':
-      return '旋转';
-    case 'Position X':
-      return '水平位置';
-    case 'Position Y':
-      return '垂直位置';
-    case 'Opacity':
-      return '不透明度';
-    case 'Clip gain':
-      return '片段增益';
-  }
-  return label;
-}
+// Localized slider names are provided by `m66SliderName` in
+// `workbench_art_inspector_4panels_i18n.dart`.
 
 double _readSliderParam(
   StudioWorkbenchController controller,
@@ -581,17 +567,20 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
 
   bool get _transactional => widget.transactionController != null;
 
-  String get _zhName => _chineseSliderName(widget.label);
+  String get _dragLabel => m66SliderDragLabel(
+    m66LocaleOf(context),
+    rawLabel: widget.label,
+    isKnown: _knownSliderLabels.contains(widget.label),
+  );
 
-  String get _dragLabel => _knownSliderLabels.contains(widget.label)
-      ? '调整$_zhName'
-      : '调整 ${widget.label}';
+  String get _discreteLabel => m66SliderDiscreteLabel(
+    m66LocaleOf(context),
+    rawLabel: widget.label,
+    isKnown: _knownSliderLabels.contains(widget.label),
+  );
 
-  String get _discreteLabel => _knownSliderLabels.contains(widget.label)
-      ? '微调$_zhName'
-      : '微调 ${widget.label}';
-
-  String get _idleHint => '拖动或使用方向键调整$_zhName';
+  String _idleHintFor(BuildContext ctx) =>
+      m66SliderIdleHint(m66LocaleOf(ctx), widget.label);
 
   @override
   void initState() {
@@ -743,7 +732,7 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
       if (mounted) {
         setState(() {
           _feedback = rollback
-              ? '已取消$label'
+              ? m66SliderCancelled(m66LocaleOf(context), label)
               : _describeTransforms(label, initial, controller.transform);
         });
       }
@@ -759,7 +748,7 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
       _cancelKeepingPlayhead(controller);
       if (mounted) {
         setState(() {
-          _feedback = rollback ? '已取消$label' : null;
+          _feedback = rollback ? m66SliderCancelled(m66LocaleOf(context), label) : null;
         });
       }
     } else {
@@ -1050,10 +1039,14 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
         ),
         SizedBox(
           width: 64,
-          child: Text(
-            display + widget.suffix,
-            textAlign: TextAlign.center,
-            style: style,
+          child: Directionality(
+            key: const Key('m66_workbench_inspector_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: Text(
+              display + widget.suffix,
+              textAlign: TextAlign.center,
+              style: style,
+            ),
           ),
         ),
         ConstrainedBox(
@@ -1149,8 +1142,8 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
       enabled: true,
       focusable: true,
       focused: _focusNode.hasFocus,
-      label: _zhName,
-      hint: _feedback ?? _idleHint,
+      label: m66SliderName(m66LocaleOf(context), widget.label),
+      hint: _feedback ?? _idleHintFor(context),
       value: display + widget.suffix,
       increasedValue: _format(increased),
       decreasedValue: _format(decreased),
@@ -1193,7 +1186,7 @@ class _WorkbenchSteppedSliderState extends State<WorkbenchSteppedSlider> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              _feedback ?? _idleHint,
+              _feedback ?? _idleHintFor(context),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: Color(palette.textSecondary)),
