@@ -10,6 +10,7 @@ import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 /// Host platforms the desktop interaction map is defined for.
 enum DesktopInteractionPlatform {
@@ -631,6 +632,35 @@ final class DesktopPointerRouter {
     return resolveScroll(
       primaryModifier: usesMetaModifier(platform) ? meta : control,
       shift: shift,
+    );
+  }
+}
+
+/// Pure-technical LTR keycap/action-id badge for a desktop shortcut spec.
+/// Keeps technical shortcut tokens LTR under Arabic RTL without wrapping natural language.
+class DesktopShortcutTechnicalBadge extends StatelessWidget {
+  const DesktopShortcutTechnicalBadge({
+    required this.spec,
+    this.platform = DesktopInteractionPlatform.linux,
+    super.key,
+  });
+
+  final DesktopShortcutSpec spec;
+  final DesktopInteractionPlatform platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x54_desktop_interaction_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        '${spec.id.name} · ${spec.hintFor(platform)}',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
     );
   }
 }

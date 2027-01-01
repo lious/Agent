@@ -158,6 +158,9 @@ final class AgentMultistepStepResult {
     required this.status,
     required this.summary,
     this.targetLabel = '',
+    this.targetStepIndex,
+    this.targetIsRight,
+    this.targetClipId,
     this.errorCode,
     this.errorMessage,
     this.diff,
@@ -168,10 +171,50 @@ final class AgentMultistepStepResult {
   final AgentMultistepStepStatus status;
   final String summary;
   final String targetLabel;
+  final int? targetStepIndex;
+  final bool? targetIsRight;
+  final String? targetClipId;
   final String? errorCode;
   final String? errorMessage;
   final TimelinePlanDiff? diff;
   final String? stepId;
+}
+
+/// Evaluates structured composer error codes live at build() time so hot locale
+/// switching never displays stale cached translations.
+String localizedAgentMultistepError(
+  StudioUiLocale locale, {
+  required String? errorCode,
+  required String? fallbackMessage,
+  String? rawText,
+}) {
+  switch (errorCode) {
+    case 'ROUTER_UNAVAILABLE':
+    case 'TRANSACTION_UNAVAILABLE':
+      return agentMultistepTr(locale, 'noCompound');
+    case 'NESTED_SEQUENCE_ACTIVE':
+      return agentMultistepTr(locale, 'nestedActive');
+    case 'FIELD_LOCKED':
+      return agentMultistepTr(locale, 'lockedError');
+    case 'SPLIT_DEP_UNAVAILABLE':
+      return agentMultistepTr(locale, 'splitDepUnavailable');
+    case 'TRANSITION_BOUNDARY_INVALID':
+      return '${agentMultistepTr(locale, 'opDissolve')}: TRANSITION_BOUNDARY_INVALID';
+    case 'UNRECOGNIZED_STEP':
+    case 'NEGATION_UNSUPPORTED':
+    case 'EMPTY_STEP':
+    case 'INVALID_NUMBER':
+    case 'INVALID_SYNTAX':
+      if (rawText != null && rawText.isNotEmpty) {
+        return '${agentMultistepTr(locale, 'opInvalid')}: $rawText';
+      }
+      return agentMultistepTr(locale, 'opInvalid');
+    default:
+      if (rawText != null && rawText.isNotEmpty) {
+        return '${agentMultistepTr(locale, 'opInvalid')}: $rawText';
+      }
+      return fallbackMessage ?? errorCode ?? '';
+  }
 }
 
 @immutable
@@ -1588,6 +1631,9 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
     late TimelinePlanStep sandboxStep;
     late TimelinePlanStep finalStep;
     var targetLabel = '';
+    int? targetStepIndex;
+    bool? targetIsRight;
+    String? targetClipId;
     List<Map<String, dynamic>>? captionsBefore;
     List<Map<String, dynamic>>? markersBefore;
     _SplitRecord? pendingSplit;
@@ -1619,6 +1665,11 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
           usedIds,
         );
         targetLabel = resolved.label;
+        if (step.target.kind == AgentMultistepTargetKind.splitRef && resolved.clipId != null) {
+          targetStepIndex = steps.indexWhere((st) => st.uid == step.target.splitStepUid) + 1;
+          targetIsRight = step.target.isRight;
+          targetClipId = resolved.clipId;
+        }
         sandboxStep = TimelinePlanStep(
           stepId: stepId,
           capabilityId: 'timeline.clip.split',
@@ -2090,6 +2141,9 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
             : AgentMultistepStepStatus.noChange,
         summary: step.rawText,
         targetLabel: targetLabel,
+        targetStepIndex: targetStepIndex,
+        targetIsRight: targetIsRight,
+        targetClipId: targetClipId,
         diff: diff,
         stepId: stepId,
       ),
@@ -2495,7 +2549,12 @@ class _AgentMultistepComposerPanelState
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  widget.bannerError ?? widget.preview!.errorMessage!,
+                                  widget.bannerError ??
+                                      localizedAgentMultistepError(
+                                        locale,
+                                        errorCode: widget.preview!.errorCode,
+                                        fallbackMessage: widget.preview!.errorMessage,
+                                      ),
                                   style: TextStyle(color: textPrimary, fontSize: 13),
                                 ),
                               ),
@@ -2761,7 +2820,34 @@ class _AgentMultistepComposerPanelState
                 statusText,
                 style: TextStyle(color: color, fontSize: 12),
               ),
-              if (result != null && result.targetLabel.isNotEmpty)
+              if (result != null &&
+                  result.targetStepIndex != null &&
+                  result.targetClipId != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      agentMultistepTr(locale, 'stepRef', {
+                        'n': result.targetStepIndex!,
+                        'side': agentMultistepTr(
+                          locale,
+                          result.targetIsRight == true
+                              ? 'rightPart'
+                              : 'leftPart',
+                        ),
+                      }),
+                      style: TextStyle(color: textSecondary, fontSize: 12),
+                    ),
+                    const SizedBox(width: 4),
+                    WorkbenchLtrMedia(
+                      child: Text(
+                        '(${result.targetClipId!})',
+                        style: TextStyle(color: textSecondary, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                )
+              else if (result != null && result.targetLabel.isNotEmpty)
                 WorkbenchLtrMedia(
                   child: Text(
                     result.targetLabel,
@@ -2778,7 +2864,12 @@ class _AgentMultistepComposerPanelState
           if (result?.errorMessage != null) ...[
             const SizedBox(height: 4),
             Text(
-              result!.errorMessage!,
+              localizedAgentMultistepError(
+                locale,
+                errorCode: result!.errorCode,
+                fallbackMessage: result.errorMessage,
+                rawText: step.isValidSyntax ? null : step.rawText,
+              ),
               style: TextStyle(color: statusError, fontSize: 12),
             ),
           ],

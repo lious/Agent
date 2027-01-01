@@ -2,7 +2,8 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_editor_ui/composer_drafts_pairing_desktop_4panels_i18n.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
@@ -254,5 +255,32 @@ final class CreationDraftsController extends ChangeNotifier {
     if (index < 0) return;
     _drafts[index] = map(_drafts[index]);
     notifyListeners();
+  }
+}
+
+/// Pure-technical LTR metadata badge for a creation draft (ID + kind token).
+/// Keeps technical tokens LTR under Arabic RTL without wrapping localized copy.
+class CreationDraftTechnicalBadge extends StatelessWidget {
+  const CreationDraftTechnicalBadge({
+    required this.draft,
+    super.key,
+  });
+
+  final CreationDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x54_creation_drafts_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        '${draft.id} · ${draft.kind.name}',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
+    );
   }
 }

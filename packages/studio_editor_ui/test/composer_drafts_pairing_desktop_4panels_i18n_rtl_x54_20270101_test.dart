@@ -24,13 +24,50 @@ List<String> _collectRenderedTexts(WidgetTester tester) {
   return texts;
 }
 
+const _sampleStep = AgentMultistepStep(
+  uid: 2,
+  rawText: 'CustomStep_Alpha',
+  action: AgentMultistepAction.delete,
+  target: AgentMultistepTarget(
+    kind: AgentMultistepTargetKind.splitRef,
+    splitStepUid: 1,
+    isRight: false,
+  ),
+);
+
+final _samplePreview = AgentMultistepPreview(
+  errorCode: 'FIELD_LOCKED',
+  errorMessage: agentMultistepTr(StudioUiLocale.zhHans, 'lockedError'),
+  stepResults: [
+    AgentMultistepStepResult(
+      stepUid: 2,
+      status: AgentMultistepStepStatus.error,
+      summary: 'CustomStep_Alpha',
+      targetLabel: '第 1 步左半段 (clip-v1-L)',
+      targetStepIndex: 1,
+      targetIsRight: false,
+      targetClipId: 'clip-v1-L',
+      errorCode: 'FIELD_LOCKED',
+      errorMessage: agentMultistepTr(StudioUiLocale.zhHans, 'lockedError'),
+    ),
+  ],
+);
+
+final _sampleDraft = CreationDraft(
+  id: 'draft-custom-01',
+  title: 'CustomDraft_Beta',
+  kind: CreationDraftKind.video,
+  updatedAt: DateTime.utc(2027, 1, 1),
+);
+
 Widget _buildComposerPanel({
   List<AgentMultistepStep> steps = const <AgentMultistepStep>[],
+  AgentMultistepPreview? preview,
   String? bannerError,
 }) {
   return AgentMultistepComposerPanel(
     steps: steps,
-    preview: null,
+    preview: preview,
     isBusy: false,
     isApplied: false,
     isUndone: false,
@@ -58,12 +95,23 @@ Widget _buildComposerPanel({
 
 Widget _buildAllPanels({
   List<AgentMultistepStep> steps = const <AgentMultistepStep>[],
+  AgentMultistepPreview? preview,
   String? bannerError,
 }) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _buildComposerPanel(steps: steps, bannerError: bannerError),
+      _buildComposerPanel(
+        steps: steps,
+        preview: preview,
+        bannerError: bannerError,
+      ),
+      const SizedBox(height: 8),
+      CreationDraftTechnicalBadge(draft: _sampleDraft),
+      const SizedBox(height: 4),
+      DesktopShortcutTechnicalBadge(
+        spec: officialDesktopShortcutSpecs.first,
+      ),
       const SizedBox(height: 12),
       const DevicePairingPanel(isWeb: false),
     ],
@@ -113,7 +161,10 @@ void main() {
               theme: EditingBayTokens.themeData(),
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: _buildAllPanels(),
+                  child: _buildAllPanels(
+                    steps: const [_sampleStep],
+                    preview: _samplePreview,
+                  ),
                 ),
               ),
             ),
@@ -133,6 +184,21 @@ void main() {
           localeStore.selectLocale(locale);
           await tester.pump();
           final texts = _collectRenderedTexts(tester);
+          final joined = texts.join(' | ');
+          expect(
+            joined.contains(agentMultistepTr(locale, 'lockedError')),
+            isTrue,
+            reason: 'Locked error did not live-switch for $locale: $joined',
+          );
+          final expectedRef = agentMultistepTr(locale, 'stepRef', {
+            'n': 1,
+            'side': agentMultistepTr(locale, 'leftPart'),
+          });
+          expect(
+            joined.contains(expectedRef),
+            isTrue,
+            reason: 'Step ref did not live-switch for $locale: $joined',
+          );
           if (locale == StudioUiLocale.en ||
               locale == StudioUiLocale.es ||
               locale == StudioUiLocale.ar) {
@@ -163,7 +229,10 @@ void main() {
                 textDirection: localeStore.chromeDirection,
                 child: Scaffold(
                   body: SingleChildScrollView(
-                    child: _buildAllPanels(),
+                    child: _buildAllPanels(
+                      steps: const [_sampleStep],
+                      preview: _samplePreview,
+                    ),
                   ),
                 ),
               ),
@@ -174,13 +243,34 @@ void main() {
 
         for (final guardKey in const <Key>[
           Key('x54_agent_composer_technical_ltr'),
+          Key('x54_creation_drafts_technical_ltr'),
           Key('x54_device_pairing_technical_ltr'),
+          Key('x54_desktop_interaction_technical_ltr'),
         ]) {
           final finder = find.byKey(guardKey);
           expect(finder, findsOneWidget, reason: 'Missing LTR guard $guardKey');
           final dir = tester.widget<Directionality>(finder);
           expect(dir.textDirection, TextDirection.ltr);
         }
+        final arRef = agentMultistepTr(StudioUiLocale.ar, 'stepRef', {
+          'n': 1,
+          'side': agentMultistepTr(StudioUiLocale.ar, 'leftPart'),
+        });
+        expect(find.text(arRef), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(WorkbenchLtrMedia),
+            matching: find.text(arRef),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(WorkbenchLtrMedia),
+            matching: find.text('(clip-v1-L)'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
@@ -248,7 +338,8 @@ void main() {
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: _buildAllPanels(
-                    steps: const <AgentMultistepStep>[step],
+                    steps: const <AgentMultistepStep>[step, _sampleStep],
+                    preview: _samplePreview,
                   ),
                 ),
               ),
@@ -260,6 +351,14 @@ void main() {
         final joined = _collectRenderedTexts(tester).join('\n');
         expect(joined.contains('Custom Prompt Alpha-42'), isTrue);
         expect(joined.contains('directRtc=false'), isTrue);
+        final editable = find.byType(TextField);
+        if (editable.evaluate().isNotEmpty) {
+          await tester.enterText(editable.last, 'Studio-Workstation-Alpha');
+          await tester.pump();
+          expect(find.text('Studio-Workstation-Alpha'), findsOneWidget);
+        }
+        expect(joined.contains('CustomStep_Alpha'), isTrue);
+        expect(_sampleDraft.title, 'CustomDraft_Beta');
         expect(draftKindLabel(CreationDraftKind.video, locale: StudioUiLocale.en), 'Video');
         expect(draftKindLabel(CreationDraftKind.video, locale: StudioUiLocale.ar), 'فيديو');
         expect(

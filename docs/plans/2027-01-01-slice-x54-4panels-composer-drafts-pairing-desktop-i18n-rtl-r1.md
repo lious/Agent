@@ -62,7 +62,7 @@
   2. 修改 `lib/agent_multistep_composer.dart`（全量迁出中文字面量与 NLP 正则常数至 i18n 模块 + 常驻 `x54_agent_composer_technical_ltr` 守卫）
   3. 修改 `lib/creation_drafts.dart`（`draftKindLabel(kind, locale: ...)` 与 5 语默认演示草稿标题，保留默认 `zh-CN` 兼容）
   4. 修改 `lib/device_pairing_panel.dart`（全量迁出 5 语状态文案与元数据说明至 i18n 模块 + 常驻 `x54_device_pairing_technical_ltr` 守卫）
-  5. 修改 `lib/desktop_interaction.dart`（5 语 `localizedLabel(locale)` / `localizedCategory(locale)` 与 `zh-CN` 默认兼容）
+  5. 修改 `lib/desktop_interaction.dart`（5 语 `localizedLabel(locale)` 与 `zh-CN` 默认兼容）
   6. 新增 `test/composer_drafts_pairing_desktop_4panels_i18n_rtl_x54_20270101_test.dart`（T1–T6）
   7. 本规划文档 R2 实测记录
 - **云端 Linux 独立实跑（串行 `--concurrency=1`）**：
@@ -70,3 +70,13 @@
   - `composer_drafts_pairing_desktop_4panels_i18n_rtl_x54_20270101_test.dart`（T1–T6）→ **`6/6 All tests passed!`**
   - 回归：`group_a_agent_multistep_composer_20261231_test.dart`（`8/8`）+ `device_pairing_skin_5locale_rtl_x44_20270101_test.dart`（`6/6`）+ `device_pairing_panel_x31_20261226_test.dart`（`5/5`）+ `workbench_final_4tokens_skin_closure_m62_20270101_test.dart`（`5/5`）→ 合计 **`30/30 All tests passed!`**
 - **口径**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、直接 RTC 可用、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成或 I-023 关闭。
+
+---
+
+## R3 复核修正记录（2027-01-01，逐项闭合 `@啾啾` 5 处审查意见）
+
+1. **编排器报错与目标标签 `build()` 期实时求值 + 收窄 LTR**：`AgentMultistepStepResult` 新增可选结构化字段（`targetStepIndex` / `targetIsRight` / `targetClipId`），新增 `localizedAgentMultistepError` 于 `build()` 期按当前 `locale` 实时映射全部结构化错误码；步骤引用自然语言移出 `WorkbenchLtrMedia`，`WorkbenchLtrMedia` 仅包裹纯技术片段 ID `(<clipId>)`。
+2. **补齐全部 4 处常驻纯技术 LTR 守卫**：新增 `CreationDraftTechnicalBadge`（`Key('x54_creation_drafts_technical_ltr')`）与 `DesktopShortcutTechnicalBadge`（`Key('x54_desktop_interaction_technical_ltr')`），4 处守卫全部在 T3 覆盖断言。
+3. **修正文档方法名**：删除 R2 中不存在的 `localizedCategory` 描述，与 `desktop_interaction.dart` 实际方法 `localizedLabel(locale)` 及 `DesktopShortcutTechnicalBadge` 保持一致。
+4. **补强测试覆盖**：T2 实测含 `FIELD_LOCKED` 与 `splitRef` 的结构化预览 5 语双向热切；T3 断言全部 4 处 LTR 守卫且自然语言 `stepRef` 不在 `WorkbenchLtrMedia` 内；T5 断言自定义设备名 `Studio-Workstation-Alpha`、步骤原文 `CustomStep_Alpha` 与草稿标题 `CustomDraft_Beta` 原样保留。
+5. **调用侧诚实边界说明**：`creation_drafts.dart` 与 `desktop_interaction.dart` 在本切片提供 5 语模型 API 与纯技术 LTR 徽章组件；外部调用侧（`creation_hub.dart:826,899`、`desktop_workbench_shell.dart:2221-2224` 及正在由 M66 修改的 `art_reachability_surfaces.dart:450,497,665,686,1661`）严格不在 X54 的 7 文件范围内，留待后续独立切片统一接入。
