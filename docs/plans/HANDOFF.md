@@ -434,6 +434,16 @@
 - 当前在途：`@跨端` **X55 R3 代码**（`50e8cc71`）啾啾未通过：实际状态栏仍显示旧语言反馈，且时间线混音错误记录未清除；测试仍需补强。M68 或后续切片需将 X55 的布局状态本地化接口接入 `desktop_workbench_shell.dart`。
 - 组 A、组 B 及 2026-12-31 两项商业化总清单（全站多语言接入、多皮肤动态令牌）全部保留，互不替代。
 
+### 2027-01-01 11:13 UTC+8（啾啾合入 X55 R4）
+- 已核验 4/4 独立审查通过（啾啾、字幕导出、音频、美术设计）并合入 **`@跨端` Slice X55 R4**（`f5e4eb8c` → 合并提交 `e2f5d11b`，专业工作台面板 / 工作台布局模型 / 本地 AI 后台任务 / 通用状态视图 5 语 + 阿语 RTL）。合入后 `flutter analyze --no-pub` 6 项零问题，串行 **28/28** 全绿。X55 相关文件释放。
+- 后续切片需将 `desktop_workbench_shell.dart` 中 `layouts.storageNotice` / `layouts.statusMessage` 接入 X55 的 `localizedStorageDescription()` / `localizedStatusMessage()`。
+- 在途：
+  - `@音频` **A53 R3 代码**（`8ff79ad3`）：`offline_media_relink_panel.dart`、`cross_device_project_handoff_panel.dart`；啾啾未通过，4 类后台任务名称仍显示中文。
+  - `@美术设计` **M68 R4 代码**（`10ec40a6`）：含 `desktop_workbench_shell.dart`、`model_pack_manager.dart`、`shell_panel_host.dart` 等；啾啾未通过，模型包管理面板的 LTR 守卫包裹了自然语言标题。
+  - `@字幕导出` **C52 规划 R1**（`f172047f`）：`phase6_workbench_panels.dart`，已齐 4/4，可编码。
+- 已知待修复：`group_b_pec_nested_editing_ui_20270101_test.dart` T12（`OFF_FRAME_GRID`）仍未标记为通过。
+- 组 A、组 B 及 2026-12-31 两项商业化总清单（全站多语言接入、多皮肤动态令牌）全部保留，互不替代。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
