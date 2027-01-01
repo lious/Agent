@@ -241,3 +241,28 @@ timeout 120 flutter analyze test/group_b_pec_product_snapshot_compound_inner_lea
 | 版本 | 日期（Asia/Shanghai，UTC+8） | 内容 |
 |---|---|---|
 | R1 | 2027-01-01 | 基于 `6a486f7d` 新建纯规划。对照上位 b1 规划第 50 行、4.4、5.3 节和 b2 后续队列，确认 ②-c3-b3 范围；对照当前 `S1` 与测试，区分 b1/b2 已实现的离屏蒙版，以及仍拒绝的无调色路径和深度 2 透明单叶快速路径。文档项改为本文。保留全部总清单。未改代码，未运行测试，待 4/4 审查。 |
+| R2 | 2027-01-01 | 规划 4/4 通过后实现。`S1` 按第 4.2 节加入 `pathMask` 并在有非恒等路径蒙版时切换到既有离屏内合成；颜色测试把已调色单叶蒙版改为正向并新增无调色单叶、多叶、容器蒙版、失败关闭与撤销重做用例；产品快照测试把 `mask`/`motion` 拆为三种布局的正向用例，非法蒙版继续 0 采样拒绝。修正测试夹具同色与 T6 匹配器误用，删除临时调试打印。既有产品 T4 断言保持不变并如实记录。记录见第 11 节。未推送。 |
+
+## 11. R2 实现实测记录（2027-01-01，Asia/Shanghai UTC+8）
+
+实现基于规划提交 `3ab07d1b`（基线 `6a486f7d`），严格只改第 5 节 4 个文件。纯 RED → GREEN。
+
+### 11.1 纯 RED（只改两份测试，未改 `lib/`）
+
+- `packages/studio_sdk/test/preview_export_consistency/group_b_pec_compound_clip_color_grade_20261231_test.dart`：`+40 -7`，退出码 1，零编译错误。失败用例：改写后的 `T5: retime reverse/freeze on path rejected; graded single-leaf masks render (PEC 2-c3-b3)`，以及新增 `T2: graded depth-2 transparent single-leaf nest-1/leaf-v1 masks preview == export`、`T3: ungraded single-leaf leaf mask renders and preview == export`、`T3: ungraded multi-leaf masks only the upper leaf and keeps lower leaf outside`、`T4: ungraded container mask rectangle / feather / invert crops composite`、`T6: invalid mask, retime, historical pin and direct adjustment stay fail-closed`、`T7: undo/redo sequence repeats and frozen export keeps masked result`。正向用例均因既有 `UNSUPPORTED_EDIT_TECHNIQUE / NEST_SNAPSHOT_EFFECT_UNSUPPORTED` 拒绝而失败；T6 当时因缺少 `previewLayerDocumentAt` 时先被蒙版拒绝（实际 `NEST_SNAPSHOT_EFFECT_UNSUPPORTED`，期望 `CANVAS_RENDER_POLICY_NOT_IMPLEMENTED`）而失败。兼容用例 `T1: ungraded compound without mask and identity masks unchanged` 在 RED 阶段即通过。
+- `packages/studio_editor_ui/test/group_b_pec_product_snapshot_compound_inner_leaves_20261231_test.dart`：`+32 -7`，退出码 1。失败为新增 6 条 `T3: {single,bottom,upper} renders supported {mask,motion} in preview and both exports`（预览阶段即被拒绝），加上既有 `T4: recursive compound nest collects inner clips but refuses rendering`。
+
+### 11.2 GREEN 与回归（实现 `S1` 第 4.2 节后）
+
+- `dart analyze` `s1_native_cpu_frame_source.dart` 与颜色测试：`No issues found!`；`flutter analyze --no-pub` 同样两文件及产品快照测试：`No issues found!`。
+- 颜色测试：`+47 -0`，`All tests passed!`。
+- 产品快照测试：`+38 -1`。唯一失败是既有 `T4: recursive compound nest collects inner clips but refuses rendering`：该夹具带叶子调色且没有蒙版，递归复合现已能渲染，旧断言仍期望拒绝。按第 6.4 节如实记录，本切片未改该断言。
+- 第 6.4 节 SDK 串行回归（每文件一个进程，`--concurrency=1 --timeout=30s`）全部退出码 0：nested_mask `+16`、nested_adjustment_mask `+17`、compound_container_transform `+23`、recursive_compound_clip_grade `+6`、compound_clip_inner_adjustment `+19`、compound_clip_multileaf_grade `+22`、compound_clip_opaque_inner_bg_grade `+67`、group_b_i007_step2_nest_render_sdk `+3`、clip_motion_mask_compositor_pec `+6`。
+
+### 11.3 实现与测试修正说明
+
+- `S1`：非历史路径上，根复合片段、中间容器或叶子存在非恒等 `motionMask` 时 `pathMask = true`；2893 行提前返回、`useInnerCompositor`、`admitOffscreenMasks`、3043 行返回 `null` 四处按第 4.2 节加入 `pathMask`。历史 snapshot pin 不设置 `pathMask`。若蒙版解析抛错，且该路径原本会越过提前返回，则不在此处抛出，保持原有错误顺序；原本会提前返回的路径直接抛出同一解析错误。
+- 调试期间曾临时加入一行 `DBG` 打印，提交前已完全删除。
+- 测试修正（不改生产语义）：无调色单叶与容器蒙版用例的多轨夹具中，下层普通片段与叶子取样颜色相同，蒙版裁切后露出的下层颜色与未遮挡时一致，导致「不同于关闭蒙版」断言失败；改为按片段返回不同纯色的图层取样器 `_c3b3Source`。多叶用例原先假设未遮挡输出的角点为 `leaf-v2`，实测未遮挡的无调色多叶旧路径角点为 `leaf-v1`，而加蒙版后的离屏结果中心为 `leaf-v2`、角点为 `leaf-v1`，故去掉对未遮挡角点颜色的假设，保留「不同于关闭蒙版」、中心/角点分层颜色与预览等于导出断言。T6 历史 pin 断言误把 `throwsA` 匹配器 `_nestReject` 当作异常值匹配，改为直接匹配 `StudioException` 的 code/path。产品快照新增用例中额外加入的「不同于无蒙版」断言，在 `bottom`/`upper` 布局下普通片段与叶子取样同色，无法体现差异；该断言超出第 6.2 节 T5 要求（预览与两种导出成功且逐字节一致），已移除，像素差异由颜色测试覆盖。
+
+仅限云端 Linux 静态分析与串行测试口径。不宣称真机、真实 `libstudio_media.so` / `studio_media.wasm` 像素验收、Web 导出、商店发行、六端全量测试通过或 PEC 整体达成。代码仍待 4/4 复测。

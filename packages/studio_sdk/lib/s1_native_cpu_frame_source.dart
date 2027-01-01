@@ -905,6 +905,26 @@ final class S1NativeCpuFrameSource {
     return spec != null && !spec.isIdentity;
   }
 
+  /// PEC 2-c3-b3: true when any clip on the nested path (root compound,
+  /// intermediate containers, leaves) carries a non-identity motion mask.
+  static bool _compoundPathHasNonIdentityMotionMask(
+    List<TimelineVideoPoint> nested,
+    NormalizedTimelineSnapshot snapshot,
+  ) {
+    final ids = <String>{};
+    for (final layer in nested) {
+      if (layer.pathClipIds.isNotEmpty) {
+        ids.addAll(layer.pathClipIds);
+      } else {
+        ids.add(layer.clipId);
+      }
+    }
+    for (final id in ids) {
+      if (_hasNonIdentityClipMotionMask(id, snapshot)) return true;
+    }
+    return false;
+  }
+
   static bool _transitionHasNonIdentityMotionMask(
     TimelineVideoPoint point,
     NormalizedTimelineSnapshot snapshot,
@@ -2890,7 +2910,30 @@ final class S1NativeCpuFrameSource {
       nested,
       snapshot,
     );
-    if (!pathGrade && !hasInnerAdjustment && !rootAdjustmentAbove) return null;
+    final hasSnapshotDocEarly = nested.any((l) => l.sourceDocumentJson != null);
+    // PEC 2-c3-b3: a non-identity motion mask on the non-history nested path
+    // (root compound, intermediate containers, leaves) routes the path to the
+    // offscreen inner compositor. Historical snapshot pins never set pathMask.
+    var pathMask = false;
+    if (!hasSnapshotDocEarly) {
+      try {
+        pathMask = _compoundPathHasNonIdentityMotionMask(nested, snapshot);
+      } on StudioException {
+        // Keep the original error ordering: paths that previously continued
+        // past the early return report invalid masks at their later checks.
+        if (pathGrade || hasInnerAdjustment || rootAdjustmentAbove) {
+          pathMask = false;
+        } else {
+          rethrow;
+        }
+      }
+    }
+    if (!pathGrade &&
+        !hasInnerAdjustment &&
+        !rootAdjustmentAbove &&
+        !pathMask) {
+      return null;
+    }
 
     if (point.secondary != null || nested.any((l) => l.secondary != null)) {
       throw const StudioException(
@@ -2962,6 +3005,7 @@ final class S1NativeCpuFrameSource {
     final useInnerCompositor =
         hasRecursiveDepth ||
         hasInnerAdjustment ||
+        pathMask ||
         (pathGrade && (hasInnerBackground || content.length > 1));
 
     final t = fps.quantize(time, Rounding.floor);
@@ -3018,7 +3062,9 @@ final class S1NativeCpuFrameSource {
     }
 
     final admitOffscreenMasks =
-        !hasSnapshotDoc && useInnerCompositor && (pathGrade || hasInnerAdjustment);
+        !hasSnapshotDoc &&
+        useInnerCompositor &&
+        (pathGrade || hasInnerAdjustment || pathMask);
     final rootMask = admitOffscreenMasks
         ? _compoundMask(compoundId, l0, snapshot)
         : null;
@@ -3040,7 +3086,7 @@ final class S1NativeCpuFrameSource {
       _validateCompoundGradeLut(id, snapshot);
     }
 
-    if (!pathGrade && !hasInnerAdjustment) return null;
+    if (!pathGrade && !hasInnerAdjustment && !pathMask) return null;
     if (!useInnerCompositor) {
       return (
         compoundId: compoundId,

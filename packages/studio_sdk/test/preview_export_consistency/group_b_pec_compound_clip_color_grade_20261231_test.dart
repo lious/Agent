@@ -448,6 +448,138 @@ Matcher _reject(String code, String path) => throwsA(
       .having((e) => e.path, 'path', path),
 );
 
+// ---- PEC 2-c3-b3 helpers: ungraded compound and depth-2 transparent single-leaf masks ----
+
+/// Multi-track variant with the compound clip on the upper track so the
+/// (opaque) plain clip below never hides the masked compound result.
+ProjectDocument _c3b3CompoundOnTop(ProjectDocument doc) {
+  final json = doc.toJson();
+  final tracks = (json['sequences'][0]['tracks'] as List);
+  tracks.insert(
+    0,
+    _videoTrackJson(_v3Id, 0, 'sequence-main', [
+      _clipJson('plain-bottom', _v3Id, dur: Q.of(4)),
+    ]),
+  );
+  for (final t in tracks.cast<Map>()) {
+    if (t['id'] == _v1Id) t['order'] = 1;
+  }
+  return ProjectDocument.fromJson(json);
+}
+
+ProjectDocument _c3b3MultiLeafDoc() => _buildDoc(
+  rootTracks: [
+    _videoTrackJson(_v1Id, 0, 'sequence-main', [
+      _clipJson('nest-1', _v1Id, dur: Q.of(4), sourceKind: 'sequence', sourceId: 'seq-child'),
+    ]),
+  ],
+  childTracks: [
+    _videoTrackJson('vt-child', 0, 'seq-child', [
+      _clipJson('leaf-v1', 'vt-child', dur: Q.of(4)),
+    ]),
+    _videoTrackJson('vt-child-2', 1, 'seq-child', [
+      _clipJson('leaf-v2', 'vt-child-2', dur: Q.of(4)),
+    ]),
+  ],
+);
+
+bool _c3b3DocHasClip(ProjectDocument doc, String id) {
+  for (final s in doc.toJson()['sequences'] as List) {
+    for (final t in (s as Map)['tracks'] as List) {
+      for (final i in (t as Map)['items'] as List) {
+        if ((i as Map)['id'] == id) return true;
+      }
+    }
+  }
+  return false;
+}
+
+final _c3b3LeafV1 = _solidRgba(8, 8, 30, 160, 50);
+final _c3b3LeafV2 = _solidRgba(8, 8, 240, 20, 20);
+final _c3b3Plain = _solidRgba(8, 8, 20, 20, 240);
+
+/// Layer sampler returning a distinct solid colour per isolated clip.
+S1NativeCpuFrameSource _c3b3Source(
+  ProjectDocument doc, {
+  _Calls? calls,
+  bool withLayer = true,
+}) {
+  Uint8List pick(ProjectDocument d) {
+    if (_c3b3DocHasClip(d, 'leaf-v2')) return _c3b3LeafV2;
+    if (_c3b3DocHasClip(d, 'plain-bottom') || _c3b3DocHasClip(d, 'plain-top')) {
+      return _c3b3Plain;
+    }
+    return _c3b3LeafV1;
+  }
+
+  return S1NativeCpuFrameSource(
+    liveDocument: () => doc,
+    previewDocumentAt: (_, _) async {
+      calls?.preview++;
+      return _frame(8, 8, _c3b3LeafV1);
+    },
+    previewLayerDocumentAt: withLayer
+        ? (d, _) async {
+            calls?.layer++;
+            return _frame(8, 8, pick(d));
+          }
+        : null,
+  );
+}
+
+Future<void> _c3b3ComparePreviewExport(
+  ProjectDocument doc,
+  NormalizedTimelineSnapshot snap,
+  Uint8List src, {
+  int frame = 3,
+  S1NativeCpuFrameSource Function()? make,
+}) async {
+  S1NativeCpuFrameSource mk() => make != null ? make() : _source(doc, src);
+  final preview = await S1ProgramCompositor(
+    canvasWidth: 8,
+    canvasHeight: 8,
+    rgbaToYuv420: fakeProgramRgbaToYuv420,
+    nativeFrameSource: mk().call,
+  ).composePixels(
+    ProgramCompositorInput(
+      snapshot: snap,
+      deliveryFrameIndex: frame,
+      limiterChoice: const ProgramLimiterChoice(enabled: false),
+    ),
+  );
+  final tmp = await Directory.systemTemp.createTemp('gb2_c3b3_');
+  addTearDown(() => tmp.delete(recursive: true));
+  final exportSnap = _snapshot(
+    grades: snap.clipColorGradesByClipId,
+    adjustments: snap.clipAdjustmentLayersByClipId,
+    masks: snap.clipMotionMasksByClipId,
+    retimes: snap.clipRetimeByClipId,
+    fixedProjectJson: doc.toJson(),
+  );
+  final encoded = await encodeS1ProgramFrameSequence(
+    compositor: S1ProgramCompositor(
+      canvasWidth: 8,
+      canvasHeight: 8,
+      rgbaToYuv420: fakeProgramRgbaToYuv420,
+      nativeFrameSource: mk().call,
+    ),
+    snapshot: exportSnap,
+    frameCount: frame + 1,
+    outputPath: '${tmp.path}/out.mp4',
+    fpsNum: 10,
+    fpsDen: 1,
+    captureFrames: [frame],
+  );
+  final caps = encoded['preEncoderRgbaDiagnostic'] as List;
+  final exportRgba = Uint8List.fromList((caps[0]['rgba'] as List).cast<int>());
+  expect(preview.width, 8);
+  expect(preview.height, 8);
+  expect(exportRgba, orderedEquals(preview.rgba), reason: 'preview == export');
+}
+
+List<int> _c3b3Pixel(Uint8List rgba, int x, int y) =>
+    rgba.sublist((y * 8 + x) * 4, (y * 8 + x) * 4 + 4);
+
 void main() {
   final src = _solidRgba(8, 8, 90, 140, 200);
 
@@ -1389,21 +1521,23 @@ void main() {
       }
     });
 
-    test('T5: mask, retime reverse/freeze on path rejected', () async {
+    test('T5: retime reverse/freeze on path rejected; graded single-leaf masks render (PEC 2-c3-b3)', () async {
       final doc = _singleCompoundDoc();
       for (final id in ['nest-1', 'leaf-v1']) {
-        await expectReject(
-          doc: doc,
-          snapshot: _snapshot(grades: {'nest-1': _outerGrade}, masks: {id: {'mask': 'circle'}}),
-          matcher: _nestReject,
-          reason: 'mask $id',
+        final maskedSnap = _snapshot(
+          grades: {'nest-1': _outerGrade},
+          masks: {id: {'mask': 'circle'}},
         );
-        await expectReject(
-          doc: asMulti(doc),
-          snapshot: _snapshot(grades: {'nest-1': _outerGrade}, masks: {id: {'mask': 'circle'}}),
-          matcher: _nestReject,
-          reason: 'mask multi $id',
-        );
+        for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+          final masked = await _render(_source(d, src), maskedSnap, frame: 3);
+          final plain = await _render(_source(d, src), gradeNest, frame: 3);
+          expect(
+            masked.rgba,
+            isNot(orderedEquals(plain.rgba)),
+            reason: 'graded single-leaf mask $id must change pixels',
+          );
+          await _c3b3ComparePreviewExport(d, maskedSnap, src);
+        }
         for (final rt in [{'pecReverse': true}, {'pecFreeze': true}]) {
           await expectReject(
             doc: doc,
@@ -1596,6 +1730,7 @@ void main() {
       final exportSnap = _snapshot(
         grades: snap.clipColorGradesByClipId,
         adjustments: snap.clipAdjustmentLayersByClipId,
+        masks: snap.clipMotionMasksByClipId,
         fixedProjectJson: doc.toJson(),
       );
       final encoded = await encodeS1ProgramFrameSequence(
@@ -1732,4 +1867,243 @@ void main() {
       expect(calls.total, 0);
     });
   });
+
+  group('PEC 2-c3-b3 ungraded compound and single-leaf fast path masks', () {
+    final src = _solidRgba(8, 8, 90, 140, 200);
+
+    Future<void> expectReject({
+      required S1NativeCpuFrameSource Function(_Calls calls) source,
+      required NormalizedTimelineSnapshot snapshot,
+      required Matcher matcher,
+      required String reason,
+    }) async {
+      final calls = _Calls();
+      await expectLater(_render(source(calls), snapshot, frame: 3), matcher, reason: reason);
+      expect(calls.total, 0, reason: 'sampling must be 0: $reason');
+    }
+
+    test('T1: ungraded compound without mask and identity masks unchanged', () async {
+      final doc = _singleCompoundDoc();
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        final plain = await _render(_source(d, src), _snapshot(), frame: 3);
+        for (final identity in [
+          {'mask': 'none'},
+          {'mask': 'none', 'audio': {'gainDb': -3.0}},
+        ]) {
+          for (final id in ['nest-1', 'leaf-v1']) {
+            final out = await _render(
+              _source(d, src),
+              _snapshot(masks: {id: Map<String, dynamic>.from(identity)}),
+              frame: 3,
+            );
+            expect(out.rgba, orderedEquals(plain.rgba), reason: 'identity $identity $id');
+          }
+        }
+        await _c3b3ComparePreviewExport(d, _snapshot(), src);
+      }
+    });
+
+    test('T2: graded depth-2 transparent single-leaf nest-1/leaf-v1 masks preview == export', () async {
+      final doc = _singleCompoundDoc();
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        for (final id in ['nest-1', 'leaf-v1']) {
+          final snap = _snapshot(
+            grades: {'nest-1': _outerGrade},
+            masks: {id: {'mask': 'circle'}},
+          );
+          final masked = await _render(_source(d, src), snap, frame: 3);
+          final plain = await _render(
+            _source(d, src),
+            _snapshot(grades: {'nest-1': _outerGrade}),
+            frame: 3,
+          );
+          expect(masked.rgba, isNot(orderedEquals(plain.rgba)), reason: 'graded mask $id');
+          await _c3b3ComparePreviewExport(d, snap, src);
+        }
+      }
+    });
+
+    test('T3: ungraded single-leaf leaf mask renders and preview == export', () async {
+      final doc = _singleCompoundDoc();
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        S1NativeCpuFrameSource mk() => _c3b3Source(d);
+        final snap = _snapshot(masks: {'leaf-v1': {'mask': 'circle'}});
+        final masked = await _render(mk(), snap, frame: 3);
+        final plain = await _render(mk(), _snapshot(), frame: 3);
+        expect(masked.rgba, isNot(orderedEquals(plain.rgba)), reason: 'ungraded leaf mask');
+        await _c3b3ComparePreviewExport(d, snap, src, make: mk);
+      }
+    });
+
+    test('T3: ungraded multi-leaf masks only the upper leaf and keeps lower leaf outside', () async {
+      final doc = _c3b3MultiLeafDoc();
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        S1NativeCpuFrameSource mk() => _c3b3Source(d);
+        final snap = _snapshot(masks: {'leaf-v2': {'mask': 'circle'}});
+        final masked = await _render(mk(), snap, frame: 3);
+        final plain = await _render(mk(), _snapshot(), frame: 3);
+        expect(masked.rgba, isNot(orderedEquals(plain.rgba)), reason: 'multi-leaf mask');
+        // Corner pixel is outside the circle: the masked upper leaf reveals leaf-v1.
+        expect(
+          _c3b3Pixel(masked.rgba, 0, 0),
+          orderedEquals(_c3b3Pixel(_c3b3LeafV1, 0, 0)),
+          reason: 'outside mask keeps lower leaf',
+        );
+        expect(
+          _c3b3Pixel(masked.rgba, 4, 4),
+          orderedEquals(_c3b3Pixel(_c3b3LeafV2, 4, 4)),
+          reason: 'inside mask keeps upper leaf',
+        );
+        await _c3b3ComparePreviewExport(d, snap, src, make: mk);
+      }
+    });
+
+    test('T4: ungraded container mask rectangle / feather / invert crops composite', () async {
+      final doc = _singleCompoundDoc();
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        S1NativeCpuFrameSource mk() => _c3b3Source(d);
+        final plain = await _render(mk(), _snapshot(), frame: 3);
+        final outputs = <Uint8List>[];
+        for (final cfg in [
+          {'mask': 'rectangle'},
+          {'mask': 'rectangle', 'feather': 0.2},
+          {'mask': 'rectangle', 'maskInvert': true},
+        ]) {
+          final snap = _snapshot(masks: {'nest-1': Map<String, dynamic>.from(cfg)});
+          final masked = await _render(mk(), snap, frame: 3);
+          expect(masked.rgba, isNot(orderedEquals(plain.rgba)), reason: 'container $cfg');
+          outputs.add(masked.rgba);
+          await _c3b3ComparePreviewExport(d, snap, src, make: mk);
+        }
+        expect(outputs[2], isNot(orderedEquals(outputs[0])), reason: 'invert differs');
+      }
+    });
+
+    test('T6: invalid mask, retime, historical pin and direct adjustment stay fail-closed', () async {
+      final doc = _singleCompoundDoc();
+      final invalid = throwsA(
+        isA<StudioException>().having((e) => e.code, 'code', 'CLIP_MOTION_MASK_INVALID'),
+      );
+      for (final d in [doc, _c3b3CompoundOnTop(doc)]) {
+        for (final id in ['nest-1', 'leaf-v1']) {
+          await expectReject(
+            source: (c) => _source(d, src, calls: c),
+            snapshot: _snapshot(masks: {id: {'mask': 'hexagon'}}),
+            matcher: invalid,
+            reason: 'invalid mask $id',
+          );
+          await expectReject(
+            source: (c) => _source(d, src, calls: c),
+            snapshot: _snapshot(
+              masks: {'leaf-v1': {'mask': 'circle'}},
+              retimes: {id: {'pecReverse': true}},
+            ),
+            matcher: _nestReject,
+            reason: 'retime with mask $id',
+          );
+          await expectReject(
+            source: (c) => _source(d, src, calls: c),
+            snapshot: _snapshot(
+              masks: {'leaf-v1': {'mask': 'circle'}},
+              adjustments: {id: {'adjustment': true, 'lift': 0.5}},
+            ),
+            matcher: _nestReject,
+            reason: 'direct adjustment with mask $id',
+          );
+        }
+        await expectReject(
+          source: (c) => _source(d, src, calls: c, withLayer: false),
+          snapshot: _snapshot(masks: {'leaf-v1': {'mask': 'circle'}}),
+          matcher: throwsA(
+            isA<StudioException>().having(
+              (e) => e.code,
+              'code',
+              'CANVAS_RENDER_POLICY_NOT_IMPLEMENTED',
+            ),
+          ),
+          reason: 'missing previewLayerDocumentAt',
+        );
+      }
+
+      // Historical snapshot pin with a mask keeps refusing (left to 2-c3-e).
+      final rawSnap = utf8.encode(doc.canonicalJson);
+      final snapHash = rawBytesHash(rawSnap);
+      final live = jsonDecode(jsonEncode(doc.toJson())) as Map<String, dynamic>;
+      (live['blobs'] as List).add({
+        'bytes': rawSnap.length.toString(),
+        'hash': snapHash,
+        'mime': 'application/json',
+        'packagePath': 'snapshots/${snapHash.substring(7)}',
+        'role': 'snapshot',
+      });
+      (live['retainedSources'] as List).add({
+        'definitionBlobHash': snapHash,
+        'dependencyBlobHashes': <String>[],
+        'id': 'seq-child',
+        'kind': 'sequence',
+        'version': '1',
+      });
+      final liveChild = (live['sequences'] as List).cast<Map>().singleWhere(
+        (s) => s['id'] == 'seq-child',
+      );
+      liveChild['version'] = '2';
+      final hist = ProjectDocument.fromJson(live);
+      for (final grades in [null, {'nest-1': _outerGrade}]) {
+        final calls = _Calls();
+        final source = S1NativeCpuFrameSource(
+          liveDocument: () => hist,
+          previewDocumentAt: (_, _) async {
+            calls.preview++;
+            return _frame(8, 8, src);
+          },
+          previewLayerDocumentAt: (_, _) async {
+            calls.layer++;
+            return _frame(8, 8, src);
+          },
+          snapshotBytes: {snapHash: rawSnap},
+        );
+        Object? err;
+        try {
+          await _render(
+            source,
+            _snapshot(grades: grades, masks: {'leaf-v1': {'mask': 'circle'}}),
+            frame: 3,
+          );
+        } catch (e) {
+          err = e;
+        }
+        expect(
+          err,
+          isA<StudioException>()
+              .having((e) => e.code, 'code', 'UNSUPPORTED_EDIT_TECHNIQUE')
+              .having((e) => e.path, 'path', 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED'),
+          reason: 'historical pin mask grades=$grades',
+        );
+        expect(calls.total, 0);
+      }
+    });
+
+    test('T7: undo/redo sequence repeats and frozen export keeps masked result', () async {
+      final doc = _singleCompoundDoc();
+      final source = _source(doc, src);
+      final maskedSnap = _snapshot(masks: {'nest-1': {'mask': 'circle'}});
+      final a1 = await _render(source, _snapshot(), frame: 3);
+      final b1 = await _render(source, maskedSnap, frame: 3);
+      final a2 = await _render(source, _snapshot(), frame: 3);
+      final b2 = await _render(source, maskedSnap, frame: 3);
+      expect(a2.rgba, orderedEquals(a1.rgba));
+      expect(b2.rgba, orderedEquals(b1.rgba));
+      expect(b1.rgba, isNot(orderedEquals(a1.rgba)));
+
+      // Frozen export snapshot keeps the masked configuration.
+      final frozen = _snapshot(
+        masks: {'nest-1': {'mask': 'circle'}},
+        fixedProjectJson: doc.toJson(),
+      );
+      final exported = await _render(_source(doc, src), frozen, frame: 3);
+      expect(exported.rgba, orderedEquals(b1.rgba));
+      await _c3b3ComparePreviewExport(doc, maskedSnap, src);
+    });
+  });
+
 }
