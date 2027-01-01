@@ -1000,10 +1000,91 @@ void main() {
         expect(find.byKey(const Key('nested-editor-crumb-2')), findsOneWidget);
 
         // Delete shortcut inside nested editor must NOT delete root clips.
+        final noSelectionDoc = jsonEncode(session.professional.nleDocument.toJson());
+        final undoBefore = session.undoDepth;
+        final rootClipsBefore = session.clips.map((c) => c.id).toList();
+        final rootSelectionBefore =
+            session.clips.where((c) => c.selected).map((c) => c.id).toList();
         session.handleShortcut(DesktopShortcutId.deleteSelection);
         await tester.pumpAndSettle();
         expect(session.clips.length, rootCountBefore);
-        expect(find.byKey(const Key('nested-editor-notice')), findsOneWidget);
+        expect(session.clips.map((c) => c.id).toList(), rootClipsBefore);
+        expect(
+          session.professional.nestedEditorState.innerTimelineErrorCode,
+          'errNoSelection',
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('nested-inner-error')),
+            matching: find.text('请先在内层时间线选中一个片段。'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          jsonEncode(session.professional.nleDocument.toJson()),
+          noSelectionDoc,
+        );
+        expect(session.undoDepth, undoBefore);
+
+        // Deleting a selected inner clip affects only that clip and is undoable.
+        await _tapVisible(
+          tester,
+          find.byKey(Key('nested-editor-enter-${chain.innerClipC}')),
+        );
+        expect(find.byKey(const Key('nested-editor-crumb-3')), findsOneWidget);
+        await _tapVisible(
+          tester,
+          find.byKey(Key('nested-inner-clip-${chain.leafClip}')),
+        );
+        final beforeInnerDelete =
+            jsonEncode(session.professional.nleDocument.toJson());
+        final leafBefore =
+            _findClip(session.professional.nleDocument, chain.leafClip);
+        session.handleShortcut(DesktopShortcutId.deleteSelection);
+        await tester.pumpAndSettle();
+        expect(
+          () => _findClip(session.professional.nleDocument, chain.leafClip),
+          throwsStateError,
+        );
+        expect(
+          find.byKey(Key('nested-inner-clip-${chain.leafClip}')),
+          findsNothing,
+        );
+        expect(
+          _findClip(session.professional.nleDocument, chain.innerClipC),
+          isNotEmpty,
+        );
+        expect(session.clips.length, rootCountBefore);
+        expect(session.clips.map((c) => c.id).toList(), rootClipsBefore);
+        expect(
+          session.clips.where((c) => c.selected).map((c) => c.id).toList(),
+          rootSelectionBefore,
+        );
+        expect(session.undoDepth, undoBefore + 1);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('nested-editor-undo')),
+        );
+        expect(
+          _findClip(session.professional.nleDocument, chain.leafClip),
+          leafBefore,
+        );
+        expect(
+          jsonEncode(session.professional.nleDocument.toJson()),
+          beforeInnerDelete,
+        );
+        expect(
+          find.byKey(Key('nested-inner-clip-${chain.leafClip}')),
+          findsOneWidget,
+        );
+        expect(session.undoDepth, undoBefore);
+        expect(session.clips.length, rootCountBefore);
+
+        session.handleShortcut(DesktopShortcutId.escape);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('nested-editor-crumb-3')), findsNothing);
+        expect(find.byKey(const Key('nested-editor-crumb-2')), findsOneWidget);
 
         // Escape returns one layer (from B to A).
         session.handleShortcut(DesktopShortcutId.escape);

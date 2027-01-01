@@ -5090,10 +5090,16 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         case DesktopShortcutId.split:
           professional.splitNestedEditorClipAtPlayhead();
           return;
-        case DesktopShortcutId.splitAll:
         case DesktopShortcutId.deleteSelection:
+          professional.deleteNestedEditorClip();
+          return;
         case DesktopShortcutId.extractSelection:
+          professional.deleteNestedEditorClip(ripple: true);
+          return;
         case DesktopShortcutId.duplicateSelection:
+          professional.duplicateNestedEditorClip();
+          return;
+        case DesktopShortcutId.splitAll:
         case DesktopShortcutId.trimInToHead:
         case DesktopShortcutId.trimOutToHead:
         case DesktopShortcutId.copy:
