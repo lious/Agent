@@ -10,6 +10,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'closed_items_entry_shell.dart';
 import 'nested_compound_editor_i18n.dart';
+import 'nested_inner_timeline_view.dart';
 import 'professional_nle_adapter.dart';
 import 'studio_platform_ux.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -43,13 +44,18 @@ class NestedRootEntryBar extends StatelessWidget {
         ? minTouchLogicalPx
         : 36.0;
 
+    final screen = MediaQuery.sizeOf(context);
+    final compactLandscape =
+        profile.kind == StudioPlatformUxKind.mobileCompact &&
+        screen.width > screen.height &&
+        screen.height < 500;
     return Directionality(
       textDirection: dir,
       child: Material(
         key: const Key('nested-root-entry-bar'),
         color: palette.surfaceRaisedColor,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: compactLandscape ? 0 : 4),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: palette.hairlineColor)),
           ),
@@ -220,6 +226,7 @@ class NestedCompoundEditorView extends StatefulWidget {
 }
 
 class _NestedCompoundEditorViewState extends State<NestedCompoundEditorView> {
+  final NestedInnerTimelineLink _innerTimelineLink = NestedInnerTimelineLink();
   final TextEditingController _timeController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   String? _nameBoundClipId;
@@ -454,7 +461,7 @@ class _NestedCompoundEditorViewState extends State<NestedCompoundEditorView> {
       ],
     );
 
-    return NestedTimelineBreadcrumbSurface(
+    final surface = NestedTimelineBreadcrumbSurface(
       editable: breadcrumbs,
       platform: platform,
       onReturn: () => pro.returnNestedEditorTo(st.path.length - 1),
@@ -713,6 +720,13 @@ class _NestedCompoundEditorViewState extends State<NestedCompoundEditorView> {
               ),
             ],
             const SizedBox(height: 8),
+            NestedInnerTimeline(
+              key: const ValueKey('nested-inner-timeline-host'),
+              session: _session,
+              touch: widget.profile.kind == StudioPlatformUxKind.mobileCompact,
+              preciseLink: _innerTimelineLink,
+            ),
+            const SizedBox(height: 8),
             if (rows.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -733,6 +747,11 @@ class _NestedCompoundEditorViewState extends State<NestedCompoundEditorView> {
                   palette: palette,
                   minTouch: minTouch,
                 ),
+            const SizedBox(height: 4),
+            NestedInnerPrecisePanel(
+              key: const ValueKey('nested-inner-precise-host'),
+              link: _innerTimelineLink,
+            ),
             if (selectedRow != null) ...[
               const SizedBox(height: 8),
               Container(
@@ -820,6 +839,22 @@ class _NestedCompoundEditorViewState extends State<NestedCompoundEditorView> {
           ),
         ),
       ),
+    );
+    // The existing mobile landscape dock can be shorter than the breadcrumb
+    // bar. Keep the dock's own allocation, but let the whole editor scroll.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.hasBoundedHeight && constraints.maxHeight < 180) {
+          final screenHeight = MediaQuery.sizeOf(context).height;
+          final editorHeight = screenHeight > 320 ? screenHeight : 320.0;
+          return SingleChildScrollView(
+            key: const Key('nested-editor-compact-scroll'),
+            primary: false,
+            child: SizedBox(height: editorHeight, child: surface),
+          );
+        }
+        return surface;
+      },
     );
   }
 

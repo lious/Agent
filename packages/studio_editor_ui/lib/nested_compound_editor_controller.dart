@@ -112,6 +112,17 @@ final class NestedCompoundEditorState {
   /// inline rename draft on Escape.
   bool Function()? cancelActiveRename;
 
+  /// PEC ②-c2-b1: error code displayed in the inner timeline error area.
+  String? innerTimelineErrorCode;
+
+  /// PEC ②-c2-b1: callback registered by NestedInnerTimeline to cancel active
+  /// drag preview or uncommitted precise input.
+  bool Function()? cancelActiveInnerTimelineEdit;
+
+  /// Temporary fields used during dryRun preview checks.
+  NestedCompoundEditorTextKey? previewError;
+  bool previewing = false;
+
   bool get isActive => path.isNotEmpty;
 
   void clear() {
@@ -121,7 +132,56 @@ final class NestedCompoundEditorState {
     errorKey = null;
     errorCode = null;
     noticeKey = null;
+    innerTimelineErrorCode = null;
+    previewError = null;
+    previewing = false;
   }
+}
+
+/// Request payload for [NestedCompoundEditor.editNestedEditorStructure].
+final class NestedInnerEditRequest {
+  const NestedInnerEditRequest({
+    required this.clipId,
+    required this.kind,
+    required this.time,
+  });
+
+  final String clipId;
+  final doc.NestedStructuralEditKind kind;
+  final doc.Q time;
+}
+
+/// Result payload for [NestedCompoundEditor.editNestedEditorStructure].
+final class NestedInnerEditResult {
+  const NestedInnerEditResult({
+    required this.ok,
+    this.start,
+    this.end,
+    this.errorCode,
+  });
+
+  final bool ok;
+  final doc.Q? start;
+  final doc.Q? end;
+  final String? errorCode;
+}
+
+final class _InnerClipWriteTarget {
+  const _InnerClipWriteTarget({
+    required this.beforeDoc,
+    required this.raw,
+    required this.refreshedPath,
+    required this.editedSeq,
+    required this.track,
+    required this.clip,
+  });
+
+  final doc.ProjectDocument beforeDoc;
+  final Map<String, dynamic> raw;
+  final List<NestedEditorStep> refreshedPath;
+  final Map<String, dynamic> editedSeq;
+  final Map<String, dynamic> track;
+  final Map<String, dynamic> clip;
 }
 
 final Expando<NestedCompoundEditorState> _nestedEditorStates =
@@ -153,6 +213,8 @@ doc.Q? _parseDecimalSecondsToQ(String raw) {
   final frac = BigInt.parse(fracStr);
   return doc.Q(whole * scale + frac, scale);
 }
+
+doc.Q? parseNestedDecimalSeconds(String raw) => _parseDecimalSecondsToQ(raw);
 
 String formatNestedSeconds(doc.Q q) {
   final us = _qToNearestUs(q);
@@ -433,9 +495,23 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     String? code,
   }) {
     final st = nestedEditorState;
+    if (st.previewing) {
+      st.previewError = key;
+      return;
+    }
     st.errorKey = key;
     st.errorCode = code;
+    st.innerTimelineErrorCode = null;
     status(NestedCompoundEditorI18n.message(key, StudioUiLocale.zhHans));
+  }
+
+  void setInnerTimelineError(String code) {
+    final st = nestedEditorState;
+    st.innerTimelineErrorCode = code;
+    st.errorKey = null;
+    st.errorCode = null;
+    st.noticeKey = null;
+    session.bumpClosedItems();
   }
 
   void clearNestedEditorFeedback() {
@@ -443,6 +519,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     st.errorKey = null;
     st.errorCode = null;
     st.noticeKey = null;
+    st.innerTimelineErrorCode = null;
   }
 
   bool enterNestedEditor(String clipId) {
@@ -559,6 +636,8 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     if (!st.isActive) return;
     final clamped = depthIndex.clamp(0, st.path.length);
     if (clamped == st.path.length) return;
+    st.cancelActiveInnerTimelineEdit?.call();
+    st.innerTimelineErrorCode = null;
     final exitingRootClip = st.path.first.nestClipId;
     final exitingChildClip =
         clamped < st.path.length ? st.path[clamped].nestClipId : null;
@@ -594,6 +673,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     st.selectedClipId = clipId;
     st.errorKey = null;
     st.errorCode = null;
+    st.innerTimelineErrorCode = null;
     session.bumpClosedItems();
   }
 
@@ -616,6 +696,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     st.errorKey = null;
     st.errorCode = null;
     st.noticeKey = null;
+    st.innerTimelineErrorCode = null;
     session.scrubTo(us);
     return true;
   }
@@ -660,6 +741,9 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
   bool handleNestedEditorEscape() {
     final st = nestedEditorState;
     if (!st.isActive) return false;
+    if (st.cancelActiveInnerTimelineEdit?.call() == true) {
+      return true;
+    }
     if (st.cancelActiveRename?.call() == true) {
       return true;
     }
@@ -759,6 +843,120 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     return true;
   }
 
+  _InnerClipWriteTarget? _prepareInnerClipWrite(
+    List<NestedEditorStep> writePath,
+    String clipId, {
+    bool preview = false,
+  }) {
+    final st = nestedEditorState;
+    if (preview) {
+      st.previewing = true;
+      st.previewError = null;
+    }
+    try {
+      if (writePath.isEmpty) {
+        _setNestedError(NestedCompoundEditorTextKey.errStalePath);
+        return null;
+      }
+      if (session.hasActivePanelSession || session.hasActiveEditTransaction) {
+        _setNestedError(NestedCompoundEditorTextKey.errActivePanelOrTx);
+        return null;
+      }
+      final beforeDoc = nleDocument;
+      try {
+        doc.requireLocalEditingWritable(beforeDoc);
+      } on StudioException catch (e) {
+        _setNestedError(NestedCompoundEditorTextKey.errReadOnly, code: e.code);
+        return null;
+      }
+
+      final raw = beforeDoc.toJson();
+      if (_countClipIdOccurrences(raw, clipId) != 1) {
+        _setNestedError(NestedCompoundEditorTextKey.errDuplicateId);
+        return null;
+      }
+      final refreshedPath = <NestedEditorStep>[];
+      for (final step in writePath) {
+        if (_countClipIdOccurrences(raw, step.nestClipId) != 1) {
+          _setNestedError(NestedCompoundEditorTextKey.errDuplicateId);
+          return null;
+        }
+        final pSeq = _findSequenceInRaw(raw, step.parentSequenceId);
+        final cSeq = _findSequenceInRaw(raw, step.childSequenceId);
+        if (pSeq == null || cSeq == null) {
+          _setNestedError(NestedCompoundEditorTextKey.errStalePath);
+          return null;
+        }
+        final loc = _findClipInSequence(pSeq, step.nestClipId);
+        if (loc == null) {
+          _setNestedError(NestedCompoundEditorTextKey.errStalePath);
+          return null;
+        }
+        if (loc.track['locked'] == true) {
+          _setNestedError(NestedCompoundEditorTextKey.errLocked);
+          return null;
+        }
+        final src = loc.clip['source'];
+        if (src is! Map ||
+            src['kind'] != 'sequence' ||
+            src['id'] != step.childSequenceId) {
+          _setNestedError(NestedCompoundEditorTextKey.errStalePath);
+          return null;
+        }
+        final curPin = src['version']?.toString();
+        final liveVer = cSeq['version']?.toString();
+        if (curPin != step.pinnedVersion || curPin != liveVer) {
+          _setNestedError(
+            NestedCompoundEditorTextKey.errStalePath,
+            code: 'PINNED_VERSION_STALE',
+          );
+          return null;
+        }
+        refreshedPath.add(step);
+      }
+
+      final targetSeqId = refreshedPath.last.childSequenceId;
+      final targetSeqRaw = _findSequenceInRaw(raw, targetSeqId);
+      if (targetSeqRaw == null) {
+        _setNestedError(NestedCompoundEditorTextKey.errStalePath);
+        return null;
+      }
+      final editedSeq = _deepCopyJsonMap(targetSeqRaw);
+      Map<String, dynamic>? targetTrack;
+      Map<String, dynamic>? targetClip;
+      for (final t in (editedSeq['tracks'] as List? ?? const [])) {
+        if (t is! Map) continue;
+        for (final item in (t['items'] as List? ?? const [])) {
+          if (item is Map && item['id'] == clipId) {
+            if (t['locked'] == true) {
+              _setNestedError(NestedCompoundEditorTextKey.errLocked);
+              return null;
+            }
+            targetTrack = t as Map<String, dynamic>;
+            targetClip = item as Map<String, dynamic>;
+            break;
+          }
+        }
+      }
+      if (targetTrack == null || targetClip == null) {
+        _setNestedError(NestedCompoundEditorTextKey.errNotFound);
+        return null;
+      }
+      return _InnerClipWriteTarget(
+        beforeDoc: beforeDoc,
+        raw: raw,
+        refreshedPath: refreshedPath,
+        editedSeq: editedSeq,
+        track: targetTrack,
+        clip: targetClip,
+      );
+    } finally {
+      if (preview) {
+        st.previewing = false;
+      }
+    }
+  }
+
   bool _writeInnerClipField({
     required List<NestedEditorStep> writePath,
     required String clipId,
@@ -766,89 +964,13 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
     required Object value,
     required String operationKind,
   }) {
-    if (session.hasActivePanelSession || session.hasActiveEditTransaction) {
-      _setNestedError(NestedCompoundEditorTextKey.errActivePanelOrTx);
-      return false;
-    }
-    final beforeDoc = nleDocument;
-    try {
-      doc.requireLocalEditingWritable(beforeDoc);
-    } on StudioException catch (e) {
-      _setNestedError(NestedCompoundEditorTextKey.errReadOnly, code: e.code);
-      return false;
-    }
-
-    final raw = beforeDoc.toJson();
-    // Verify unique IDs along path and target.
-    if (_countClipIdOccurrences(raw, clipId) != 1) {
-      _setNestedError(NestedCompoundEditorTextKey.errDuplicateId);
-      return false;
-    }
-    final refreshedPath = <NestedEditorStep>[];
-    for (final step in writePath) {
-      if (_countClipIdOccurrences(raw, step.nestClipId) != 1) {
-        _setNestedError(NestedCompoundEditorTextKey.errDuplicateId);
-        return false;
-      }
-      final pSeq = _findSequenceInRaw(raw, step.parentSequenceId);
-      final cSeq = _findSequenceInRaw(raw, step.childSequenceId);
-      if (pSeq == null || cSeq == null) {
-        _setNestedError(NestedCompoundEditorTextKey.errStalePath);
-        return false;
-      }
-      final loc = _findClipInSequence(pSeq, step.nestClipId);
-      if (loc == null) {
-        _setNestedError(NestedCompoundEditorTextKey.errStalePath);
-        return false;
-      }
-      if (loc.track['locked'] == true) {
-        _setNestedError(NestedCompoundEditorTextKey.errLocked);
-        return false;
-      }
-      final src = loc.clip['source'];
-      if (src is! Map ||
-          src['kind'] != 'sequence' ||
-          src['id'] != step.childSequenceId) {
-        _setNestedError(NestedCompoundEditorTextKey.errStalePath);
-        return false;
-      }
-      final curPin = src['version']?.toString();
-      final liveVer = cSeq['version']?.toString();
-      if (curPin != step.pinnedVersion || curPin != liveVer) {
-        _setNestedError(
-          NestedCompoundEditorTextKey.errStalePath,
-          code: 'PINNED_VERSION_STALE',
-        );
-        return false;
-      }
-      refreshedPath.add(step);
-    }
-
-    final targetSeqId = refreshedPath.last.childSequenceId;
-    final targetSeqRaw = _findSequenceInRaw(raw, targetSeqId);
-    if (targetSeqRaw == null) {
-      _setNestedError(NestedCompoundEditorTextKey.errStalePath);
-      return false;
-    }
-    final editedSeq = _deepCopyJsonMap(targetSeqRaw);
-    Map<String, dynamic>? targetClip;
-    for (final t in (editedSeq['tracks'] as List? ?? const [])) {
-      if (t is! Map) continue;
-      for (final item in (t['items'] as List? ?? const [])) {
-        if (item is Map && item['id'] == clipId) {
-          if (t['locked'] == true) {
-            _setNestedError(NestedCompoundEditorTextKey.errLocked);
-            return false;
-          }
-          targetClip = item as Map<String, dynamic>;
-          break;
-        }
-      }
-    }
-    if (targetClip == null) {
-      _setNestedError(NestedCompoundEditorTextKey.errNotFound);
-      return false;
-    }
+    final target = _prepareInnerClipWrite(writePath, clipId);
+    if (target == null) return false;
+    final beforeDoc = target.beforeDoc;
+    final raw = target.raw;
+    final refreshedPath = target.refreshedPath;
+    final editedSeq = target.editedSeq;
+    final targetClip = target.clip;
     if (_isFieldLocked(targetClip, field)) {
       _setNestedError(NestedCompoundEditorTextKey.errLocked);
       return false;
@@ -1112,6 +1234,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       return;
     }
     final st = nestedEditorState;
+    st.cancelActiveInnerTimelineEdit?.call();
     if (context == null && !st.isActive) return;
     final raw = _storedOrLiveNleRaw();
     if (raw == null) {
@@ -1212,6 +1335,7 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
   }
 
   void clearNestedEditorOnDraftChange() {
+    nestedEditorState.cancelActiveInnerTimelineEdit?.call();
     nestedEditorState.clear();
   }
 
@@ -1363,5 +1487,743 @@ extension NestedCompoundEditor on ProfessionalWorkbenchController {
       }
     }
     return rows;
+  }
+
+  /// Splits the selected inner clip (or the first unlocked clip at the
+  /// playhead in canvas order) at the current playhead time.
+  bool splitNestedEditorClipAtPlayhead({String? clipId}) {
+    final st = nestedEditorState;
+    if (!st.isActive) return false;
+    final localT = nestedEditorLocalTimeForRoot(
+      doc.Q.of(session.playheadUs, 1000000),
+    );
+    if (!isNestedEditorPlayheadInRange || localT == null) {
+      setInnerTimelineError('errPlayhead');
+      return false;
+    }
+    var targetId = clipId ?? st.selectedClipId;
+    if (targetId == null) {
+      final rows = nestedEditorCurrentClipRows();
+      final raw = nleDocument.toJson();
+      final seq = _findSequenceInRaw(raw, st.path.last.childSequenceId);
+      final lockedTrackIds = <String>{
+        for (final t in (seq?['tracks'] as List? ?? const []))
+          if (t is Map && t['locked'] == true && t['id'] is String)
+            t['id'] as String,
+      };
+      // Canvas order: non-audio first, then audio; unlocked clips containing localT.
+      for (final row in rows) {
+        if (row.trackKind == 'audio' || lockedTrackIds.contains(row.trackId)) {
+          continue;
+        }
+        if (row.start <= localT && localT < row.start + row.duration) {
+          targetId = row.id;
+          break;
+        }
+      }
+      if (targetId == null) {
+        for (final row in rows) {
+          if (row.trackKind != 'audio' || lockedTrackIds.contains(row.trackId)) {
+            continue;
+          }
+          if (row.start <= localT && localT < row.start + row.duration) {
+            targetId = row.id;
+            break;
+          }
+        }
+      }
+    }
+    if (targetId == null) {
+      setInnerTimelineError('errNoClip');
+      return false;
+    }
+    return editNestedEditorStructure(
+      NestedInnerEditRequest(
+        clipId: targetId,
+        kind: doc.NestedStructuralEditKind.split,
+        time: localT,
+      ),
+    ).ok;
+  }
+
+  /// Moves an inner clip horizontally within the same track to [newStart].
+  bool moveNestedEditorClip(String clipId, doc.Q newStart) {
+    return editNestedEditorStructure(
+      NestedInnerEditRequest(
+        clipId: clipId,
+        kind: doc.NestedStructuralEditKind.move,
+        time: newStart,
+      ),
+    ).ok;
+  }
+
+  /// Trims an inner clip's left or right edge to [to].
+  bool trimNestedEditorClip(
+    String clipId, {
+    required bool leftEdge,
+    required doc.Q to,
+  }) {
+    return editNestedEditorStructure(
+      NestedInnerEditRequest(
+        clipId: clipId,
+        kind: leftEdge
+            ? doc.NestedStructuralEditKind.trimIn
+            : doc.NestedStructuralEditKind.trimOut,
+        time: to,
+      ),
+    ).ok;
+  }
+
+  /// Validates (and when [dryRun] is false, atomically commits) a structural
+  /// edit (split, move, trimIn, trimOut) inside the active nested sequence.
+  NestedInnerEditResult editNestedEditorStructure(
+    NestedInnerEditRequest request, {
+    bool dryRun = false,
+  }) {
+    final st = nestedEditorState;
+    NestedInnerEditResult failInner(String code) {
+      if (!dryRun) {
+        setInnerTimelineError(code);
+      }
+      return NestedInnerEditResult(ok: false, errorCode: code);
+    }
+
+    NestedInnerEditResult failShared(
+      NestedCompoundEditorTextKey key, {
+      String? code,
+    }) {
+      if (!dryRun) {
+        _setNestedError(key, code: code);
+        session.bumpClosedItems();
+      }
+      return NestedInnerEditResult(ok: false, errorCode: code ?? key.name);
+    }
+
+    final target = _prepareInnerClipWrite(
+      List<NestedEditorStep>.from(st.path),
+      request.clipId,
+      preview: dryRun,
+    );
+    if (target == null && st.isActive) {
+      final current = nleDocument;
+      final currentRaw = current.toJson();
+      if (_isClipAnchored(currentRaw, request.clipId)) {
+        try {
+          doc.requireLocalEditingWritable(current);
+        } on StudioException catch (e) {
+          if (e.code == 'MARKER_IDS_MISMATCH' || e.code == 'PARENT_MISMATCH') {
+            st.previewError = null;
+            return failInner('errAnchored');
+          }
+        }
+      }
+    }
+    if (target == null) {
+      if (dryRun) {
+        final pe = st.previewError;
+        st.previewError = null;
+        return NestedInnerEditResult(
+          ok: false,
+          errorCode: pe?.name ?? 'errStale',
+        );
+      }
+      session.bumpClosedItems();
+      return NestedInnerEditResult(
+        ok: false,
+        errorCode: st.errorCode ?? st.errorKey?.name ?? 'errStale',
+      );
+    }
+
+    final beforeDoc = target.beforeDoc;
+    final raw = target.raw;
+    final refreshedPath = target.refreshedPath;
+    final editedSeq = target.editedSeq;
+    final track = target.track;
+    final clip = target.clip;
+
+    // Check path container source / source.version field locks.
+    for (final step in refreshedPath) {
+      final pSeq = _findSequenceInRaw(raw, step.parentSequenceId);
+      final loc = pSeq == null ? null : _findClipInSequence(pSeq, step.nestClipId);
+      if (loc != null &&
+          (_isFieldLocked(loc.clip, 'source') ||
+              _isFieldLocked(loc.clip, 'source.version'))) {
+        return failShared(NestedCompoundEditorTextKey.errLocked);
+      }
+    }
+
+    // Transitions conflict (matches CommitNestedWriteback).
+    if ((raw['transitions'] as List? ?? const []).isNotEmpty) {
+      return failShared(
+        NestedCompoundEditorTextKey.errTransitionConflict,
+        code: 'TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL',
+      );
+    }
+
+    // §5.7 support checks.
+    if (track['kind'] == 'caption') {
+      return failInner('errCaption');
+    }
+    if (_isClipLinked(raw, clip)) {
+      return failInner('errLinked');
+    }
+    if (_isClipAnchored(raw, request.clipId)) {
+      return failInner('errAnchored');
+    }
+
+    final isMove = request.kind == doc.NestedStructuralEditKind.move;
+    if (!isMove) {
+      if (_isSpeedUnsupportedForCompound(raw, clip)) {
+        return failInner('errSpeed');
+      }
+      final profClips = data['clips'];
+      if (profClips is Map) {
+        final clipProf = profClips[request.clipId];
+        if (clipProf is Map && clipProf.isNotEmpty) {
+          return failInner('errProfessional');
+        }
+      }
+      final src = clip['source'];
+      if (src is Map && src['kind'] == 'sequence') {
+        final childSeq = _findSequenceInRaw(raw, src['id'] as String? ?? '');
+        final liveVer = childSeq?['version']?.toString();
+        if (src['sourceDocumentJson'] != null ||
+            liveVer == null ||
+            liveVer != src['version']?.toString()) {
+          return failInner('errHistorical');
+        }
+      }
+    }
+
+    // Field lock checks on target clip.
+    if (_isFieldLocked(clip, 'timelineRange')) {
+      return failShared(NestedCompoundEditorTextKey.errLocked);
+    }
+    if (!isMove &&
+        (_isFieldLocked(clip, 'sourceRange') ||
+            _isFieldLocked(clip, 'timeMap'))) {
+      return failShared(NestedCompoundEditorTextKey.errLocked);
+    }
+
+    // Track non-source item integrity check (§6.2 step 2).
+    const allowedGapKeys = <String>{'id', 'trackId', 'timelineRange'};
+    for (final item in (track['items'] as List? ?? const [])) {
+      if (item is Map && item['source'] == null) {
+        for (final k in item.keys) {
+          if (!allowedGapKeys.contains(k)) {
+            return failInner('errTrackItem');
+          }
+        }
+      }
+    }
+
+    final s = doc.Q.fromJson(
+      Map<String, dynamic>.from(clip['timelineRange']['start'] as Map),
+    );
+    final d = doc.Q.fromJson(
+      Map<String, dynamic>.from(clip['timelineRange']['duration'] as Map),
+    );
+    final e = s + d;
+    final u = doc.Q.fromJson(
+      Map<String, dynamic>.from(clip['sourceRange']['start'] as Map),
+    );
+    final seqDur = doc.Q.fromJson(
+      Map<String, dynamic>.from(editedSeq['duration'] as Map),
+    );
+    final oneFrame = sequenceFrameRateQ.frameTime(BigInt.one);
+
+    late final doc.Q newS;
+    late final doc.Q newE;
+    late final doc.Q newU;
+    var isNoOp = false;
+
+    switch (request.kind) {
+      case doc.NestedStructuralEditKind.move:
+        newS = request.time;
+        newE = newS + d;
+        newU = u;
+        if (newS == s) {
+          isNoOp = true;
+        } else if (newS < doc.Q.of(0) || newE > seqDur) {
+          return failInner('errContainerBounds');
+        }
+      case doc.NestedStructuralEditKind.trimIn:
+        newS = request.time;
+        newE = e;
+        newU = u + (newS - s);
+        if (newS == s) {
+          isNoOp = true;
+        } else if (newS < doc.Q.of(0) || newE > seqDur) {
+          return failInner('errContainerBounds');
+        } else if (newE - newS < oneFrame) {
+          return failInner('errMinDuration');
+        } else if (newU < doc.Q.of(0)) {
+          return failInner('errSourceStart');
+        } else {
+          final srcLimit = _sourceDurationLimit(raw, clip);
+          if (srcLimit != null && newU + (newE - newS) > srcLimit) {
+            return failInner('errSourceEnd');
+          }
+        }
+      case doc.NestedStructuralEditKind.trimOut:
+        newS = s;
+        newE = request.time;
+        newU = u;
+        if (newE == e) {
+          isNoOp = true;
+        } else if (newS < doc.Q.of(0) || newE > seqDur) {
+          return failInner('errContainerBounds');
+        } else if (newE - newS < oneFrame) {
+          return failInner('errMinDuration');
+        } else {
+          final srcLimit = _sourceDurationLimit(raw, clip);
+          if (srcLimit != null && newU + (newE - newS) > srcLimit) {
+            return failInner('errSourceEnd');
+          }
+        }
+      case doc.NestedStructuralEditKind.split:
+        final t = request.time;
+        if (t <= s || t >= e || (t - s) < oneFrame || (e - t) < oneFrame) {
+          return failInner('errSplit');
+        }
+        newS = s;
+        newE = t;
+        newU = u;
+    }
+
+    if (isNoOp) {
+      if (!dryRun) {
+        clearNestedEditorFeedback();
+        session.bumpClosedItems();
+      }
+      return NestedInnerEditResult(ok: true, start: s, end: e);
+    }
+
+    // Same-track overlap check (for move, trimIn, trimOut).
+    if (request.kind != doc.NestedStructuralEditKind.split) {
+      for (final item in (track['items'] as List? ?? const [])) {
+        if (item is! Map || item['source'] == null) continue;
+        if (item['id'] == request.clipId) continue;
+        final os = doc.Q.fromJson(
+          Map<String, dynamic>.from(item['timelineRange']['start'] as Map),
+        );
+        final od = doc.Q.fromJson(
+          Map<String, dynamic>.from(item['timelineRange']['duration'] as Map),
+        );
+        final oe = os + od;
+        if (newS < oe && newE > os) {
+          return failInner('errOverlap');
+        }
+      }
+    }
+
+    // Effect & effect-lock check (shared between dryRun and commit).
+    final fxErr = _innerStructuralPreviewError(raw, clip, request.kind);
+    if (fxErr != null) {
+      if (fxErr == 'FIELD_LOCKED') {
+        return failShared(NestedCompoundEditorTextKey.errLocked, code: fxErr);
+      }
+      return failInner(fxErr);
+    }
+
+    if (dryRun) {
+      return NestedInnerEditResult(ok: true, start: newS, end: newE);
+    }
+
+    // Commit path.
+    final allIds = _collectAllJsonIds(raw);
+    String allocId(String prefix) {
+      while (true) {
+        final cand = '$prefix${_allocation++}';
+        if (allIds.add(cand)) return cand;
+      }
+    }
+
+    final allocator = _makeVersionAllocator(beforeDoc);
+    void setRange(
+      Map<String, dynamic> item,
+      String key,
+      doc.Q start,
+      doc.Q duration,
+    ) {
+      item[key] = {'start': start.toJson(), 'duration': duration.toJson()};
+    }
+
+    String? rightClipId;
+    if (request.kind == doc.NestedStructuralEditKind.split) {
+      final t = request.time;
+      rightClipId = allocId('nested-split-');
+      final right = _deepCopyJsonMap(clip);
+      right['id'] = rightClipId;
+      right['version'] = allocator(rightClipId);
+      setRange(clip, 'timelineRange', s, t - s);
+      setRange(clip, 'sourceRange', u, t - s);
+      clip['version'] = allocator(request.clipId);
+      setRange(right, 'timelineRange', t, e - t);
+      setRange(right, 'sourceRange', u + (t - s), e - t);
+      final items = (track['items'] as List);
+      final idx = items.indexWhere(
+        (i) => i is Map && i['id'] == request.clipId,
+      );
+      items.insert(idx + 1, right);
+    } else {
+      setRange(clip, 'timelineRange', newS, newE - newS);
+      setRange(clip, 'sourceRange', newU, newE - newS);
+      clip['version'] = allocator(request.clipId);
+      _rebuildInnerTrackGaps(track, seqDur, () => allocId('nested-wb-'));
+    }
+
+    late final doc.ProjectDocument afterDoc;
+    try {
+      afterDoc = doc.applyEdit(
+        beforeDoc,
+        doc.CommitNestedWriteback(
+          entryPath: [
+            for (final step in refreshedPath)
+              doc.NestPathStep(
+                nestClipId: step.nestClipId,
+                pinnedVersion: step.pinnedVersion,
+              ),
+          ],
+          editedChildSequence: editedSeq,
+          layerPolicies: [
+            for (final step in refreshedPath)
+              doc.NestLayerPolicy(nestClipId: step.nestClipId),
+          ],
+          structuralEdit: doc.NestedStructuralEdit(
+            clipId: request.clipId,
+            kind: request.kind,
+            rightClipId: rightClipId,
+          ),
+        ),
+        nextVersion: allocator,
+        newId: () => allocId('nested-wb-'),
+      );
+    } on StudioException catch (e) {
+      if (e.code == 'TRANSITION_RANGE_EDIT_REQUIRES_REMOVAL') {
+        return failShared(
+          NestedCompoundEditorTextKey.errTransitionConflict,
+          code: e.code,
+        );
+      } else if (e.code == 'FIELD_LOCKED') {
+        return failShared(NestedCompoundEditorTextKey.errLocked, code: e.code);
+      } else if (e.code == 'SOURCE_VERSION_MISSING') {
+        return failShared(
+          NestedCompoundEditorTextKey.errStalePath,
+          code: e.code,
+        );
+      } else if (e.code == 'COLLISION') {
+        return failInner('errOverlap');
+      } else if (e.code == 'SOURCE_OUT_OF_RANGE') {
+        return failInner('errSourceEnd');
+      } else if (e.code == 'UNSUPPORTED_EDIT_TECHNIQUE') {
+        return failInner('errAnimation');
+      }
+      return failShared(
+        NestedCompoundEditorTextKey.errWriteFailed,
+        code: e.code,
+      );
+    } catch (_) {
+      return failShared(NestedCompoundEditorTextKey.errWriteFailed);
+    }
+
+    final afterRaw = afterDoc.toJson();
+    if (!_structuralResultIsBounded(
+      raw,
+      afterRaw,
+      path: refreshedPath,
+      targetClipId: request.clipId,
+      rightClipId: rightClipId,
+    )) {
+      return failShared(NestedCompoundEditorTextKey.errDurationSideEffect);
+    }
+
+    final undoBefore = session.undoDepth;
+    _publish(afterDoc, '已更新复合片段内容', operation: 'CommitNestedWriteback');
+    if (session.undoDepth > undoBefore) {
+      session.attachNestedEditContextToLastUndo(
+        NestedEditorEditContext(
+          pathClipIds: [for (final s in refreshedPath) s.nestClipId],
+          targetClipId: request.clipId,
+          operationKind: request.kind.name,
+        ),
+      );
+    }
+    _refreshPathPinsFromRaw(afterRaw);
+    if (request.kind == doc.NestedStructuralEditKind.split) {
+      nestedEditorState.selectedClipId = request.clipId;
+    }
+    clearNestedEditorFeedback();
+    session.bumpClosedItems();
+    return NestedInnerEditResult(ok: true, start: newS, end: newE);
+  }
+
+  bool _isClipLinked(Map<String, dynamic> raw, Map<String, dynamic> clip) {
+    if (clip['linkGroupId'] != null) return true;
+    final clipId = clip['id'];
+    for (final lg in (raw['linkGroups'] as List? ?? const [])) {
+      if (lg is! Map) continue;
+      for (final m in (lg['members'] as List? ?? const [])) {
+        if (m is Map && m['clipId'] == clipId) return true;
+      }
+    }
+    return false;
+  }
+
+  bool _isClipAnchored(Map<String, dynamic> raw, String clipId) {
+    for (final c in (raw['captions'] as List? ?? const [])) {
+      if (c is Map && c['anchor'] is Map && c['anchor']['clipId'] == clipId) {
+        return true;
+      }
+    }
+    for (final m in (raw['markers'] as List? ?? const [])) {
+      if (m is Map && m['anchor'] is Map && m['anchor']['clipId'] == clipId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  doc.Q? _sourceDurationLimit(
+    Map<String, dynamic> raw,
+    Map<String, dynamic> clip,
+  ) {
+    final src = clip['source'];
+    if (src is! Map) return null;
+    final kind = src['kind'];
+    if (kind == 'sequence') {
+      final seq = _findSequenceInRaw(raw, src['id'] as String? ?? '');
+      if (seq == null || seq['duration'] is! Map) return null;
+      return doc.Q.fromJson(Map<String, dynamic>.from(seq['duration'] as Map));
+    }
+    if (kind == 'asset') {
+      final assetId = src['id'];
+      final streamId = src['streamId'];
+      for (final a in (raw['assets'] as List? ?? const [])) {
+        if (a is! Map || a['id'] != assetId) continue;
+        if (a['kind'] == 'image') return null; // Still images have no source end limit.
+        for (final st in (a['streams'] as List? ?? const [])) {
+          if (st is Map && st['id'] == streamId) {
+            if (st['type'] == 'image') return null;
+            if (st['duration'] is Map) {
+              return doc.Q.fromJson(
+                Map<String, dynamic>.from(st['duration'] as Map),
+              );
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  String? _innerStructuralPreviewError(
+    Map<String, dynamic> raw,
+    Map<String, dynamic> clip,
+    doc.NestedStructuralEditKind kind,
+  ) {
+    if (kind == doc.NestedStructuralEditKind.move) return null;
+    final fxIds = (clip['effectIds'] as List? ?? const []).cast<String>();
+    if (fxIds.isEmpty) return null;
+    final clipId = clip['id'] as String;
+    final fxMap = <String, Map<String, dynamic>>{
+      for (final e in (raw['effects'] as List? ?? const []))
+        if (e is Map && e['id'] is String)
+          e['id'] as String: Map<String, dynamic>.from(e),
+    };
+    final locked = (clip['lockedFields'] as List? ?? const []);
+    bool hasFxLock(String? gainType) {
+      for (final v in locked) {
+        if (v is! String) continue;
+        if (v == '*' ||
+            v == 'effects' ||
+            v == 'effectIds' ||
+            (gainType == 'gain' && v == 'gain') ||
+            v.startsWith('effects.') ||
+            v.startsWith('effectIds.')) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    for (final fxId in fxIds) {
+      final fx = fxMap[fxId];
+      if (fx == null) return 'errWriteFailed';
+      final owner = fx['owner'];
+      if (owner is! Map || owner['kind'] != 'clip' || owner['id'] != clipId) {
+        return 'errWriteFailed';
+      }
+      final type = fx['type'] as String?;
+      final kfs = (fx['keyframes'] as List?) ?? const [];
+      if (kfs.isNotEmpty &&
+          type != 'opacity' &&
+          type != 'gain' &&
+          type != 'transform2d') {
+        return 'errAnimation';
+      }
+      if (kind == doc.NestedStructuralEditKind.split || kfs.isNotEmpty) {
+        if (hasFxLock(kfs.isNotEmpty ? type : null)) {
+          return 'FIELD_LOCKED';
+        }
+      }
+    }
+    return null;
+  }
+
+  Set<String> _collectAllJsonIds(Object? node) {
+    final ids = <String>{};
+    void walk(Object? n) {
+      if (n is Map) {
+        final id = n['id'];
+        if (id is String) ids.add(id);
+        for (final v in n.values) {
+          walk(v);
+        }
+      } else if (n is List) {
+        for (final v in n) {
+          walk(v);
+        }
+      }
+    }
+    walk(node);
+    return ids;
+  }
+
+  void _rebuildInnerTrackGaps(
+    Map<String, dynamic> track,
+    doc.Q seqDur,
+    String Function() nextGapId,
+  ) {
+    final oldItems = (track['items'] as List? ?? const []);
+    final existingGaps = <String, Map<String, dynamic>>{};
+    final clips = <Map<String, dynamic>>[];
+    for (final item in oldItems) {
+      if (item is! Map) continue;
+      final m = Map<String, dynamic>.from(item);
+      if (m['source'] == null) {
+        final key =
+            '${jsonEncode(m['timelineRange']['start'])}|${jsonEncode(m['timelineRange']['duration'])}';
+        existingGaps[key] = m;
+      } else {
+        clips.add(m);
+      }
+    }
+    clips.sort((a, b) {
+      final sa = doc.Q.fromJson(
+        Map<String, dynamic>.from(a['timelineRange']['start'] as Map),
+      );
+      final sb = doc.Q.fromJson(
+        Map<String, dynamic>.from(b['timelineRange']['start'] as Map),
+      );
+      return sa.compareTo(sb);
+    });
+
+    final rebuilt = <Map<String, dynamic>>[];
+    var cursor = doc.Q.of(0);
+    Map<String, dynamic> makeGap(doc.Q start, doc.Q duration) {
+      final key = '${jsonEncode(start.toJson())}|${jsonEncode(duration.toJson())}';
+      final reused = existingGaps[key];
+      if (reused != null) return reused;
+      return {
+        'id': nextGapId(),
+        'trackId': track['id'],
+        'timelineRange': {
+          'start': start.toJson(),
+          'duration': duration.toJson(),
+        },
+      };
+    }
+
+    for (final c in clips) {
+      final cs = doc.Q.fromJson(
+        Map<String, dynamic>.from(c['timelineRange']['start'] as Map),
+      );
+      final cd = doc.Q.fromJson(
+        Map<String, dynamic>.from(c['timelineRange']['duration'] as Map),
+      );
+      if (cs > cursor) {
+        rebuilt.add(makeGap(cursor, cs - cursor));
+      }
+      rebuilt.add(c);
+      cursor = cs + cd;
+    }
+    if (seqDur > cursor) {
+      rebuilt.add(makeGap(cursor, seqDur - cursor));
+    }
+    track['items'] = rebuilt;
+  }
+
+  bool _structuralResultIsBounded(
+    Map<String, dynamic> before,
+    Map<String, dynamic> after, {
+    required List<NestedEditorStep> path,
+    required String targetClipId,
+    required String? rightClipId,
+  }) {
+    final beforeSeqs = <String, Map<String, dynamic>>{
+      for (final s in (before['sequences'] as List? ?? const []))
+        if (s is Map && s['id'] is String)
+          s['id'] as String: Map<String, dynamic>.from(s),
+    };
+    final afterSeqs = <String, Map<String, dynamic>>{
+      for (final s in (after['sequences'] as List? ?? const []))
+        if (s is Map && s['id'] is String)
+          s['id'] as String: Map<String, dynamic>.from(s),
+    };
+    if (beforeSeqs.length != afterSeqs.length) return false;
+    final pathNestIds = {for (final s in path) s.nestClipId};
+
+    for (final entry in beforeSeqs.entries) {
+      final a = afterSeqs[entry.key];
+      if (a == null) return false;
+      if (jsonEncode(entry.value['duration']) != jsonEncode(a['duration'])) {
+        return false;
+      }
+      final bClips = <String, Map<String, dynamic>>{};
+      for (final t in (entry.value['tracks'] as List? ?? const [])) {
+        for (final i in ((t as Map)['items'] as List? ?? const [])) {
+          if (i is Map && i['source'] != null && i['id'] is String) {
+            bClips[i['id'] as String] = Map<String, dynamic>.from(i);
+          }
+        }
+      }
+      final aClips = <String, Map<String, dynamic>>{};
+      for (final t in (a['tracks'] as List? ?? const [])) {
+        for (final i in ((t as Map)['items'] as List? ?? const [])) {
+          if (i is Map && i['source'] != null && i['id'] is String) {
+            aClips[i['id'] as String] = Map<String, dynamic>.from(i);
+          }
+        }
+      }
+      final expectedCount =
+          bClips.length +
+          (rightClipId != null && entry.key == path.last.childSequenceId
+              ? 1
+              : 0);
+      if (aClips.length != expectedCount) return false;
+
+      for (final ce in bClips.entries) {
+        final cid = ce.key;
+        final bc = ce.value;
+        final ac = aClips[cid];
+        if (ac == null) return false;
+        if (cid == targetClipId) continue;
+        if (jsonEncode(bc['timelineRange']) !=
+                jsonEncode(ac['timelineRange']) ||
+            jsonEncode(bc['sourceRange']) != jsonEncode(ac['sourceRange'])) {
+          return false;
+        }
+        // Non-path shared compound instances must keep original pinned version.
+        if (!pathNestIds.contains(cid) &&
+            bc['source'] is Map &&
+            bc['source']['kind'] == 'sequence') {
+          if (bc['source']['version'] != ac['source']['version']) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   }
 }

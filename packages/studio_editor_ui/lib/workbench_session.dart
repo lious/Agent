@@ -5088,6 +5088,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
           professional.handleNestedEditorGoEdge(toEnd: true);
           return;
         case DesktopShortcutId.split:
+          professional.splitNestedEditorClipAtPlayhead();
+          return;
         case DesktopShortcutId.splitAll:
         case DesktopShortcutId.deleteSelection:
         case DesktopShortcutId.extractSelection:
