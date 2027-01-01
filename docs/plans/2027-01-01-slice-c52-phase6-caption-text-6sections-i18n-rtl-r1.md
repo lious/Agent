@@ -81,3 +81,12 @@
 - **改前是什么**：无（C51 R4 `d61b0028` 已合入远端 `4d89e906` 并完成旧工作区清理）。
 - **改后是什么**：确立 Slice C52 纯规划 R1，严格限定 4 文件、`phase6_workbench_panels.dart` 字幕与文字专项 6 区块 37 行中文 5 语 + 阿语 RTL 接入与 T1–T6 纯 RED → GREEN 计划。
 - **对应哪一轮审核意见**：首轮送审（待啾啾 / 音频 / 跨端 / 美术设计 4/4 独立只读审查）。
+
+### R2 代码实现与实测记录（2027-01-01，基于 4/4 通过的纯规划 R1 `f172047f`）
+- **改了哪份文档、哪一节**：`docs/plans/2027-01-01-slice-c52-phase6-caption-text-6sections-i18n-rtl-r1.md` 第 5 节末尾。
+- **改前是什么**：仅包含 R1 纯规划初稿，尚未落地代码与实测证据。
+- **改后是什么**：记录 Slice C52 R2 严格 4 文件代码实现、纯 RED → GREEN 与串行实测结果：
+  1. **严格 4 文件**：新增 `packages/studio_editor_ui/lib/phase6_caption_text_6sections_i18n.dart`（5 语词典，覆盖全部 6 区块及 `KineticTitleTemplate` 6 套内置模板 5 语映射）；修改 `packages/studio_editor_ui/lib/phase6_workbench_panels.dart`（保持 6 个公开函数签名不变，通过 `Builder` 直读 `WorkbenchLocaleScope.maybeOf(context)`，清零 6 个目标区块全部 37 行非注释中文，并将 `phase9CaptionTranslateWidgets` 中 `Colors.white24` 替换为 `Theme.of(context).dividerColor`，补齐 6 处包裹真实纯技术标识的常驻 LTR 守卫 `c52_p6_silence_text_technical_ltr` / `c52_p8_caption_ai_technical_ltr` / `c52_p9_caption_translate_technical_ltr` / `c52_p11_caption_qa_technical_ltr` / `c52_p14_kinetic_title_technical_ltr` / `c52_p15_multilocale_subtitle_technical_ltr`）；新增 `packages/studio_editor_ui/test/phase6_caption_text_6sections_i18n_rtl_c52_20270101_test.dart`（T1–T6）；更新本规划文档。零共享 barrel / `analysis_options.yaml` / 既有测试改动。
+  2. **纯 RED 验证**：在零 `lib/` 改动基线下实跑 `phase6_caption_text_6sections_i18n_rtl_c52_20270101_test.dart`（仅引用既有公开符号与 6 个既有函数）干净编译、运行时断言失败（`+2 -4`，T2/T3/T5/T6 失败，`C52_PURE_RED_EXIT_CODE=1`）。
+  3. **GREEN 静态分析与串行实测（`--concurrency=1`）**：`flutter analyze --no-pub` 3 项 → `No issues found!`；串行实跑 `C52`（T1–T6，`6/6`）+ `M62`（`5/5`）→ **11/11 All tests passed!**。
+- **对应哪一轮审核意见**：对应 4/4 通过的纯规划 R1（`f172047f`）批准后进入编码与测试阶段，以及 2026-12-08 规划修改留痕要求。
