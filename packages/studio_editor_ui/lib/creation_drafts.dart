@@ -2,8 +2,11 @@
 /// This library does not import dart:io and can be used by Linux and Web.
 library;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/composer_drafts_pairing_desktop_4panels_i18n.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 enum CreationDraftKind {
   video,
@@ -29,16 +32,12 @@ CreationDraftKind draftKindForScene(StudioFeatureEntry entry) =>
       _ => CreationDraftKind.video,
     };
 
-String draftKindLabel(CreationDraftKind kind) => switch (kind) {
-  CreationDraftKind.video => '视频',
-  CreationDraftKind.image => '图像',
-  CreationDraftKind.aiScript => '脚本成片',
-  CreationDraftKind.marketing => '营销',
-  CreationDraftKind.display => '展示',
-  CreationDraftKind.story => '故事',
-  CreationDraftKind.script => '脚本',
-  CreationDraftKind.template => '模板',
-};
+String draftKindLabel(
+  CreationDraftKind kind, {
+  StudioUiLocale locale = StudioUiLocale.zhHans,
+}) => ComposerDraftsPairingDesktop4PanelsI18n(
+  locale,
+).draftKindLabelByName(kind.name);
 
 final class CreationDraft {
   const CreationDraft({
@@ -90,13 +89,13 @@ final class CreationDraftsController extends ChangeNotifier {
           [
             CreationDraft(
               id: 'draft-demo-1',
-              title: '产品开箱预告',
+              title: ComposerDraftsPairingDesktop4PanelsI18n.zhHans.draftSeedTitle1(),
               kind: CreationDraftKind.marketing,
               updatedAt: _clock().subtract(const Duration(hours: 2)),
             ),
             CreationDraft(
               id: 'draft-demo-2',
-              title: '周末短片草稿',
+              title: ComposerDraftsPairingDesktop4PanelsI18n.zhHans.draftSeedTitle2(),
               kind: CreationDraftKind.story,
               updatedAt: _clock().subtract(const Duration(days: 1)),
             ),
@@ -213,7 +212,7 @@ final class CreationDraftsController extends ChangeNotifier {
     _replace(id, (d) => d.copyWith(title: next, updatedAt: _clock()));
   }
 
-  CreationDraft? duplicate(String id) {
+  CreationDraft? duplicate(String id, {StudioUiLocale locale = StudioUiLocale.zhHans}) {
     final source = _drafts.cast<CreationDraft?>().firstWhere(
       (d) => d!.id == id,
       orElse: () => null,
@@ -222,7 +221,7 @@ final class CreationDraftsController extends ChangeNotifier {
     _seq += 1;
     final copy = CreationDraft(
       id: 'draft-$_seq',
-      title: '${source.title} 副本',
+      title: ComposerDraftsPairingDesktop4PanelsI18n(locale).draftDuplicateTitle(source.title),
       kind: source.kind,
       updatedAt: _clock(),
       prefabId: source.prefabId,
@@ -244,21 +243,44 @@ final class CreationDraftsController extends ChangeNotifier {
     _replace(id, (d) => d.copyWith(updatedAt: _clock()));
   }
 
-  String _defaultTitle(CreationDraftKind kind) => switch (kind) {
-    CreationDraftKind.video => '未命名视频',
-    CreationDraftKind.image => '未命名图像',
-    CreationDraftKind.aiScript => '未命名脚本成片',
-    CreationDraftKind.marketing => '营销推广工程',
-    CreationDraftKind.display => '产品展示工程',
-    CreationDraftKind.story => '故事短片工程',
-    CreationDraftKind.script => '脚本创作工程',
-    CreationDraftKind.template => '模板工程',
-  };
+  String _defaultTitle(
+    CreationDraftKind kind, {
+    StudioUiLocale locale = StudioUiLocale.zhHans,
+  }) => ComposerDraftsPairingDesktop4PanelsI18n(
+    locale,
+  ).draftDefaultTitleByName(kind.name);
 
   void _replace(String id, CreationDraft Function(CreationDraft) map) {
     final index = _drafts.indexWhere((d) => d.id == id);
     if (index < 0) return;
     _drafts[index] = map(_drafts[index]);
     notifyListeners();
+  }
+}
+
+/// Pure-technical LTR metadata badge for a creation draft (ID + kind token).
+/// Keeps technical tokens LTR under Arabic RTL without wrapping localized copy.
+class CreationDraftTechnicalBadge extends StatelessWidget {
+  const CreationDraftTechnicalBadge({
+    required this.draft,
+    super.key,
+  });
+
+  final CreationDraft draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x54_creation_drafts_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        '${draft.id} · ${draft.kind.name}',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
+    );
   }
 }

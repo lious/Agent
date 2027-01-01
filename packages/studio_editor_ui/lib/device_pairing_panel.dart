@@ -6,6 +6,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/composer_drafts_pairing_desktop_4panels_i18n.dart';
 import 'package:studio_editor_ui/compute_schedule_status_card.dart';
 import 'package:studio_editor_ui/cross_device_dispatch_diagnostics_dock.dart';
 import 'package:studio_editor_ui/device_pairing_panel_i18n.dart';
@@ -91,7 +92,7 @@ class DevicePairingPanel extends StatefulWidget {
     'previewExportConsistent=false',
   ];
 
-  static String _resolveOverviewStatusLabel({
+  static X54PairingOverviewStatus _resolveOverviewStatus({
     required bool isWeb,
     required bool hasNativePeerPanel,
     required bool hasProjectHandoffPanel,
@@ -99,18 +100,18 @@ class DevicePairingPanel extends StatefulWidget {
     ComputeLiveDiagnosticsState? diagnostics,
   }) {
     if (diagnostics?.hasActiveAlert ?? false) {
-      return '状态：实时告警';
+      return X54PairingOverviewStatus.alert;
     }
     if (snapshot.connectedPeerCount > 0) {
-      return '状态：协同在线';
+      return X54PairingOverviewStatus.online;
     }
     if (isWeb) {
-      return '状态：Web受限只读';
+      return X54PairingOverviewStatus.webReadonly;
     }
     if (hasNativePeerPanel || hasProjectHandoffPanel) {
-      return '状态：宿主已挂载';
+      return X54PairingOverviewStatus.hostMounted;
     }
-    return '状态：单机本地';
+    return X54PairingOverviewStatus.standalone;
   }
 
   static ComputeSessionScheduleSnapshot defaultStandaloneSnapshot() =>
@@ -358,19 +359,21 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
     ComputeSessionScheduleSnapshot snapshot,
     ComputeLiveDiagnosticsState? diagnostics,
   ) {
-    final label = DevicePairingPanel._resolveOverviewStatusLabel(
+    final status = DevicePairingPanel._resolveOverviewStatus(
       isWeb: widget.isWeb,
       hasNativePeerPanel: widget.nativePeerPanel != null,
       hasProjectHandoffPanel: widget.projectHandoffPanel != null,
       snapshot: snapshot,
       diagnostics: diagnostics,
     );
-    final color = switch (label) {
-      '状态：实时告警' => _palette.statusError,
-      '状态：协同在线' => _palette.statusOk,
-      '状态：Web受限只读' => _palette.statusWarn,
-      '状态：宿主已挂载' => _palette.statusInfo,
-      _ => _palette.textSecondary,
+    final label = ComposerDraftsPairingDesktop4PanelsI18n.zhHans
+        .pairingOverviewStatus(status);
+    final color = switch (status) {
+      X54PairingOverviewStatus.alert => _palette.statusError,
+      X54PairingOverviewStatus.online => _palette.statusOk,
+      X54PairingOverviewStatus.webReadonly => _palette.statusWarn,
+      X54PairingOverviewStatus.hostMounted => _palette.statusInfo,
+      X54PairingOverviewStatus.standalone => _palette.textSecondary,
     };
     return Semantics(
       liveRegion: true,
@@ -407,6 +410,17 @@ class _DevicePairingPanelState extends State<DevicePairingPanel> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _buildOverviewStatusBadge(snapshot, diagnostics),
+            Directionality(
+              key: const Key('x54_device_pairing_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text(
+                'directRtc=false · LAN/relay',
+                style: TextStyle(
+                  color: Color(_palette.textSecondary),
+                  fontSize: 11,
+                ),
+              ),
+            ),
             _buildStatusBadge(snapshot, diagnostics),
             MergeSemantics(
               child: Semantics(

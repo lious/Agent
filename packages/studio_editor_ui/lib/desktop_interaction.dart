@@ -5,9 +5,12 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:studio_editor_ui/composer_drafts_pairing_desktop_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 /// Host platforms the desktop interaction map is defined for.
 enum DesktopInteractionPlatform {
@@ -124,36 +127,41 @@ final class DesktopShortcutSpec {
 
   String hintFor(DesktopInteractionPlatform platform) =>
       usesMetaModifier(platform) ? macHint : linuxHint;
+
+  String localizedLabel(StudioUiLocale locale) =>
+      ComposerDraftsPairingDesktop4PanelsI18n(
+        locale,
+      ).desktopShortcutLabelByName(id.name, label);
 }
 
 const officialDesktopShortcutSpecs = <DesktopShortcutSpec>[
   DesktopShortcutSpec(
     id: DesktopShortcutId.toggleSnapping,
-    label: '磁吸',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutToggleSnapping,
     macHint: 'N',
     linuxHint: 'N',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.toggleMarker,
-    label: '标记播放头',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutToggleMarker,
     macHint: 'M',
     linuxHint: 'M',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.trimInToHead,
-    label: '入点裁切到播放头',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutTrimInToHead,
     macHint: '[',
     linuxHint: '[',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.trimOutToHead,
-    label: '出点裁切到播放头',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutTrimOutToHead,
     macHint: ']',
     linuxHint: ']',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.splitAll,
-    label: '分割所有未锁定轨道',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutSplitAll,
     macHint: '⌘⇧B',
     linuxHint: 'Ctrl+Shift+B',
   ),
@@ -309,25 +317,25 @@ const officialDesktopShortcutSpecs = <DesktopShortcutSpec>[
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.copy,
-    label: '复制选中片段',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutCopySelection,
     macHint: '⌘C',
     linuxHint: 'Ctrl+C',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.paste,
-    label: '在播放头粘贴片段',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutPasteAtPlayhead,
     macHint: '⌘V',
     linuxHint: 'Ctrl+V',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.gotoPrevMarker,
-    label: '上一个标记',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutPrevMarker,
     macHint: '⌥M',
     linuxHint: 'Alt+M',
   ),
   DesktopShortcutSpec(
     id: DesktopShortcutId.gotoNextMarker,
-    label: '下一个标记',
+    label: ComposerDraftsPairingDesktop4PanelsI18n.zhShortcutNextMarker,
     macHint: '⇧M',
     linuxHint: 'Shift+M',
   ),
@@ -624,6 +632,35 @@ final class DesktopPointerRouter {
     return resolveScroll(
       primaryModifier: usesMetaModifier(platform) ? meta : control,
       shift: shift,
+    );
+  }
+}
+
+/// Pure-technical LTR keycap/action-id badge for a desktop shortcut spec.
+/// Keeps technical shortcut tokens LTR under Arabic RTL without wrapping natural language.
+class DesktopShortcutTechnicalBadge extends StatelessWidget {
+  const DesktopShortcutTechnicalBadge({
+    required this.spec,
+    this.platform = DesktopInteractionPlatform.linux,
+    super.key,
+  });
+
+  final DesktopShortcutSpec spec;
+  final DesktopInteractionPlatform platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x54_desktop_interaction_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        '${spec.id.name} · ${spec.hintFor(platform)}',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
     );
   }
 }
