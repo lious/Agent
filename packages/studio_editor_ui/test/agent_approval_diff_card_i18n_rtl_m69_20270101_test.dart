@@ -56,6 +56,7 @@ List<AgentAppliedHistoryEntry> _sampleHistory() => [
 Widget _buildDemoHarness({
   WorkbenchLocaleStore? localeStore,
   EditingBaySkinMode? skinMode,
+  bool includeErrorCard = false,
 }) {
   Widget body = SingleChildScrollView(
     child: Column(
@@ -69,6 +70,37 @@ Widget _buildDemoHarness({
           onReplan: () {},
           onUndo: () {},
         ),
+        if (includeErrorCard) ...[
+          const SizedBox(height: 12),
+          AgentTimelinePlanApprovalCard(
+            plan: TimelineEditPlan(
+              planId: 'plan-m69-err-01',
+              expectedRevision: BigInt.from(10),
+              mode: TimelinePlanMode.dryRun,
+              label: 'Clipboard Validation Error Demo',
+              steps: const [
+                TimelinePlanStep(
+                  stepId: 'e1',
+                  capabilityId: 'timeline.clip.paste',
+                  args: {'mode': 'insert'},
+                ),
+              ],
+            ),
+            result: TimelinePlanResult(
+              ok: false,
+              baseRevision: BigInt.from(10),
+              predictedRevision: BigInt.from(10),
+              steps: const [],
+              error: const TimelineRouteError(
+                code: 'CLIPBOARD_EMPTY',
+                path: 'steps[0]',
+                message: 'CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程',
+                recoverable: true,
+              ),
+            ),
+            onReplan: () {},
+          ),
+        ],
         const SizedBox(height: 12),
         AgentAppliedHistoryStrip(
           entries: _sampleHistory(),
@@ -129,10 +161,11 @@ void main() {
           final store = WorkbenchLocaleStore(initial: StudioUiLocale.zhHans);
           addTearDown(store.dispose);
 
-          await tester.pumpWidget(_buildDemoHarness(localeStore: store));
+          await tester.pumpWidget(_buildDemoHarness(localeStore: store, includeErrorCard: true));
           await tester.pump();
           expect(find.text('批准并应用到时间线'), findsOneWidget);
           expect(find.text('一键撤销此步'), findsOneWidget);
+          expect(find.text('CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程'), findsOneWidget);
 
           for (final locale in const [
             StudioUiLocale.en,
@@ -147,6 +180,8 @@ void main() {
             expect(find.text('Trim Opening Shot'), findsOneWidget);
             expect(find.text('批准并应用到时间线'), findsNothing);
             expect(find.text('一键撤销此步'), findsNothing);
+            expect(find.textContaining('CLIPBOARD_EMPTY:'), findsOneWidget);
+            expect(find.text('CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程'), findsNothing);
 
             if (locale == StudioUiLocale.en ||
                 locale == StudioUiLocale.es ||
@@ -202,11 +237,11 @@ void main() {
           };
           for (final entry in guards.entries) {
             final finder = find.byKey(Key(entry.key));
-            expect(finder, findsOneWidget, reason: 'Missing LTR guard ${entry.key}');
-            final dir = tester.widget<Directionality>(finder);
+            expect(finder, findsWidgets, reason: 'Missing LTR guard ${entry.key}');
+            final dir = tester.widget<Directionality>(finder.first);
             expect(dir.textDirection, TextDirection.ltr);
             final textFinder = find.descendant(
-              of: finder,
+              of: finder.first,
               matching: find.byType(Text),
             );
             expect(textFinder, findsWidgets);
@@ -267,10 +302,12 @@ void main() {
             }
           }
 
+          // Approval validation error return paths (29 errors)
+          scanRange(350, 595);
           // AgentTimelinePlanApprovalCard + _AgentTimelinePlanApprovalCardState
-          scanRange(810, 1659);
+          scanRange(810, 1690);
           // AgentAppliedHistoryEntry + AgentAppliedHistoryStrip
-          scanRange(5570, 5738);
+          scanRange(5570, 5770);
 
           expect(residual, isEmpty, reason: 'Residual CJK:\n${residual.join('\n')}');
         },

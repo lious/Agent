@@ -564,3 +564,225 @@ String m69HistoryEntrySubtitle(
   es: '$capabilitySummary · $affectedCount afectados · rev $appliedRevision',
   ar: '$capabilitySummary · تأثر $affectedCount عنصر · rev $appliedRevision',
 );
+
+/// 29 approval-validation error messages keyed by their legacy `CODE: zh-CN`
+/// string so callers keep 100% backward-compatible return values while the
+/// approval card and history strip hot-switch them across all 5 locales while
+/// preserving every technical error code prefix verbatim.
+const Map<String, ({String en, String ja, String es, String ar})>
+_kM69ApprovalErrorTable = {
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持会话剪贴板粘贴': (
+    en: 'WORKBENCH_PORT_REQUIRED: External port does not support session clipboard paste',
+    ja: 'WORKBENCH_PORT_REQUIRED: 外部ポートはセッションクリップボード貼り付け非対応です',
+    es: 'WORKBENCH_PORT_REQUIRED: El puerto externo no admite pegar desde el portapapeles de sesión',
+    ar: 'WORKBENCH_PORT_REQUIRED: المنفذ الخارجي لا يدعم اللصق من حافظة الجلسة',
+  ),
+  'CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程': (
+    en: 'CLIPBOARD_EMPTY: Session clipboard is empty or belongs to another project',
+    ja: 'CLIPBOARD_EMPTY: セッションクリップボードが空、または現在のプロジェクトに属していません',
+    es: 'CLIPBOARD_EMPTY: El portapapeles de sesión está vacío o pertenece a otro proyecto',
+    ar: 'CLIPBOARD_EMPTY: حافظة الجلسة فارغة أو لا تنتمي إلى المشروع الحالي',
+  ),
+  'CLIPBOARD_DRIFT: 审批前剪贴板内容、序号或所属工程已变化，请重新预览': (
+    en: 'CLIPBOARD_DRIFT: Clipboard content, sequence, or project changed before approval; please re-preview',
+    ja: 'CLIPBOARD_DRIFT: 承認前にクリップボード内容・連番・対象プロジェクトが変化しました。再プレビューしてください',
+    es: 'CLIPBOARD_DRIFT: El contenido, secuencia o proyecto del portapapeles cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'CLIPBOARD_DRIFT: تغيّر محتوى الحافظة أو تسلسلها أو مشروعها قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'CLIPBOARD_DRIFT: 粘贴载荷与当前会话剪贴板不一致': (
+    en: 'CLIPBOARD_DRIFT: Paste payload does not match current session clipboard',
+    ja: 'CLIPBOARD_DRIFT: 貼り付けペイロードが現在のセッションクリップボードと一致しません',
+    es: 'CLIPBOARD_DRIFT: La carga de pegado no coincide con el portapapeles de sesión actual',
+    ar: 'CLIPBOARD_DRIFT: حمولة اللصق لا تطابق حافظة الجلسة الحالية',
+  ),
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持嵌套写回': (
+    en: 'WORKBENCH_PORT_REQUIRED: External port does not support nested writeback',
+    ja: 'WORKBENCH_PORT_REQUIRED: 外部ポートはネスト書き戻し非対応です',
+    es: 'WORKBENCH_PORT_REQUIRED: El puerto externo no admite escritura anidada',
+    ar: 'WORKBENCH_PORT_REQUIRED: المنفذ الخارجي لا يدعم الكتابة الراجعة المتداخلة',
+  ),
+  'NOT_IN_NESTED_SEQUENCE: 当前未进入嵌套子序列': (
+    en: 'NOT_IN_NESTED_SEQUENCE: Not currently inside a nested subsequence',
+    ja: 'NOT_IN_NESTED_SEQUENCE: 現在ネストされたサブシーケンスに入っていません',
+    es: 'NOT_IN_NESTED_SEQUENCE: Actualmente no estás dentro de una subsecuencia anidada',
+    ar: 'NOT_IN_NESTED_SEQUENCE: لست حاليًا داخل تسلسل فرعي متداخل',
+  ),
+  'NESTED_STATE_DRIFT: 缺少嵌套写回预览绑定快照，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Missing nested writeback preview snapshot; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: ネスト書き戻しプレビューのスナップショットがありません。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: Falta la instantánea de vista previa de escritura anidada; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: لقطة معاينة الكتابة الراجعة المتداخلة مفقودة؛ يرجى إعادة المعاينة',
+  ),
+  'NESTED_STATE_DRIFT: 审批前嵌套子序列状态或工作副本已变化，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Nested subsequence state or working copy changed before approval; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: 承認前にネストサブシーケンス状態または作業コピーが変化しました。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: El estado o la copia de trabajo de la subsecuencia anidada cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: تغيّرت حالة التسلسل الفرعي المتداخل أو نسخته العاملة قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'NESTED_STATE_DRIFT: 审批前嵌套子序列时长变化状态已改变，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Nested subsequence duration-change state changed before approval; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: 承認前にネストサブシーケンスの長さ変更状態が変化しました。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: El estado de cambio de duración de la subsecuencia anidada cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: تغيّرت حالة تغيير مدة التسلسل الفرعي المتداخل قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'NESTED_STATE_DRIFT: 审批前嵌套时长策略已变化，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Nested duration policy changed before approval; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: 承認前にネスト長さポリシーが変化しました。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: La política de duración anidada cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: تغيّرت سياسة المدة المتداخلة قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Nested layer duration policies changed before approval; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: 承認前にネスト各層の長さポリシーが変化しました。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: Las políticas de duración de las capas anidadas cambiaron antes de aprobar; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: تغيّرت سياسات مدة الطبقات المتداخلة قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'NESTED_STATE_DRIFT: 审批前嵌套路径或 pinnedVersion 已变化，请重新预览': (
+    en: 'NESTED_STATE_DRIFT: Nested path or pinnedVersion changed before approval; please re-preview',
+    ja: 'NESTED_STATE_DRIFT: 承認前にネストパスまたは pinnedVersion が変化しました。再プレビューしてください',
+    es: 'NESTED_STATE_DRIFT: La ruta anidada o pinnedVersion cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'NESTED_STATE_DRIFT: تغيّر المسار المتداخل أو pinnedVersion قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持追加素材箱音频资产': (
+    en: 'WORKBENCH_PORT_REQUIRED: External port does not support appending media-bin audio assets',
+    ja: 'WORKBENCH_PORT_REQUIRED: 外部ポートはメディアビン音声アセット追加非対応です',
+    es: 'WORKBENCH_PORT_REQUIRED: El puerto externo no admite agregar activos de audio de la biblioteca',
+    ar: 'WORKBENCH_PORT_REQUIRED: المنفذ الخارجي لا يدعم إلحاق أصول الصوت من مكتبة الوسائط',
+  ),
+  'PANEL_SESSION_ACTIVE: 工作台面板会话正在编辑中，请先应用或取消面板': (
+    en: 'PANEL_SESSION_ACTIVE: A workbench panel edit session is active; apply or cancel it first',
+    ja: 'PANEL_SESSION_ACTIVE: ワークベンチのパネル編集セッションが進行中です。先に適用またはキャンセルしてください',
+    es: 'PANEL_SESSION_ACTIVE: Hay una sesión de edición de panel activa; aplícala o cancélala primero',
+    ar: 'PANEL_SESSION_ACTIVE: توجد جلسة تحرير لوحة نشطة؛ يرجى تطبيقها أو إلغاؤها أولاً',
+  ),
+  'NESTED_SEQUENCE_ACTIVE: 当前处于嵌套子序列编辑中，不能追加音频资产': (
+    en: 'NESTED_SEQUENCE_ACTIVE: Cannot append audio assets while editing a nested subsequence',
+    ja: 'NESTED_SEQUENCE_ACTIVE: ネストサブシーケンス編集中は音声アセットを追加できません',
+    es: 'NESTED_SEQUENCE_ACTIVE: No se pueden agregar activos de audio mientras editas una subsecuencia anidada',
+    ar: 'NESTED_SEQUENCE_ACTIVE: لا يمكن إلحاق أصول صوتية أثناء تحرير تسلسل فرعي متداخل',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 缺少追加音频预览绑定快照，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Missing audio append preview snapshot; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 音声追加プレビューのバインドスナップショットがありません。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: Falta la instantánea de vista previa para agregar audio; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: لقطة معاينة إلحاق الصوت مفقودة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_RIGHTS_UNATTESTED: 请先在页内勾选确认有权在本工程中编辑并导出该音频': (
+    en: 'AUDIO_RIGHTS_UNATTESTED: Please check the inline box to confirm rights to edit and export this audio',
+    ja: 'AUDIO_RIGHTS_UNATTESTED: 本プロジェクトで音声を編集・書き出す権利があることをチェックボックスで確認してください',
+    es: 'AUDIO_RIGHTS_UNATTESTED: Marca primero la casilla para confirmar los derechos de edición y exportación de este audio',
+    ar: 'AUDIO_RIGHTS_UNATTESTED: يرجى تحديد خانة التأكيد أولاً لإثبات حقوق تحرير وتصدير هذا الصوت',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 审批前草稿、工程代次或修订号已变化，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Draft, project generation, or revision changed before approval; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 承認前に下書き・世代・リビジョンが変化しました。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: El borrador, la generación o la revisión del proyecto cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: تغيّرت المسودة أو جيل المشروع أو المراجعة قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 审批前素材箱条目已不存在，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Media-bin item no longer exists before approval; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 承認前にメディアビン項目が存在しなくなりました。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: El elemento de la biblioteca ya no existe antes de aprobar; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: لم يعد عنصر مكتبة الوسائط موجودًا قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 审批前素材状态或哈希已变化，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Media item state or hash changed before approval; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 承認前に素材状態またはハッシュが変化しました。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: El estado o hash del elemento multimedia cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: تغيّرت حالة الوسائط أو بصمتها قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_BYTES_UNAVAILABLE: 应用前音频字节为空，请重新预览': (
+    en: 'AUDIO_BYTES_UNAVAILABLE: Audio bytes are empty before apply; please re-preview',
+    ja: 'AUDIO_BYTES_UNAVAILABLE: 適用前の音声バイトが空です。再プレビューしてください',
+    es: 'AUDIO_BYTES_UNAVAILABLE: Los bytes de audio están vacíos antes de aplicar; vuelve a previsualizar',
+    ar: 'AUDIO_BYTES_UNAVAILABLE: بايتات الصوت فارغة قبل التطبيق؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_BYTES_HASH_MISMATCH: 应用前重算字节哈希或长度与预览不一致，请重新预览': (
+    en: 'AUDIO_BYTES_HASH_MISMATCH: Recomputed byte hash or length mismatches preview; please re-preview',
+    ja: 'AUDIO_BYTES_HASH_MISMATCH: 適用前に再計算したハッシュまたは長さがプレビューと一致しません。再プレビューしてください',
+    es: 'AUDIO_BYTES_HASH_MISMATCH: El hash o la longitud recalculada no coincide con la vista previa; vuelve a previsualizar',
+    ar: 'AUDIO_BYTES_HASH_MISMATCH: بصمة البايتات أو طولها المعاد حسابها لا يطابق المعاينة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_MIME_UNRECOGNIZED: 应用前音频文件签名与预览不一致，请重新预览': (
+    en: 'AUDIO_MIME_UNRECOGNIZED: Audio file signature mismatches preview before apply; please re-preview',
+    ja: 'AUDIO_MIME_UNRECOGNIZED: 適用前の音声ファイル署名がプレビューと一致しません。再プレビューしてください',
+    es: 'AUDIO_MIME_UNRECOGNIZED: La firma del archivo de audio no coincide con la vista previa; vuelve a previsualizar',
+    ar: 'AUDIO_MIME_UNRECOGNIZED: توقيع ملف الصوت لا يطابق المعاينة قبل التطبيق؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 审批前目标音轨已变化，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Target audio track changed before approval; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 承認前に対象音声トラックが変化しました。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: La pista de audio de destino cambió antes de aprobar; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: تغيّر مسار الصوت المستهدف قبل الموافقة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_APPROVAL_DRIFT: 音频 blob 载荷与预览绑定不一致，请重新预览': (
+    en: 'AUDIO_APPROVAL_DRIFT: Audio blob payload mismatches preview binding; please re-preview',
+    ja: 'AUDIO_APPROVAL_DRIFT: 音声 blob ペイロードがプレビューバインドと一致しません。再プレビューしてください',
+    es: 'AUDIO_APPROVAL_DRIFT: La carga blob de audio no coincide con el enlace de vista previa; vuelve a previsualizar',
+    ar: 'AUDIO_APPROVAL_DRIFT: حمولة blob الصوتية لا تطابق ربط المعاينة؛ يرجى إعادة المعاينة',
+  ),
+  'AUDIO_RIGHTS_UNATTESTED: 版权记录必须为用户确认且 verified=false': (
+    en: 'AUDIO_RIGHTS_UNATTESTED: Rights record must be user-attested with verified=false',
+    ja: 'AUDIO_RIGHTS_UNATTESTED: 権利記録はユーザー確認済みかつ verified=false である必要があります',
+    es: 'AUDIO_RIGHTS_UNATTESTED: El registro de derechos debe estar confirmado por el usuario con verified=false',
+    ar: 'AUDIO_RIGHTS_UNATTESTED: يجب أن يكون سجل الحقوق مؤكدًا من المستخدم مع verified=false',
+  ),
+  'AUDIO_RIGHTS_UNATTESTED: 请先确认编辑与导出授权后再应用': (
+    en: 'AUDIO_RIGHTS_UNATTESTED: Please confirm edit and export authorization before applying',
+    ja: 'AUDIO_RIGHTS_UNATTESTED: 適用前に編集および書き出し権限を確認してください',
+    es: 'AUDIO_RIGHTS_UNATTESTED: Confirma primero la autorización de edición y exportación antes de aplicar',
+    ar: 'AUDIO_RIGHTS_UNATTESTED: يرجى تأكيد تفويض التحرير والتصدير قبل التطبيق',
+  ),
+  'AUDIO_BYTES_UNAVAILABLE: 应用前无法重新读取音频真实字节，请重新预览': (
+    en: 'AUDIO_BYTES_UNAVAILABLE: Unable to re-read actual audio bytes before apply; please re-preview',
+    ja: 'AUDIO_BYTES_UNAVAILABLE: 適用前に実音声バイトを再読み込みできませんでした。再プレビューしてください',
+    es: 'AUDIO_BYTES_UNAVAILABLE: No se pudieron volver a leer los bytes de audio antes de aplicar; vuelve a previsualizar',
+    ar: 'AUDIO_BYTES_UNAVAILABLE: تعذر إعادة قراءة بايتات الصوت الفعلية قبل التطبيق؛ يرجى إعادة المعاينة',
+  ),
+};
+
+const List<String> _kM69ApprovalErrorKeys = [
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持会话剪贴板粘贴',
+  'CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程',
+  'CLIPBOARD_DRIFT: 审批前剪贴板内容、序号或所属工程已变化，请重新预览',
+  'CLIPBOARD_DRIFT: 粘贴载荷与当前会话剪贴板不一致',
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持嵌套写回',
+  'NOT_IN_NESTED_SEQUENCE: 当前未进入嵌套子序列',
+  'NESTED_STATE_DRIFT: 缺少嵌套写回预览绑定快照，请重新预览',
+  'NESTED_STATE_DRIFT: 审批前嵌套子序列状态或工作副本已变化，请重新预览',
+  'NESTED_STATE_DRIFT: 审批前嵌套子序列时长变化状态已改变，请重新预览',
+  'NESTED_STATE_DRIFT: 审批前嵌套时长策略已变化，请重新预览',
+  'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览',
+  'NESTED_STATE_DRIFT: 审批前嵌套路径或 pinnedVersion 已变化，请重新预览',
+  'WORKBENCH_PORT_REQUIRED: 外部端口不支持追加素材箱音频资产',
+  'PANEL_SESSION_ACTIVE: 工作台面板会话正在编辑中，请先应用或取消面板',
+  'NESTED_SEQUENCE_ACTIVE: 当前处于嵌套子序列编辑中，不能追加音频资产',
+  'AUDIO_APPROVAL_DRIFT: 缺少追加音频预览绑定快照，请重新预览',
+  'AUDIO_RIGHTS_UNATTESTED: 请先在页内勾选确认有权在本工程中编辑并导出该音频',
+  'AUDIO_APPROVAL_DRIFT: 审批前草稿、工程代次或修订号已变化，请重新预览',
+  'AUDIO_APPROVAL_DRIFT: 审批前素材箱条目已不存在，请重新预览',
+  'AUDIO_APPROVAL_DRIFT: 审批前素材状态或哈希已变化，请重新预览',
+  'AUDIO_BYTES_UNAVAILABLE: 应用前音频字节为空，请重新预览',
+  'AUDIO_BYTES_HASH_MISMATCH: 应用前重算字节哈希或长度与预览不一致，请重新预览',
+  'AUDIO_MIME_UNRECOGNIZED: 应用前音频文件签名与预览不一致，请重新预览',
+  'AUDIO_APPROVAL_DRIFT: 审批前目标音轨已变化，请重新预览',
+  'AUDIO_APPROVAL_DRIFT: 音频 blob 载荷与预览绑定不一致，请重新预览',
+  'AUDIO_RIGHTS_UNATTESTED: 版权记录必须为用户确认且 verified=false',
+  'AUDIO_RIGHTS_UNATTESTED: 请先确认编辑与导出授权后再应用',
+  'AUDIO_BYTES_UNAVAILABLE: 应用前无法重新读取音频真实字节，请重新预览',
+];
+
+String m69ApprovalErrorByIndex(int index) => _kM69ApprovalErrorKeys[index];
+
+String m69LocalizeApprovalErrorMessage(StudioUiLocale locale, String raw) {
+  if (locale == StudioUiLocale.zhHans) return raw;
+  final entry = _kM69ApprovalErrorTable[raw];
+  if (entry == null) return raw;
+  return switch (locale) {
+    StudioUiLocale.zhHans => raw,
+    StudioUiLocale.en => entry.en,
+    StudioUiLocale.ja => entry.ja,
+    StudioUiLocale.es => entry.es,
+    StudioUiLocale.ar => entry.ar,
+  };
+}

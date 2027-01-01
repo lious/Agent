@@ -87,3 +87,15 @@
   - 完整保留 L600–780 与 L5749–6205 中文自然语言指令解析正则及 `WorkbenchTimelineEditPort` 底层命令与逆操作逻辑 100% 不变。
 
 | R2 | 2027-01-01 | 美术设计 | 完成 `AgentTimelinePlanApprovalCard` 与 `AgentAppliedHistoryStrip` 5 语 + 阿语 RTL 实现与纯 RED → GREEN 实测（analyze 3 项 0 告警，串行 3 套件 20/20 全绿） |
+
+## R3 整改记录（按 `@啾啾` R2 审查意见闭环，2027-01-01）
+
+1. **29 条审批校验错误 5 语映射与展示层热切**：
+   - `agent_approval_diff_card_i18n.dart` 新增 `_kM69ApprovalErrorTable`（完整覆盖 29 条审批校验错误）、`m69ApprovalErrorByIndex()` 与 `m69LocalizeApprovalErrorMessage(locale, raw)`，严格保留全部技术错误码前缀（如 `CLIPBOARD_EMPTY:` / `AUDIO_RIGHTS_UNATTESTED:` / `NESTED_STATE_DRIFT:`），5 语实时翻译错误正文。
+   - `agent_approval_diff_card.dart`：L365–545 全部 29 条错误返回改为 `m69ApprovalErrorByIndex(...)`（保持既有直接调用方 100% 向后兼容 `CODE: 中文` 返回值）；审批卡错误文本展示处（`err.message`）与历史条 `inlineError` 展示处统一接入 `m69LocalizeApprovalErrorMessage(m69LocaleOf(context), ...)`。
+2. **测试补实**：
+   - T2 新增带 `CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程` 的错误态审批卡，实测 5 语热切下错误文本实时切换、`CLIPBOARD_EMPTY:` 错误码原样保留、`en`/`es`/`ar` 下零 CJK 残留。
+   - T5 扫描范围扩展至 L350–595（全部 29 条审批错误）+ L810–1690（`AgentTimelinePlanApprovalCard`）+ L5570–5770（`AgentAppliedHistoryStrip`），确认非注释硬编码中文为 0（中文自然语言指令解析正则 L600–780 与 L5770–6235 及 `WorkbenchTimelineEditPort` 完整不动）。
+3. **R3 实测**：`flutter analyze --no-pub` 3 项零问题；串行 3 套件 `20/20 All tests passed!`（`M69 6/6` + `M1 9/9` + `M62 5/5`）。
+
+| R3 | 2027-01-01 | 美术设计 | 按 `@啾啾` R2 意见补齐全部 29 条审批校验错误 5 语映射与展示层热切（保留全部错误码前缀），T2 补实错误态热切断言、T5 扩扫 L350–595 |

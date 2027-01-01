@@ -363,23 +363,23 @@ String? verifyAgentPlanHostApproval({
       .toList();
   if (pasteSteps.isNotEmpty) {
     if (hostContext == null || !hostContext.usesWorkbenchPort) {
-      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持会话剪贴板粘贴';
+      return m69ApprovalErrorByIndex(0);
     }
     final clip = hostContext.clipboard;
     if (clip == null || clip.draftId != hostContext.draftId) {
-      return 'CLIPBOARD_EMPTY: 会话剪贴板为空或不属于当前工程';
+      return m69ApprovalErrorByIndex(1);
     }
     if (pasteBinding != null) {
       if (hostContext.draftId != pasteBinding.draftId ||
           clip.copySequence != pasteBinding.copySequence ||
           clip.payload.hash != pasteBinding.clipboardHash) {
-        return 'CLIPBOARD_DRIFT: 审批前剪贴板内容、序号或所属工程已变化，请重新预览';
+        return m69ApprovalErrorByIndex(2);
       }
     }
     for (final step in pasteSteps) {
       final rawPayload = step.args['payload'];
       if (rawPayload is! Map || rawPayload['hash'] != clip.payload.hash) {
-        return 'CLIPBOARD_DRIFT: 粘贴载荷与当前会话剪贴板不一致';
+        return m69ApprovalErrorByIndex(3);
       }
     }
   }
@@ -389,38 +389,38 @@ String? verifyAgentPlanHostApproval({
       .toList();
   if (nestSteps.isNotEmpty) {
     if (hostContext == null || !hostContext.usesWorkbenchPort) {
-      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持嵌套写回';
+      return m69ApprovalErrorByIndex(4);
     }
     final nested = hostContext.nestedState;
     if (nested == null ||
         nested.layers.isEmpty ||
         nested.draftId != hostContext.draftId) {
-      return 'NOT_IN_NESTED_SEQUENCE: 当前未进入嵌套子序列';
+      return m69ApprovalErrorByIndex(5);
     }
     if (nestedBinding == null) {
-      return 'NESTED_STATE_DRIFT: 缺少嵌套写回预览绑定快照，请重新预览';
+      return m69ApprovalErrorByIndex(6);
     }
     {
       if (hostContext.draftId != nestedBinding.draftId ||
           nested.contentHash != nestedBinding.contentHash ||
           nested.layers.length != nestedBinding.entryPath.length) {
-        return 'NESTED_STATE_DRIFT: 审批前嵌套子序列状态或工作副本已变化，请重新预览';
+        return m69ApprovalErrorByIndex(7);
       }
       if (nestedBinding.durationChanged != null &&
           nested.durationChanged != nestedBinding.durationChanged) {
-        return 'NESTED_STATE_DRIFT: 审批前嵌套子序列时长变化状态已改变，请重新预览';
+        return m69ApprovalErrorByIndex(8);
       }
       if (nested.layers.last.lengthPolicy != nestedBinding.lengthPolicy) {
-        return 'NESTED_STATE_DRIFT: 审批前嵌套时长策略已变化，请重新预览';
+        return m69ApprovalErrorByIndex(9);
       }
       final boundLayerPolicies = nestedBinding.layerLengthPolicies;
       if (boundLayerPolicies != null) {
         if (boundLayerPolicies.length != nested.layers.length) {
-          return 'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览';
+          return m69ApprovalErrorByIndex(10);
         }
         for (var i = 0; i < nested.layers.length; i++) {
           if (nested.layers[i].lengthPolicy != boundLayerPolicies[i]) {
-            return 'NESTED_STATE_DRIFT: 审批前嵌套各层时长策略已变化，请重新预览';
+            return m69ApprovalErrorByIndex(10);
           }
         }
       }
@@ -429,7 +429,7 @@ String? verifyAgentPlanHostApproval({
         final bound = nestedBinding.entryPath[i];
         if (cur.nestClipId != bound.nestClipId ||
             cur.pinnedVersion != bound.pinnedVersion) {
-          return 'NESTED_STATE_DRIFT: 审批前嵌套路径或 pinnedVersion 已变化，请重新预览';
+          return m69ApprovalErrorByIndex(11);
         }
       }
     }
@@ -440,72 +440,72 @@ String? verifyAgentPlanHostApproval({
       .toList();
   if (audioSteps.isNotEmpty) {
     if (hostContext == null || !hostContext.usesWorkbenchPort) {
-      return 'WORKBENCH_PORT_REQUIRED: 外部端口不支持追加素材箱音频资产';
+      return m69ApprovalErrorByIndex(12);
     }
     if (hostContext.hasActivePanelSession) {
-      return 'PANEL_SESSION_ACTIVE: 工作台面板会话正在编辑中，请先应用或取消面板';
+      return m69ApprovalErrorByIndex(13);
     }
     if (hostContext.nestedState != null &&
         hostContext.nestedState!.layers.isNotEmpty) {
-      return 'NESTED_SEQUENCE_ACTIVE: 当前处于嵌套子序列编辑中，不能追加音频资产';
+      return m69ApprovalErrorByIndex(14);
     }
     if (audioAppendBinding == null) {
-      return 'AUDIO_APPROVAL_DRIFT: 缺少追加音频预览绑定快照，请重新预览';
+      return m69ApprovalErrorByIndex(15);
     }
     if (!hostContext.audioRightsAttested || !audioAppendBinding.rightsAttested) {
-      return 'AUDIO_RIGHTS_UNATTESTED: 请先在页内勾选确认有权在本工程中编辑并导出该音频';
+      return m69ApprovalErrorByIndex(16);
     }
     if (hostContext.draftId != audioAppendBinding.draftId ||
         hostContext.projectGeneration != audioAppendBinding.projectGeneration ||
         plan.expectedRevision != audioAppendBinding.expectedRevision) {
-      return 'AUDIO_APPROVAL_DRIFT: 审批前草稿、工程代次或修订号已变化，请重新预览';
+      return m69ApprovalErrorByIndex(17);
     }
     final matching = hostContext.mediaBinEntries
         .where((e) => e.id == audioAppendBinding.mediaBinId)
         .toList();
     if (matching.length != 1) {
-      return 'AUDIO_APPROVAL_DRIFT: 审批前素材箱条目已不存在，请重新预览';
+      return m69ApprovalErrorByIndex(18);
     }
     final entry = matching.single;
     if (entry.type != MediaBinType.audio ||
         entry.offline ||
         entry.source.sourceHash != audioAppendBinding.sourceHash) {
-      return 'AUDIO_APPROVAL_DRIFT: 审批前素材状态或哈希已变化，请重新预览';
+      return m69ApprovalErrorByIndex(19);
     }
     final rawBytes = hostContext.mediaBytesByBinId[entry.id];
     if (rawBytes != null) {
       if (rawBytes.isEmpty) {
-        return 'AUDIO_BYTES_UNAVAILABLE: 应用前音频字节为空，请重新预览';
+        return m69ApprovalErrorByIndex(20);
       }
       if (rawBytes.length != audioAppendBinding.byteLength ||
           agentAudioBytesSha256Hex(rawBytes) != audioAppendBinding.sourceHash) {
-        return 'AUDIO_BYTES_HASH_MISMATCH: 应用前重算字节哈希或长度与预览不一致，请重新预览';
+        return m69ApprovalErrorByIndex(21);
       }
       final sig = detectAgentAudioSignature(rawBytes);
       if (sig == null || sig.mime != audioAppendBinding.mime) {
-        return 'AUDIO_MIME_UNRECOGNIZED: 应用前音频文件签名与预览不一致，请重新预览';
+        return m69ApprovalErrorByIndex(22);
       }
     }
     for (final step in audioSteps) {
       if (step.args['targetTrackId'] != audioAppendBinding.targetTrackId) {
-        return 'AUDIO_APPROVAL_DRIFT: 审批前目标音轨已变化，请重新预览';
+        return m69ApprovalErrorByIndex(23);
       }
       final rawBlob = step.args['blob'];
       if (rawBlob is! Map ||
           rawBlob['hash'] != 'sha256:${audioAppendBinding.sourceHash}' ||
           rawBlob['bytes'] != '${audioAppendBinding.byteLength}' ||
           rawBlob['mime'] != audioAppendBinding.mime) {
-        return 'AUDIO_APPROVAL_DRIFT: 音频 blob 载荷与预览绑定不一致，请重新预览';
+        return m69ApprovalErrorByIndex(24);
       }
       final rawRights = step.args['rights'];
       if (rawRights is! Map ||
           rawRights['kind'] != 'userAttestation' ||
           rawRights['verified'] != false) {
-        return 'AUDIO_RIGHTS_UNATTESTED: 版权记录必须为用户确认且 verified=false';
+        return m69ApprovalErrorByIndex(25);
       }
       final uses = rawRights['allowedUses'];
       if (uses is! List || !uses.contains('edit') || !uses.contains('export')) {
-        return 'AUDIO_RIGHTS_UNATTESTED: 请先确认编辑与导出授权后再应用';
+        return m69ApprovalErrorByIndex(26);
       }
     }
   }
@@ -541,7 +541,7 @@ Future<String?> verifyAgentAudioAppendHostApproval({
     freshBytes = hostContext.mediaBytesByBinId[entry.id];
   }
   if (freshBytes == null || freshBytes.isEmpty) {
-    return 'AUDIO_BYTES_UNAVAILABLE: 应用前无法重新读取音频真实字节，请重新预览';
+    return m69ApprovalErrorByIndex(27);
   }
   final refreshedCtx = hostContext.copyWith(
     mediaBytesByBinId: {...hostContext.mediaBytesByBinId, entry.id: freshBytes},
@@ -1609,7 +1609,7 @@ class _AgentTimelinePlanApprovalCardState
           ),
           const SizedBox(height: 6),
           Text(
-            err.message,
+            m69LocalizeApprovalErrorMessage(m69LocaleOf(context), err.message),
             style: TextStyle(
               fontSize: 13,
               color: Color(palette.textPrimary),
@@ -5704,7 +5704,7 @@ final class AgentAppliedHistoryStrip extends StatelessWidget {
                 border: Border.all(color: statusError),
               ),
               child: Text(
-                inlineError!,
+                m69LocalizeApprovalErrorMessage(m69LocaleOf(context), inlineError!),
                 style: TextStyle(fontSize: 12, color: statusError),
               ),
             ),
