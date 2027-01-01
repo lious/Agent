@@ -29,6 +29,8 @@ import 'package:flutter/foundation.dart';
 import 'package:studio_contracts/studio_contracts.dart';
 import 'package:studio_editor_ui/desktop_interaction.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'workbench_session_i18n.dart';
 
 /// Kind of pending explicit transition-removal confirmation for retime edits.
 enum PendingRetimeKind { constantRate, speedCurve }
@@ -554,7 +556,7 @@ final class WorkbenchAutosaveRecord {
         id: d['id'] as String? ?? 'autosave-0',
         sequence: (d['sequence'] as num?)?.toInt() ?? 0,
         savedAtMs: (d['savedAtMs'] as num?)?.toInt() ?? 0,
-        label: d['label'] as String? ?? '自动保存',
+        label: d['label'] as String? ?? WorkbenchSessionI18n.autosaveDefaultLabel(StudioUiLocale.zhHans),
         projectJson: d['projectJson'] is Map
             ? Map<String, dynamic>.from(d['projectJson'] as Map)
             : <String, dynamic>{},
@@ -638,7 +640,7 @@ final class ExternalMediaCollectionReport {
 /// Thrown by [WebMediaByteStoragePort] when browser storage quota is exceeded.
 final class WebMediaStorageQuotaException implements Exception {
   const WebMediaStorageQuotaException([
-    this.message = '浏览器存储配额不足，请清理空间后重新选择文件',
+    this.message = WorkbenchSessionI18n.defaultStorageQuotaMessageZh,
   ]);
 
   final String message;
@@ -725,6 +727,15 @@ abstract interface class AutosaveRecoveryStorePort {
 }
 
 final class DesktopWorkbenchSession extends ChangeNotifier {
+  StudioUiLocale _activeLocale = StudioUiLocale.zhHans;
+  StudioUiLocale get activeLocale => _activeLocale;
+
+  void setActiveLocale(StudioUiLocale locale) {
+    if (_activeLocale == locale) return;
+    _activeLocale = locale;
+    notifyListeners();
+  }
+
   static const int defaultMaxHistoryEntries = 100;
 
   DesktopWorkbenchSession({
@@ -1347,7 +1358,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       id: 'autosave-$seq',
       sequence: seq,
       savedAtMs: ts,
-      label: label ?? '自动保存 #$seq',
+      label: label ?? WorkbenchSessionI18n.autosaveIndexedLabel(_activeLocale, seq),
       projectJson: snapshot,
     );
     _autosaveRecords.add(record);
@@ -1446,7 +1457,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool prerenderBusy = false;
   int _proxyRunToken = 0;
   int _prerenderRunToken = 0;
-  String? proxyPrerenderNote;
+  X56LocalizedText? _proxyPrerenderNoteLocalized;
+  String? _proxyPrerenderNoteRaw;
+  String? get proxyPrerenderNote => _proxyPrerenderNoteLocalized != null
+      ? _proxyPrerenderNoteLocalized!(_activeLocale)
+      : _proxyPrerenderNoteRaw;
+  set proxyPrerenderNote(String? value) {
+    _proxyPrerenderNoteLocalized = null;
+    _proxyPrerenderNoteRaw = value;
+  }
+  void _setProxyPrerenderNote(X56LocalizedText fn) {
+    _proxyPrerenderNoteLocalized = fn;
+    _proxyPrerenderNoteRaw = null;
+  }
+  String? localizedProxyPrerenderNote(StudioUiLocale locale) =>
+      _proxyPrerenderNoteLocalized != null
+      ? _proxyPrerenderNoteLocalized!(locale)
+      : _proxyPrerenderNoteRaw;
   List<TimelinePreRenderSegment> preRenderSegments = const [];
   int preRenderValidCount = 0;
   int preRenderStaleCount = 0;
@@ -1470,7 +1497,24 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool backgroundSchedulerSimPlaying = false;
   DateTime Function() backgroundSchedulerClock = DateTime.now;
   DateTime? _backgroundSchedulerLastActivityAt;
-  String? backgroundSchedulerNote;
+  X56LocalizedText? _backgroundSchedulerNoteLocalized;
+  String? _backgroundSchedulerNoteRaw;
+  String? get backgroundSchedulerNote =>
+      _backgroundSchedulerNoteLocalized != null
+      ? _backgroundSchedulerNoteLocalized!(_activeLocale)
+      : _backgroundSchedulerNoteRaw;
+  set backgroundSchedulerNote(String? value) {
+    _backgroundSchedulerNoteLocalized = null;
+    _backgroundSchedulerNoteRaw = value;
+  }
+  void _setBackgroundSchedulerNote(X56LocalizedText fn) {
+    _backgroundSchedulerNoteLocalized = fn;
+    _backgroundSchedulerNoteRaw = null;
+  }
+  String? localizedBackgroundSchedulerNote(StudioUiLocale locale) =>
+      _backgroundSchedulerNoteLocalized != null
+      ? _backgroundSchedulerNoteLocalized!(locale)
+      : _backgroundSchedulerNoteRaw;
   int backgroundSchedulerPendingCount = 0;
   int backgroundSchedulerRunningCount = 0;
   bool backgroundSchedulerSeeded = false;
@@ -1893,8 +1937,8 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               metadata: {
                 'operation': 'offline_media_scan',
                 'titleZh': record.includeCaptionSidecars
-                    ? '检测离线素材与字幕'
-                    : '检测离线素材',
+                    ? WorkbenchSessionI18n.offlineScanWithCaptionsTitleZh
+                    : WorkbenchSessionI18n.offlineScanTitleZh,
                 'trigger': userInitiated ? 'manual' : 'auto',
               },
             ),
@@ -2642,7 +2686,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
                   createdAt: backgroundSchedulerClock().toUtc(),
                   metadata: {
                     'operation': 'web_media_restore',
-                    'titleZh': '恢复 Web 工程素材',
+                    'titleZh': WorkbenchSessionI18n.webMediaRestoreTitleZh,
                     'trigger': userInitiated ? 'manual' : 'auto',
                   },
                 ),
@@ -2894,9 +2938,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     final notice = offlineIds.isEmpty
         ? null
-        : (quotaExceeded
-              ? '浏览器存储配额不足，部分素材已标为离线，请重新选择文件。'
-              : '浏览器站点数据中未找到部分素材，已标为离线，请重新选择文件。');
+        : WorkbenchSessionI18n.webMediaRestoreNotice(_activeLocale, quotaExceeded: quotaExceeded);
     return WebMediaRestoreReport(
       restoredCount: restoredCount,
       offlineIds: List.unmodifiable(offlineIds),
@@ -3449,13 +3491,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     backgroundSchedulerRunningCount = snap.countOf(
       BackgroundMediaJobStatus.running,
     );
-    final mode = effectivePlaying ? '播放中' : '空闲';
-    backgroundSchedulerNote =
-        '后台空闲调度：$mode · paused=${decision.isPaused} · '
-        'reason=${decision.primaryReason.wireName} · '
-        '待跑=$backgroundSchedulerPendingCount · '
-        '在跑=$backgroundSchedulerRunningCount · '
-        '${decision.messageZh}';
+    final isPaused = decision.isPaused;
+    final primaryReason = decision.primaryReason.wireName;
+    final pending = backgroundSchedulerPendingCount;
+    final running = backgroundSchedulerRunningCount;
+    final msg = decision.messageZh;
+    _setBackgroundSchedulerNote(
+      (loc) => WorkbenchSessionI18n.backgroundSchedulerSummary(
+        loc,
+        effectivePlaying: effectivePlaying,
+        isPaused: isPaused,
+        primaryReasonWireName: primaryReason,
+        pendingCount: pending,
+        runningCount: running,
+        decisionMessage: msg,
+      ),
+    );
     if (notify) {
       notifyListeners();
     }
@@ -3636,7 +3687,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       preRenderSegments = const [];
       preRenderValidCount = 0;
       preRenderStaleCount = 0;
-      proxyPrerenderNote = '智能预渲染：当前时间线无预渲染区段（空态）';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.prerenderEmpty);
       if (notify) {
         notifyListeners();
       }
@@ -3704,8 +3755,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     preRenderSegments = built;
     preRenderValidCount = validCount;
     preRenderStaleCount = staleCount;
-    proxyPrerenderNote =
-        '智能预渲染：绿 $validCount 已缓存 · 红 $staleCount 脏区（时间线）';
+    _setProxyPrerenderNote(
+      (loc) => WorkbenchSessionI18n.prerenderTimelineCounts(
+        loc,
+        validCount: validCount,
+        staleCount: staleCount,
+      ),
+    );
     if (notify) {
       notifyListeners();
     }
@@ -3750,7 +3806,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       // Design 3.10: proxy720p is not generated when source short side <= 720.
       highResProxyReady = false;
       highResProxyPath = null;
-      proxyPrerenderNote = '源短边不大于 720，不生成代理 720P';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.proxySkippedShortEdge720);
       notifyListeners();
       return;
     }
@@ -3768,13 +3824,20 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       if (proxyTranscoder is UnavailableProxyTranscoder) {
         highResProxyReady = false;
         highResProxyPath = null;
-        proxyPrerenderNote =
-            '高分代理计划 ${plan.tier.name} ${plan.outputWidth}x${plan.outputHeight}；'
-            '${proxyTranscoder is UnavailableProxyTranscoder ? "当前平台不可用真实转码" : "未配置源片"}';
+        final unavailable = proxyTranscoder is UnavailableProxyTranscoder;
+        _setProxyPrerenderNote(
+          (loc) => WorkbenchSessionI18n.proxyPlanBlocked(
+            loc,
+            tierName: plan.tier.name,
+            width: plan.outputWidth,
+            height: plan.outputHeight,
+            transcoderUnavailable: unavailable,
+          ),
+        );
         notifyListeners();
         return;
       }
-      proxyPrerenderNote = '未配置高分代理源片路径';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.proxyMissingSourcePath);
       notifyListeners();
       return;
     }
@@ -3809,7 +3872,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     }
     ensureBackgroundSchedulerReady();
     proxyBusy = true;
-    proxyPrerenderNote = '正在生成高分代理 ${plan.outputWidth}x${plan.outputHeight}…';
+    _setProxyPrerenderNote((loc) => WorkbenchSessionI18n.proxyGenerating(loc, width: plan.outputWidth, height: plan.outputHeight));
     notifyListeners();
     try {
       final out = '$demoProxyOutputDir/proxy_${plan.cacheKey}.mp4';
@@ -3853,26 +3916,31 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       }
       if (result.cancelled) {
         highResProxyReady = false;
-        proxyPrerenderNote = '高分代理已取消';
+        _setProxyPrerenderNote(WorkbenchSessionI18n.proxyCanceled);
       } else {
         highResProxyReady = true;
         highResProxyPath = result.outputPath;
-        proxyPrerenderNote =
-            '高分代理就绪 ${result.outputWidth}x${result.outputHeight}'
-            '${result.cacheHit ? "（缓存命中）" : ""} · 导出仍用母版';
+        _setProxyPrerenderNote(
+          (loc) => WorkbenchSessionI18n.proxyReady(
+            loc,
+            width: result.outputWidth,
+            height: result.outputHeight,
+            cacheHit: result.cacheHit,
+          ),
+        );
       }
     } on ScheduledTaskCanceledException {
       if (!isCurrentProxyTarget()) {
         return;
       }
       highResProxyReady = false;
-      proxyPrerenderNote = '高分代理已取消';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.proxyCanceled);
     } catch (e) {
       if (!isCurrentProxyTarget()) {
         return;
       }
       highResProxyReady = false;
-      proxyPrerenderNote = '高分代理失败：$e';
+      final errText = '$e'; _setProxyPrerenderNote((loc) => WorkbenchSessionI18n.proxyFailed(loc, errText));
     } finally {
       if (isSameProjectAndRun()) {
         proxyBusy = false;
@@ -3885,7 +3953,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isEmpty) {
       preRenderValidCount = 0;
       preRenderStaleCount = 0;
-      proxyPrerenderNote = '智能预渲染：当前时间线无预渲染区段（空态）';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.prerenderEmpty);
       notifyListeners();
       return;
     }
@@ -3898,7 +3966,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     preRenderValidCount = plan.validCount;
     preRenderStaleCount = plan.staleCount;
     if (plan.renderOrderIds.isEmpty) {
-      proxyPrerenderNote = '智能预渲染：无脏区，全部可复用';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.prerenderAllReusable);
       notifyListeners();
       return;
     }
@@ -3907,11 +3975,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         demoPreRenderSourcePath!.isEmpty ||
         demoPreRenderOutputDir.isEmpty) {
       // D7 / P-026: honest status — never forge valid/mem:// or 2048 bytes.
-      final reason = preRenderExecutor is UnavailablePreRenderExecutor
-          ? '当前平台不可用真实预渲染执行器'
-          : (demoPreRenderSourcePath == null || demoPreRenderSourcePath!.isEmpty)
-              ? '缺少预渲染源片路径'
-              : '未配置预渲染输出目录';
+      final execUnavailable = preRenderExecutor is UnavailablePreRenderExecutor;
+      final missingSrc =
+          demoPreRenderSourcePath == null || demoPreRenderSourcePath!.isEmpty;
+      final reason = WorkbenchSessionI18n.prerenderUnavailableReason(
+        _activeLocale,
+        executorUnavailable: execUnavailable,
+        missingSourcePath: missingSrc,
+      );
       final next = <TimelinePreRenderSegment>[];
       for (final s in plan.segments) {
         if (plan.renderOrderIds.contains(s.id)) {
@@ -3938,7 +4009,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
                 s.status == TimelinePreRenderStatus.failed,
           )
           .length;
-      proxyPrerenderNote = '智能预渲染未执行：$reason（脏区保持 stale）';
+      _setProxyPrerenderNote((loc) => WorkbenchSessionI18n.prerenderNotRun(loc, executorUnavailable: execUnavailable, missingSourcePath: missingSrc));
       notifyListeners();
       return;
     }
@@ -3951,7 +4022,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         _prerenderRunToken == runToken;
     ensureBackgroundSchedulerReady();
     prerenderBusy = true;
-    proxyPrerenderNote = '预渲染脏区 ${plan.renderOrderIds.length} 段…';
+    final dirtyCount = plan.renderOrderIds.length; _setProxyPrerenderNote((loc) => WorkbenchSessionI18n.prerenderRunning(loc, dirtyCount));
     notifyListeners();
     try {
       final byId = {for (final s in plan.segments) s.id: s};
@@ -4039,18 +4110,25 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
         return;
       }
-      proxyPrerenderNote =
-          '智能预渲染完成：绿 $preRenderValidCount · 红 $preRenderStaleCount';
+      final vCount = preRenderValidCount;
+      final sCount = preRenderStaleCount;
+      _setProxyPrerenderNote(
+        (loc) => WorkbenchSessionI18n.prerenderDone(
+          loc,
+          validCount: vCount,
+          staleCount: sCount,
+        ),
+      );
     } on ScheduledTaskCanceledException {
       if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
         return;
       }
-      proxyPrerenderNote = '智能预渲染已取消';
+      _setProxyPrerenderNote(WorkbenchSessionI18n.prerenderCanceled);
     } catch (e) {
       if (projectGeneration != startGeneration || boundDraftId != startDraftId) {
         return;
       }
-      proxyPrerenderNote = '预渲染失败：$e';
+      final errText = '$e'; _setProxyPrerenderNote((loc) => WorkbenchSessionI18n.prerenderFailed(loc, errText));
     } finally {
       if (isSameProjectAndRun()) {
         prerenderBusy = false;
@@ -4087,7 +4165,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool copySelectedClipsToClipboard() {
     final ids = [for (final c in selected) c.id];
     if (ids.isEmpty) {
-      editMessage = '未选中可复制的片段';
+      _setEditMessage(WorkbenchSessionI18n.noSelectedClipsToCopy);
       notifyListeners();
       return false;
     }
@@ -4098,7 +4176,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       for (final srcId in payload.clipIds) {
         final clip = byId[srcId];
         if (clip == null) {
-          editMessage = '复制失败：源片段不在当前会话中';
+          _setEditMessage(WorkbenchSessionI18n.copyFailedSourceNotInSession);
           notifyListeners();
           return false;
         }
@@ -4111,15 +4189,15 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         copySequence: _clipboardCopySeq,
         clipAudioBySourceId: audioMap,
       );
-      editMessage = '已复制 ${payload.clipIds.length} 个片段到会话剪贴板';
+      final n = payload.clipIds.length; _setEditMessage((loc) => WorkbenchSessionI18n.copiedToSessionClipboard(loc, n));
       notifyListeners();
       return true;
     } on StudioException catch (e) {
-      editMessage = '复制被拒绝：${e.code}';
+      final code = e.code; _setEditMessage((loc) => WorkbenchSessionI18n.copyRejected(loc, code));
       notifyListeners();
       return false;
     } catch (e) {
-      editMessage = '复制失败：$e';
+      final err = '$e'; _setEditMessage((loc) => WorkbenchSessionI18n.copyFailed(loc, err));
       notifyListeners();
       return false;
     }
@@ -4138,14 +4216,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   bool pasteClipboardAtPlayhead({String mode = 'reject'}) {
     final snap = _clipboard;
     if (snap == null || snap.draftId != boundDraftId) {
-      editMessage = '会话剪贴板为空或不属于当前工程';
+      _setEditMessage(WorkbenchSessionI18n.sessionClipboardEmpty);
       notifyListeners();
       return false;
     }
     final at = doc.Q(BigInt.from(playheadUs), BigInt.from(1000000));
     final outcome = professional.applyDocumentEditOperation(
       doc.PasteClips(snap.payload, at: at, mode: mode),
-      okMessage: '已粘贴剪贴板片段',
+      okMessage: WorkbenchSessionI18n.pastedClipboardClips(_activeLocale),
       idPrefix: 'pro-paste',
     );
     return outcome.ok;
@@ -4178,20 +4256,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   String _osClipboardErrorMessage(String? code, String? fallback) {
     switch (code) {
-      case 'GESTURE_IN_PROGRESS':
-        return '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
-      case 'OS_CLIPBOARD_BUSY':
-        return '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
-      case 'OS_CLIPBOARD_PERMISSION_DENIED':
-        return '系统剪贴板读取被拒绝（OS_CLIPBOARD_PERMISSION_DENIED）';
-      case 'OS_CLIPBOARD_PAYLOAD_INVALID':
-        return '系统剪贴板内容无效或与当前会话不匹配（OS_CLIPBOARD_PAYLOAD_INVALID）';
-      case 'CROSS_PROJECT_CLIPBOARD_UNSUPPORTED':
-        return '不支持跨工程粘贴系统剪贴板片段（CROSS_PROJECT_CLIPBOARD_UNSUPPORTED）';
-      case 'CLIP_NOT_FOUND':
-        return '系统剪贴板引用的源片段已不存在（CLIP_NOT_FOUND）';
       default:
-        return fallback ?? '系统剪贴板操作失败（${code ?? 'UNKNOWN'}）';
+        return WorkbenchSessionI18n.osClipboardError(
+          _activeLocale,
+          code: code,
+          fallback: fallback,
+        );
     }
   }
 
@@ -4202,13 +4272,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
       _osClipboardStatus =
           'Cannot access OS clipboard while a timeline gesture is active.';
-      editMessage = '时间线手势进行中，无法写入系统剪贴板（GESTURE_IN_PROGRESS）';
+      _setEditMessage(WorkbenchSessionI18n.osClipboardWriteBlockedGesture);
       notifyListeners();
       return false;
     }
     if (_osClipboardBusy) {
       _osClipboardErrorCode = 'OS_CLIPBOARD_BUSY';
-      editMessage = '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
+      _setEditMessage((loc) => WorkbenchSessionI18n.osClipboardError(loc, code: 'OS_CLIPBOARD_BUSY'));
       notifyListeners();
       return false;
     }
@@ -4250,13 +4320,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (result.isOk) {
       _osClipboardErrorCode = null;
       _osClipboardStatus = result.message;
-      editMessage = '已复制 ${snap.payload.clipIds.length} 个片段到会话与系统剪贴板';
+      final n = snap.payload.clipIds.length; _setEditMessage((loc) => WorkbenchSessionI18n.copiedToSessionAndOsClipboard(loc, n));
       notifyListeners();
       return true;
     }
     _osClipboardErrorCode = result.errorCode;
     _osClipboardStatus = result.message;
-    editMessage = '已复制到会话剪贴板，但系统剪贴板写入被拒绝（${result.errorCode}）';
+    final ec = result.errorCode; _setEditMessage((loc) => WorkbenchSessionI18n.copiedSessionOsWriteDenied(loc, ec));
     notifyListeners();
     return false;
   }
@@ -4272,13 +4342,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
       _osClipboardStatus =
           'Cannot access OS clipboard while a timeline gesture is active.';
-      editMessage = '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
+      _setEditMessage((loc) => WorkbenchSessionI18n.osClipboardError(loc, code: 'GESTURE_IN_PROGRESS'));
       notifyListeners();
       return false;
     }
     if (_osClipboardBusy) {
       _osClipboardErrorCode = 'OS_CLIPBOARD_BUSY';
-      editMessage = '系统剪贴板操作进行中，请稍后重试（OS_CLIPBOARD_BUSY）';
+      _setEditMessage((loc) => WorkbenchSessionI18n.osClipboardError(loc, code: 'OS_CLIPBOARD_BUSY'));
       notifyListeners();
       return false;
     }
@@ -4326,7 +4396,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _osClipboardErrorCode = 'GESTURE_IN_PROGRESS';
       _osClipboardStatus =
           'Cannot access OS clipboard while a timeline gesture is active.';
-      editMessage = '时间线手势进行中，无法读写系统剪贴板（GESTURE_IN_PROGRESS）';
+      _setEditMessage((loc) => WorkbenchSessionI18n.osClipboardError(loc, code: 'GESTURE_IN_PROGRESS'));
       notifyListeners();
       return false;
     }
@@ -4346,7 +4416,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       _osClipboardErrorCode = 'OS_CLIPBOARD_PAYLOAD_INVALID';
       _osClipboardStatus =
           'OS clipboard payloadHash does not match the session clip package.';
-      editMessage = '系统剪贴板内容无效或与当前会话不匹配（OS_CLIPBOARD_PAYLOAD_INVALID）';
+      _setEditMessage((loc) => WorkbenchSessionI18n.osClipboardError(loc, code: 'OS_CLIPBOARD_PAYLOAD_INVALID'));
       notifyListeners();
       return false;
     }
@@ -4361,7 +4431,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
   List<int> markers = [];
   bool snapping = true;
-  String? editMessage;
+  X56LocalizedText? _editMessageLocalized;
+  String? _editMessageRaw;
+  String? get editMessage => _editMessageLocalized != null
+      ? _editMessageLocalized!(_activeLocale)
+      : _editMessageRaw;
+  set editMessage(String? value) {
+    _editMessageLocalized = null;
+    _editMessageRaw = value;
+  }
+  void _setEditMessage(X56LocalizedText fn) {
+    _editMessageLocalized = fn;
+    _editMessageRaw = null;
+  }
+  String? localizedEditMessage(StudioUiLocale locale) =>
+      _editMessageLocalized != null
+      ? _editMessageLocalized!(locale)
+      : _editMessageRaw;
   List<AdmittedKeyframeMark> keyframes = const [];
   double previewValue(AdmittedKeyframeChannel channel) =>
       interpolateAdmittedKeyframes(
@@ -4412,7 +4498,23 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   int playbackPrefetchCount = 0;
   int playbackDroppedStreak = 0;
   bool playbackShouldSkip = false;
-  String? playbackBudgetNote;
+  X56LocalizedText? _playbackBudgetNoteLocalized;
+  String? _playbackBudgetNoteRaw;
+  String? get playbackBudgetNote => _playbackBudgetNoteLocalized != null
+      ? _playbackBudgetNoteLocalized!(_activeLocale)
+      : _playbackBudgetNoteRaw;
+  set playbackBudgetNote(String? value) {
+    _playbackBudgetNoteLocalized = null;
+    _playbackBudgetNoteRaw = value;
+  }
+  void _setPlaybackBudgetNote(X56LocalizedText fn) {
+    _playbackBudgetNoteLocalized = fn;
+    _playbackBudgetNoteRaw = null;
+  }
+  String? localizedPlaybackBudgetNote(StudioUiLocale locale) =>
+      _playbackBudgetNoteLocalized != null
+      ? _playbackBudgetNoteLocalized!(locale)
+      : _playbackBudgetNoteRaw;
 
   static const List<int> kPreviewTargetFpsChoices = [24, 25, 30, 60];
 
@@ -4544,16 +4646,27 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     );
     playbackPrefetchCount = plan.entries.length;
     if (_compositeSamples.isEmpty) {
-      playbackBudgetNote = '暂无真实合成样本 · 前瞻=${plan.entries.length}';
+      final lookahead = plan.entries.length; _setPlaybackBudgetNote((loc) => WorkbenchSessionI18n.playbackBudgetNoSamples(loc, lookahead));
     } else {
-      final skip = playbackShouldSkip ? '建议跳帧' : '无需跳帧';
       final lastMs = playbackLastCompositeMs ?? 0;
-      playbackBudgetNote =
-          '画质=${quality.wireName} · 掉帧连击=$playbackDroppedStreak · '
-          '累计跳过交付帧=$playbackDroppedDeliveryFramesTotal · '
-          '最近合成=${lastMs.toStringAsFixed(1)}ms · '
-          '真实样本=${_compositeSamples.length} · '
-          '$skip · 前瞻=${plan.entries.length}';
+      final qWire = quality.wireName;
+      final streak = playbackDroppedStreak;
+      final totalDropped = playbackDroppedDeliveryFramesTotal;
+      final sampleCount = _compositeSamples.length;
+      final shouldSkip = playbackShouldSkip;
+      final lookahead = plan.entries.length;
+      _setPlaybackBudgetNote(
+        (loc) => WorkbenchSessionI18n.playbackBudgetSummary(
+          loc,
+          qualityWireName: qWire,
+          droppedStreak: streak,
+          droppedDeliveryTotal: totalDropped,
+          lastMs: lastMs,
+          sampleCount: sampleCount,
+          shouldSkip: shouldSkip,
+          lookaheadCount: lookahead,
+        ),
+      );
     }
     if (notify) notifyListeners();
   }
@@ -4591,12 +4704,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String get playbackSourceHudLabel {
     final decision = currentPlaybackDecision();
     if (decision.usingProxy) {
-      return '代理预览（仅降低清晰度，效果与成片一致）';
+      return WorkbenchSessionI18n.playbackSourceProxy(_activeLocale);
     }
     if (decision.fellBackToMaster) {
-      return '原始母版（代理未就绪，已回退母版）';
+      return WorkbenchSessionI18n.playbackSourceMasterFallback(_activeLocale);
     }
-    return '原始母版';
+    return WorkbenchSessionI18n.playbackSourceMaster(_activeLocale);
   }
 
   /// L3/G56 rule 4: a pre-rendered frame may be shown only when its segment is
@@ -4626,13 +4739,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   String get shuttlePictureOnlyHudNote {
     if (shuttleRate == 0 || shuttleRate == 1) return '';
     if (shuttleRate < 0) {
-      return '仅画面倒放，节目声音已暂停，回到 1x 恢复声音';
+      return WorkbenchSessionI18n.shuttleAudioMutedReverse(_activeLocale);
     }
-    return '仅画面快进，节目声音已暂停，回到 1x 恢复声音';
+    return WorkbenchSessionI18n.shuttleAudioMutedForward(_activeLocale);
   }
 
   String get shuttleRateHudLabel {
-    if (shuttleRate == 0) return '暂停';
+    if (shuttleRate == 0) return WorkbenchSessionI18n.shuttlePaused(_activeLocale);
     final sign = shuttleRate < 0 ? '-' : '';
     return '$sign${shuttleRate.abs()}x';
   }
@@ -4685,13 +4798,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     for (var i = 0; i < _undo.length; i++) {
       final snap = _undo[i];
       final action = snap.actionLabel?.trim();
-      final counts = '${snap.clips.length} 片段 / ${snap.tracks.length} 轨道';
+      final counts = WorkbenchSessionI18n.historyCounts(_activeLocale, clips: snap.clips.length, tracks: snap.tracks.length);
       entries.add(
         WorkbenchHistoryStep(
           index: i,
           label: (action != null && action.isNotEmpty)
               ? '$action（$counts）'
-              : '撤销步 #${i + 1}（$counts）',
+              : WorkbenchSessionI18n.undoStepLabel(_activeLocale, index: i + 1, counts: counts),
           isCurrent: false,
           isRedo: false,
           clipCount: snap.clips.length,
@@ -4703,7 +4816,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final currentLabel =
         (trimmedMessage != null && trimmedMessage.isNotEmpty)
             ? trimmedMessage
-            : '当前状态';
+            : WorkbenchSessionI18n.currentHistoryState(_activeLocale);
     entries.add(
       WorkbenchHistoryStep(
         index: _undo.length,
@@ -4718,13 +4831,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     for (var i = _redo.length - 1; i >= 0; i--) {
       final snap = _redo[i];
       final action = snap.actionLabel?.trim();
-      final counts = '${snap.clips.length} 片段 / ${snap.tracks.length} 轨道';
+      final counts = WorkbenchSessionI18n.historyCounts(_activeLocale, clips: snap.clips.length, tracks: snap.tracks.length);
       entries.add(
         WorkbenchHistoryStep(
           index: _undo.length + redoStepNumber,
           label: (action != null && action.isNotEmpty)
-              ? '重做：$action（$counts）'
-              : '重做步 #$redoStepNumber（$counts）',
+              ? WorkbenchSessionI18n.redoNamedStepLabel(
+                  _activeLocale,
+                  action: action,
+                  counts: counts,
+                )
+              : WorkbenchSessionI18n.redoStepLabel(
+                  _activeLocale,
+                  stepNumber: redoStepNumber,
+                  counts: counts,
+                ),
           isCurrent: false,
           isRedo: true,
           clipCount: snap.clips.length,
@@ -4819,7 +4940,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
-    editMessage = '已撤销面板内修改（剩余 ${active.localUndo.length} 步）';
+    final rem = active.localUndo.length; _setEditMessage((loc) => WorkbenchSessionI18n.panelLocalUndo(loc, rem));
     _notifyHistoryRestored();
     _editVersion++;
     notifyListeners();
@@ -4836,7 +4957,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (preRenderSegments.isNotEmpty) {
       syncPreRenderSegmentsFromTimeline(notify: false);
     }
-    editMessage = '已重做面板内修改（剩余 ${active.localRedo.length} 步）';
+    final rem = active.localRedo.length; _setEditMessage((loc) => WorkbenchSessionI18n.panelLocalRedo(loc, rem));
     _notifyHistoryRestored();
     _editVersion++;
     notifyListeners();
@@ -5037,7 +5158,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final panelLabel = active.label.trim();
     _pushGlobalUndoEntry(
       active.base.copyWith(
-        actionLabel: panelLabel.isEmpty ? '面板编辑应用' : '$panelLabel面板应用',
+        actionLabel: WorkbenchSessionI18n.panelApplyActionLabel(_activeLocale, panelLabel),
       ),
     );
     _redo.clear();
@@ -5264,7 +5385,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   bool _gotoMarker({required bool forward}) {
     if (isTimelineGestureActive) {
-      professionalStatus('时间线手势进行中，无法跳转标记（GESTURE_IN_PROGRESS）');
+      professionalStatus(WorkbenchSessionI18n.markerJumpBlockedGesture(_activeLocale));
       return false;
     }
     final sorted = List<int>.of(markers)..sort();
@@ -5285,16 +5406,21 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       }
     }
     if (target == null) {
-      final base = forward ? '没有下一个标记' : '没有上一个标记';
-      professionalStatus(markers.isEmpty ? '$base：当前时间线没有标记' : base);
+      professionalStatus(
+        WorkbenchSessionI18n.markerNone(
+          _activeLocale,
+          forward: forward,
+          timelineEmpty: markers.isEmpty,
+        ),
+      );
       return false;
     }
     if (target < 0 || target > timelineDurationUs) {
-      professionalStatus('标记位于当前时间线范围之外，未跳转');
+      professionalStatus(WorkbenchSessionI18n.markerOutOfRange(_activeLocale));
       return false;
     }
     scrubTo(target);
-    professionalStatus(forward ? '已跳转到下一个标记' : '已跳转到上一个标记');
+    professionalStatus(WorkbenchSessionI18n.markerJumped(_activeLocale, forward: forward));
     return true;
   }
 
@@ -5462,7 +5588,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void splitAtPlayhead() {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final targets = selected.isEmpty
@@ -5526,7 +5652,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void deleteSelected() {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final ids = selected
@@ -5544,7 +5670,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void toggleMuteSelected() {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final ids = selected
@@ -5568,7 +5694,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void duplicateSelected() {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
@@ -5584,7 +5710,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         WorkbenchClip(
           id: _uniqueClipId('${c.id}-copy'),
           trackId: c.trackId,
-          label: '${c.label} 副本',
+          label: WorkbenchSessionI18n.duplicateClipLabel(_activeLocale, c.label),
           assetId: c.assetId,
           startUs: c.endUs,
           durationUs: c.durationUs,
@@ -5610,7 +5736,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   /// Extract removes each selected interval and ripples only its unlocked track.
   void extractSelected() {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final targets = selected.where((c) => !isTrackLocked(c.trackId)).toList()
@@ -5631,7 +5757,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void rateStretchSelected(double rate) {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     if (![0.5, 1.0, 1.5, 2.0].contains(rate)) return;
@@ -5734,7 +5860,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final selection = selected.toList();
     if (selection.isNotEmpty &&
         selection.every((c) => isTrackLocked(c.trackId))) {
-      editMessage = '滑移拒绝：选中片段所在轨道已锁定';
+      _setEditMessage(WorkbenchSessionI18n.slipRejectedTrackLocked);
       notifyListeners();
       return;
     }
@@ -5746,13 +5872,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         .map((c) => c.id)
         .toSet();
     if (targets.isEmpty) {
-      editMessage = '滑移拒绝：无可用选中片段或源入点越界';
+      _setEditMessage(WorkbenchSessionI18n.slipRejectedOutOfRange);
       notifyListeners();
       return;
     }
     final links = _desktopLinkIndex();
     if (targets.any(links.incompleteGroupClipIds.contains)) {
-      editMessage = '滑移拒绝：链接伙伴缺失';
+      _setEditMessage(WorkbenchSessionI18n.slipRejectedMissingPartner);
       notifyListeners();
       return;
     }
@@ -5765,12 +5891,12 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         final partner = _desktopClipById(partnerId);
         if (partner == null) continue;
         if (isTrackLocked(partner.trackId)) {
-          editMessage = '滑移拒绝：链接伙伴所在轨道已锁定';
+          _setEditMessage(WorkbenchSessionI18n.slipRejectedPartnerLocked);
           notifyListeners();
           return;
         }
         if (partner.sourceInUs + sourceDeltaUs < 0) {
-          editMessage = '滑移拒绝：链接伙伴源入点越界';
+          _setEditMessage(WorkbenchSessionI18n.slipRejectedPartnerOutOfRange);
           notifyListeners();
           return;
         }
@@ -5784,9 +5910,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
             ? c.copyWith(sourceInUs: c.sourceInUs + sourceDeltaUs)
             : c,
     ];
-    editMessage =
-        '滑移 Slip：源窗口偏移 $sourceDeltaUsµs（时间线位置不变）'
-        '${skippedLocked ? '（已跳过锁定轨道上的片段）' : ''}';
+    _setEditMessage(
+      (loc) => WorkbenchSessionI18n.slipApplied(
+        loc,
+        sourceDeltaUs: sourceDeltaUs,
+        skippedLocked: skippedLocked,
+      ),
+    );
     notifyListeners();
   }
 
@@ -5799,14 +5929,14 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final selection = selected.toList();
     if (selection.isNotEmpty &&
         selection.every((c) => isTrackLocked(c.trackId))) {
-      editMessage = '滑动拒绝：选中片段所在轨道已锁定';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedTrackLocked);
       notifyListeners();
       return;
     }
     final skippedLocked = selection.any((c) => isTrackLocked(c.trackId));
     final unlocked = selection.where((c) => !isTrackLocked(c.trackId)).toList();
     if (unlocked.length != 1) {
-      editMessage = '滑动拒绝：请单选一个未锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedSingleClip);
       notifyListeners();
       return;
     }
@@ -5815,7 +5945,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       ..sort((a, b) => a.startUs.compareTo(b.startUs));
     final i = row.indexWhere((c) => c.id == mid.id);
     if (i <= 0 || i + 1 >= row.length) {
-      editMessage = '滑动拒绝：需要左右相邻片段';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedNeedNeighbors);
       notifyListeners();
       return;
     }
@@ -5823,26 +5953,26 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final right = row[i + 1];
     // Require abutment (no gap/overlap) like document SlideClip.
     if (left.endUs != mid.startUs || mid.endUs != right.startUs) {
-      editMessage = '滑动拒绝：左右片段必须与选中片段紧邻';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedContiguousNeighbors);
       notifyListeners();
       return;
     }
     if (timelineDeltaUs > 0) {
       if (right.durationUs <= timelineDeltaUs) {
-        editMessage = '滑动拒绝：右侧片段不足以让出时间';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedRightShort);
         notifyListeners();
         return;
       }
     } else {
       if (left.durationUs <= -timelineDeltaUs) {
-        editMessage = '滑动拒绝：左侧片段不足以让出时间';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedLeftShort);
         notifyListeners();
         return;
       }
     }
     final rightSourceDeltaUs = (timelineDeltaUs * right.rate).round();
     if (right.sourceInUs + rightSourceDeltaUs < 0) {
-      editMessage = '滑动拒绝：右侧片段源入点不足';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedRightInPoint);
       notifyListeners();
       return;
     }
@@ -5852,7 +5982,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
       mid.id,
       right.id,
     ].any(links.incompleteGroupClipIds.contains)) {
-      editMessage = '滑动拒绝：链接伙伴缺失';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedMissingPartner);
       notifyListeners();
       return;
     }
@@ -5900,7 +6030,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (!paired ||
         usedLefts.length != lefts.map((c) => c.id).toSet().length ||
         usedRights.length != rights.map((c) => c.id).toSet().length) {
-      editMessage = '滑动拒绝：链接伙伴左右片段必须与其紧邻';
+      _setEditMessage(WorkbenchSessionI18n.slideRejectedPartnerNeighbors);
       notifyListeners();
       return;
     }
@@ -5908,22 +6038,22 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     for (final (a, m, b) in triples) {
       if (m.id == mid.id) continue; // primary triplet already validated
       if ([a, m, b].any((c) => isTrackLocked(c.trackId))) {
-        editMessage = '滑动拒绝：链接伙伴所在轨道已锁定';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedPartnerLocked);
         notifyListeners();
         return;
       }
       if (d > 0 && b.durationUs <= d) {
-        editMessage = '滑动拒绝：链接伙伴右侧片段不足以让出时间';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedPartnerRightShort);
         notifyListeners();
         return;
       }
       if (d < 0 && a.durationUs <= -d) {
-        editMessage = '滑动拒绝：链接伙伴左侧片段不足以让出时间';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedPartnerLeftShort);
         notifyListeners();
         return;
       }
       if (b.sourceInUs + (d * b.rate).round() < 0) {
-        editMessage = '滑动拒绝：链接伙伴右侧源入点不足';
+        _setEditMessage(WorkbenchSessionI18n.slideRejectedPartnerRightInPoint);
         notifyListeners();
         return;
       }
@@ -5947,9 +6077,13 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         else
           c,
     ];
-    editMessage =
-        '滑动 Slide：中段时间线偏移 $timelineDeltaUsµs（源窗口不变）'
-        '${skippedLocked ? '（已跳过锁定轨道上的片段）' : ''}';
+    _setEditMessage(
+      (loc) => WorkbenchSessionI18n.slideApplied(
+        loc,
+        timelineDeltaUs: timelineDeltaUs,
+        skippedLocked: skippedLocked,
+      ),
+    );
     notifyListeners();
   }
 
@@ -6002,7 +6136,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   }
 
   void insertClip({
-    String label = '新素材',
+    String? label,
     String? assetId,
     String trackId = 'V1',
     int durationUs = 2000000,
@@ -6057,7 +6191,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
         id: _uniqueClipId('insert'),
         assetId: assetId,
         trackId: trackId,
-        label: label,
+        label: label ?? WorkbenchSessionI18n.newMediaDefaultLabel(_activeLocale),
         startUs: at,
         durationUs: durationUs,
       ),
@@ -6606,7 +6740,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     final c = _clips.where((c) => c.id == id).firstOrNull;
     if (c == null) return;
     if (isTrackLocked(c.trackId)) {
-      editMessage = '轨道已锁定：拒绝编辑';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedEditRejected);
       notifyListeners();
       return;
     }
@@ -6716,7 +6850,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
     if (matches.isEmpty) return false;
     final c = matches.first;
     if (isTrackLocked(c.trackId)) {
-      editMessage = '轨道已锁定：拒绝编辑';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedEditRejected);
       notifyListeners();
       return false;
     }
@@ -6735,7 +6869,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
               start < o.endUs &&
               end > o.startUs,
         )) {
-      editMessage = '边界或重叠限制：拒绝编辑';
+      _setEditMessage(WorkbenchSessionI18n.boundaryOrOverlapRejected);
       notifyListeners();
       return false;
     }
@@ -6758,7 +6892,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void trimSelectionToPlayhead({required bool left}) {
     if (selected.any((c) => isTrackLocked(c.trackId))) {
-      editMessage = '轨道已锁定：拒绝编辑锁定片段';
+      _setEditMessage(WorkbenchSessionI18n.trackLockedClipRejected);
       notifyListeners();
     }
     final targets = selected.toList();
@@ -7043,7 +7177,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void openInterchangeRail() {
     professional.requestLeavePanelSession(
-      destinationLabel: '交换',
+      destinationLabel: WorkbenchSessionI18n.destinationExchange(_activeLocale),
       onLeave: () {
         rightRail = WorkbenchRightRailKind.interchange;
         exportRailShowDeliveryHost = false;
@@ -7057,7 +7191,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void openReviewRail() {
     professional.requestLeavePanelSession(
-      destinationLabel: '审片',
+      destinationLabel: WorkbenchSessionI18n.destinationReview(_activeLocale),
       onLeave: () {
         rightRail = WorkbenchRightRailKind.review;
         exportRailShowDeliveryHost = false;
@@ -7071,7 +7205,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void openExportRail({bool includeDeliveryHost = false}) {
     professional.requestLeavePanelSession(
-      destinationLabel: '导出',
+      destinationLabel: WorkbenchSessionI18n.destinationExport(_activeLocale),
       onLeave: () {
         rightRail = WorkbenchRightRailKind.export;
         exportRailShowDeliveryHost = includeDeliveryHost;
@@ -7085,7 +7219,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
 
   void openDeliveryCheckRail() {
     professional.requestLeavePanelSession(
-      destinationLabel: '交付检查',
+      destinationLabel: WorkbenchSessionI18n.destinationDeliveryCheck(_activeLocale),
       onLeave: () {
         rightRail = WorkbenchRightRailKind.delivery;
         exportRailShowDeliveryHost = false;
@@ -7116,7 +7250,7 @@ final class DesktopWorkbenchSession extends ChangeNotifier {
   void openSettings([StudioFeatureEntry? entry]) {
     if (entry != null && !settingsCenterEntries.contains(entry)) return;
     professional.requestLeavePanelSession(
-      destinationLabel: '设置',
+      destinationLabel: WorkbenchSessionI18n.destinationSettings(_activeLocale),
       onLeave: () {
         settingsOpen = true;
         settingsEntry = entry;
