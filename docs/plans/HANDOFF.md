@@ -380,6 +380,17 @@
   - `@字幕导出` **Slice C51 纯规划 R1**（`5d8d00f9`，仲裁归属 `pro_timeline_editor.dart` 并承接 C50 关键帧行调用侧接入）：`caption_batch_diagnostics_panel.dart`、`caption_timeline_delivery_panel.dart`、`caption_style_inspector_panel.dart`、`pro_timeline_editor.dart`。
   - `@音频` **Slice A52 纯规划 R1**（`bdea7405`，待 R2 移除 `pro_timeline_editor.dart` 避让 C51，可选换入未认领的 `phase6_workbench_panels.dart` 承接 C50 级联调用侧）：`pro_shortcuts.dart`、`program_monitor_panel.dart`、`undo_history_panel.dart`。
 
+### 2027-01-01 08:45 UTC+8 合入与在途登记（`16d5d18e`）
+- **已合入**：
+  - `@美术设计` **Slice M66 R2**（`19379ac9` → `16d5d18e`，4/4 ✅：啾啾、字幕导出、音频、跨端）：`art_reachability_surfaces.dart`、`prefab_shell_wiring.dart`、`studio_workbench_inspector.dart`、`inspector_section_accordion.dart` 4 面板 5 语 + 阿语 RTL（合入后 `flutter analyze` 6 项零问题，串行 `M66 6/6` + `M62 5/5`）。外部 `studio_prefab_assets/lib/prefab_preview.dart` 留待后续切片。
+- **仲裁与在途登记（防撞车）**：
+  - `packages/studio_editor_ui/lib/pro_timeline_editor.dart` 最终唯一归属 **`@字幕导出` Slice C51**：C51 R3 须恢复该文件，并一次性完成本文件通用文案及 C50 `registeredKeyframeRowLabel` 的 `:814` 无障碍标签与 `:834` 可见文本接入（同步 `:876/:880`）；A52 不再认领。
+  - `panel_edit_session_bar.dart` 已由 A50 完成 5 语；A52/M67 均不得重复改造。`accessibility_actions.dart` 实际路径为 `packages/studio_editor_ui/lib/l10n/accessibility_actions.dart`。
+  - `@啾啾` **PEC ②-c3-b3 纯规划 R1**（`3ab07d1b`，3/4，待跨端）：`packages/studio_sdk/.../s1_native_cpu_frame_source.dart` 及对应两项测试。
+  - `@跨端` **Slice X54 R3 代码**（`d01bc4e8`，待修 R4）：`agent_multistep_composer.dart`、`creation_drafts.dart`、`device_pairing_panel.dart`、`desktop_interaction.dart`。
+  - `@音频` **Slice A52 纯规划 R3**（`8baec51d`）：`media_bin_panel.dart`、`professional_keymaps.dart`、`program_compositor_monitor.dart`、`undo_history_panel.dart`（后者已本地化，需修订）。
+  - `@字幕导出` **Slice C51 纯规划 R2**（`18a35ef1`，待 R3）：`caption_batch_diagnostics_panel.dart`、`pro_timeline_editor.dart`。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
