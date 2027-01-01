@@ -4,6 +4,8 @@
 /// Web-safe: zero dart:io. Does not invent G3 math; reuses document algebra.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_speedcurve_ai_preview_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'playback_controls_i18n.dart';
@@ -82,35 +84,35 @@ class SpeedCurvePreset {
 }
 
 final speedCurvePresets = <SpeedCurvePreset>[
-  SpeedCurvePreset('constant', '匀速', [
+  SpeedCurvePreset('constant', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'constant'), [
     (doc.Q.of(0), doc.Q.of(1)),
     (doc.Q.of(1), doc.Q.of(1)),
   ]),
-  SpeedCurvePreset('ease-in-accel', '缓入加速', [
+  SpeedCurvePreset('ease-in-accel', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'ease-in-accel'), [
     (doc.Q.of(0), doc.Q.of(1, 4)),
     (doc.Q.of(1, 2), doc.Q.of(1)),
     (doc.Q.of(1), doc.Q.of(2)),
   ]),
-  SpeedCurvePreset('climax-slow', '高潮减速', [
+  SpeedCurvePreset('climax-slow', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'climax-slow'), [
     (doc.Q.of(0), doc.Q.of(2)),
     (doc.Q.of(2, 3), doc.Q.of(1)),
     (doc.Q.of(1), doc.Q.of(1, 2)),
   ]),
-  SpeedCurvePreset('montage-cut', '蒙太奇快切', [
+  SpeedCurvePreset('montage-cut', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'montage-cut'), [
     (doc.Q.of(0), doc.Q.of(1)),
     (doc.Q.of(1, 4), doc.Q.of(3)),
     (doc.Q.of(1, 2), doc.Q.of(3)),
     (doc.Q.of(3, 4), doc.Q.of(1)),
     (doc.Q.of(1), doc.Q.of(1)),
   ]),
-  SpeedCurvePreset('hero-moment', '英雄时刻', [
+  SpeedCurvePreset('hero-moment', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'hero-moment'), [
     (doc.Q.of(0), doc.Q.of(1)),
     (doc.Q.of(1, 3), doc.Q.of(1)),
     (doc.Q.of(1, 2), doc.Q.of(1, 2)),
     (doc.Q.of(2, 3), doc.Q.of(1)),
     (doc.Q.of(1), doc.Q.of(1)),
   ]),
-  SpeedCurvePreset('bullet-time', '子弹时间', [
+  SpeedCurvePreset('bullet-time', m67SpeedCurvePresetLabel(StudioUiLocale.zhHans, 'bullet-time'), [
     (doc.Q.of(0), doc.Q.of(1)),
     (doc.Q.of(1, 4), doc.Q.of(1)),
     (doc.Q.of(1, 3), doc.Q.of(1, 4)),
@@ -372,12 +374,16 @@ class _InspectorSpeedCurveEditorState extends State<InspectorSpeedCurveEditor> {
             key: Key('inspector-speed-curve-locked'),
           ),
         const SizedBox(height: 8),
-        SizedBox(
-          key: const Key('inspector-speed-curve-canvas'),
-          height: 120,
-          child: CustomPaint(
-            painter: _SpeedCurvePainter(points: parsed ?? const [], palette: EditingBayPalette.of(context)),
-            child: const SizedBox.expand(),
+        Directionality(
+          key: const Key('m67_speed_curve_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            key: const Key('inspector-speed-curve-canvas'),
+            height: 120,
+            child: CustomPaint(
+              painter: _SpeedCurvePainter(points: parsed ?? const [], palette: EditingBayPalette.of(context)),
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
         const SizedBox(height: 8),
