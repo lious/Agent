@@ -12,6 +12,8 @@ import 'package:studio_editor_ui/l10n/accessibility_actions.dart';
 import 'package:studio_editor_ui/l10n/semantic_tree.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_propanels_models_localai_stateview_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_editor_ui/live_preview_math.dart';
 import 'package:studio_editor_ui/workbench_motion_language.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
@@ -1781,6 +1783,41 @@ final class WorkspaceLayoutStoreDocument {
 
   String encodeJson() => jsonEncode(toJson());
 
+  static ({
+    WorkspaceLayoutStoreDocument document,
+    String? warning,
+    WorkspaceLayoutMessageCode warningCode,
+    String warningArg,
+  }) decodeJsonWithCode(String raw) {
+    final decoded = decodeJson(raw);
+    final w = decoded.warning;
+    if (w == null) {
+      return (
+        document: decoded.document,
+        warning: null,
+        warningCode: WorkspaceLayoutMessageCode.none,
+        warningArg: '',
+      );
+    }
+    final zh = WorkbenchProPanelsI18n.zhDefault;
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.corruptConfig)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptConfig, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.schemaIncompatible, arg: '$kWorkspaceLayoutsSchemaVersion')) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.schemaIncompatible, warningArg: '$kWorkspaceLayoutsSchemaVersion');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.missingList)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.missingList, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.corruptEntry)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptEntry, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.lastActiveMissing)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.lastActiveMissing, warningArg: '');
+    }
+    return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptJson, warningArg: '');
+  }
+
   static ({WorkspaceLayoutStoreDocument document, String? warning}) decodeJson(
     String rawJson,
   ) {
@@ -1789,7 +1826,7 @@ final class WorkspaceLayoutStoreDocument {
       if (decoded is! Map) {
         return (
           document: const WorkspaceLayoutStoreDocument(),
-          warning: '布局配置损坏，已回退默认 Edit 布局',
+          warning: WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.corruptConfig),
         );
       }
       final version = decoded['schemaVersion'];
@@ -1797,14 +1834,14 @@ final class WorkspaceLayoutStoreDocument {
         return (
           document: const WorkspaceLayoutStoreDocument(),
           warning:
-              '布局配置 schema 版本不兼容（期望 $kWorkspaceLayoutsSchemaVersion），已回退默认 Edit 布局',
+              WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.schemaIncompatible, arg: '$kWorkspaceLayoutsSchemaVersion'),
         );
       }
       final rawLayouts = decoded['layouts'];
       if (rawLayouts is! List) {
         return (
           document: const WorkspaceLayoutStoreDocument(),
-          warning: '布局配置缺少有效列表，已回退默认 Edit 布局',
+          warning: WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.missingList),
         );
       }
       final builtInIds = {for (final p in WorkbenchWorkspacePreset.values) p.id};
@@ -1815,7 +1852,7 @@ final class WorkspaceLayoutStoreDocument {
         if (parsed == null) {
           return (
             document: const WorkspaceLayoutStoreDocument(),
-            warning: '布局配置条目损坏，已回退默认 Edit 布局',
+            warning: WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.corruptEntry),
           );
         }
         if (builtInIds.contains(parsed.id) || !seenIds.add(parsed.id)) {
@@ -1832,7 +1869,7 @@ final class WorkspaceLayoutStoreDocument {
             lastActiveLayoutId: WorkbenchWorkspacePreset.edit.id,
             layouts: parsedLayouts,
           ),
-          warning: '上次使用的布局已不存在，已回退默认 Edit 布局',
+          warning: WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.lastActiveMissing),
         );
       }
       return (
@@ -1846,7 +1883,7 @@ final class WorkspaceLayoutStoreDocument {
     } catch (_) {
       return (
         document: const WorkspaceLayoutStoreDocument(),
-        warning: '布局配置 JSON 损坏，已回退默认 Edit 布局',
+        warning: WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.corruptJson),
       );
     }
   }
@@ -1875,17 +1912,64 @@ final class WorkspaceLayoutController extends ChangeNotifier {
   bool _leftCollapsed = false;
   bool _rightCollapsed = false;
   String? _statusMessage;
+  WorkspaceLayoutMessageCode _statusCode = WorkspaceLayoutMessageCode.none;
+  String _statusArg = '';
+
+  WorkspaceLayoutMessageCode get statusCode => _statusCode;
+  String get statusArg => _statusArg;
+
+  void _clearStatus() {
+    _statusCode = WorkspaceLayoutMessageCode.none;
+    _statusArg = '';
+    _statusMessage = null;
+  }
+
+  void _setStatus(WorkspaceLayoutMessageCode code, {String arg = ''}) {
+    _statusCode = code;
+    _statusArg = arg;
+    _statusMessage = WorkbenchProPanelsI18n.zhDefault.layoutMessage(
+      code,
+      arg: arg,
+    );
+  }
+
+  /// Evaluates the current layout status live for [locale] at build() time.
+  String? localizedStatusMessage(StudioUiLocale locale) {
+    if (_statusCode != WorkspaceLayoutMessageCode.none) {
+      return WorkbenchProPanelsI18n(locale).layoutMessage(
+        _statusCode,
+        arg: _statusArg,
+      );
+    }
+    return _statusMessage;
+  }
+
+  /// Evaluates the storage persistence explanation live for [locale].
+  String localizedStorageDescription(StudioUiLocale locale) => switch (storageMode) {
+    WorkspaceLayoutStorageMode.memoryOnly => WorkbenchProPanelsI18n(locale)
+        .layoutMessage(WorkspaceLayoutMessageCode.storageMemoryOnly),
+    WorkspaceLayoutStorageMode.webLocalStorage => WorkbenchProPanelsI18n(locale)
+        .layoutMessage(
+          WorkspaceLayoutMessageCode.storageWebLocalStorage,
+          arg: kWebWorkspaceLayoutsStorageKey,
+        ),
+    WorkspaceLayoutStorageMode.nativeConfigFile => WorkbenchProPanelsI18n(locale)
+        .layoutMessage(
+          WorkspaceLayoutMessageCode.storageNativeFile,
+          arg: kNativeWorkspaceLayoutsFileName,
+        ),
+  };
   String? _pendingOverwriteName;
 
   WorkspaceLayoutStorageMode get storageMode =>
       storage?.storageMode ?? WorkspaceLayoutStorageMode.memoryOnly;
 
   String get storageNotice => switch (storageMode) {
-    WorkspaceLayoutStorageMode.memoryOnly => '未配置本机布局存储，重开后不保留',
+    WorkspaceLayoutStorageMode.memoryOnly => WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.storageMemoryOnly),
     WorkspaceLayoutStorageMode.webLocalStorage =>
-      'Web 布局保存在浏览器 localStorage（$kWebWorkspaceLayoutsStorageKey），可能被浏览器清理、不跨设备同步',
+      WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.storageWebLocalStorage, arg: kWebWorkspaceLayoutsStorageKey),
     WorkspaceLayoutStorageMode.nativeConfigFile =>
-      '本机布局保存在应用配置目录 $kNativeWorkspaceLayoutsFileName（不随工程文件保存）',
+      WorkbenchProPanelsI18n.zhDefault.layoutMessage(WorkspaceLayoutMessageCode.storageNativeFile, arg: kNativeWorkspaceLayoutsFileName),
   };
 
   List<SavedWorkspaceLayout> get builtInLayouts => [
@@ -1957,7 +2041,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
     try {
       port.writeRawJson(doc.encodeJson());
     } catch (_) {
-      _statusMessage = '写入本机布局配置失败，当前改动仅在本次会话内生效';
+      _setStatus(WorkspaceLayoutMessageCode.writeFailed);
     }
   }
 
@@ -1976,7 +2060,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = storageNotice;
+      _setStatus(WorkspaceLayoutMessageCode.storageMemoryOnly);
       notifyListeners();
       return;
     }
@@ -1992,7 +2076,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = '读取本机布局配置失败，已回退默认 Edit 布局';
+      _setStatus(WorkspaceLayoutMessageCode.readFailed);
       notifyListeners();
       return;
     }
@@ -2005,11 +2089,11 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = null;
+      _clearStatus();
       notifyListeners();
       return;
     }
-    final result = WorkspaceLayoutStoreDocument.decodeJson(raw);
+    final result = WorkspaceLayoutStoreDocument.decodeJsonWithCode(raw);
     _customLayouts
       ..clear()
       ..addAll(result.document.layouts);
@@ -2021,7 +2105,11 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         );
     _applyLayout(target);
-    _statusMessage = result.warning;
+    if (result.warningCode != WorkspaceLayoutMessageCode.none) {
+      _setStatus(result.warningCode, arg: result.warningArg);
+    } else {
+      _clearStatus();
+    }
     notifyListeners();
   }
 
@@ -2047,7 +2135,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = '布局不存在，已回退默认 Edit 布局';
+      _setStatus(WorkspaceLayoutMessageCode.layoutNotFound);
       _pendingOverwriteName = null;
       _persist();
       notifyListeners();
@@ -2055,7 +2143,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
     }
     _applyLayout(target);
     _pendingOverwriteName = null;
-    _statusMessage = '已切换布局：${target.name}';
+    _setStatus(WorkspaceLayoutMessageCode.switched, arg: target.name);
     _persist();
     notifyListeners();
     return true;
@@ -2113,14 +2201,14 @@ final class WorkspaceLayoutController extends ChangeNotifier {
   bool saveCurrentLayout(String rawName, {bool allowOverwrite = false}) {
     final trimmed = rawName.trim();
     if (trimmed.isEmpty) {
-      _statusMessage = '请输入布局名称';
+      _setStatus(WorkspaceLayoutMessageCode.enterName);
       notifyListeners();
       return false;
     }
     for (final p in WorkbenchWorkspacePreset.values) {
       if (p.id.toLowerCase() == trimmed.toLowerCase() ||
           p.label.toLowerCase() == trimmed.toLowerCase()) {
-        _statusMessage = '不能覆盖内置预设名称「${p.label}」';
+        _setStatus(WorkspaceLayoutMessageCode.cannotOverwritePreset, arg: p.label);
         notifyListeners();
         return false;
       }
@@ -2128,7 +2216,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
     final existing = findCustomByName(trimmed);
     if (existing != null && !allowOverwrite) {
       _pendingOverwriteName = existing.name;
-      _statusMessage = '已存在同名布局「${existing.name}」，请确认是否覆盖';
+      _setStatus(WorkspaceLayoutMessageCode.duplicateNameConfirm, arg: existing.name);
       notifyListeners();
       return false;
     }
@@ -2151,9 +2239,12 @@ final class WorkspaceLayoutController extends ChangeNotifier {
     }
     _activeLayoutId = saved.id;
     _pendingOverwriteName = null;
-    _statusMessage = existing != null
-        ? '已覆盖布局：${saved.name}'
-        : '已保存布局：${saved.name}';
+    _setStatus(
+      existing != null
+          ? WorkspaceLayoutMessageCode.overwritten
+          : WorkspaceLayoutMessageCode.saved,
+      arg: saved.name,
+    );
     _persist();
     notifyListeners();
     return true;
@@ -2162,14 +2253,14 @@ final class WorkspaceLayoutController extends ChangeNotifier {
   void cancelPendingOverwrite() {
     if (_pendingOverwriteName == null) return;
     _pendingOverwriteName = null;
-    _statusMessage = '已取消覆盖';
+    _setStatus(WorkspaceLayoutMessageCode.cancelledOverwrite);
     notifyListeners();
   }
 
   /// Deletes a user-saved custom layout. The 5 built-in presets cannot be deleted.
   bool deleteLayout(String id) {
     if (isBuiltInId(id)) {
-      _statusMessage = '内置预设不可删除';
+      _setStatus(WorkspaceLayoutMessageCode.cannotDeletePreset);
       notifyListeners();
       return false;
     }
@@ -2186,7 +2277,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
       );
     }
     _pendingOverwriteName = null;
-    _statusMessage = '已删除布局：${removed.name}';
+    _setStatus(WorkspaceLayoutMessageCode.deleted, arg: removed.name);
     _persist();
     notifyListeners();
     return true;
@@ -2202,7 +2293,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
       ),
     );
     _pendingOverwriteName = null;
-    _statusMessage = '已恢复默认布局（Edit）';
+    _setStatus(WorkspaceLayoutMessageCode.restoredDefault);
     _persist();
     notifyListeners();
   }
@@ -2220,5 +2311,33 @@ final class WorkspaceLayoutController extends ChangeNotifier {
       suffix++;
     }
     return candidate;
+  }
+}
+
+/// Pure-technical LTR metadata badge for workspace layout persistence state.
+class WorkspaceLayoutTechnicalBadge extends StatelessWidget {
+  const WorkspaceLayoutTechnicalBadge({
+    required this.activeLayoutId,
+    this.schemaVersion = kWorkspaceLayoutsSchemaVersion,
+    super.key,
+  });
+
+  final String activeLayoutId;
+  final int schemaVersion;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x55_workbench_models_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        'schema=v$schemaVersion · active=$activeLayoutId',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
+    );
   }
 }

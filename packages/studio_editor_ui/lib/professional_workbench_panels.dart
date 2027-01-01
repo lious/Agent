@@ -14,6 +14,8 @@ import 'professional_workbench_controller.dart';
 import 'local_ai_background_task_panel.dart';
 import 'workbench_session.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'workbench_propanels_models_localai_stateview_4panels_i18n.dart';
 import 'compact_workbench_drawer.dart';
 import 'professional_nle_adapter.dart';
 import 'motion_fx_inspector_panel.dart';
@@ -82,6 +84,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final tr = WorkbenchProPanelsI18n.of(context);
     return DecoratedBox(
     key: const Key('pro-editing-toolbar'),
     decoration: BoxDecoration(
@@ -120,13 +123,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                             ? Color(palette.onAccent)
                             : Color(palette.textPrimary),
                       ),
-                      label: Text(switch (mode) {
-                        ProfessionalEditMode.select => '选择',
-                        ProfessionalEditMode.ripple => '波纹 Ripple',
-                        ProfessionalEditMode.roll => '滚动 Roll',
-                        ProfessionalEditMode.slip => '滑移 Slip',
-                        ProfessionalEditMode.slide => '滑动 Slide',
-                      }),
+                      label: Text(tr.editModeLabel(mode.name)),
                       selected: controller.mode == mode,
                       onSelected: (_) => controller.setMode(mode),
                     ),
@@ -136,35 +133,37 @@ class ProfessionalEditingToolbar extends StatelessWidget {
               _actionButton(
                 palette: palette,
                 keyName: 'pro-step-back',
-                label: '−1帧',
+                label: tr.stepBackFrame,
                 onPressed: () => controller.stepProfessional(-1),
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-step',
-                label: '+1帧',
+                label: tr.stepForwardFrame,
                 onPressed: () => controller.stepProfessional(1),
               ),
               Text(
-                '作用边缘：${controller.toolbarTrimEdge == 'in' ? '入点' : '出点'}',
+                tr.activeEdgeLabel(controller.toolbarTrimEdge == 'in'),
                 key: const Key('pro-step-edge'),
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-edge-in',
-                label: '入点',
+                label: tr.edgeIn,
                 onPressed: () {
                   controller.selectedTrimEdge = 'in';
-                  controller.status('工具栏步进作用边缘：入点');
+                  _x55LiveStatus[controller] = (kind: X55PanelStatusKind.edgeIn, arg: '');
+                        controller.status(tr.statusEdgeChanged(true));
                 },
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-edge-out',
-                label: '出点',
+                label: tr.edgeOut,
                 onPressed: () {
                   controller.selectedTrimEdge = 'out';
-                  controller.status('工具栏步进作用边缘：出点');
+                  _x55LiveStatus[controller] = (kind: X55PanelStatusKind.edgeOut, arg: '');
+                        controller.status(tr.statusEdgeChanged(false));
                 },
               ),
               Padding(
@@ -187,7 +186,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                           ? Color(palette.onAccent)
                           : Color(palette.textPrimary),
                     ),
-                    label: const Text('允许不同步'),
+                    label: Text(tr.allowAsync),
                     selected: controller.allowDesyncForTrim,
                     onSelected: (v) => controller.setAllowDesyncForTrim(v),
                   ),
@@ -197,13 +196,13 @@ class ProfessionalEditingToolbar extends StatelessWidget {
               _actionButton(
                 palette: palette,
                 keyName: 'pro-detach',
-                label: '音画分离',
+                label: tr.unlinkAv,
                 onPressed: controller.detach,
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-relink',
-                label: '音画重连',
+                label: tr.relinkAv,
                 onPressed: () => controller.linkOrCut(),
               ),
               _actionButton(
@@ -222,7 +221,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 width: 72,
                 child: TextField(
                   key: const Key('pro-jl-frames'),
-                  decoration: const InputDecoration(labelText: 'J/L 帧数'),
+                  decoration: InputDecoration(labelText: tr.jlFrames),
                   keyboardType: TextInputType.number,
                   onChanged: (value) {
                     controller.jlCutFrames = int.tryParse(value.trim());
@@ -232,21 +231,48 @@ class ProfessionalEditingToolbar extends StatelessWidget {
               _actionButton(
                 palette: palette,
                 keyName: 'pro-compound',
-                label: '创建复合片段',
+                label: tr.createCompound,
                 onPressed: controller.compound,
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-decompose-compound',
-                label: '分解复合片段',
+                label: tr.decomposeCompound,
                 onPressed: controller.decomposeSelectedCompound,
               ),
               _actionButton(
                 palette: palette,
                 keyName: 'pro-sync',
-                label: '多机位音频对齐',
+                label: tr.multicamAudioSync,
                 onPressed: controller.syncAudio,
               ),
+              const SizedBox(width: 8),
+              Directionality(
+                key: const Key('x55_pro_panels_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${controller.mode.name.toUpperCase()} · ${controller.toolbarTrimEdge.toUpperCase()}',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              if (x55LocalizedPanelStatus(controller, tr.locale)
+                  case final String liveStatus) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    liveStatus,
+                    key: const Key('x55_live_panel_status'),
+                    style: TextStyle(
+                      color: Color(palette.textSecondary),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -287,6 +313,7 @@ class ProfessionalInspector extends StatelessWidget {
   final CaptionDeliveryDiagnosticsData? captionDeliveryDiagnostics;
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = controller;
     final compact = MediaQuery.sizeOf(context).width < 600;
     final showSessionBar = c.session.hasActivePanelSession;
@@ -317,36 +344,42 @@ class ProfessionalInspector extends StatelessWidget {
               active: false,
             ),
           Text(
-            '片段：${c.clip?.label ?? "未选择"}',
+            tr.clipHeader(c.clip?.label),
             key: const Key('pro-selected-clip'),
           ),
           ...switch (tab) {
-            '基础' => [
+            WorkbenchProPanelsI18n.tabBasic => [
               InspectorBasicTransformCropOpacityControls(controller: c),
               SequenceBackgroundRgbaStrip(
                 document: c.nleDocument,
-                onEmitOperation: (op) => c.applyDocumentEditOperation(
-                  op,
-                  okMessage: '已更新序列背景',
-                  idPrefix: 'pro-seq-bg',
-                ),
+                onEmitOperation: (op) {
+                  _x55LiveStatus[c] = (
+                    kind: X55PanelStatusKind.seqBgUpdated,
+                    arg: '',
+                  );
+                  c.applyDocumentEditOperation(
+                    op,
+                    okMessage: tr.seqBgUpdated,
+                    idPrefix: 'pro-seq-bg',
+                  );
+                },
               ),
               InspectorRasterKeyframeControls(
                 controller: c,
                 effectType: 'crop',
               ),
             ],
-            '动效' => [
+            WorkbenchProPanelsI18n.tabMotion => [
               InspectorEffectEnabledControls(controller: c),
               InspectorClipMaskControls(controller: c),
               InspectorSectionAccordion(
                 groups: [
                   InspectorSectionGroup(
                     id: 'motion-core',
-                    title: '基础动效与关键帧',
-                    keywords: const ['动效', '关键帧', '曲线', '定格', '淡入淡出', 'motion', 'keyframe', 'curve', 'freeze', 'fade'],
+                    title: tr.secBasicMotion,
+                    keywords: WorkbenchProPanelsI18n.kwBasicMotion,
                     children: [
-                      ..._motion(c),
+                      ..._motion(c, tr),
                       ...phase13KeyframeCurveWidgets(c),
                       ...phase28FreezeHoldWidgets(c),
                       ...phase27BookendFadeWidgets(c),
@@ -354,8 +387,8 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                   InspectorSectionGroup(
                     id: 'matting-mask',
-                    title: '抠像、蒙版与图文',
-                    keywords: const ['抠像', '蒙版', '矢量', '缩略图', '数据图形', 'matting', 'mask', 'vector', 'thumbnail', 'graphic'],
+                    title: tr.secMattingMask,
+                    keywords: WorkbenchProPanelsI18n.kwMattingMask,
                     children: [
                       ...phase8MattingWidgets(c),
                       ...phase13VectorMaskWidgets(c),
@@ -365,8 +398,8 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                   InspectorSectionGroup(
                     id: 'edit-assist',
-                    title: '智能剪辑与镜头辅助',
-                    keywords: const ['构图', '切镜', '防抖', '高光', '空镜', '语气词', '社交', 'reframe', 'scene', 'stabilization', 'broll', 'social'],
+                    title: tr.secSmartAssist,
+                    keywords: WorkbenchProPanelsI18n.kwSmartAssist,
                     children: [
                       ...phase6ReframeWidgets(c),
                       ...phase9SceneCutWidgets(c),
@@ -382,8 +415,8 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                   InspectorSectionGroup(
                     id: 'geometry-perspective',
-                    title: '几何、旋转与透视',
-                    keywords: const ['几何', '去隔行', '纠偏', '旋转', '透视', '切变', 'deinterlace', 'deskew', 'rotate', 'keystone', 'perspective', 'shear'],
+                    title: tr.secGeometry,
+                    keywords: WorkbenchProPanelsI18n.kwGeometry,
                     children: [
                       ...phase26DeinterlaceWidgets(c),
                       ...phase29DeskewRotateWidgets(c),
@@ -395,8 +428,8 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                   InspectorSectionGroup(
                     id: 'blur-filter',
-                    title: '模糊与画面处理',
-                    keywords: const ['模糊', '方向模糊', '智能模糊', '滤镜', 'blur', 'directional', 'smart', 'filter'],
+                    title: tr.secBlur,
+                    keywords: WorkbenchProPanelsI18n.kwBlur,
                     children: [
                       ...phase34DirectionalBlurWidgets(c),
                       ...phase35SmartBlurWidgets(c),
@@ -404,8 +437,8 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                   InspectorSectionGroup(
                     id: 'transitions',
-                    title: '转场控制',
-                    keywords: const ['转场', '推拉', '滑动', '擦除', '闪黑', '光圈', 'transition', 'push', 'slide', 'wipe', 'dip', 'iris'],
+                    title: tr.secTransition,
+                    keywords: WorkbenchProPanelsI18n.kwTransition,
                     children: [
                       TransitionPresetThumbnailGrid(controller: c),
                       ...phase15CameraTransitionWidgets(c),
@@ -421,9 +454,9 @@ class ProfessionalInspector extends StatelessWidget {
                 ],
               ),
             ],
-            '调色' => [
+            WorkbenchProPanelsI18n.tabColor => [
               FilterPresetThumbnailGrid(controller: c),
-              ..._color(c, fileLutCubeTextPicker),
+              ..._color(c, tr, fileLutCubeTextPicker),
               InspectorBasicColorControls(controller: c),
               InspectorRasterKeyframeControls(
                 controller: c,
@@ -450,8 +483,8 @@ class ProfessionalInspector extends StatelessWidget {
                 cubeTextPicker: fileLutCubeTextPicker,
               ),
             ],
-            '混音' => [
-              ..._mixer(c),
+            WorkbenchProPanelsI18n.tabMixer => [
+              ..._mixer(c, tr),
               InspectorMasterAudioControls(controller: c),
               if (loudnessController != null)
                 AudioLoudnessLimiterPanel(controller: loudnessController!),
@@ -459,15 +492,15 @@ class ProfessionalInspector extends StatelessWidget {
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('m4-mount-a5-toggle'),
                 bodyKey: const Key('m4-mount-a5-body'),
-                title: '轨道静音/独奏与音量关键帧（A5）',
-                subtitle: 'SetAudioTrackState · SetGainKeyframe · 1 步撤销',
+                title: tr.secAudioA5Title,
+                subtitle: tr.secAudioA5Sub,
                 child: AudioMixerKeyframesStrip(controller: c),
               ),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('m4-mount-a6-toggle'),
                 bodyKey: const Key('m4-mount-a6-body'),
-                title: '淡入淡出包络、主总线与响度诊断（A6）',
-                subtitle: 'CompoundEditOperation · SetMasterAudio · 5 锁常驻',
+                title: tr.secAudioA6Title,
+                subtitle: tr.secAudioA6Sub,
                 child: AudioEnvelopeLoudnessStrip(
                   controller: c,
                   loudnessController: loudnessController,
@@ -505,43 +538,43 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase34DynaudNormWidgets(c),
               ...phase35AudioPadWidgets(c),
             ],
-            '动态字幕' => [
+            WorkbenchProPanelsI18n.tabCaptions => [
               ..._caption(context, c),
               InspectorCaptionStyleControls(controller: c),
               CaptionSourceRangeCropPanel(controller: c),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('m4-mount-c2-toggle'),
                 bodyKey: const Key('m4-mount-c2-body'),
-                title: '批量字幕编辑与 I-010 诊断（C2）',
-                subtitle: '重叠检测 · 零烧录 · 手改保护 · SRT/VTT/ASS',
+                title: tr.secCapC2Title,
+                subtitle: tr.secCapC2Sub,
                 child: CaptionBatchDiagnosticsPanel(controller: c),
               ),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('m5-mount-c3-toggle'),
                 bodyKey: const Key('m5-mount-c3-body'),
-                title: '字幕动效预设与外部导入/ASR 合并（C3）',
-                subtitle: '动效预设 · SRT/VTT/ASS 导入 · ASR 手改保护 · 零烧录',
+                title: tr.secCapC3Title,
+                subtitle: tr.secCapC3Sub,
                 child: CaptionMotionImportPanel(controller: c),
               ),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('c5-mount-c4-toggle'),
                 bodyKey: const Key('c5-mount-c4-body'),
-                title: '字幕时间线编辑与 ASS 字体回退/交付包（C4）',
-                subtitle: '增删拆合 · ±100ms 微调 · 字体回退 · SHA-256 交付门禁',
+                title: tr.secCapC4Title,
+                subtitle: tr.secCapC4Sub,
                 child: CaptionTimelineDeliveryPanel(controller: c),
               ),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('c8-mount-c6-toggle'),
                 bodyKey: const Key('c8-mount-c6-body'),
-                title: '字幕体检与一键修复（C6）',
-                subtitle: 'Netflix/YouTube/短视频三预设 · 手改锁定保护 · 一步撤销',
+                title: tr.secCapC6Title,
+                subtitle: tr.secCapC6Sub,
                 child: CaptionQaAutoFixPanel(controller: c),
               ),
               _CollapsibleMountedPanelSection(
                 toggleKey: const Key('c8-mount-c7-toggle'),
                 bodyKey: const Key('c8-mount-c7-body'),
-                title: '双语字幕对照与旁路导出审计（C7）',
-                subtitle: '主副排列 · RTL 安全区 · SRT/VTT/ASS 字体回退审计 · 零烧录',
+                title: tr.secCapC7Title,
+                subtitle: tr.secCapC7Sub,
                 child: CaptionBilingualExportPanel(controller: c),
               ),
               CaptionDeliveryDiagnosticsDock(
@@ -558,7 +591,7 @@ class ProfessionalInspector extends StatelessWidget {
               ...phase22CaptionBurninWidgets(c),
               ...phase23DeliveryBumperWidgets(c),
             ],
-            '品牌' => phase6BrandWidgets(c),
+            WorkbenchProPanelsI18n.tabBrand => phase6BrandWidgets(c),
             _ => const <Widget>[],
           },
           ...phase12MulticamWidgets(c),
@@ -641,7 +674,7 @@ class ProfessionalInspector extends StatelessWidget {
         value: false,
         onChanged: null,
       );
-  List<Widget> _motion(ProfessionalWorkbenchController c) {
+  List<Widget> _motion(ProfessionalWorkbenchController c, WorkbenchProPanelsI18n tr) {
     final platform =
         closedItemsPlatform ?? ClosedItemsPlatformX.fromUx(StudioPlatformUxKind.linuxDesktop);
     return [
@@ -667,35 +700,35 @@ class ProfessionalInspector extends StatelessWidget {
       motion.SpeedRampPreset.values.map((v) => v.name).toList(),
       'montage',
     ),
-    _disabledUnavailableToggle('reverse', '倒放'),
-    _disabledUnavailableToggle('freeze', '定格 1 秒'),
+    _disabledUnavailableToggle('reverse', tr.reverseDisabled),
+    _disabledUnavailableToggle('freeze', tr.freezeDisabled),
     SwitchListTile(
       key: const Key('d3-pec-reverse'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('倒放（画面与该片段节目音频）'),
+      title: Text(tr.reverseClipTitle),
       value: c.flag('pecReverse'),
       onChanged: (v) => c.set('pecReverse', v),
     ),
     SwitchListTile(
       key: const Key('d3-pec-freeze'),
       contentPadding: EdgeInsets.zero,
-      title: const Text('定格（画面保持首帧，该片段节目音频静音）'),
+      title: Text(tr.freezeClipTitle),
       value: c.flag('pecFreeze'),
       onChanged: (v) => c.set('pecFreeze', v),
     ),
-    _toggle(c, 'preservePitch', '变速保调（该片段节目音频，恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线）'),
+    _toggle(c, 'preservePitch', tr.preservePitchTitle),
     _choice(
       c,
       'mask',
-      '形状蒙版',
+      tr.shapeMask,
       ['none', ...motion.MaskShape.values.map((v) => v.name)],
       'none',
     ),
-    _slider(c, 'feather', '羽化', 0, 1, 0),
-    _toggle(c, 'maskInvert', '反转蒙版'),
-    _toggle(c, 'adjustment', '调节图层'),
-    const Text(
-      '12 项视觉动效曲线（透明度、裁切、2D 变换）与形状蒙版已接入节目监视器与桌面离线导出，调节图层（color.exposure 与完整调色栈：三段 LUT/色轮/HSL/曲线）已接入节目监视器与桌面离线导出，视频片段倒放/定格已接入节目监视器与桌面离线导出（画面取样与该片段节目音频：倒放按采样帧倒序，定格静音；链接音频片段需自身开启或保留完整链接组），audio.gainDb 曲线已接入节目音频，恒定速率、分段 timeMap 与 studio.fx/speedCurve 变速曲线保调已接入该片段节目音频（原生转场含上轨调节图层 Push/Slide/Zoom，以及 Web 导出含非恒等动效/蒙版/调节图层或已启用倒放/定格时显式拒绝）',
+    _slider(c, 'feather', tr.feather, 0, 1, 0),
+    _toggle(c, 'maskInvert', tr.maskInvert),
+    _toggle(c, 'adjustment', tr.adjustmentLayer),
+    Text(
+      tr.motionHonestyNote,
       key: Key('d3-motion-curve-banner'),
     ),
     Wrap(
@@ -716,20 +749,20 @@ class ProfessionalInspector extends StatelessWidget {
         '$id · ${c.motionPropertyStatus(id)}',
         key: Key('d3-motion-property-status-$id'),
       ),
-    const Text(
-      '旧文档级倒放/定格开关保持禁用（不开放文档 P2 timeMap）；请使用上方「倒放（画面与该片段节目音频）」「定格（画面保持首帧，该片段节目音频静音）」开关。默认未链接模式下，勾选视频片段不会自动作用于音轨上的独立音频片段：仅当该片段自身有节目音频贡献（如内嵌音频模式或选中音频片段），或工程保留完整链接组且音频端未单独设置时，音频才按采样帧倒序或静音；保调见下方说明。',
+    Text(
+      tr.legacyReverseNote,
       key: Key('d3-reverse-freeze-reason'),
     ),
-    const Text(
-      '变速保调使用纯 Dart WSOLA，作用于该片段节目音频：支持恒定速率（速率不为 1）与分段线性 timeMap（逐段 WSOLA + 段边界 5 ms 淡入淡出衔接），速率为 1 或定格时不改变输出；studio.fx/speedCurve 变速曲线按约 40 ms（不短于 20 ms，慢速区间按速率自适应拉长以满足 20 ms WSOLA 源窗下限）的微段量化后逐段 WSOLA，段边界 5 ms 淡入淡出衔接；曲线微段内部相对真实曲线的时间偏差目标不超过 2 ms，慢速或速率变化极快的区间可能略大。片段自身源或目标时长不足 20 ms（或分段 timeMap 含短于 20 ms 的分段）时退化为线性重采样，不保证保调。默认未链接模式下，视频片段的开关不会自动作用于音轨上的独立音频片段。文档级 RateStretch 保调仍拒绝。',
+    Text(
+      tr.wsolaPitchNote,
       key: Key('d3-preserve-pitch-note'),
     ),
-    const Text(
-      '本页形状蒙版、羽化与反转蒙版已接入节目监视器与桌面导出，但不覆写文档级 nleDocument mask 效果；占位元数据 assets/mask-a.png 仍未渲染遮罩。',
+    Text(
+      tr.maskHonestyNote,
       key: Key('d3-professional-mask-boundary'),
     ),
-    const Text(
-      'AI 蒙版不可用：没有授权的本地模型权重。自动跟踪不可用。可继续使用人工关键帧路径。',
+    Text(
+      tr.aiMaskUnavailable,
       key: Key('d3-ai-mask-unavailable'),
     ),
     MotionFxInspectorPanel(
@@ -748,16 +781,17 @@ class ProfessionalInspector extends StatelessWidget {
   }
   List<Widget> _color(
     ProfessionalWorkbenchController c,
+    WorkbenchProPanelsI18n tr,
     FileLutCubeTextPicker? fileLutCubeTextPicker,
   ) {
     final scopes = c.scopes, pixels = c.gradedPixels;
     return [
-      const Text(
-        '三段 LUT、色轮、HSL 与曲线已接入节目监视器与桌面离线导出（含单轨与多轨原生转场及上层调节图层；Web 导出在含非恒等片段调色时显式拒绝；HDR 实屏与硬编资格仍未验证）',
+      Text(
+        tr.colorHonestyNote,
         key: Key('pro-color-pec-honesty'),
       ),
       for (final stage in ['inputLut', 'creativeLut', 'outputLut']) ...[
-        _choice(c, stage, '三段 LUT · $stage', ['identity', 'warm'], 'identity'),
+        _choice(c, stage, tr.lutStageLabel(stage), ['identity', 'warm'], 'identity'),
         _StageCubeLutControls(
           controller: c,
           stage: stage,
@@ -777,37 +811,37 @@ class ProfessionalInspector extends StatelessWidget {
             spec.defaultMaster,
           ),
         ),
-      _slider(c, 'hue', 'HSL 色相偏移', -180, 180, 0),
-      _slider(c, 'saturation', 'HSL 饱和度', 0, 2, 1),
-      _slider(c, 'lightness', 'HSL 亮度', 0, 2, 1),
-      _choice(c, 'rgbCurve', '亮度曲线', ['linear', 'contrast'], 'linear'),
-      _CurveEditor(controller: c, curveKey: 'lumaCurvePoints', label: '自定义亮度曲线'),
-      _CurveEditor(controller: c, curveKey: 'redCurvePoints', label: '红色曲线'),
-      _CurveEditor(controller: c, curveKey: 'greenCurvePoints', label: '绿色曲线'),
-      _CurveEditor(controller: c, curveKey: 'blueCurvePoints', label: '蓝色曲线'),
-      const Text(
-        'HDR 仅元数据与 tone-map 明示；HDR 实屏、硬编与交付资格未验证。',
+      _slider(c, 'hue', tr.hslHue, -180, 180, 0),
+      _slider(c, 'saturation', tr.hslSat, 0, 2, 1),
+      _slider(c, 'lightness', tr.hslLight, 0, 2, 1),
+      _choice(c, 'rgbCurve', tr.lumaCurveChoice, ['linear', 'contrast'], 'linear'),
+      _CurveEditor(controller: c, curveKey: 'lumaCurvePoints', label: tr.customLumaCurve),
+      _CurveEditor(controller: c, curveKey: 'redCurvePoints', label: tr.redCurve),
+      _CurveEditor(controller: c, curveKey: 'greenCurvePoints', label: tr.greenCurve),
+      _CurveEditor(controller: c, curveKey: 'blueCurvePoints', label: tr.blueCurve),
+      Text(
+        tr.hdrHonestyNote,
         key: Key('pro-hdr-honesty'),
       ),
       OutlinedButton(
         key: const Key('pro-read-pixels'),
         onPressed: c.readPixels,
-        child: const Text('采样真实抽取帧'),
+        child: Text(tr.sampleRealFrame),
       ),
-      _choice(c, 'scope', '视频示波器', [
+      _choice(c, 'scope', tr.videoScopes, [
         'Waveform',
         'Parade',
         'Vectorscope',
         'Histogram',
       ], 'Waveform'),
       if (scopes == null)
-        const Text('未提供真实解码像素；不以参考帧伪造示波器', key: Key('pro-no-pixels'))
+        Text(tr.noDecodedPixels, key: const Key('pro-no-pixels'))
       else ...[
         if (c.scopesStale)
-          const Text('示波器采样已过期，不是当前播放头帧', key: Key('pro-scopes-stale'))
+          Text(tr.scopesStale, key: const Key('pro-scopes-stale'))
         else
           Text(
-            '真实像素 ${scopes.pixelCount} · CPU 缩略图采样，非 GPU 帧流',
+            tr.realPixelsNote(scopes.pixelCount),
             key: const Key('pro-scopes-current'),
           ),
         SizedBox(
@@ -829,10 +863,10 @@ class ProfessionalInspector extends StatelessWidget {
     ];
   }
 
-  List<Widget> _mixer(ProfessionalWorkbenchController c) {
+  List<Widget> _mixer(ProfessionalWorkbenchController c, WorkbenchProPanelsI18n tr) {
     final widgets = <Widget>[
-      const Text('源 PCM 通道试听求值（非完整时间线离线混音，尚未连接设备输出）'),
-      OutlinedButton(onPressed: c.readPcm, child: const Text('读取所选片段真实 PCM')),
+      Text(tr.sourcePcmHeader),
+      OutlinedButton(onPressed: c.readPcm, child: Text(tr.readSelectedPcm)),
     ];
     for (final track in c.session.tracks.where((t) => c.isAudioTrack(t.id))) {
       final mixerMap = c.session.professionalPanelPreview['mixer'];
@@ -840,7 +874,7 @@ class ProfessionalInspector extends StatelessWidget {
           m = value is Map ? value : const {};
       for (final key in ['gain', 'pan']) {
         final defaultValue = key == 'gain' ? track.gainDb : 0.0;
-        widgets.add(Text('${track.id} ${key == 'gain' ? '推子 dB' : '声像'}'));
+        widgets.add(Text(tr.trackFaderOrPan(track.id, key == 'gain')));
         widgets.add(
           Slider(
             key: Key('pro-mixer-${track.id}-$key'),
@@ -872,7 +906,7 @@ class ProfessionalInspector extends StatelessWidget {
         widgets.add(
           Row(
             children: [
-              Text('${track.id} 路由总线：'),
+              Text(tr.trackRouteBus(track.id)),
               const SizedBox(width: 8),
               Expanded(
                 child: DropdownButton<String>(
@@ -902,7 +936,7 @@ class ProfessionalInspector extends StatelessWidget {
     final allBuses = c.audioBuses;
     final masterBusId = c.masterAudioBusId;
     widgets.add(const Divider());
-    widgets.add(const Text('总线路由（多级子总线 → 主总线）', key: Key('d5-bus-routing-header')));
+    widgets.add(Text(tr.busRoutingHeader, key: const Key('d5-bus-routing-header')));
     widgets.add(
       Wrap(
         spacing: 6,
@@ -910,23 +944,23 @@ class ProfessionalInspector extends StatelessWidget {
         children: [
           OutlinedButton(
             key: const Key('d5-bus-add-dialogue'),
-            onPressed: () => c.createAudioSubBus(name: '对白'),
-            child: const Text('+ 对白总线'),
+            onPressed: () => c.createAudioSubBus(name: WorkbenchProPanelsI18n.busSeedDialogue),
+            child: Text(tr.addDialogueBus),
           ),
           OutlinedButton(
             key: const Key('d5-bus-add-music'),
-            onPressed: () => c.createAudioSubBus(name: '音乐'),
-            child: const Text('+ 音乐总线'),
+            onPressed: () => c.createAudioSubBus(name: WorkbenchProPanelsI18n.busSeedMusic),
+            child: Text(tr.addMusicBus),
           ),
           OutlinedButton(
             key: const Key('d5-bus-add-sfx'),
-            onPressed: () => c.createAudioSubBus(name: '音效'),
-            child: const Text('+ 音效总线'),
+            onPressed: () => c.createAudioSubBus(name: WorkbenchProPanelsI18n.busSeedSfx),
+            child: Text(tr.addSfxBus),
           ),
           OutlinedButton(
             key: const Key('d5-bus-add-custom'),
             onPressed: () => c.createAudioSubBus(),
-            child: const Text('+ 子总线'),
+            child: Text(tr.addSubBus),
           ),
         ],
       ),
@@ -949,7 +983,7 @@ class ProfessionalInspector extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                isMaster ? '$busName（主总线）' : '$busName（$busId）',
+                tr.busHeader(busName, busId, isMaster),
                 key: Key('d5-bus-title-$busId'),
               ),
             ),
@@ -978,14 +1012,14 @@ class ProfessionalInspector extends StatelessWidget {
             if (!isMaster)
               IconButton(
                 key: Key('d5-bus-delete-$busId'),
-                tooltip: '删除子总线',
+                tooltip: tr.deleteSubBus,
                 icon: const Icon(Icons.delete_outline, size: 18),
                 onPressed: () => c.deleteAudioSubBus(busId),
               ),
           ],
         ),
       );
-      widgets.add(Text('$busName 推子 dB'));
+      widgets.add(Text(tr.busFader(busName)));
       widgets.add(
         Slider(
           key: Key('d5-bus-gain-$busId'),
@@ -997,7 +1031,7 @@ class ProfessionalInspector extends StatelessWidget {
           onChangeEnd: (_) => c.endSliderGesture(),
         ),
       );
-      widgets.add(Text('$busName 声像'));
+      widgets.add(Text(tr.busPan(busName)));
       widgets.add(
         Slider(
           key: Key('d5-bus-pan-$busId'),
@@ -1015,13 +1049,13 @@ class ProfessionalInspector extends StatelessWidget {
           children: [
             FilterChip(
               key: Key('d5-bus-mute-$busId'),
-              label: const Text('静音'),
+              label: Text(tr.muteLabel),
               selected: muted,
               onSelected: (v) => c.setAudioBusParams(busId, muted: v),
             ),
             FilterChip(
               key: Key('d5-bus-solo-$busId'),
-              label: const Text('独奏'),
+              label: Text(tr.soloLabel),
               selected: solo,
               onSelected: (v) => c.setAudioBusParams(busId, solo: v),
             ),
@@ -1031,7 +1065,7 @@ class ProfessionalInspector extends StatelessWidget {
     }
     widgets.add(
       SwitchListTile(
-        title: const Text('自动闪避（双路 PCM）'),
+        title: Text(tr.autoDucking),
         value: c.session.professionalPanelPreview['ducking'] == true,
         onChanged: c.duck,
       ),
@@ -1044,19 +1078,20 @@ class ProfessionalInspector extends StatelessWidget {
             final result = c.mix();
             c.status(
               result == null
-                  ? '未生成 PCM，未伪造混音'
-                  : 'DSP 已求值：${result.frames} 帧 ${result.channels} 声道，尚未连接播放设备',
+                  ? tr.noPcmGenerated
+                  : tr.dspEvaluated(result.frames, result.channels),
             );
           } catch (e) {
-            c.status('混音约束：$e');
+            _x55LiveStatus[c] = (kind: X55PanelStatusKind.mixConstraint, arg: '$e');
+                    c.status(tr.mixConstraint(e));
           }
         },
-        child: const Text('试听：CPU 混音求值'),
+        child: Text(tr.previewCpuMix),
       ),
     );
     widgets.add(
-      const Text(
-        '试听：单片段通道求值（不进入节目）。节目混音配置（推子、声像、动态处理、总线路由、两遍 LUFS 与 audio.gainDb 曲线已接入桌面监视器与桌面离线导出；混音页离线求值按钮仍仅做页内分析，不连接设备播放）。',
+      Text(
+        tr.mixerHonestyNote,
         key: Key('d5-mixer-scope-note'),
       ),
     );
@@ -1068,18 +1103,24 @@ class ProfessionalInspector extends StatelessWidget {
             : () {
                 try {
                   c.evaluateTimelineMix();
+                  _x55TimelineMixError[c] = null;
                 } catch (e) {
                   c.timelineMixBuffer = null;
                   c.timelineMixAudibleTracks = [];
-                  c.timelineMixNote = '时间线离线混音失败：$e';
+                  _x55TimelineMixError[c] = e;
+                  _x55LiveStatus[c] = (kind: X55PanelStatusKind.timelineMixFailed, arg: '$e');
+                  c.timelineMixNote = tr.timelineMixFailed(e);
                   c.status(c.timelineMixNote!);
                 }
               },
-        child: const Text('时间线离线混音求值'),
+        child: Text(tr.evalTimelineMix),
       ),
     );
-    if (c.timelineMixNote != null) {
-      widgets.add(Text(c.timelineMixNote!, key: const Key('d5-timeline-mix-note')));
+    if (_x55TimelineMixError[c] != null || c.timelineMixNote != null) {
+      final liveMixNote = _x55TimelineMixError[c] != null
+          ? tr.timelineMixFailed(_x55TimelineMixError[c]!)
+          : c.timelineMixNote!;
+      widgets.add(Text(liveMixNote, key: const Key('d5-timeline-mix-note')));
     }
     final selectedAudioTracks = <String>{
       for (final clip in c.session.selected)
@@ -1097,8 +1138,8 @@ class ProfessionalInspector extends StatelessWidget {
       widgets.add(
         Text(
           rows.isEmpty
-              ? '${track.id} 音量自动化：无文档增益关键帧'
-              : '${track.id} 音量自动化：${rows.map((r) => '${r['clipId']} @${r['localTime']} ${r['value']}dB ${r['interpolation']}').join('；')}',
+              ? tr.volAutoNone(track.id)
+              : tr.volAutoRows(track.id, rows.map((r) => '${r['clipId']} @${r['localTime']} ${r['value']}dB ${r['interpolation']}').join('; ')),
           key: Key('d5-automation-${track.id}'),
         ),
       );
@@ -1107,20 +1148,20 @@ class ProfessionalInspector extends StatelessWidget {
       final stored = mixerMap is Map ? mixerMap[track.id] : null;
       final m = stored is Map ? stored : const {};
       for (final spec in [
-        ('eqLowFreq', 'EQ 低频 Hz', 20.0, 500.0, 100.0),
-        ('eqLowGain', 'EQ 低频 dB', -24.0, 24.0, 0.0),
-        ('eqLowQ', 'EQ 低频 Q', 0.1, 10.0, 0.707),
-        ('eqMidFreq', 'EQ 中频 Hz', 200.0, 5000.0, 1000.0),
-        ('eqMidGain', 'EQ 中频 dB', -24.0, 24.0, 0.0),
-        ('eqMidQ', 'EQ 中频 Q', 0.1, 10.0, 1.0),
-        ('eqHighFreq', 'EQ 高频 Hz', 2000.0, 16000.0, 8000.0),
-        ('eqHighGain', 'EQ 高频 dB', -24.0, 24.0, 0.0),
-        ('eqHighQ', 'EQ 高频 Q', 0.1, 10.0, 0.707),
-        ('compThreshold', '压缩阈值 dB', -60.0, 0.0, -20.0),
-        ('compRatio', '压缩比率', 1.0, 20.0, 4.0),
-        ('compAttack', '压缩启动 ms', 0.1, 200.0, 10.0),
-        ('compRelease', '压缩释放 ms', 1.0, 1000.0, 100.0),
-        ('gateThreshold', '门限阈值 dB', -80.0, 0.0, -50.0),
+        ('eqLowFreq', tr.eqParamLabel('eqLowFreq'), 20.0, 500.0, 100.0),
+        ('eqLowGain', tr.eqParamLabel('eqLowGain'), -24.0, 24.0, 0.0),
+        ('eqLowQ', tr.eqParamLabel('eqLowQ'), 0.1, 10.0, 0.707),
+        ('eqMidFreq', tr.eqParamLabel('eqMidFreq'), 200.0, 5000.0, 1000.0),
+        ('eqMidGain', tr.eqParamLabel('eqMidGain'), -24.0, 24.0, 0.0),
+        ('eqMidQ', tr.eqParamLabel('eqMidQ'), 0.1, 10.0, 1.0),
+        ('eqHighFreq', tr.eqParamLabel('eqHighFreq'), 2000.0, 16000.0, 8000.0),
+        ('eqHighGain', tr.eqParamLabel('eqHighGain'), -24.0, 24.0, 0.0),
+        ('eqHighQ', tr.eqParamLabel('eqHighQ'), 0.1, 10.0, 0.707),
+        ('compThreshold', tr.eqParamLabel('compThreshold'), -60.0, 0.0, -20.0),
+        ('compRatio', tr.eqParamLabel('compRatio'), 1.0, 20.0, 4.0),
+        ('compAttack', tr.eqParamLabel('compAttack'), 0.1, 200.0, 10.0),
+        ('compRelease', tr.eqParamLabel('compRelease'), 1.0, 1000.0, 100.0),
+        ('gateThreshold', tr.eqParamLabel('gateThreshold'), -80.0, 0.0, -50.0),
       ]) {
         final key = spec.$1;
         final value = (m[key] as num? ?? spec.$5).toDouble().clamp(spec.$3, spec.$4);
@@ -1139,8 +1180,8 @@ class ProfessionalInspector extends StatelessWidget {
       }
     }
     widgets.add(
-      const Text(
-        '音频降噪不可用：当前没有可用的降噪后端，未显示已处理。',
+      Text(
+        tr.denoiseUnavailable,
         key: Key('d5-denoise-unavailable'),
       ),
     );
@@ -1148,13 +1189,13 @@ class ProfessionalInspector extends StatelessWidget {
       OutlinedButton(
         key: const Key('pro-detect-beats'),
         onPressed: c.pcmLoader == null ? null : c.proposeBeatCandidates,
-        child: const Text('节拍检测 → 页内候选'),
+        child: Text(tr.beatDetectBtn),
       ),
     );
     if (c.pcmLoader == null) {
       widgets.add(
-        const Text(
-          '未生成 PCM，未创建任何节拍候选',
+        Text(
+          tr.noPcmNoBeats,
           key: Key('d5-beat-disabled'),
         ),
       );
@@ -1166,13 +1207,13 @@ class ProfessionalInspector extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              '候选 ${row['timeUs']}µs · 置信度 ${row['confidence']}',
+              tr.beatCandidate(row['timeUs'] ?? '', row['confidence'] ?? ''),
               key: Key('d5-beat-candidate-$i'),
             ),
             TextButton(
               key: Key('d5-beat-remove-$i'),
               onPressed: () => c.removeBeatCandidate(i),
-              child: const Text('删除候选'),
+              child: Text(tr.deleteCandidate),
             ),
           ],
         ),
@@ -1182,13 +1223,13 @@ class ProfessionalInspector extends StatelessWidget {
       OutlinedButton(
         key: const Key('d5-beat-confirm'),
         onPressed: c.confirmBeatCandidates,
-        child: const Text('确认写入节拍标记'),
+        child: Text(tr.confirmWriteBeats),
       ),
     );
     widgets.add(
       SwitchListTile(
         key: const Key('d5-two-pass-enable'),
-        title: const Text('混音页两遍 LUFS（默认关闭）'),
+        title: Text(tr.twoPassLufsTitle),
         value: c.mixerTwoPassEnabled,
         onChanged: c.setMixerTwoPassEnabled,
       ),
@@ -1215,7 +1256,7 @@ class ProfessionalInspector extends StatelessWidget {
             : () {
                 unawaited(c.runMixerTwoPassLufsScheduled());
               },
-        child: const Text('分析离线混音两遍 LUFS'),
+        child: Text(tr.analyzeTwoPassLufs),
       ),
     );
     if (c.mixerTwoPassScheduledBusy) {
@@ -1229,13 +1270,13 @@ class ProfessionalInspector extends StatelessWidget {
             ),
           ),
           onPressed: c.cancelMixerTwoPassLufsScheduled,
-          child: const Text('取消两遍 LUFS 分析'),
+          child: Text(tr.cancelTwoPassLufs),
         ),
       );
     }
     widgets.add(
-      const Text(
-        '两遍 LUFS 配置已接入桌面监视器与桌面离线导出（默认关闭，保留手工增益）；页内分析按钮不连接设备播放，不宣称 V-024/I-060 或响度资格验收完成。',
+      Text(
+        tr.twoPassLufsNote,
         key: Key('d5-two-pass-scope'),
       ),
     );
@@ -1254,8 +1295,8 @@ class ProfessionalInspector extends StatelessWidget {
       widgets.add(
         Semantics(
           liveRegion: true,
-          child: const Text(
-            '上次两遍 LUFS 分析结果已过期，请重新分析',
+          child: Text(
+            tr.twoPassLufsStale,
             key: Key('d5-two-pass-stale'),
           ),
         ),
@@ -1268,6 +1309,7 @@ class ProfessionalInspector extends StatelessWidget {
     BuildContext context,
     ProfessionalWorkbenchController c,
   ) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final style = c.text('captionStyle', 'karaoke');
     final preview = c.evaluateDynamicCaptionPagePreview();
     final unsyncedClipWords = <doc.TimedWord>[];
@@ -1319,18 +1361,18 @@ class ProfessionalInspector extends StatelessWidget {
         .map((p) => p.assetId)
         .toList();
     return [
-      const Text('手工文字 / 均分字级时间戳；支持逐字起止数值修订与人工修订保护'),
+      Text(tr.capWordHeader),
       Text(
         c.hasAsrWordTimings
-            ? '时间戳来源：词级时间戳${c.manualEditedWordCount > 0 ? "（含 ${c.manualEditedWordCount} 个人工修订词条）" : ""} · 区间 0–${c.captionClipDurationMs}ms'
-            : '时间戳来源：均分（按片段时长均分字级时间戳）· 区间 0–${c.captionClipDurationMs}ms',
+            ? tr.capTimestampSourceWord(c.manualEditedWordCount, c.captionClipDurationMs)
+            : tr.capTimestampSourceEven(c.captionClipDurationMs),
         key: const Key('pro-caption-timing-source'),
       ),
       _SyncedCaptionTextField(
         fieldKey: ValueKey('${c.clipId}-primaryText'),
         groupUndo: true,
         session: c.session,
-        label: '主字幕文本',
+        label: tr.primaryCapLabel,
         value: c.text('primaryText', ''),
         onChanged: c.setPrimaryCaptionText,
       ),
@@ -1343,7 +1385,7 @@ class ProfessionalInspector extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '识别到新的主字幕文字：${c.pendingAsrPrimaryText}',
+                tr.pendingAsrPrimary(c.pendingAsrPrimaryText ?? ''),
                 key: const Key('pro-caption-overwrite-primary-hint'),
               ),
               OutlinedButton(
@@ -1355,7 +1397,7 @@ class ProfessionalInspector extends StatelessWidget {
                   ),
                 ),
                 onPressed: c.applyPendingAsrPrimaryText,
-                child: const Text('覆盖主字幕文字'),
+                child: Text(tr.overwritePrimaryCap),
               ),
             ],
           ),
@@ -1364,7 +1406,7 @@ class ProfessionalInspector extends StatelessWidget {
         fieldKey: ValueKey('${c.clipId}-secondaryText'),
         groupUndo: true,
         session: c.session,
-        label: '副字幕文本（双语）',
+        label: tr.secondaryCapLabel,
         value: c.text('secondaryText', ''),
         onChanged: (v) => c.set('secondaryText', v),
       ),
@@ -1372,7 +1414,7 @@ class ProfessionalInspector extends StatelessWidget {
         fieldKey: ValueKey('${c.clipId}-primaryLanguage'),
         groupUndo: true,
         session: c.session,
-        label: '主字幕语言代码（如 zh）',
+        label: tr.primaryLangLabel,
         value: c.text('primaryLanguage', 'zh'),
         onChanged: (v) => c.set('primaryLanguage', v),
       ),
@@ -1380,13 +1422,13 @@ class ProfessionalInspector extends StatelessWidget {
         fieldKey: ValueKey('${c.clipId}-secondaryLanguage'),
         groupUndo: true,
         session: c.session,
-        label: '副字幕语言代码（如 en）',
+        label: tr.secondaryLangLabel,
         value: c.text('secondaryLanguage', 'en'),
         onChanged: (v) => c.set('secondaryLanguage', v),
       ),
       _CaptionWordTimingEditor(controller: c),
       CaptionStyleThumbnailGrid(controller: c),
-      _choice(c, 'captionStyle', '动态花字', [
+      _choice(c, 'captionStyle', tr.dynamicCaptionStyle, [
         'karaoke',
         'bounce',
         'typewriter',
@@ -1402,7 +1444,7 @@ class ProfessionalInspector extends StatelessWidget {
             ),
           ),
           onPressed: c.syncDynamicCaptionToTimeline,
-          child: const Text('同步动态文字与词级时间到时间线字幕'),
+          child: Text(tr.syncCaptionBtn),
         ),
       ),
       Builder(
@@ -1422,21 +1464,21 @@ class ProfessionalInspector extends StatelessWidget {
           children: [
             Text(
               preview.synced
-                  ? '样式来源：已同步时间线字幕扩展（CaptionMotionSampler 同源求值）'
-                  : '样式来源：片段配置（尚未写入时间线，未与监视器或导出一致）',
+                  ? tr.capStyleSynced
+                  : tr.capStyleClipOnly,
             ),
             Text(
               preview.synced
                   ? (programCaptionPrefabs.isEmpty
-                      ? '同步状态：已读取关联时间线字幕的 studio.caption_motion.v2 / studio.caption_style.v1 / studio.caption_words.v1。'
-                      : '同步状态：已读取关联时间线字幕扩展；工程花字预设：${programCaptionPrefabs.join(", ")}。')
-                  : '未同步提示：当前尚未写入时间线字幕扩展，页内预览仅供参考，不代表与监视器或导出一致。',
+                      ? tr.capSyncStatusRead
+                      : tr.capSyncStatusPrefabs(programCaptionPrefabs.join(', ')))
+                  : tr.capNotSyncedHint,
               key: const Key('pro-caption-style-diff-notice'),
             ),
             Text(
               c.session.captionBurnExecutionWired
-                  ? '烧录边界：桌面端已接入合成器字幕烧录（含样式与动效，与节目监视器共用求值）；Web 端开启烧录时诚实拒绝。'
-                  : '烧录边界：字幕烧录尚未接通（captionBurnExecutionWired=false），动态字幕页预览不代表导出烧录一致。',
+                  ? tr.capBurnDesktopNote
+                  : tr.capBurnUnwiredNote,
               key: const Key('pro-caption-burnin-boundary'),
             ),
           ],
@@ -1445,7 +1487,7 @@ class ProfessionalInspector extends StatelessWidget {
         },
       ),
       Text(
-        '字级状态：$displayActiveWordIndex',
+        tr.capWordState(displayActiveWordIndex),
         key: const Key('pro-caption-state'),
       ),
       if (preview.synced && preview.motionFrame != null)
@@ -1634,6 +1676,7 @@ class _CaptionExportInlineSectionState
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = widget.controller;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1653,7 +1696,7 @@ class _CaptionExportInlineSectionState
                   ),
                 ),
                 onPressed: () => setState(() => _activeFormat = format),
-                child: Text('${format.name.toUpperCase()} 预览'),
+                child: Text(tr.formatPreviewBtn(format.name.toUpperCase())),
               ),
           ],
         ),
@@ -1677,7 +1720,7 @@ class _CaptionExportInlineSectionState
                   children: [
                     Expanded(
                       child: Text(
-                        '${fmt.name.toUpperCase()} 导出预览',
+                        tr.formatExportPreviewTitle(fmt.name.toUpperCase()),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -1687,7 +1730,7 @@ class _CaptionExportInlineSectionState
                         minWidth: EditingBayTokens.minTouch,
                         minHeight: EditingBayTokens.minTouch,
                       ),
-                      tooltip: '关闭预览',
+                      tooltip: tr.closePreviewTooltip,
                       onPressed: () => setState(() => _activeFormat = null),
                       icon: const Icon(Icons.close),
                     ),
@@ -1703,12 +1746,12 @@ class _CaptionExportInlineSectionState
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(_captionFormatLossSummary(fmt)),
+                  child: Text(_captionFormatLossSummary(fmt, tr)),
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 220),
                   child: SingleChildScrollView(
-                    child: SelectableText(_captionPreview(c, fmt)),
+                    child: SelectableText(_captionPreview(c, fmt, tr)),
                   ),
                 ),
               ],
@@ -1738,16 +1781,17 @@ Future<void> showProfessionalQueue(
     animation: c.session,
     builder: (context, _) => StatefulBuilder(
       builder: (context, update) {
+        final tr = WorkbenchProPanelsI18n.of(context);
         final resultNote = c.jobResults.values.isEmpty
             ? ''
             : c.jobResults.entries
                   .map(
                     (e) =>
-                        '${e.key}: ${e.value.cacheHit ? "缓存命中" : "新编码"} → ${e.value.outputPath}',
+                        tr.exportCacheResult(e.key, e.value.cacheHit, e.value.outputPath),
                   )
                   .join('\n');
         return AlertDialog(
-          title: const Text('渲染队列'),
+          title: Text(tr.renderQueueTitle),
           content: SizedBox(
             width: (MediaQuery.sizeOf(context).width - 64).clamp(240.0, 650.0),
             child: SingleChildScrollView(
@@ -1760,15 +1804,15 @@ Future<void> showProfessionalQueue(
                   ),
                   if (c.exportClonePresentationHints?.marksAsExportClone ==
                       true)
-                    const Text(
-                      '当前标明：导出克隆（不是编辑工程的监视器）',
+                    Text(
+                      tr.exportCloneBadge,
                       key: Key('pro-queue-export-clone-mark'),
                     ),
                   if (c.exportClonePresentationHints
                           ?.inProgressExportUsesTaskFixedContent ==
                       true)
-                    const Text(
-                      '进行中的这一次成片用的是任务开始时固定的那一版；之后的单独编辑留给之后的导出',
+                    Text(
+                      tr.exportSnapshotNote,
                       key: Key('pro-queue-export-task-fixed-mark'),
                     ),
                   if (c.exportCloneSeparateEditListText != null)
@@ -1966,7 +2010,7 @@ Future<void> showProfessionalQueue(
                             );
                             c.enqueue(preset, outputSelection: selection);
                           }),
-                          child: Text('入队 ${preset.id.name}'),
+                          child: Text(tr.enqueuePreset(preset.id.name)),
                         ),
                       TextButton(
                         key: const Key('pro-queue-run'),
@@ -1974,7 +2018,7 @@ Future<void> showProfessionalQueue(
                           await c.runQueuedJob(null);
                           update(() {});
                         },
-                        child: const Text('执行队列'),
+                        child: Text(tr.runQueue),
                       ),
                     ],
                   ),
@@ -1986,16 +2030,15 @@ Future<void> showProfessionalQueue(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            '${job.outputName} · ${job.status.name} · 进度 ${(job.progress * 100).round()}%'
-                            ' · ${c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true ? '缓存命中' : '需真实编码'}',
+                            tr.jobProgressLine(job.outputName, job.status.name, (job.progress * 100).round(), c.jobResults[job.id]?.cacheHit == true || c.jobCache[job.id]?.isFullHit == true),
                           ),
                           if (c.jobResults[job.id] != null)
                             Text(
-                              '输出：${c.jobResults[job.id]!.outputPath}',
+                              tr.outputPathLine(c.jobResults[job.id]!.outputPath),
                               key: Key('pro-queue-output-${job.id}'),
                             ),
                           if (job.errorMessage != null)
-                            Text('错误：${job.errorMessage}'),
+                            Text(tr.errorLine(job.errorMessage)),
                           Wrap(
                             children: [
                               TextButton(
@@ -2003,44 +2046,47 @@ Future<void> showProfessionalQueue(
                                   await c.runQueuedJob(job.id);
                                   update(() {});
                                 },
-                                child: const Text('开始'),
+                                child: Text(tr.btnStart),
                               ),
                               TextButton(
                                 onPressed: () => update(() {
                                   try {
                                     c.queue.pause(job.id);
                                   } catch (e) {
-                                    c.status('队列约束：$e');
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
-                                child: const Text('暂停'),
+                                child: Text(tr.btnPause),
                               ),
                               TextButton(
                                 onPressed: () => update(() {
                                   try {
                                     c.queue.resume(job.id);
                                   } catch (e) {
-                                    c.status('队列约束：$e');
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
-                                child: const Text('恢复'),
+                                child: Text(tr.btnResume),
                               ),
                               TextButton(
                                 onPressed: () async {
                                   await c.cancelRender(job.id);
                                   update(() {});
                                 },
-                                child: const Text('取消'),
+                                child: Text(tr.btnCancel),
                               ),
                               TextButton(
                                 onPressed: () => update(() {
                                   try {
                                     c.queue.retry(job.id);
                                   } catch (e) {
-                                    c.status('队列约束：$e');
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
-                                child: const Text('重试'),
+                                child: Text(tr.btnRetry),
                               ),
                             ],
                           ),
@@ -2078,7 +2124,7 @@ Future<void> showProfessionalQueue(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('关闭'),
+              child: Text(tr.btnClose),
             ),
           ],
         );
@@ -2092,26 +2138,24 @@ Future<void> showProfessionalQueue(
   });
 }
 
-String _captionFormatLossSummary(doc.CaptionFormat format) => switch (format) {
+String _captionFormatLossSummary(doc.CaptionFormat format, WorkbenchProPanelsI18n tr) => switch (format) {
   doc.CaptionFormat.srt =>
-    'SRT 支持子集：起止时间轴、主/副双语纯文本分段。\n'
-        '格式损失项：丢失字级高亮/卡拉OK时间戳、动态花字（karaoke/bounce/typewriter）、字体/颜色/描边与排版位置。',
+    tr.srtSubsetNote,
   doc.CaptionFormat.vtt =>
-    'VTT 支持子集：WebVTT 时间轴、主/副双语文本与基础 cue 注释。\n'
-        '格式损失项：丢失字级卡拉OK动效（bounce/typewriter）、自定义字体嵌入与完整 ASS 排版样式。',
+    tr.vttSubsetNote,
   doc.CaptionFormat.ass =>
-    'ASS 支持子集：主/副双语样式段、\\kf 字级卡拉OK时间标签与显式字体布局策略。\n'
-        '格式损失项：丢失非卡拉OK动态花字（bounce/typewriter 动画曲线）；无显式字体准入策略时拒绝导出，不保证任意 ASS 无损往返。',
+    tr.assSubsetNote,
 };
 
 String _captionPreview(
   ProfessionalWorkbenchController c,
   doc.CaptionFormat format,
+  WorkbenchProPanelsI18n tr,
 ) {
   try {
     return c.captionExport(format);
   } catch (e) {
-    return '导出约束：$e；ASS 需注入实际字体准入策略，未伪造字体可用性。';
+    return tr.exportConstraintNote(e);
   }
 }
 
@@ -2240,6 +2284,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final tr = WorkbenchProPanelsI18n.of(context);
     final entries = controller.captionWordEntries();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2247,7 +2292,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
       children: [
         const SizedBox(height: 8),
         Text(
-          '逐字起止时间数值编辑（毫秒，范围 0–${controller.captionClipDurationMs}ms；提交或失焦合成一步撤销）',
+          tr.wordTimingHeader(controller.captionClipDurationMs),
           key: const Key('pro-caption-word-editor-title'),
         ),
         if (controller.hasPendingAsrWordConflict)
@@ -2265,7 +2310,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('存在人工修订词条，新识别文本无法对齐，请选择是否覆盖词级时间（不修改主字幕文字）：'),
+                Text(tr.asrWordConflictPrompt),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -2280,7 +2325,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
                         ),
                       ),
                       onPressed: controller.confirmOverwriteManualAsrWords,
-                      child: const Text('覆盖'),
+                      child: Text(tr.btnOverwrite),
                     ),
                     OutlinedButton(
                       key: const Key('pro-caption-asr-words-keep'),
@@ -2291,7 +2336,7 @@ class _CaptionWordTimingEditor extends StatelessWidget {
                         ),
                       ),
                       onPressed: controller.keepManualAsrWords,
-                      child: const Text('保留原词级时间'),
+                      child: Text(tr.btnKeepWordTiming),
                     ),
                   ],
                 ),
@@ -2308,9 +2353,9 @@ class _CaptionWordTimingEditor extends StatelessWidget {
             ),
           ),
         if (entries.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 4),
-            child: Text('暂无字级词条，请先输入主字幕文本或运行本地 Whisper 识别。'),
+            child: Text(tr.noWordEntriesHint),
           )
         else
           for (var i = 0; i < entries.length; i++)
@@ -2409,6 +2454,7 @@ class _CaptionWordTimingRowState extends State<_CaptionWordTimingRow> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Wrap(
@@ -2419,7 +2465,7 @@ class _CaptionWordTimingRowState extends State<_CaptionWordTimingRow> {
           Text('#${widget.index + 1} ${widget.text}'),
           if (widget.manualEdited)
             Text(
-              '人工修订',
+              tr.manualEditedBadge,
               key: Key('pro-caption-word-manual-${widget.index}'),
               style: const TextStyle(color: Colors.amberAccent, fontSize: 12),
             ),
@@ -2434,8 +2480,8 @@ class _CaptionWordTimingRowState extends State<_CaptionWordTimingRow> {
               controller: _startController,
               focusNode: _startFocus,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '起(ms)',
+              decoration: InputDecoration(
+                labelText: tr.startMsLabel,
                 isDense: true,
               ),
               onSubmitted: (_) => _commit(),
@@ -2452,8 +2498,8 @@ class _CaptionWordTimingRowState extends State<_CaptionWordTimingRow> {
               controller: _endController,
               focusNode: _endFocus,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: '止(ms)',
+              decoration: InputDecoration(
+                labelText: tr.endMsLabel,
                 isDense: true,
               ),
               onSubmitted: (_) => _commit(),
@@ -2557,6 +2603,7 @@ class U5PanelEditSessionControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = controller;
     if (!active) {
       return Padding(
@@ -2565,8 +2612,8 @@ class U5PanelEditSessionControls extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: _button(
             buttonKey: const Key('u5-panel-session-open-btn'),
-            text: '面板编辑',
-            semanticLabel: '开始面板编辑：修改后可 ✕ 取消 或 ✓ 应用',
+            text: tr.panelEditBtn,
+            semanticLabel: tr.panelEditSem,
             foreground: Color(palette.textPrimary),
             background: Color(palette.surfaceRaised),
             borderColor: Color(palette.hairline),
@@ -2577,26 +2624,26 @@ class U5PanelEditSessionControls extends StatelessWidget {
     }
 
     final label = c.session.activePanelSessionLabel ?? tab;
-    final displayLabel = label.isEmpty ? '面板编辑' : '$label面板';
+    final displayLabel = tr.panelDisplayLabel(label);
     final pendingLeave = c.pendingLeaveLabel;
     final pending = c.pendingInspectorTab;
     final String statusText;
     if (pendingLeave != null && pendingLeave.isNotEmpty) {
-      statusText = '离开至「$pendingLeave」前请先应用或取消当前修改';
+      statusText = tr.pendingLeavePrompt(pendingLeave);
     } else if (pending != null && pending.isNotEmpty) {
-      statusText = '切换至「$pending」前请先应用或取消当前修改';
+      statusText = tr.pendingSwitchPrompt(pending);
     } else if (c.session.activePanelSessionHasChanges) {
       statusText =
-          '$displayLabel · 未应用修改（${c.session.activePanelSessionOpCount} 项预览）';
+          tr.unappliedPreviewStatus(displayLabel, c.session.activePanelSessionOpCount);
     } else {
-      statusText = '$displayLabel · 实时预览中';
+      statusText = tr.livePreviewStatus(displayLabel);
     }
 
     final isPendingLeave = pendingLeave != null && pendingLeave.isNotEmpty;
     final cancelBtn = _button(
       buttonKey: const Key('panel-session-cancel-btn'),
-      text: isPendingLeave ? '取消并离开' : '✕ 取消',
-      semanticLabel: isPendingLeave ? '取消并离开$displayLabel' : '取消$displayLabel修改',
+      text: tr.cancelEditBtn(isPendingLeave),
+      semanticLabel: tr.cancelEditSem(isPendingLeave, displayLabel),
       foreground: Color(palette.textPrimary),
       background: Color(palette.surfaceRaised),
       borderColor: Color(palette.hairline),
@@ -2609,8 +2656,8 @@ class U5PanelEditSessionControls extends StatelessWidget {
     );
     final applyBtn = _button(
       buttonKey: const Key('panel-session-apply-btn'),
-      text: isPendingLeave ? '应用并离开' : '✓ 应用',
-      semanticLabel: isPendingLeave ? '应用并离开$displayLabel' : '应用$displayLabel修改',
+      text: tr.applyEditBtn(isPendingLeave),
+      semanticLabel: tr.applyEditSem(isPendingLeave, displayLabel),
       foreground: Color(palette.onAccent),
       background: Color(palette.accent),
       borderColor: Color(palette.accent),
@@ -2808,7 +2855,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
           invert: invert,
           enabled: enabled,
         ),
-        '已更新片段蒙版',
+        WorkbenchProPanelsI18n.of(context).maskUpdated,
       );
     } else if (existing != null) {
       _commit(
@@ -2818,7 +2865,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
           invert: invert,
           enabled: enabled,
         ),
-        '已添加片段蒙版',
+        WorkbenchProPanelsI18n.of(context).maskAdded,
       );
     } else {
       _commit(
@@ -2829,7 +2876,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
           invert: invert,
           enabled: enabled,
         ),
-        '已添加片段蒙版',
+        WorkbenchProPanelsI18n.of(context).maskAdded,
       );
     }
   }
@@ -2852,6 +2899,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = widget.controller;
     final clipId = c.clipId;
     final mask = clipId == 'none' ? null : _currentMask(clipId);
@@ -2872,12 +2920,12 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '文档级 mask 效果为未来节目渲染与 PEC 的权威结构。占位元数据，未渲染遮罩。',
-            key: Key('d3-document-mask-placeholder'),
+          Text(
+            tr.docMaskPlaceholderNote,
+            key: const Key('d3-document-mask-placeholder'),
           ),
           Text(
-            mask == null ? '片段蒙版 · 未添加' : '片段蒙版 · 已添加',
+            tr.docMaskStatus(mask != null),
             key: const Key('u5-clip-mask-status'),
             style: TextStyle(color: Color(_palette.textPrimary),
               fontWeight: FontWeight.w600,
@@ -2895,7 +2943,7 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
                   onPressed: clipId == 'none'
                       ? null
                       : () => _setMask(clipId, invert: false, enabled: true),
-                  child: const Text('添加蒙版'),
+                  child: Text(tr.btnAddMask),
                 )
               else ...[
                 OutlinedButton(
@@ -2903,23 +2951,23 @@ class _InspectorClipMaskControlsState extends State<InspectorClipMaskControls> {
                   style: _style(primary: invert),
                   onPressed: () =>
                       _setMask(clipId, invert: !invert, enabled: enabled),
-                  child: Text(invert ? '反转：开' : '反转：关'),
+                  child: Text(tr.maskInvertToggle(invert)),
                 ),
                 OutlinedButton(
                   key: const Key('u5-clip-mask-enabled-toggle'),
                   style: _style(primary: enabled),
                   onPressed: () =>
                       _setMask(clipId, invert: invert, enabled: !enabled),
-                  child: Text(enabled ? '蒙版：启用' : '蒙版：停用'),
+                  child: Text(tr.maskEnabledToggle(enabled)),
                 ),
                 OutlinedButton(
                   key: const Key('u5-clip-mask-remove-btn'),
                   style: _style(),
                   onPressed: () => _commit(
                     doc.RemoveClipMask(clipId),
-                    '已移除片段蒙版',
+                    WorkbenchProPanelsI18n.of(context).maskRemoved,
                   ),
-                  child: const Text('移除蒙版'),
+                  child: Text(tr.btnRemoveMask),
                 ),
               ],
             ],
@@ -3441,6 +3489,7 @@ class _ColorWheelChannelFieldState extends State<_ColorWheelChannelField> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final currentFinal = _currentFinal;
     if (_lastObservedFinal != null &&
         (_lastObservedFinal! - currentFinal).abs() > 1e-9) {
@@ -3473,7 +3522,7 @@ class _ColorWheelChannelFieldState extends State<_ColorWheelChannelField> {
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  '已夹取',
+                  tr.clampedLabel,
                   key: Key(
                     'pro-color-clamped-${widget.spec.group}-${widget.channel}',
                   ),
@@ -3542,6 +3591,7 @@ class _StageCubeLutControlsState extends State<_StageCubeLutControls> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = widget.controller;
     final stage = widget.stage;
     final stored = c.config['${stage}Data'];
@@ -3558,11 +3608,11 @@ class _StageCubeLutControlsState extends State<_StageCubeLutControls> {
                   if (text == null) return;
                   _apply(text);
                 },
-          child: const Text('选择 .cube 文件'),
+          child: Text(tr.pickCubeFile),
         ),
         if (widget.picker == null)
           Text(
-            '此平台未配置文件选择器，请在下方粘贴 .cube 文本',
+            tr.noFilePickerPasteCube,
             key: Key('pro-$stage-picker-unavailable'),
           ),
         TextField(
@@ -3570,14 +3620,14 @@ class _StageCubeLutControlsState extends State<_StageCubeLutControls> {
           controller: paste,
           minLines: 2,
           maxLines: 4,
-          decoration: const InputDecoration(labelText: '粘贴 .cube 文本'),
+          decoration: InputDecoration(labelText: tr.pasteCubeLabel),
         ),
         TextButton(
           key: Key('pro-$stage-apply-cube'),
           onPressed: () => _apply(paste.text),
-          child: const Text('应用粘贴的 .cube'),
+          child: Text(tr.applyPastedCube),
         ),
-        if (name.isNotEmpty) Text('已导入 $stage：$name', key: Key('pro-$stage-imported')),
+        if (name.isNotEmpty) Text(tr.importedCube(stage, name), key: Key('pro-$stage-imported')),
         if (error != null || c.lutImportErrors[stage] != null)
           Text(
             error ?? c.lutImportErrors[stage]!,
@@ -3585,11 +3635,11 @@ class _StageCubeLutControlsState extends State<_StageCubeLutControls> {
           ),
         SwitchListTile(
           key: Key('pro-$stage-bypass'),
-          title: Text('$stage 旁路'),
+          title: Text(tr.stageBypass(stage)),
           value: c.config['${stage}Bypass'] == true,
           onChanged: (v) => c.set('${stage}Bypass', v),
         ),
-        Text('$stage 强度 ${c.number('${stage}Strength', 1).toStringAsFixed(2)}'),
+        Text(tr.stageStrength(stage, c.number('${stage}Strength', 1).toStringAsFixed(2))),
         Slider(
           key: Key('pro-$stage-strength'),
           min: 0,
@@ -3646,6 +3696,7 @@ class _CurveEditorState extends State<_CurveEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = WorkbenchProPanelsI18n.of(context);
     final c = widget.controller;
     final points = c.curvePoints(widget.curveKey);
     if (selected >= points.length) selected = points.length - 1;
@@ -3722,7 +3773,7 @@ class _CurveEditorState extends State<_CurveEditor> {
             TextButton(
               key: Key('pro-curve-${widget.curveKey}-apply'),
               onPressed: _applyNumeric,
-              child: const Text('应用数值'),
+              child: Text(tr.btnApplyValues),
             ),
             TextButton(
               key: Key('pro-curve-${widget.curveKey}-add'),
@@ -3730,7 +3781,7 @@ class _CurveEditorState extends State<_CurveEditor> {
                 c.addCurvePoint(widget.curveKey);
                 setState(_syncInputs);
               },
-              child: const Text('添加点'),
+              child: Text(tr.btnAddPoint),
             ),
             TextButton(
               key: Key('pro-curve-${widget.curveKey}-delete'),
@@ -3738,7 +3789,7 @@ class _CurveEditorState extends State<_CurveEditor> {
                 c.deleteCurvePoint(widget.curveKey, selected);
                 setState(_syncInputs);
               },
-              child: const Text('删除点'),
+              child: Text(tr.btnRemovePoint),
             ),
           ],
         ),
@@ -3838,3 +3889,37 @@ class _CurveDragRecognizer extends OneSequenceGestureRecognizer {
   void didStopTrackingLastPointer(int pointer) {}
 }
 
+
+enum X55PanelStatusKind {
+  none,
+  edgeIn,
+  edgeOut,
+  seqBgUpdated,
+  mixConstraint,
+  queueConstraint,
+  timelineMixFailed,
+}
+
+final Expando<({X55PanelStatusKind kind, String arg})> _x55LiveStatus =
+    Expando<({X55PanelStatusKind kind, String arg})>('x55_live_status');
+final Expando<Object> _x55TimelineMixError =
+    Expando<Object>('x55_timeline_mix_error');
+
+/// Evaluates the latest X55 panel feedback message live for [locale] at build() time.
+String? x55LocalizedPanelStatus(
+  ProfessionalWorkbenchController controller,
+  StudioUiLocale locale,
+) {
+  final entry = _x55LiveStatus[controller];
+  if (entry == null || entry.kind == X55PanelStatusKind.none) return null;
+  final tr = WorkbenchProPanelsI18n(locale);
+  return switch (entry.kind) {
+    X55PanelStatusKind.none => null,
+    X55PanelStatusKind.edgeIn => tr.statusEdgeChanged(true),
+    X55PanelStatusKind.edgeOut => tr.statusEdgeChanged(false),
+    X55PanelStatusKind.seqBgUpdated => tr.seqBgUpdated,
+    X55PanelStatusKind.mixConstraint => tr.mixConstraint(entry.arg),
+    X55PanelStatusKind.queueConstraint => tr.queueConstraint(entry.arg),
+    X55PanelStatusKind.timelineMixFailed => tr.timelineMixFailed(entry.arg),
+  };
+}
