@@ -983,17 +983,11 @@ void main() {
           code: 'CLIP_COLOR_GRADE_LUT_INVALID',
           path: null,
         ),
-        'mask': (
+        'invalid mask': (
           map: 'clipMotionMasksByClipId',
-          config: {'mask': 'circle'},
-          code: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          path: 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
-        ),
-        'motion': (
-          map: 'clipMotionMasksByClipId',
-          config: _motion(),
-          code: 'UNSUPPORTED_EDIT_TECHNIQUE',
-          path: 'NEST_SNAPSHOT_EFFECT_UNSUPPORTED',
+          config: {'mask': 'hexagon'},
+          code: 'CLIP_MOTION_MASK_INVALID',
+          path: null,
         ),
         'inner adjustment': (
           map: 'clipAdjustmentLayersByClipId',
@@ -1038,6 +1032,77 @@ void main() {
           path: entry.value.path,
         );
       });
+    }
+  }
+
+  // PEC 2-c3-b3: leaf shape mask and motion mask on the depth-2 transparent
+  // single-leaf compound render in preview and both exports, byte-identical.
+  final c3b3Supported = <String, J>{
+    'mask': {'mask': 'circle'},
+    'motion': _motion(),
+  };
+  for (final layout in ['single', 'bottom', 'upper']) {
+    for (final entry in c3b3Supported.entries) {
+      testWidgets(
+        'T3: $layout renders supported ${entry.key} in preview and both exports',
+        (tester) async {
+          final p = _Product(_flat(layout: layout));
+          p.set('leaf-v1', {...entry.value});
+          p.compound();
+          final snaps = await _both(tester, p);
+          for (final s in [snaps.$1, snaps.$2]) {
+            expect(
+              (s.clipMotionMasksByClipId ?? const {})['leaf-v1'],
+              equals(entry.value),
+            );
+          }
+          Future<ProgramFramePixels> compose(
+            ProjectDocument doc,
+            NormalizedTimelineSnapshot snap,
+          ) => S1ProgramCompositor(
+            canvasWidth: 8,
+            canvasHeight: 8,
+            rgbaToYuv420: fakeProgramRgbaToYuv420,
+            nativeFrameSource: _source(doc, _src).call,
+          ).composePixels(
+            ProgramCompositorInput(
+              snapshot: snap,
+              deliveryFrameIndex: 0,
+              limiterChoice: const ProgramLimiterChoice(enabled: false),
+            ),
+          );
+          final preview = await compose(p.c.nleDocument, snaps.$1);
+          final frozenDoc = ProjectDocument.fromJson(
+            p.c.debugExportFixedProjectJson!,
+          );
+          final frozenExport = await compose(frozenDoc, snaps.$2);
+          _samePixels(preview, frozenExport);
+
+          final encoded = await tester.runAsync(
+            () => encodeS1ProgramFrameSequence(
+              compositor: S1ProgramCompositor(
+                canvasWidth: 8,
+                canvasHeight: 8,
+                rgbaToYuv420: fakeProgramRgbaToYuv420,
+                nativeFrameSource: _source(frozenDoc, _src).call,
+              ),
+              snapshot: snaps.$2,
+              frameCount: 1,
+              outputPath: '${p.tmp.path}/c3b3-${entry.key}-$layout.mp4',
+              fpsNum: 10,
+              fpsDen: 1,
+              captureFrames: const [0],
+            ),
+          );
+          expect(encoded, isNotNull);
+          final caps = encoded!['preEncoderRgbaDiagnostic'] as List;
+          expect(
+            ((caps.single as Map)['rgba'] as List).cast<int>(),
+            orderedEquals(preview.rgba),
+          );
+
+        },
+      );
     }
   }
 
