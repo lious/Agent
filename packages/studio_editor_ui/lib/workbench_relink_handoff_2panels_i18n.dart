@@ -69,7 +69,20 @@ final class WorkbenchRelinkHandoffI18n {
 
   static String stepLabelZh(int stepIndex) => stepLabel(stepIndex, StudioUiLocale.zhHans);
 
-  static List<String> get honestyLocksZh => honestyLocks(StudioUiLocale.zhHans);
+  static const List<String> honestyLocksZh = <String>[
+    'directRtcAvailable == false（直连 RTC 受托管网络策略不可用）',
+    'sixPlatformVerified == false（仅云端 Linux 口径，非六端/真机验收）',
+    'previewExportConsistent == false（预览与导出整体尚未一致）',
+  ];
+
+  static String? localizeJobTitleZh(String rawTitleZh, StudioUiLocale locale) {
+    for (final kind in A53RelinkHandoffJobKind.values) {
+      if (rawTitleZh == jobTitle(kind, locale: StudioUiLocale.zhHans)) {
+        return jobTitle(kind, locale: locale);
+      }
+    }
+    return null;
+  }
 
   static String stepLabel(int stepIndex, StudioUiLocale locale) {
     return switch (locale) {
@@ -103,11 +116,7 @@ final class WorkbenchRelinkHandoffI18n {
 
   static List<String> honestyLocks(StudioUiLocale locale) {
     return switch (locale) {
-      StudioUiLocale.zhHans => const <String>[
-        'directRtcAvailable == false（直连 RTC 受托管网络策略不可用）',
-        'sixPlatformVerified == false（仅云端 Linux 口径，非六端/真机验收）',
-        'previewExportConsistent == false（预览与导出整体尚未一致）',
-      ],
+      StudioUiLocale.zhHans => honestyLocksZh,
       StudioUiLocale.en => const <String>[
         'directRtcAvailable == false (Direct RTC unavailable under hosted network policy)',
         'sixPlatformVerified == false (Cloud Linux scope only; not 6-platform/physical device sign-off)',

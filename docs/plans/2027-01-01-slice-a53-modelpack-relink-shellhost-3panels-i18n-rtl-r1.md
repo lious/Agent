@@ -65,3 +65,10 @@
   - **纯 RED 基线**：零 `lib/` 改动下 `test/workbench_relink_handoff_2panels_i18n_rtl_a53_20270101_test.dart` 仅引用既有公开符号，干净编译、运行时断言失败（`+3 -3`，`A53_PURE_RED_EXIT_CODE=1`）。
   - **GREEN 实现**：新增 `workbench_relink_handoff_2panels_i18n.dart`，清零 `offline_media_relink_panel.dart`（3 行）与 `cross_device_project_handoff_panel.dart`（7 行）共 10 行非注释中文，通过窄化 re-export 保持 `cross_device_project_handoff_panel.dart` 既有 10 条 import 约束（兼容 X34 T5）与零多余 import；补齐 2 处常驻纯技术 LTR 守卫（`a53_offline_relink_technical_ltr` / `a53_handoff_panel_technical_ltr`，后者原样保留 `directRtcAvailable == false` / `sixPlatformVerified == false` / `previewExportConsistent == false`）。
   - **静态分析与串行实测（`--concurrency=1`）**：`flutter analyze --no-pub` 4 项 `No issues found!`；串行 5 套件 **`27/27 All tests passed!`**（`A53 6/6` + `X43 6/6` + `C48 5/5` + `X35 5/5` + `X34 5/5`）。
+- **R4（2027-01-01，回应 `@啾啾` R3 审查 2 项意见，范围由 5 文件扩至 6 文件，零冲突）**：
+  - **修改文档与章节**：本规划文档第六节（记录扩入 `packages/studio_editor_ui/lib/background_task_center_panel.dart` 共 6 文件）。
+  - **改前**：4 类后台任务标题仅通过 `metadata['titleZh']` 传入且 `BackgroundTaskCenterPanel` 未翻译，`CrossDeviceProjectHandoffPanel.honestyLocks` 为 getter，T2 未渲染真实后台任务中心。
+  - **改后**：
+    1. 扩入 `packages/studio_editor_ui/lib/background_task_center_panel.dart`（与 `M68`/`C52`/`PEC` 零重叠），在 `_localizeItemTitle()` 中接入 `WorkbenchRelinkHandoffI18n.localizeJobTitleZh()`，使全部 4 类后台任务标题（`重新链接素材`/`替换素材`/`批量同目录重链`/`收纳解包归档到工程目录` 及其 `· targetLabel` 组合）在真实 `BackgroundTaskCenterPanel` UI 中随 5 语实时热切；T2 入队全部 4 类任务并渲染 `BackgroundTaskCenterPanel` 逐语种断言真实渲染译文。
+    2. `WorkbenchRelinkHandoffI18n.honestyLocksZh` 改为 `static const List<String>`，`CrossDeviceProjectHandoffPanel.honestyLocks` 恢复为 `static const List<String>`，完全保持公开接口兼容且源码仍为 0 非注释中文。
+  - **静态分析与串行实测（`--concurrency=1`）**：`flutter analyze --no-pub` 5 项 `No issues found!`；串行 6 套件 **`34/34 All tests passed!`**（`A53 6/6` + `X43 6/6` + `C48 5/5` + `X35 5/5` + `X34 5/5` + `A51 7/7`）。

@@ -92,7 +92,7 @@ class CrossDeviceProjectHandoffPanel extends StatefulWidget {
       Key('cross-device-handoff-card-${step.name}');
 
   /// Non-dismissible honesty locks required across all cross-device surfaces.
-  static List<String> get honestyLocks =>
+  static const List<String> honestyLocks =
       WorkbenchRelinkHandoffI18n.honestyLocksZh;
 
   /// Six structured permanent honesty locks driving deterministic summaries.

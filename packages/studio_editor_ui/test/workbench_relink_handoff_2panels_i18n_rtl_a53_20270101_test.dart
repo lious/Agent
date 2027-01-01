@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studio_editor_ui/background_task_center_panel.dart';
 import 'package:studio_editor_ui/cross_device_project_handoff_panel.dart';
 import 'package:studio_editor_ui/offline_media_relink_panel.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
@@ -141,6 +142,26 @@ void main() {
       'T2: 5-locale bidirectional hot switch updates both panels with zero CJK in en/es/ar and preserves raw media names',
       (tester) async {
         final session = _buildOfflineSession();
+        // Enqueue all 4 A53 background jobs so BackgroundTaskCenterPanel renders them live.
+        final now = DateTime.utc(2027, 1, 1);
+        for (final kind in A53RelinkHandoffJobKind.values) {
+          session.backgroundScheduler.enqueue(
+            BackgroundMediaJobRequest(
+              fingerprint: 'a53-test-${kind.name}',
+              priority: MediaJobPriority.playheadDirtyPrerender,
+              kind: kind == A53RelinkHandoffJobKind.adoptUnpackedArchive
+                  ? BackgroundTaskKind.projectArchive
+                  : BackgroundTaskKind.sourceProbe,
+              estimatedBytes: 256 * 1024,
+              userInitiated: true,
+              createdAt: now,
+              metadata: {
+                'operation': kind.name,
+                'titleZh': WorkbenchRelinkHandoffI18n.jobTitle(kind),
+              },
+            ),
+          );
+        }
         final localeStore = WorkbenchLocaleStore(initial: StudioUiLocale.zhHans);
         final themeController = EditingBayThemeController();
         addTearDown(session.dispose);
@@ -156,6 +177,13 @@ void main() {
               children: [
                 OfflineMediaRelinkPanel(session: session),
                 CrossDeviceProjectHandoffPanel(session: session),
+                SizedBox(
+                  height: 480,
+                  child: BackgroundTaskCenterPanel(
+                    controller: session.professional,
+                    onClose: () {},
+                  ),
+                ),
               ],
             ),
           ),
@@ -178,6 +206,17 @@ void main() {
             texts.any((t) => t.contains('directRtcAvailable == false')),
             isTrue,
           );
+          for (final kind in A53RelinkHandoffJobKind.values) {
+            final expectedJobTitle = WorkbenchRelinkHandoffI18n.jobTitle(
+              kind,
+              locale: locale,
+            );
+            expect(
+              texts.any((t) => t.contains(expectedJobTitle)),
+              isTrue,
+              reason: 'Missing localized job title "$expectedJobTitle" in $locale',
+            );
+          }
           if (locale == StudioUiLocale.en ||
               locale == StudioUiLocale.es ||
               locale == StudioUiLocale.ar) {
