@@ -18,35 +18,43 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+
 import 'caption_batch_i18n.dart';
+import 'caption_batch_pro_timeline_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 
 const double _kMinTouch = EditingBayTokens.minTouch;
 
 /// Supported sidecar export preview modes.
 enum CaptionSidecarPreviewMode {
-  srt('SRT', doc.CaptionFormat.srt, false),
-  vtt('VTT', doc.CaptionFormat.vtt, false),
-  assStatic('ASS 静态', doc.CaptionFormat.ass, false),
-  assAnimated('ASS 动效', doc.CaptionFormat.ass, true);
+  srt(doc.CaptionFormat.srt, false),
+  vtt(doc.CaptionFormat.vtt, false),
+  assStatic(doc.CaptionFormat.ass, false),
+  assAnimated(doc.CaptionFormat.ass, true);
 
-  const CaptionSidecarPreviewMode(this.label, this.format, this.includeMotion);
+  const CaptionSidecarPreviewMode(this.format, this.includeMotion);
 
-  final String label;
   final doc.CaptionFormat format;
   final bool includeMotion;
+
+  String get label => localizedLabel(StudioUiLocale.zhHans);
+
+  String localizedLabel(StudioUiLocale locale) =>
+      CaptionBatchProTimelineStrings(locale).previewModeLabel(name);
 }
 
 /// CapCut-aligned inline cue filter modes for [CaptionBatchDiagnosticsPanel].
 enum CaptionBatchCueFilter {
-  all('全部'),
-  manual('已手改'),
-  unlocked('未手改'),
-  overlaps('重叠');
+  all,
+  manual,
+  unlocked,
+  overlaps;
 
-  const CaptionBatchCueFilter(this.label);
+  String get label => localizedLabel(StudioUiLocale.zhHans);
 
-  final String label;
+  String localizedLabel(StudioUiLocale locale) =>
+      CaptionBatchProTimelineStrings(locale).cueFilterLabel(name);
 }
 
 /// CapCut-aligned batch caption editor + I-010 diagnostics + sidecar export
@@ -242,7 +250,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         cues: cues,
         rightCueId: null,
         splitAt: null,
-        errorMessage: '未找到待拆分字幕条目（$targetId）',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).splitTargetNotFound(targetId),
       );
     }
     final cue = cues[idx];
@@ -252,7 +260,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         cues: cues,
         rightCueId: null,
         splitAt: null,
-        errorMessage: '字幕时长不足，无法拆分',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).splitDurationTooShort,
       );
     }
     final usePlayhead =
@@ -265,7 +273,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         cues: cues,
         rightCueId: null,
         splitAt: null,
-        errorMessage: '拆分点不在字幕有效时间范围内',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).splitPointOutOfRange,
       );
     }
     final existingIds = <String>{for (final c in cues) c.id};
@@ -289,7 +297,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
           cues: cues,
           rightCueId: null,
           splitAt: null,
-          errorMessage: '当前字幕仅含 1 个字素，无法继续拆分',
+          errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).splitSingleGrapheme,
         );
       }
       final ratio = (at - cue.range.start) / cue.range.duration;
@@ -379,14 +387,14 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       return (
         cues: cues,
         mergedNextCueId: null,
-        errorMessage: '未找到待合并字幕条目（$targetId）',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).mergeTargetNotFound(targetId),
       );
     }
     if (idx + 1 >= cues.length) {
       return (
         cues: cues,
         mergedNextCueId: null,
-        errorMessage: '当前字幕已是最后一条，无可合并的下一条字幕',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).mergeLastCue,
       );
     }
     final first = cues[idx];
@@ -402,7 +410,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       return (
         cues: cues,
         mergedNextCueId: null,
-        errorMessage: '合并后字幕时长无效',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).mergeInvalidDuration,
       );
     }
     final mergedText = _joinMergedCaptionText(first.text, second.text);
@@ -410,7 +418,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       return (
         cues: cues,
         mergedNextCueId: null,
-        errorMessage: '合并后字幕超过 4096 字符上限，已拦截合并',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).mergeExceedsMaxLength,
       );
     }
     var mergedAnchorKind = 'absolute';
@@ -499,7 +507,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     List<doc.CaptionCue> cues, {
     required doc.Q playhead,
     doc.Q? defaultDuration,
-    String defaultText = '新字幕',
+    String? defaultText,
   }) {
     final zero = doc.Q.of(0);
     final start = playhead < zero ? zero : playhead;
@@ -513,7 +521,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
           insertedCueId: null,
           startAt: null,
           errorMessage:
-              '播放头位于已有字幕（${existing.id}）区间内，请先移动播放头或使用拆分',
+              const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).insertPlayheadInsideExisting(existing.id),
         );
       }
     }
@@ -531,7 +539,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
         cues: cues,
         insertedCueId: null,
         startAt: null,
-        errorMessage: '播放头位置无可用时间间隙，无法新增字幕',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).insertNoAvailableGap,
       );
     }
     final existingIds = <String>{for (final c in cues) c.id};
@@ -544,7 +552,9 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
     final inserted = doc.CaptionCue(
       nextId,
       doc.TimeRange(start, duration),
-      defaultText,
+      defaultText ??
+          const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans)
+              .defaultNewCueText,
       manualFields: const {'text', 'timing'},
     );
     final updated = <doc.CaptionCue>[...cues, inserted]
@@ -577,7 +587,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
       return (
         cues: cues,
         nextSelectedCueId: null,
-        errorMessage: '未找到待删除字幕条目（$targetId）',
+        errorMessage: const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).deleteTargetNotFound(targetId),
       );
     }
     final updated = <doc.CaptionCue>[
@@ -643,7 +653,7 @@ class CaptionBatchDiagnosticsPanel extends StatefulWidget {
           cues: cues,
           fixedCount: 0,
           errorMessage:
-              '无法自动消除重叠：条目 ${current.id} 与 ${next.id} 起点相同，请先手动调整时码',
+              const CaptionBatchProTimelineStrings(StudioUiLocale.zhHans).overlapSameStartBlocked(current.id, next.id),
         );
       }
       var nextAnchorKind = current.anchorKind;
@@ -748,17 +758,17 @@ class _CaptionBatchDiagnosticsPanelState
   doc.CaptionFormat _importFormat = doc.CaptionFormat.srt;
   doc.CaptionSidecarImportMergeMode _importMode =
       doc.CaptionSidecarImportMergeMode.appendNonOverlapping;
-  String? _importResultText;
+  String Function(CaptionBatchProTimelineStrings)? _importResultBuilder;
   bool _importResultIsError = false;
   String _selectedStylePresetId = 'standard';
-  String? _styleResultText;
+  String Function(CaptionBatchProTimelineStrings)? _styleResultBuilder;
   bool _styleResultIsError = false;
   String? _selectedCueId;
   String? _lastSyncedCueText;
   CaptionSidecarPreviewMode _previewMode = CaptionSidecarPreviewMode.srt;
   CaptionBatchCueFilter _cueFilter = CaptionBatchCueFilter.all;
   bool _copiedSummary = false;
-  String? _statusMessage;
+  String Function(CaptionBatchProTimelineStrings)? _statusBuilder;
   bool _statusIsError = false;
 
   @override
@@ -835,7 +845,7 @@ class _CaptionBatchDiagnosticsPanelState
       _lastSyncedCueText = cue.text;
       _textController.text = cue.text;
       _copiedSummary = false;
-      _statusMessage = null;
+      _statusBuilder = null;
       _statusIsError = false;
     });
   }
@@ -874,14 +884,14 @@ class _CaptionBatchDiagnosticsPanelState
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(updated), automatic: false),
-      okMessage: '已保存字幕手改（$targetId）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).savedManualEdit(targetId),
       idPrefix: 'caption_batch_manual',
     );
     setState(() {
       _copiedSummary = false;
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.savedManualEdit(targetId)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -895,7 +905,7 @@ class _CaptionBatchDiagnosticsPanelState
           doc.CaptionCue(
             cue.id,
             cue.range,
-            'ASR 自动识别文本',
+            CaptionBatchProTimelineStrings.of(context).simulatedAsrText,
             language: cue.language,
             manualFields: cue.manualFields,
             anchorKind: cue.anchorKind,
@@ -907,14 +917,14 @@ class _CaptionBatchDiagnosticsPanelState
     ];
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(proposed), automatic: true),
-      okMessage: 'ASR 自动重跑已更新未手改条目（$targetId）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).asrUpdatedUnlocked(targetId),
       idPrefix: 'caption_batch_asr',
     );
     setState(() {
       _copiedSummary = false;
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: 已保护手改字幕，拒绝 ASR 覆盖';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.asrUpdatedUnlocked(targetId)
+          : (c51) => c51.asrProtectedManual('${outcome.code}');
       _statusIsError = !outcome.ok;
     });
   }
@@ -924,7 +934,7 @@ class _CaptionBatchDiagnosticsPanelState
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = '已撤销一步';
+      _statusBuilder = (c51) => c51.undoneOneStep;
       _statusIsError = false;
     });
   }
@@ -934,7 +944,7 @@ class _CaptionBatchDiagnosticsPanelState
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = '已重做一步';
+      _statusBuilder = (c51) => c51.redoneOneStep;
       _statusIsError = false;
     });
   }
@@ -944,7 +954,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (query.isEmpty) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '请输入要查找的字幕关键词';
+        _statusBuilder = (c51) => c51.enterFindKeyword;
         _statusIsError = true;
       });
       return;
@@ -958,23 +968,25 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.matchedCues == 0) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '未找到匹配的字幕内容：「$query」';
+        _statusBuilder = (c51) => c51.findNoMatch(query);
         _statusIsError = true;
       });
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage:
-          '已批量替换 ${plan.matchedCues} 条字幕（共 ${plan.totalReplacements} 处命中，已自动保护手改防 ASR 覆盖）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).batchReplaced(
+        plan.matchedCues,
+        plan.totalReplacements,
+      ),
       idPrefix: 'caption_batch_replace',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.batchReplaced(plan.matchedCues, plan.totalReplacements)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -983,7 +995,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (cues.isEmpty) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '当前无字幕条目可偏移时码';
+        _statusBuilder = (c51) => c51.shiftNoCues;
         _statusIsError = true;
       });
       return;
@@ -995,8 +1007,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.outOfBoundsCueId != null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage =
-            '时码偏移已拦截：条目 ${plan.outOfBoundsCueId} 偏移后起点将小于 00:00.000';
+        _statusBuilder = (c51) => c51.shiftOutOfBounds(plan.outOfBoundsCueId!);
         _statusIsError = true;
       });
       return;
@@ -1004,15 +1015,19 @@ class _CaptionBatchDiagnosticsPanelState
     final sign = deltaMs > 0 ? '+' : '';
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage: '已整轨偏移 ${cues.length} 条字幕时码（$sign${deltaMs}ms）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).shiftedTrack(
+        cues.length,
+        sign,
+        deltaMs,
+      ),
       idPrefix: 'caption_batch_shift',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.shiftedTrack(cues.length, sign, deltaMs)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -1022,7 +1037,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (targetId == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '请先选中要拆分的字幕条目';
+        _statusBuilder = (c51) => c51.selectCueToSplit;
         _statusIsError = true;
       });
       return;
@@ -1036,23 +1051,27 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.errorMessage != null || plan.rightCueId == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = plan.errorMessage ?? '无法拆分当前字幕';
+        _statusBuilder = (c51) => plan.errorMessage ?? c51.cannotSplitCurrent;
         _statusIsError = true;
       });
       return;
     }
+    final splitTimeStr = _formatRationalTime(plan.splitAt!);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage:
-          '已拆分字幕 $targetId → $targetId + ${plan.rightCueId}（${_formatRationalTime(plan.splitAt!)}，已保护手改）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).splitSucceeded(
+        targetId,
+        plan.rightCueId!,
+        splitTimeStr,
+      ),
       idPrefix: 'caption_batch_split',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.splitSucceeded(targetId, plan.rightCueId!, splitTimeStr)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -1062,7 +1081,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (targetId == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '请先选中要合并的字幕条目';
+        _statusBuilder = (c51) => c51.selectCueToMerge;
         _statusIsError = true;
       });
       return;
@@ -1074,59 +1093,65 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.errorMessage != null || plan.mergedNextCueId == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = plan.errorMessage ?? '无法合并下一条字幕';
+        _statusBuilder = (c51) => plan.errorMessage ?? c51.cannotMergeNext;
         _statusIsError = true;
       });
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage: '已合并字幕 $targetId + ${plan.mergedNextCueId}（已保护手改）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).mergeSucceeded(
+        targetId,
+        plan.mergedNextCueId!,
+      ),
       idPrefix: 'caption_batch_merge',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.mergeSucceeded(targetId, plan.mergedNextCueId!)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
 
   void _applyInsertCueAtPlayhead(List<doc.CaptionCue> cues) {
     final playhead = doc.Q.of(widget.controller.session.playheadUs, 1000000);
+    final currentC51 = CaptionBatchProTimelineStrings.of(context);
+    final defaultText = currentC51.defaultNewCueText;
     final plan = CaptionBatchDiagnosticsPanel.planInsertCueAtPlayhead(
       cues,
       playhead: playhead,
+      defaultText: defaultText,
     );
     if (plan.errorMessage != null ||
         plan.insertedCueId == null ||
         plan.startAt == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = plan.errorMessage ?? '无法在当前播放头新增字幕';
+        _statusBuilder = (c51) => plan.errorMessage ?? c51.cannotInsertAtPlayhead;
         _statusIsError = true;
       });
       return;
     }
+    final startStr = _formatRationalTime(plan.startAt!);
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage:
-          '已在 ${_formatRationalTime(plan.startAt!)} 新增字幕 ${plan.insertedCueId}（已保护手改）',
+      okMessage: currentC51.insertSucceeded(startStr, plan.insertedCueId!),
       idPrefix: 'caption_batch_insert',
     );
     setState(() {
       _copiedSummary = false;
       if (outcome.ok) {
         _selectedCueId = plan.insertedCueId;
-        _textController.text = '新字幕';
+        _textController.text = defaultText;
       } else {
         _syncSelectionFromDocument();
       }
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.insertSucceeded(startStr, plan.insertedCueId!)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -1136,7 +1161,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (targetId == null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '请先选中要删除的字幕条目';
+        _statusBuilder = (c51) => c51.selectCueToDelete;
         _statusIsError = true;
       });
       return;
@@ -1148,14 +1173,14 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.errorMessage != null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = plan.errorMessage;
+        _statusBuilder = (_) => plan.errorMessage!;
         _statusIsError = true;
       });
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage: '已删除字幕条目 $targetId',
+      okMessage: CaptionBatchProTimelineStrings.of(context).deleteSucceeded(targetId),
       idPrefix: 'caption_batch_delete',
     );
     setState(() {
@@ -1164,9 +1189,9 @@ class _CaptionBatchDiagnosticsPanelState
         _selectedCueId = plan.nextSelectedCueId;
       }
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.deleteSucceeded(targetId)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -1176,7 +1201,7 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.errorMessage != null) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = plan.errorMessage;
+        _statusBuilder = (_) => plan.errorMessage!;
         _statusIsError = true;
       });
       return;
@@ -1184,22 +1209,22 @@ class _CaptionBatchDiagnosticsPanelState
     if (plan.fixedCount == 0) {
       setState(() {
         _copiedSummary = false;
-        _statusMessage = '当前字幕无时间重叠，无需修复';
+        _statusBuilder = (c51) => c51.noOverlapsToFix;
         _statusIsError = false;
       });
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(doc.CaptionStore(plan.cues), automatic: false),
-      okMessage: '已自动消除 ${plan.fixedCount} 处字幕时间重叠（已保护手改）',
+      okMessage: CaptionBatchProTimelineStrings.of(context).fixedOverlaps(plan.fixedCount),
       idPrefix: 'caption_batch_resolve_overlaps',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
-      _statusMessage = outcome.ok
-          ? outcome.message
-          : '${outcome.code}: ${outcome.message}';
+      _statusBuilder = outcome.ok
+          ? (c51) => c51.fixedOverlaps(plan.fixedCount)
+          : (_) => '${outcome.code}: ${outcome.message}';
       _statusIsError = !outcome.ok;
     });
   }
@@ -1220,34 +1245,34 @@ class _CaptionBatchDiagnosticsPanelState
     return doc.Q(n, d);
   }
 
-  String _formatImportBlockingMessage(
+  String Function(CaptionBatchProTimelineStrings) _formatImportBlockingBuilder(
     List<doc.CaptionSidecarPreflightIssue> issues,
   ) {
     if (issues.isEmpty) {
-      return '未找到有效字幕，请检查所选格式和粘贴的内容';
+      return (c51) => c51.importNoValidCues;
     }
     final codes = issues.map((i) => i.code).toSet();
     if (codes.contains('CAPTION_TRACK_LOCKED')) {
-      return '字幕轨已锁定，请先解锁字幕轨后再导入';
+      return (c51) => c51.importTrackLocked;
     }
     if (codes.contains('MANUAL_FIELD_LOCKED')) {
-      return '严格模式下有导入字幕与已手改字幕时间重叠，未执行导入';
+      return (c51) => c51.importStrictManualOverlap;
     }
     if (codes.any((c) => c.contains('OVERLAP'))) {
-      return '导入字幕与现有字幕时间重叠，未执行导入';
+      return (c51) => c51.importOverlapBlocked;
     }
     if (codes.any((c) => c.contains('TOO_LARGE') || c.contains('LIMIT'))) {
-      return '导入内容超出长度或条数限制，请分批导入';
+      return (c51) => c51.importLimitExceeded;
     }
-    return '未找到有效字幕，请检查所选格式和粘贴的内容';
+    return (c51) => c51.importNoValidCues;
   }
 
-  void _setImportError(String message) {
+  void _setImportError(String Function(CaptionBatchProTimelineStrings) builder) {
     setState(() {
       _copiedSummary = false;
-      _importResultText = message;
+      _importResultBuilder = builder;
       _importResultIsError = true;
-      _statusMessage = message;
+      _statusBuilder = builder;
       _statusIsError = true;
     });
   }
@@ -1255,7 +1280,7 @@ class _CaptionBatchDiagnosticsPanelState
   void _applySidecarImport() {
     final rawText = _importTextController.text;
     if (rawText.trim().isEmpty) {
-      _setImportError('请先粘贴 SRT、WebVTT 或 ASS 字幕内容');
+      _setImportError((c51) => c51.importPasteFirst);
       return;
     }
     final plan = doc.planCaptionSidecarImportMerge(
@@ -1266,15 +1291,15 @@ class _CaptionBatchDiagnosticsPanelState
       fontPolicy: widget.assFontPolicy,
     );
     if (!plan.ok || plan.merged == null) {
-      _setImportError(_formatImportBlockingMessage(plan.blockingIssues));
+      _setImportError(_formatImportBlockingBuilder(plan.blockingIssues));
       return;
     }
     // Fail-closed: never wipe unlocked cues when 0 valid cues were imported
     if (plan.importedCueIds.isEmpty) {
       if (plan.skippedCueIds.isNotEmpty) {
-        _setImportError('所有待导入字幕均与现有受保护字幕时间重叠，未执行导入');
+        _setImportError((c51) => c51.importAllProtectedOverlap);
       } else {
-        _setImportError('未找到有效字幕，请检查所选格式和粘贴的内容');
+        _setImportError((c51) => c51.importNoValidCues);
       }
       return;
     }
@@ -1284,50 +1309,45 @@ class _CaptionBatchDiagnosticsPanelState
         .toList(growable: false);
     // Fail-closed: reject blank-body cues (e.g. timestamp-only SRT blocks)
     if (importedCues.any((c) => c.text.trim().isEmpty)) {
-      _setImportError('导入内容包含空白字幕条，请补充正文后再导入');
+      _setImportError((c51) => c51.importBlankBody);
       return;
     }
     // Fail-closed: reject cues exceeding project sequence duration before commit
     final seqDuration = _readSequenceDuration();
     if (seqDuration != null &&
         importedCues.any((c) => c.range.end > seqDuration)) {
-      _setImportError('导入字幕的结束时间超出当前工程时长，未执行导入，请调整字幕时间或延长工程时长');
+      _setImportError((c51) => c51.importExceedsProjectDuration);
       return;
     }
 
-    final detailParts = <String>[
-      '保留手改 ${plan.preservedManualCueIds.length} 条',
-      if (plan.droppedUnlockedCueIds.isNotEmpty)
-        '替换未手改 ${plan.droppedUnlockedCueIds.length} 条',
-      if (plan.skippedCueIds.isNotEmpty)
-        '跳过冲突 ${plan.skippedCueIds.length} 条',
-    ];
-    final baseSummary =
-        '已导入 ${plan.importedCueIds.length} 条字幕（${detailParts.join('，')}）';
-    final warningText = plan.warningDescriptions.isEmpty
-        ? ''
-        : '；样式提示：${plan.warningDescriptions.join('；')}';
-    final fullSummary = '$baseSummary$warningText';
+    String buildSummary(CaptionBatchProTimelineStrings c51) => c51.importSummary(
+      importedCount: plan.importedCueIds.length,
+      preservedManualCount: plan.preservedManualCueIds.length,
+      droppedUnlockedCount: plan.droppedUnlockedCueIds.length,
+      skippedCount: plan.skippedCueIds.length,
+      warningDescriptions: plan.warningDescriptions,
+    );
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.SetCaptions(plan.merged!, automatic: false),
-      okMessage: fullSummary,
+      okMessage: buildSummary(CaptionBatchProTimelineStrings.of(context)),
       idPrefix: 'caption_batch_sidecar_import',
     );
     setState(() {
       _copiedSummary = false;
       _syncSelectionFromDocument();
       if (outcome.ok) {
-        _importResultText = fullSummary;
+        _importResultBuilder = buildSummary;
         _importResultIsError = false;
-        _statusMessage = outcome.message;
+        _statusBuilder = buildSummary;
         _statusIsError = false;
       } else {
-        final err = outcome.code == 'FIELD_LOCKED'
-            ? '字幕轨已锁定，请先解锁字幕轨后再导入'
-            : '字幕导入失败：${outcome.message}';
-        _importResultText = err;
+        String errBuilder(CaptionBatchProTimelineStrings c51) =>
+            outcome.code == 'FIELD_LOCKED'
+            ? c51.importTrackLocked
+            : c51.importFailed(outcome.message);
+        _importResultBuilder = errBuilder;
         _importResultIsError = true;
-        _statusMessage = err;
+        _statusBuilder = errBuilder;
         _statusIsError = true;
       }
     });
@@ -1513,32 +1533,27 @@ class _CaptionBatchDiagnosticsPanelState
     }
   }
 
-  String _currentStylePresetLabel() {
-    switch (_selectedStylePresetId) {
-      case 'high_contrast':
-        return '醒目黄字高对比';
-      case 'top_note':
-        return '顶部注释小字';
-      default:
-        return '标准高清白字黑边';
-    }
-  }
-
-  void _setStyleResult(String message, {required bool isError}) {
+  void _setStyleResult(
+    String Function(CaptionBatchProTimelineStrings) builder, {
+    required bool isError,
+  }) {
     setState(() {
       _copiedSummary = false;
-      _styleResultText = message;
+      _styleResultBuilder = builder;
       _styleResultIsError = isError;
-      _statusMessage = message;
+      _statusBuilder = builder;
       _statusIsError = isError;
     });
   }
 
-  String _formatStyleWriteError(String? code, String message) {
+  String Function(CaptionBatchProTimelineStrings) _formatStyleWriteError(
+    String? code,
+    String message,
+  ) {
     if (code == 'FIELD_LOCKED') {
-      return '字幕轨已锁定，请先解锁字幕轨后再修改样式';
+      return (c51) => c51.styleTrackLocked;
     }
-    return '样式更新未完成：$message';
+    return (c51) => c51.styleUpdateIncomplete(message);
   }
 
   bool _hasSameCaptionStyle(
@@ -1563,15 +1578,13 @@ class _CaptionBatchDiagnosticsPanelState
     return true;
   }
 
-  String _stylePresetLabelFor(Map<String, Object?> style) {
+  String _stylePresetLabelFor(
+    Map<String, Object?> style,
+    CaptionBatchProTimelineStrings c51,
+  ) {
     final rawParams = style['parameters'];
     final presetId = rawParams is Map ? rawParams['presetId'] : style['presetId'];
-    return switch (presetId) {
-      'high_contrast' => '高对比',
-      'top_note' => '顶部注释',
-      'standard' => '标准',
-      _ => '自定义',
-    };
+    return c51.stylePresetShortLabel(presetId);
   }
 
   void _applyStyleToSelected() {
@@ -1579,14 +1592,17 @@ class _CaptionBatchDiagnosticsPanelState
     final projectJson = widget.controller.nleDocument.toJson();
     final cues = _readCues(projectJson);
     if (targetId == null || !cues.any((c) => c.id == targetId)) {
-      _setStyleResult('当前没有可应用样式的字幕', isError: true);
+      _setStyleResult((c51) => c51.styleNoTargetCue, isError: true);
       return;
     }
     final params = _currentStylePresetParams();
-    final label = _currentStylePresetLabel();
+    final presetId = _selectedStylePresetId;
     final existing = doc.readProjectCaptionStyle(projectJson, targetId);
     if (_hasSameCaptionStyle(existing, params)) {
-      _setStyleResult('当前字幕已是样式「$label」，无需重复应用', isError: false);
+      _setStyleResult(
+        (c51) => c51.styleAlreadyAppliedSingle(presetId),
+        isError: false,
+      );
       return;
     }
     final outcome = widget.controller.applyDocumentEditOperation(
@@ -1594,11 +1610,11 @@ class _CaptionBatchDiagnosticsPanelState
         captionId: targetId,
         parameters: params,
       ),
-      okMessage: '已将样式「$label」应用到当前字幕',
+      okMessage: CaptionBatchProTimelineStrings.of(context).styleAppliedSingle(presetId),
       idPrefix: 'caption_batch_style_selected',
     );
     if (outcome.ok) {
-      _setStyleResult(outcome.message, isError: false);
+      _setStyleResult((c51) => c51.styleAppliedSingle(presetId), isError: false);
     } else {
       _setStyleResult(
         _formatStyleWriteError(outcome.code, outcome.message),
@@ -1611,11 +1627,11 @@ class _CaptionBatchDiagnosticsPanelState
     final projectJson = widget.controller.nleDocument.toJson();
     final cues = _readCues(projectJson);
     if (cues.isEmpty) {
-      _setStyleResult('当前工程没有字幕，无法批量应用样式', isError: true);
+      _setStyleResult((c51) => c51.styleNoCuesForBatch, isError: true);
       return;
     }
     final params = _currentStylePresetParams();
-    final label = _currentStylePresetLabel();
+    final presetId = _selectedStylePresetId;
     final changedCues = <doc.CaptionCue>[
       for (final c in cues)
         if (!_hasSameCaptionStyle(
@@ -1625,20 +1641,24 @@ class _CaptionBatchDiagnosticsPanelState
           c,
     ];
     if (changedCues.isEmpty) {
-      _setStyleResult('全部字幕均已是样式「$label」，无需重复应用', isError: false);
+      _setStyleResult(
+        (c51) => c51.styleAlreadyAppliedAll(presetId),
+        isError: false,
+      );
       return;
     }
     final ops = <doc.EditOperation>[
       for (final c in changedCues)
         doc.SetCaptionStyle(captionId: c.id, parameters: params),
     ];
+    final count = changedCues.length;
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops),
-      okMessage: '已将样式「$label」批量应用到 ${changedCues.length} 条字幕',
+      okMessage: CaptionBatchProTimelineStrings.of(context).styleAppliedAll(presetId, count),
       idPrefix: 'caption_batch_style_all',
     );
     if (outcome.ok) {
-      _setStyleResult(outcome.message, isError: false);
+      _setStyleResult((c51) => c51.styleAppliedAll(presetId, count), isError: false);
     } else {
       _setStyleResult(
         _formatStyleWriteError(outcome.code, outcome.message),
@@ -1650,7 +1670,7 @@ class _CaptionBatchDiagnosticsPanelState
   void _clearAllCaptionStyles() {
     final cues = _readCues(widget.controller.nleDocument.toJson());
     if (cues.isEmpty) {
-      _setStyleResult('当前字幕均未设置样式，无需清除', isError: true);
+      _setStyleResult((c51) => c51.styleNoneToClear, isError: true);
       return;
     }
     final projectJson = widget.controller.nleDocument.toJson();
@@ -1659,19 +1679,20 @@ class _CaptionBatchDiagnosticsPanelState
         if (doc.readProjectCaptionStyle(projectJson, c.id) != null) c.id,
     ];
     if (styledIds.isEmpty) {
-      _setStyleResult('当前字幕均未设置样式，无需清除', isError: true);
+      _setStyleResult((c51) => c51.styleNoneToClear, isError: true);
       return;
     }
     final ops = <doc.EditOperation>[
       for (final id in styledIds) doc.RemoveCaptionStyle(captionId: id),
     ];
+    final count = styledIds.length;
     final outcome = widget.controller.applyDocumentEditOperation(
       doc.CompoundEditOperation(ops),
-      okMessage: '已清除 ${styledIds.length} 条字幕的样式设置',
+      okMessage: CaptionBatchProTimelineStrings.of(context).styleClearedAll(count),
       idPrefix: 'caption_batch_style_clear_all',
     );
     if (outcome.ok) {
-      _setStyleResult(outcome.message, isError: false);
+      _setStyleResult((c51) => c51.styleClearedAll(count), isError: false);
     } else {
       _setStyleResult(
         _formatStyleWriteError(outcome.code, outcome.message),
@@ -1683,9 +1704,9 @@ class _CaptionBatchDiagnosticsPanelState
   String _buildStyleSubsetAuditSummary(
     List<doc.CaptionCue> cues,
     bool isNonIntegerFps,
+    CaptionBatchProTimelineStrings c51,
   ) {
     final params = _currentStylePresetParams();
-    final label = _currentStylePresetLabel();
     final sampleText = cues.map((c) => c.text).join('\n');
     final hasMultiline = cues.any((c) => c.text.contains('\n'));
     final hasRtl = RegExp(r'[֐-ࣿ]').hasMatch(sampleText);
@@ -1712,7 +1733,7 @@ class _CaptionBatchDiagnosticsPanelState
       assFontPolicy: widget.assFontPolicy,
     );
     final lines = <String>[
-      '当前预设「$label」跨格式兼容审计（只读，不宣称任意 ASS 无损往返）：',
+      c51.styleAuditHeader(_selectedStylePresetId),
     ];
     for (final item in report.formats) {
       final fmtName = switch (item.format) {
@@ -1721,16 +1742,16 @@ class _CaptionBatchDiagnosticsPanelState
         doc.CaptionFormat.ass => 'ASS',
       };
       final status = !item.ready
-          ? '需补齐字体策略（阻断 ${item.blockingIssues.length} 项）'
+          ? c51.styleAuditBlocked(item.blockingIssues.length)
           : item.droppedCapabilities.isNotEmpty
-          ? '丢弃 ${item.droppedCapabilities.length} 项样式能力'
+          ? c51.styleAuditDropped(item.droppedCapabilities.length)
           : item.degradedCapabilities.isNotEmpty
-          ? '降级 ${item.degradedCapabilities.length} 项能力'
-          : '可按子集导出（保留 ${item.preservedCapabilities.length} 项）';
+          ? c51.styleAuditDegraded(item.degradedCapabilities.length)
+          : c51.styleAuditPreserved(item.preservedCapabilities.length);
       final fallbackNote = item.fallbackFontUsed
-          ? '，已启用字体回退 ${item.resolvedAssFontFamily ?? ''}'
+          ? c51.styleAuditFallbackNote(item.resolvedAssFontFamily ?? '')
           : '';
-      lines.add('• $fmtName：$status$fallbackNote');
+      lines.add(c51.styleAuditLine(fmtName, status, fallbackNote));
     }
     return lines.join('\n');
   }
@@ -1739,6 +1760,7 @@ class _CaptionBatchDiagnosticsPanelState
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
     final strings = CaptionBatchStrings.of(context);
+    final c51 = CaptionBatchProTimelineStrings.of(context);
     final document = widget.controller.nleDocument;
     final docJson = document.toJson();
     final cues = _readCues(docJson);
@@ -1898,14 +1920,14 @@ class _CaptionBatchDiagnosticsPanelState
                 alignment: WrapAlignment.spaceBetween,
                 children: [
                   Text(
-                    '当前工程暂无字幕条目。',
+                    c51.emptyCaptionsNotice,
                     style: TextStyle(
                 color: Color(palette.textSecondary),
                     ),
                   ),
                   _buildActionButton(
                     key: CaptionBatchDiagnosticsPanel.insertCueButtonKey,
-                    label: '在播放头新增',
+                    label: c51.insertAtPlayheadButton,
                     primary: true,
                     onPressed: () => _applyInsertCueAtPlayhead(cues),
                   ),
@@ -1922,13 +1944,13 @@ class _CaptionBatchDiagnosticsPanelState
                     key: _filterKeyFor(filter),
                     label: switch (filter) {
                       CaptionBatchCueFilter.all =>
-                        '${filter.label} (${cues.length})',
+                        '${filter.localizedLabel(c51.locale)} (${cues.length})',
                       CaptionBatchCueFilter.manual =>
-                        '${filter.label} ($manualCount)',
+                        '${filter.localizedLabel(c51.locale)} ($manualCount)',
                       CaptionBatchCueFilter.unlocked =>
-                        '${filter.label} ($unlockedCount)',
+                        '${filter.localizedLabel(c51.locale)} ($unlockedCount)',
                       CaptionBatchCueFilter.overlaps =>
-                        '${filter.label} ($overlapCueCount)',
+                        '${filter.localizedLabel(c51.locale)} ($overlapCueCount)',
                     },
                     primary: _cueFilter == filter,
                     selected: _cueFilter == filter,
@@ -1955,7 +1977,7 @@ class _CaptionBatchDiagnosticsPanelState
                     decoration: InputDecoration(
                       isDense: true,
                       labelText:
-                          '搜索关键词（${filteredCues.length}/${cues.length}）',
+                          c51.searchKeywordLabel(filteredCues.length, cues.length),
                       labelStyle: TextStyle(
                         color: Color(palette.textSecondary),
                         fontSize: 12,
@@ -1973,7 +1995,7 @@ class _CaptionBatchDiagnosticsPanelState
                 if (_searchQuery.isNotEmpty)
                   _buildActionButton(
                     key: CaptionBatchDiagnosticsPanel.searchClearButtonKey,
-                    label: '清空搜索',
+                    label: c51.clearSearchButton,
                     onPressed: () {
                       _searchController.clear();
                       setState(() {
@@ -2004,8 +2026,8 @@ class _CaptionBatchDiagnosticsPanelState
                   ),
                   child: Text(
                     normalizedSearch.isEmpty
-                        ? '当前筛选「${_cueFilter.label}」暂无匹配字幕，可切回「全部」查看。'
-                        : '当前筛选「${_cueFilter.label}」+ 关键词「${_searchQuery.trim()}」暂无匹配字幕。',
+                        ? c51.emptyFilterNotice(_cueFilter.localizedLabel(c51.locale), '')
+                        : c51.emptyFilterNotice(_cueFilter.localizedLabel(c51.locale), _searchQuery.trim()),
                     style: TextStyle(
                       color: Color(palette.textSecondary),
                       fontSize: 12,
@@ -2065,7 +2087,7 @@ class _CaptionBatchDiagnosticsPanelState
                                   ),
                                   if (cue.manualFields.isNotEmpty)
                                     Text(
-                                      '已手改: ${(cue.manualFields.toList()..sort()).join(',')}',
+                                      c51.manualFieldsBadge((cue.manualFields.toList()..sort()).join(',')),
                                       style: TextStyle(
                                         color: Color(palette.statusInfo),
                                         fontSize: 11,
@@ -2078,7 +2100,7 @@ class _CaptionBatchDiagnosticsPanelState
                                       )
                                       case final cueStyle?)
                                     Text(
-                                      '样式: ${_stylePresetLabelFor(cueStyle)}',
+                                      c51.styleBadge(_stylePresetLabelFor(cueStyle, c51)),
                                       key: CaptionBatchDiagnosticsPanel
                                           .cueStyleBadgeKey(cue.id),
                                       style: TextStyle(
@@ -2131,23 +2153,23 @@ class _CaptionBatchDiagnosticsPanelState
                 ),
                 _buildActionButton(
                   key: const Key('caption-batch-asr-rerun'),
-                  label: '模拟 ASR 重跑',
+                  label: c51.simulateAsrButton,
                   onPressed: () => _simulateAsrRerun(cues),
                 ),
                 _buildActionButton(
                   key: const Key('caption-batch-undo'),
-                  label: '撤销',
+                  label: c51.undoButton,
                   onPressed: widget.controller.session.canUndo ? _undo : null,
                 ),
                 _buildActionButton(
                   key: const Key('caption-batch-redo'),
-                  label: '重做',
+                  label: c51.redoButton,
                   onPressed: widget.controller.session.canRedo ? _redo : null,
                 ),
               ],
             ),
           ],
-          if (_statusMessage != null) ...[
+          if (_statusBuilder != null) ...[
             const SizedBox(height: 8),
             Semantics(
               liveRegion: true,
@@ -2168,7 +2190,7 @@ class _CaptionBatchDiagnosticsPanelState
                 ),
               ),
               child: Text(
-                _statusMessage!,
+                _statusBuilder!(c51),
                 style: TextStyle(
                   color: Color(
                     _statusIsError
@@ -2190,7 +2212,7 @@ class _CaptionBatchDiagnosticsPanelState
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                '旁挂字幕导出只读预览（纯内存 · 零烧录）',
+                c51.sidecarPreviewHeader,
                 style: TextStyle(
                 color: Color(palette.textPrimary),
                   fontSize: 13,
@@ -2200,7 +2222,7 @@ class _CaptionBatchDiagnosticsPanelState
               if (canCopyPreview)
                 _buildActionButton(
                   key: CaptionBatchDiagnosticsPanel.copyPreviewButtonKey,
-                  label: '复制旁挂摘要',
+                  label: c51.copySidecarSummaryButton,
                   onPressed: () => _copyDeterministicSummary(
                     CaptionBatchDiagnosticsPanel
                         .buildDeterministicPreviewSummaryText(
@@ -2220,7 +2242,7 @@ class _CaptionBatchDiagnosticsPanelState
             const SizedBox(height: 8),
             _buildDiagBadge(
               key: CaptionBatchDiagnosticsPanel.copiedBadgeKey,
-              label: '已复制旁挂导出摘要',
+              label: c51.copiedSidecarSummaryBadge,
               colorHex: palette.statusOk,
             ),
           ],
@@ -2239,7 +2261,7 @@ class _CaptionBatchDiagnosticsPanelState
                     CaptionSidecarPreviewMode.assAnimated =>
                       'caption-export-chip-ass-animated',
                   }),
-                  label: mode.label,
+                  label: mode.localizedLabel(c51.locale),
                   primary: _previewMode == mode,
                   selected: _previewMode == mode,
                   onPressed: () => _selectPreviewMode(mode),
@@ -2261,7 +2283,7 @@ class _CaptionBatchDiagnosticsPanelState
                 ),
               ),
               child: Text(
-                '无法导出 ${_previewMode.label}：${preview.errorCode}（需显式配置 AssFontLayoutPolicy）',
+                c51.exportPreviewBlocked(_previewMode.localizedLabel(c51.locale), '${preview.errorCode}'),
                 style: TextStyle(
                   color: Color(palette.statusError),
                   fontSize: 12,
@@ -2338,7 +2360,7 @@ class _CaptionBatchDiagnosticsPanelState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '批量查找替换 · 整轨时码偏移（单步可逆 · 自动防 ASR 覆盖）',
+                    c51.batchToolsHeader,
                     style: TextStyle(
                 color: Color(palette.textSecondary),
                       fontSize: 12,
@@ -2365,7 +2387,7 @@ class _CaptionBatchDiagnosticsPanelState
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            labelText: '查找内容',
+                            labelText: c51.findInputLabel,
                             labelStyle: TextStyle(
                               color: Color(palette.textSecondary),
                               fontSize: 12,
@@ -2394,7 +2416,7 @@ class _CaptionBatchDiagnosticsPanelState
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            labelText: '替换为',
+                            labelText: c51.replaceInputLabel,
                             labelStyle: TextStyle(
                               color: Color(palette.textSecondary),
                               fontSize: 12,
@@ -2411,7 +2433,7 @@ class _CaptionBatchDiagnosticsPanelState
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.caseSensitiveToggleKey,
-                        label: _caseSensitive ? '区分大小写：开' : '区分大小写：关',
+                        label: c51.caseSensitiveToggle(_caseSensitive),
                         primary: _caseSensitive,
                         selected: _caseSensitive,
                         onPressed: () {
@@ -2423,7 +2445,7 @@ class _CaptionBatchDiagnosticsPanelState
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.replaceAllButtonKey,
-                        label: '全部替换',
+                        label: c51.replaceAllButton,
                         primary: true,
                         onPressed: () => _applyBatchFindReplace(cues),
                       ),
@@ -2436,7 +2458,7 @@ class _CaptionBatchDiagnosticsPanelState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '整轨时码偏移：',
+                        c51.trackShiftSectionLabel,
                         style: TextStyle(
                 color: Color(palette.textSecondary),
                           fontSize: 12,
@@ -2471,7 +2493,7 @@ class _CaptionBatchDiagnosticsPanelState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '字幕拆分与合并：',
+                        c51.splitMergeSectionLabel,
                         style: TextStyle(
                 color: Color(palette.textSecondary),
                           fontSize: 12,
@@ -2479,12 +2501,12 @@ class _CaptionBatchDiagnosticsPanelState
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.splitCueButtonKey,
-                        label: '拆分当前字幕',
+                        label: c51.splitCurrentButton,
                         onPressed: () => _applySplitSelectedCue(cues),
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.mergeNextCueButtonKey,
-                        label: '合并下一条',
+                        label: c51.mergeNextButton,
                         onPressed: () => _applyMergeWithNextCue(cues),
                       ),
                     ],
@@ -2496,7 +2518,7 @@ class _CaptionBatchDiagnosticsPanelState
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        '字幕条目与重叠修复：',
+                        c51.crudOverlapSectionLabel,
                         style: TextStyle(
                 color: Color(palette.textSecondary),
                           fontSize: 12,
@@ -2504,18 +2526,18 @@ class _CaptionBatchDiagnosticsPanelState
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.insertCueButtonKey,
-                        label: '在播放头新增',
+                        label: c51.insertAtPlayheadButton,
                         onPressed: () => _applyInsertCueAtPlayhead(cues),
                       ),
                       _buildActionButton(
                         key: CaptionBatchDiagnosticsPanel.deleteCueButtonKey,
-                        label: '删除当前',
+                        label: c51.deleteCurrentButton,
                         onPressed: () => _applyDeleteSelectedCue(cues),
                       ),
                       _buildActionButton(
                         key:
                             CaptionBatchDiagnosticsPanel.resolveOverlapsButtonKey,
-                        label: '消除重叠',
+                        label: c51.fixOverlapsButton,
                         primary: overlaps.isNotEmpty,
                         onPressed: () => _applyResolveOverlaps(widget.diagnosticCuesOverride ?? cues),
                       ),
@@ -2540,7 +2562,7 @@ class _CaptionBatchDiagnosticsPanelState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '旁挂字幕导入与安全合并（SRT / VTT / ASS · 自动保护手改）',
+                  c51.sidecarImportHeader,
                   style: TextStyle(
                 color: Color(palette.textSecondary),
                     fontSize: 12,
@@ -2548,13 +2570,16 @@ class _CaptionBatchDiagnosticsPanelState
                   ),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _buildActionButton(
-                      key: CaptionBatchDiagnosticsPanel.importFormatSrtKey,
+                Directionality(
+                  key: const Key('c51_caption_batch_technical_ltr'),
+                  textDirection: TextDirection.ltr,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _buildActionButton(
+                        key: CaptionBatchDiagnosticsPanel.importFormatSrtKey,
                       label: 'SRT',
                       primary: _importFormat == doc.CaptionFormat.srt,
                       selected: _importFormat == doc.CaptionFormat.srt,
@@ -2590,6 +2615,7 @@ class _CaptionBatchDiagnosticsPanelState
                       },
                     ),
                   ],
+                ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -2705,12 +2731,12 @@ class _CaptionBatchDiagnosticsPanelState
                     ),
                   ],
                 ),
-                if (_importResultText != null) ...[
+                if (_importResultBuilder != null) ...[
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      _importResultText!,
+                      _importResultBuilder!(c51),
                       key: CaptionBatchDiagnosticsPanel.importResultKey,
                       style: TextStyle(
                         color: Color(
@@ -2820,19 +2846,19 @@ class _CaptionBatchDiagnosticsPanelState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _buildStyleSubsetAuditSummary(cues, fps.den != 1),
+                  _buildStyleSubsetAuditSummary(cues, fps.den != 1, c51),
                   key: CaptionBatchDiagnosticsPanel.styleAuditSummaryKey,
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 12,
                   ),
                 ),
-                if (_styleResultText != null) ...[
+                if (_styleResultBuilder != null) ...[
                   const SizedBox(height: 8),
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      _styleResultText!,
+                      _styleResultBuilder!(c51),
                       key: CaptionBatchDiagnosticsPanel.styleResultKey,
                       style: TextStyle(
                         color: Color(
