@@ -8,6 +8,7 @@ import 'package:studio_motion_fx/studio_motion_fx.dart' as motion;
 import 'package:studio_prefab_assets/studio_prefab_assets.dart' as prefab;
 
 import 'effect_dependency_cascade.dart';
+import 'phase6_caption_text_6sections_i18n.dart';
 import 'professional_workbench_controller.dart';
 import 'professional_nle_adapter.dart';
 import 'workbench_editing_bay_theme.dart';
@@ -58,63 +59,78 @@ Widget _p6SelectChip({
 }
 
 List<Widget> phase6SilenceAndTextWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 6 · 智能粗剪 / 字级文本剪辑', key: Key('p6-roughcut-title')),
-  const Text('气口/静音检测基于音频能量 RMS/dBFS，明确非 ASR。'),
-  Wrap(
-    children: [
-      OutlinedButton(
-        key: const Key('p6-silence-detect'),
-        onPressed: c.detectSilenceCandidates,
-        child: const Text('检测气口/静音候选'),
-      ),
-      OutlinedButton(
-        key: const Key('p6-silence-apply'),
-        onPressed: c.applySilenceRipple,
-        child: const Text('一键可撤销波纹删除'),
-      ),
-      OutlinedButton(
-        key: const Key('p6-whisper-asr'),
-        onPressed: () {
-          c.runLocalWhisperAsr();
-        },
-        child: const Text('本地 Whisper 识别词级字幕'),
-      ),
-    ],
+  Builder(
+    builder: (context) {
+      final t = Phase6CaptionText6SectionsI18n.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(t.p6RoughCutTitle, key: const Key('p6-roughcut-title')),
+          Directionality(
+            key: const Key('c52_p6_silence_text_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const Text('RMS/dBFS · Whisper · NON_ASR_SILENCE'),
+          ),
+          Text(t.p6SilenceEnergyDesc),
+          Wrap(
+            children: [
+              OutlinedButton(
+                key: const Key('p6-silence-detect'),
+                onPressed: c.detectSilenceCandidates,
+                child: Text(t.p6SilenceDetectBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p6-silence-apply'),
+                onPressed: c.applySilenceRipple,
+                child: Text(t.p6SilenceApplyBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p6-whisper-asr'),
+                onPressed: () {
+                  c.runLocalWhisperAsr();
+                },
+                child: Text(t.p6WhisperAsrBtn),
+              ),
+            ],
+          ),
+          Text(
+            c.asrTranscriber.supportsLocalInference
+                ? (c.asrNote ?? c.asrTranscriber.capabilityNote)
+                : c.asrTranscriber.capabilityNote,
+            key: const Key('p6-whisper-asr-note'),
+          ),
+          if (c.silenceNote != null)
+            Text(c.silenceNote!, key: const Key('p6-silence-note')),
+          if (c.silenceResult != null)
+            Text(
+              t.p6CandidateCount(c.silenceResult!.candidates.length),
+              key: const Key('p6-silence-count'),
+            ),
+          const SizedBox(height: 8),
+          Text(t.p6WordDeleteDesc),
+          Wrap(
+            children: [
+              for (var i = 0; i < c.caption().words.length; i++)
+                _p6SelectChip(
+                  key: Key('p6-word-$i'),
+                  label: c.caption().words[i].text,
+                  selected: c.selectedWordIndexes.contains(i),
+                  onTap: () => c.toggleWordSelection(i),
+                ),
+            ],
+          ),
+          OutlinedButton(
+            key: const Key('p6-word-delete'),
+            onPressed: c.applyWordDeletes,
+            child: Text(t.p6WordDeleteBtn),
+          ),
+          if (c.textEditNote != null)
+            Text(c.textEditNote!, key: const Key('p6-text-edit-note')),
+        ],
+      );
+    },
   ),
-  Text(
-    c.asrTranscriber.supportsLocalInference
-        ? (c.asrNote ?? c.asrTranscriber.capabilityNote)
-        : c.asrTranscriber.capabilityNote,
-    key: const Key('p6-whisper-asr-note'),
-  ),
-  if (c.silenceNote != null)
-    Text(c.silenceNote!, key: const Key('p6-silence-note')),
-  if (c.silenceResult != null)
-    Text(
-      '候选数：${c.silenceResult!.candidates.length}',
-      key: const Key('p6-silence-count'),
-    ),
-  const SizedBox(height: 8),
-  const Text('字级删字即删画面；无字级时间戳时诚实降级，绝不伪造 ASR。'),
-  Wrap(
-    children: [
-      for (var i = 0; i < c.caption().words.length; i++)
-        _p6SelectChip(
-          key: Key('p6-word-$i'),
-          label: c.caption().words[i].text,
-          selected: c.selectedWordIndexes.contains(i),
-          onTap: () => c.toggleWordSelection(i),
-        ),
-    ],
-  ),
-  OutlinedButton(
-    key: const Key('p6-word-delete'),
-    onPressed: c.applyWordDeletes,
-    child: const Text('删词并 ripple'),
-  ),
-  if (c.textEditNote != null)
-    Text(c.textEditNote!, key: const Key('p6-text-edit-note')),
 ];
 
 List<Widget> phase6ReframeWidgets(ProfessionalWorkbenchController c) => [
@@ -578,16 +594,31 @@ List<Widget> phase8VoiceEnhanceWidgets(ProfessionalWorkbenchController c) => [
 ];
 
 List<Widget> phase8CaptionAiWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 8 · AI 智能断句与双语对齐', key: Key('p8-caption-ai-title')),
-  const Text('后处理 Whisper 词级时间戳；不伪造 ASR，手改字幕受保护跳过。'),
-  OutlinedButton(
-    key: const Key('p8-caption-ai-run'),
-    onPressed: c.runCaptionAiPostProcess,
-    child: const Text('一键智能断句 / 专词表 / 保护预览'),
+  Builder(
+    builder: (context) {
+      final t = Phase6CaptionText6SectionsI18n.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(t.p8CaptionAiTitle, key: const Key('p8-caption-ai-title')),
+          Directionality(
+            key: const Key('c52_p8_caption_ai_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const Text('Whisper · manualFields:PROTECTED'),
+          ),
+          Text(t.p8CaptionAiDesc),
+          OutlinedButton(
+            key: const Key('p8-caption-ai-run'),
+            onPressed: c.runCaptionAiPostProcess,
+            child: Text(t.p8CaptionAiRunBtn),
+          ),
+          if (c.captionAiNote != null)
+            Text(c.captionAiNote!, key: const Key('p8-caption-ai-note')),
+        ],
+      );
+    },
   ),
-  if (c.captionAiNote != null)
-    Text(c.captionAiNote!, key: const Key('p8-caption-ai-note')),
 ];
 
 List<Widget> phase9SceneCutWidgets(ProfessionalWorkbenchController c) => [
@@ -611,73 +642,87 @@ List<Widget> phase9SceneCutWidgets(ProfessionalWorkbenchController c) => [
 
 List<Widget> phase9CaptionTranslateWidgets(ProfessionalWorkbenchController c) =>
     [
-      const Divider(),
-      const Text(
-        'Phase 9 · 本地离线字幕翻译',
-        key: Key('p9-caption-translate-title'),
-      ),
-      const Text(
-        '读取当前片段主字幕翻译，结果页内确认后写入副字幕（可撤销）；不可用时保留手工副字幕。',
-      ),
-      OutlinedButton(
-        key: const Key('p9-caption-translate-run'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-        ),
-        onPressed: () {
-          c.runLocalCaptionTranslate();
-        },
-        child: Text(
-          c.captionTranslator.isAvailable
-              ? '翻译当前主字幕（待确认写入副字幕）'
-              : '翻译当前主字幕（当前平台不可用）',
-        ),
-      ),
-      Text(
-        key: const Key('p9-caption-translate-note'),
-        c.captionTranslator.isAvailable
-            ? (c.captionTranslateNote ?? c.captionTranslator.capabilityNote)
-            : c.captionTranslator.capabilityNote,
-      ),
-      if (c.hasPendingCaptionTranslation)
-        Container(
-          key: const Key('p9-caption-translate-candidate'),
-          margin: const EdgeInsets.only(top: 6),
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.white24),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Column(
+      Builder(
+        builder: (context) {
+          final t = Phase6CaptionText6SectionsI18n.of(context);
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('待确认译文候选：${c.pendingCaptionTranslation}'),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  OutlinedButton(
-                    key: const Key('p9-caption-translate-confirm'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: c.confirmPendingCaptionTranslation,
-                    child: const Text('确认写入副字幕'),
-                  ),
-                  OutlinedButton(
-                    key: const Key('p9-caption-translate-dismiss'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: c.dismissPendingCaptionTranslation,
-                    child: const Text('放弃候选'),
-                  ),
-                ],
+              const Divider(),
+              Text(
+                t.p9CaptionTranslateTitle,
+                key: const Key('p9-caption-translate-title'),
               ),
+              Directionality(
+                key: const Key('c52_p9_caption_translate_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: const Text('OFFLINE_TRANSLATE · SECONDARY_TRACK'),
+              ),
+              Text(t.p9CaptionTranslateDesc),
+              OutlinedButton(
+                key: const Key('p9-caption-translate-run'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: () {
+                  c.runLocalCaptionTranslate();
+                },
+                child: Text(
+                  c.captionTranslator.isAvailable
+                      ? t.p9CaptionTranslateAvailableBtn
+                      : t.p9CaptionTranslateUnavailableBtn,
+                ),
+              ),
+              Text(
+                key: const Key('p9-caption-translate-note'),
+                c.captionTranslator.isAvailable
+                    ? (c.captionTranslateNote ??
+                        c.captionTranslator.capabilityNote)
+                    : c.captionTranslator.capabilityNote,
+              ),
+              if (c.hasPendingCaptionTranslation)
+                Container(
+                  key: const Key('p9-caption-translate-candidate'),
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.p9PendingCandidate(c.pendingCaptionTranslation)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          OutlinedButton(
+                            key: const Key('p9-caption-translate-confirm'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: c.confirmPendingCaptionTranslation,
+                            child: Text(t.p9ConfirmWriteBtn),
+                          ),
+                          OutlinedButton(
+                            key: const Key('p9-caption-translate-dismiss'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: c.dismissPendingCaptionTranslation,
+                            child: Text(t.p9DismissCandidateBtn),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
             ],
-          ),
-        ),
+          );
+        },
+      ),
     ];
 
 List<Widget> phase9AiPipelineCompileWidgets(
@@ -856,40 +901,53 @@ List<Widget> phase11ColorMatchWidgets(ProfessionalWorkbenchController c) => [
 ];
 
 List<Widget> phase11CaptionQaWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 11 · 字幕行业合规质检与非破坏性自动修复', key: Key('p11-caption-qa-title')),
-  const Text(
-    'CaptionQaEngine + CaptionAutoFixer：Netflix / YouTube / 短视频竖屏规范，跳过已手改 userEdited 段落。',
+  Builder(
+    builder: (context) {
+      final t = Phase6CaptionText6SectionsI18n.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(t.p11CaptionQaTitle, key: const Key('p11-caption-qa-title')),
+          Directionality(
+            key: const Key('c52_p11_caption_qa_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const Text('CaptionQaEngine · CPS/CPL · userEdited:SKIP'),
+          ),
+          Text(t.p11CaptionQaDesc),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final id in const ['netflix', 'youtube', 'shortVideoVertical'])
+                FilterChip(
+                  key: Key('p11-caption-qa-preset-$id'),
+                  label: Text(id),
+                  selected: c.captionQaPresetId == id,
+                  onSelected: (_) => c.setCaptionQaPresetId(id),
+                ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              OutlinedButton(
+                key: const Key('p11-caption-qa-inspect'),
+                onPressed: c.runCaptionQaInspect,
+                child: Text(t.p11CaptionQaInspectBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p11-caption-qa-autofix'),
+                onPressed: c.runCaptionAutoFix,
+                child: Text(t.p11CaptionQaAutofixBtn),
+              ),
+            ],
+          ),
+          if (c.captionQaNote != null)
+            Text(c.captionQaNote!, key: const Key('p11-caption-qa-note')),
+        ],
+      );
+    },
   ),
-  Wrap(
-    spacing: 6,
-    children: [
-      for (final id in const ['netflix', 'youtube', 'shortVideoVertical'])
-        FilterChip(
-          key: Key('p11-caption-qa-preset-$id'),
-          label: Text(id),
-          selected: c.captionQaPresetId == id,
-          onSelected: (_) => c.setCaptionQaPresetId(id),
-        ),
-    ],
-  ),
-  Wrap(
-    spacing: 6,
-    children: [
-      OutlinedButton(
-        key: const Key('p11-caption-qa-inspect'),
-        onPressed: c.runCaptionQaInspect,
-        child: const Text('运行字幕质检'),
-      ),
-      OutlinedButton(
-        key: const Key('p11-caption-qa-autofix'),
-        onPressed: c.runCaptionAutoFix,
-        child: const Text('一键非破坏性修复'),
-      ),
-    ],
-  ),
-  if (c.captionQaNote != null)
-    Text(c.captionQaNote!, key: const Key('p11-caption-qa-note')),
 ];
 
 List<Widget> phase12LoudnessBusWidgets(ProfessionalWorkbenchController c) => [
@@ -1540,71 +1598,84 @@ List<Widget> phase14SecondaryGradeWidgets(ProfessionalWorkbenchController c) =>
     ];
 
 List<Widget> phase14KineticTitleWidgets(ProfessionalWorkbenchController c) => [
-  const Divider(),
-  const Text('Phase 14 · 动态标题与 3D 字幕', key: Key('p14-title-title')),
-  const Text(
-    'KineticTitleTemplate + KineticTitleEvaluator + TitleSafeAreaSpec：'
-    '六套内置模板，glyph / word 交错，16:9 / 9:16 / 1:1 安全区钳制，'
-    '按播放头进度实时读出变换摘要。动画规划器，非 GPU 字幕渲染器。',
+  Builder(
+    builder: (context) {
+      final t = Phase6CaptionText6SectionsI18n.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(t.p14KineticTitleTitle, key: const Key('p14-title-title')),
+          Directionality(
+            key: const Key('c52_p14_kinetic_title_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const Text('KineticTitleEvaluator · 16:9 · 9:16 · 1:1'),
+          ),
+          Text(t.p14KineticTitleDesc),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final template in motion.KineticTitleTemplate.builtInPresets)
+                FilterChip(
+                  key: Key('p14-title-template-${template.id}'),
+                  label: Text(t.kineticTemplateLabel(template)),
+                  selected: c.kineticTitleTemplateId == template.id,
+                  onSelected: (_) => c.setKineticTitleTemplate(template.id),
+                ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final entry in const [
+                ('16x9', '16:9'),
+                ('9x16', '9:16'),
+                ('1x1', '1:1'),
+              ])
+                FilterChip(
+                  key: Key('p14-title-aspect-${entry.$1}'),
+                  label: Text(entry.$2),
+                  selected: c.kineticTitleAspectId == entry.$1,
+                  onSelected: (_) => c.setKineticTitleAspect(entry.$1),
+                ),
+              for (final id in const ['glyph', 'word'])
+                FilterChip(
+                  key: Key('p14-title-stagger-$id'),
+                  label: Text(id),
+                  selected: c.kineticTitleStaggerId == id,
+                  onSelected: (_) => c.setKineticTitleStagger(id),
+                ),
+              for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
+                FilterChip(
+                  key: Key('p14-title-progress-${entry.$1}'),
+                  label: Text('${entry.$1}%'),
+                  selected: c.kineticTitleProgress == entry.$2,
+                  onSelected: (_) => c.setKineticTitleProgress(entry.$2),
+                ),
+            ],
+          ),
+          OutlinedButton(
+            key: const Key('p14-title-evaluate'),
+            onPressed: c.evaluateKineticTitle,
+            child: Text(t.p14EvaluateBtn),
+          ),
+          if (c.kineticTitleFrame != null)
+            Text(
+              t.p14TransformPrefix(
+                'template=${c.kineticTitleFrame!.templateId} · '
+                'phase=${c.kineticTitleFrame!.phase.name} · '
+                'units=${c.kineticTitleFrame!.units.length} · '
+                'aspect=${c.kineticTitleFrame!.aspectRatio.name} · '
+                'clamped=${c.kineticTitleFrame!.wasAnchorClampedToSafeArea}',
+              ),
+              key: const Key('p14-title-summary'),
+            ),
+          if (c.kineticTitleNote != null)
+            Text(c.kineticTitleNote!, key: const Key('p14-title-note')),
+        ],
+      );
+    },
   ),
-  Wrap(
-    spacing: 6,
-    children: [
-      for (final template in motion.KineticTitleTemplate.builtInPresets)
-        FilterChip(
-          key: Key('p14-title-template-${template.id}'),
-          label: Text(template.displayNameZh),
-          selected: c.kineticTitleTemplateId == template.id,
-          onSelected: (_) => c.setKineticTitleTemplate(template.id),
-        ),
-    ],
-  ),
-  Wrap(
-    spacing: 6,
-    children: [
-      for (final entry in const [
-        ('16x9', '16:9'),
-        ('9x16', '9:16'),
-        ('1x1', '1:1'),
-      ])
-        FilterChip(
-          key: Key('p14-title-aspect-${entry.$1}'),
-          label: Text(entry.$2),
-          selected: c.kineticTitleAspectId == entry.$1,
-          onSelected: (_) => c.setKineticTitleAspect(entry.$1),
-        ),
-      for (final id in const ['glyph', 'word'])
-        FilterChip(
-          key: Key('p14-title-stagger-$id'),
-          label: Text(id),
-          selected: c.kineticTitleStaggerId == id,
-          onSelected: (_) => c.setKineticTitleStagger(id),
-        ),
-      for (final entry in const [('0', 0.0), ('50', 0.5), ('100', 1.0)])
-        FilterChip(
-          key: Key('p14-title-progress-${entry.$1}'),
-          label: Text('${entry.$1}%'),
-          selected: c.kineticTitleProgress == entry.$2,
-          onSelected: (_) => c.setKineticTitleProgress(entry.$2),
-        ),
-    ],
-  ),
-  OutlinedButton(
-    key: const Key('p14-title-evaluate'),
-    onPressed: c.evaluateKineticTitle,
-    child: const Text('求值标题动画'),
-  ),
-  if (c.kineticTitleFrame != null)
-    Text(
-      '变换：template=${c.kineticTitleFrame!.templateId} · '
-      'phase=${c.kineticTitleFrame!.phase.name} · '
-      'units=${c.kineticTitleFrame!.units.length} · '
-      'aspect=${c.kineticTitleFrame!.aspectRatio.name} · '
-      'clamped=${c.kineticTitleFrame!.wasAnchorClampedToSafeArea}',
-      key: const Key('p14-title-summary'),
-    ),
-  if (c.kineticTitleNote != null)
-    Text(c.kineticTitleNote!, key: const Key('p14-title-note')),
 ];
 
 List<Widget> phase14ReviewCommentsWidgets(
@@ -1821,82 +1892,93 @@ List<Widget> phase15CameraTransitionWidgets(
 List<Widget> phase15MultilocaleSubtitleWidgets(
   ProfessionalWorkbenchController c,
 ) => [
-  const Divider(),
-  const Text('Phase 15 · 多语言字幕本地化', key: Key('p15-sub-title')),
-  Wrap(
-    children: [
-      for (final entry in const [
-        ('en-US', '英语 en-US'),
-        ('zh-Hans', '简体中文 zh-Hans'),
-        ('ar-SA', '阿拉伯语 ar-SA'),
-      ])
-        _p6SelectChip(
-          key: Key('p15-sub-locale-${entry.$1}'),
-          label: entry.$2,
-          selected: c.subtitleLocaleId == entry.$1,
-          onTap: () => c.setSubtitleLocale(entry.$1),
-        ),
-    ],
+  Builder(
+    builder: (context) {
+      final t = Phase6CaptionText6SectionsI18n.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(t.p15SubtitleTitle, key: const Key('p15-sub-title')),
+          Directionality(
+            key: const Key('c52_p15_multilocale_subtitle_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const Text('SRT · WebVTT · ASS · BCP-47 · RTL/LTR'),
+          ),
+          Wrap(
+            children: [
+              for (final code in const ['en-US', 'zh-Hans', 'ar-SA'])
+                _p6SelectChip(
+                  key: Key('p15-sub-locale-$code'),
+                  label: t.p15LocaleChipLabel(code),
+                  selected: c.subtitleLocaleId == code,
+                  onTap: () => c.setSubtitleLocale(code),
+                ),
+            ],
+          ),
+          Wrap(
+            children: [
+              OutlinedButton(
+                key: const Key('p15-sub-seed'),
+                onPressed: c.seedSubtitleLocalization,
+                child: Text(t.p15SeedBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p15-sub-glossary'),
+                onPressed: c.checkSubtitleGlossary,
+                child: Text(t.p15GlossaryBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p15-sub-audit'),
+                onPressed: c.auditSubtitleTiming,
+                child: Text(t.p15AuditBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p15-sub-export-srt'),
+                onPressed: () => c.exportSubtitleBundle('srt'),
+                child: Text(t.p15ExportSrtBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p15-sub-export-vtt'),
+                onPressed: () => c.exportSubtitleBundle('vtt'),
+                child: Text(t.p15ExportVttBtn),
+              ),
+              OutlinedButton(
+                key: const Key('p15-sub-export-ass'),
+                onPressed: () => c.exportSubtitleBundle('ass'),
+                child: Text(t.p15ExportAssBtn),
+              ),
+            ],
+          ),
+          if (c.subtitleSelectedTrack != null)
+            Text(
+              'track=${c.subtitleSelectedTrack!.trackId} · '
+              'locale=${c.subtitleSelectedTrack!.locale} · '
+              'rtl=${c.subtitleSelectedTrack!.isRtl} · '
+              'cues=${c.subtitleSelectedTrack!.cues.length}',
+              key: const Key('p15-sub-track'),
+            ),
+          if (c.subtitleGlossary != null)
+            Text(
+              'glossary=${c.subtitleGlossary!.glossaryId} · '
+              'hits=${c.subtitleViolations.length}',
+              key: const Key('p15-sub-glossary-badge'),
+            ),
+          if (c.subtitleAudit != null)
+            Text(
+              'audit=${c.subtitleAudit!.passed ? "pass" : "issues"} · '
+              'errors=${c.subtitleAudit!.errorCount} · '
+              'warnings=${c.subtitleAudit!.warningCount}',
+              key: const Key('p15-sub-audit-badge'),
+            ),
+          if (c.subtitleExportPreview != null)
+            Text(c.subtitleExportPreview!, key: const Key('p15-sub-export')),
+          if (c.subtitleNote != null)
+            Text(c.subtitleNote!, key: const Key('p15-sub-note')),
+        ],
+      );
+    },
   ),
-  Wrap(
-    children: [
-      OutlinedButton(
-        key: const Key('p15-sub-seed'),
-        onPressed: c.seedSubtitleLocalization,
-        child: const Text('载入示例轨道'),
-      ),
-      OutlinedButton(
-        key: const Key('p15-sub-glossary'),
-        onPressed: c.checkSubtitleGlossary,
-        child: const Text('检查术语表'),
-      ),
-      OutlinedButton(
-        key: const Key('p15-sub-audit'),
-        onPressed: c.auditSubtitleTiming,
-        child: const Text('时序合规审计'),
-      ),
-      OutlinedButton(
-        key: const Key('p15-sub-export-srt'),
-        onPressed: () => c.exportSubtitleBundle('srt'),
-        child: const Text('导出 SRT'),
-      ),
-      OutlinedButton(
-        key: const Key('p15-sub-export-vtt'),
-        onPressed: () => c.exportSubtitleBundle('vtt'),
-        child: const Text('导出 WebVTT'),
-      ),
-      OutlinedButton(
-        key: const Key('p15-sub-export-ass'),
-        onPressed: () => c.exportSubtitleBundle('ass'),
-        child: const Text('导出 ASS'),
-      ),
-    ],
-  ),
-  if (c.subtitleSelectedTrack != null)
-    Text(
-      'track=${c.subtitleSelectedTrack!.trackId} · '
-      'locale=${c.subtitleSelectedTrack!.locale} · '
-      'rtl=${c.subtitleSelectedTrack!.isRtl} · '
-      'cues=${c.subtitleSelectedTrack!.cues.length}',
-      key: const Key('p15-sub-track'),
-    ),
-  if (c.subtitleGlossary != null)
-    Text(
-      'glossary=${c.subtitleGlossary!.glossaryId} · '
-      'hits=${c.subtitleViolations.length}',
-      key: const Key('p15-sub-glossary-badge'),
-    ),
-  if (c.subtitleAudit != null)
-    Text(
-      'audit=${c.subtitleAudit!.passed ? "pass" : "issues"} · '
-      'errors=${c.subtitleAudit!.errorCount} · '
-      'warnings=${c.subtitleAudit!.warningCount}',
-      key: const Key('p15-sub-audit-badge'),
-    ),
-  if (c.subtitleExportPreview != null)
-    Text(c.subtitleExportPreview!, key: const Key('p15-sub-export')),
-  if (c.subtitleNote != null)
-    Text(c.subtitleNote!, key: const Key('p15-sub-note')),
 ];
 
 List<Widget> phase16BeatMarkerWidgets(ProfessionalWorkbenchController c) => [
