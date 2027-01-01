@@ -5,6 +5,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import 'workbench_editing_bay_theme.dart';
+import 'workbench_propanels_models_localai_stateview_4panels_i18n.dart';
 
 /// Semantic state kind rendered by [WorkbenchStateView].
 enum WorkbenchStateKind { loading, empty, error }
@@ -90,11 +91,6 @@ final class WorkbenchStateView extends StatelessWidget {
   final VoidCallback? onAction;
   final bool compact;
 
-  String get _statusBadgeLabel => switch (kind) {
-    WorkbenchStateKind.loading => '加载中',
-    WorkbenchStateKind.empty => '暂无内容',
-    WorkbenchStateKind.error => '错误',
-  };
 
   Color _statusColor(EditingBayPalette palette) => switch (kind) {
     WorkbenchStateKind.loading => Color(palette.statusInfo),
@@ -111,6 +107,7 @@ final class WorkbenchStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = EditingBayPalette.of(context);
+    final tr = WorkbenchProPanelsI18n.of(context);
     final padding = compact
         ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
         : const EdgeInsets.symmetric(horizontal: 20, vertical: 18);
@@ -161,7 +158,7 @@ final class WorkbenchStateView extends StatelessWidget {
                       border: Border.all(color: _statusColor(palette)),
                     ),
                     child: Text(
-                      _statusBadgeLabel,
+                      tr.stateKindLabel(kind.name),
                       style: TextStyle(
                         color: _statusColor(palette),
                         fontSize: 11,
@@ -267,6 +264,18 @@ final class WorkbenchStateView extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: 6),
+              Directionality(
+                key: const Key('x55_state_view_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  'state=${kind.name}',
+                  style: TextStyle(
+                    color: Color(palette.textSecondary),
+                    fontSize: 10,
+                  ),
+                ),
+              ),
             ],
           ),
         ),

@@ -10,7 +10,10 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
+import 'package:studio_editor_ui/workbench_propanels_models_localai_stateview_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:studio_media_cache/studio_media_cache.dart';
 
 import 'effect_dependency_cascade.dart';
@@ -34,13 +37,11 @@ enum LocalAiBackgroundKind {
       BackgroundTaskKind.localMusicGeneration,
   };
 
-  String get titleZh => switch (this) {
-    LocalAiBackgroundKind.stemSplit => 'AI 人声分轨',
-    LocalAiBackgroundKind.inpaint => 'AI 智能擦除',
-    LocalAiBackgroundKind.superResolution => 'AI 超分辨率',
-    LocalAiBackgroundKind.tts => 'AI 语音合成',
-    LocalAiBackgroundKind.musicGeneration => '本地音乐生成',
-  };
+  String get titleZh =>
+      WorkbenchProPanelsI18n.zhDefault.localAiKindTitleByName(name);
+
+  String localizedTitle(StudioUiLocale locale) =>
+      WorkbenchProPanelsI18n(locale).localAiKindTitleByName(name);
 
   bool get usesClipInput =>
       this == LocalAiBackgroundKind.stemSplit ||
@@ -1652,4 +1653,30 @@ final class _CompletedSnapshot {
   });
   final String fingerprint;
   final List<LocalAiArtifact> artifacts;
+}
+
+/// Pure-technical LTR metadata badge for a [LocalAiBackgroundKind].
+class LocalAiTaskKindTechnicalBadge extends StatelessWidget {
+  const LocalAiTaskKindTechnicalBadge({
+    required this.kind,
+    super.key,
+  });
+
+  final LocalAiBackgroundKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = EditingBayPalette.of(context);
+    return Directionality(
+      key: const Key('x55_local_ai_tasks_technical_ltr'),
+      textDirection: TextDirection.ltr,
+      child: Text(
+        '${kind.name} · ${kind.taskKind.name}',
+        style: TextStyle(
+          color: Color(palette.textSecondary),
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
 }
