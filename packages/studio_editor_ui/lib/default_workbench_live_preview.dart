@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:studio_editor_ui/workbench_shell_speedcurve_ai_preview_4panels_i18n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 import 'package:studio_prefab_assets/studio_prefab_assets.dart';
@@ -145,7 +146,7 @@ class _DefaultWorkbenchLivePreviewState
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 child: Text(
-                  '预览资源不可用；未替换为其他效果',
+                  m67LivePreviewAssetUnavailable(m67LocaleOf(context)),
                   style: TextStyle(
                     color: Color(palette.statusError),
                     fontSize: 12,
@@ -216,7 +217,7 @@ class _DefaultWorkbenchLivePreviewState
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
-                                  '滤镜强度',
+                                  m67LivePreviewLutIntensity(m67LocaleOf(context)),
                                   style: TextStyle(
                                     color: Color(palette.textPrimary),
                                     fontSize: 12,
@@ -296,7 +297,7 @@ class _DefaultWorkbenchLivePreviewState
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
-                                  '${channel.name} · 播放头关键帧',
+                                  m67LivePreviewPlayheadKeyframe(m67LocaleOf(context), channel.name),
                                   style: TextStyle(
                                     color: Color(palette.textPrimary),
                                     fontSize: 12,
@@ -319,15 +320,21 @@ class _DefaultWorkbenchLivePreviewState
                                       ),
                                     ),
                                   ),
-                                  child: Text(
-                                    _formatChannelValue(
-                                      channel,
-                                      s.previewValue(channel),
-                                    ),
-                                    style: TextStyle(
-                                      color: Color(palette.statusInfo),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                                  child: Directionality(
+                                    key: channel == AdmittedKeyframeChannel.opacity
+                                        ? const Key('m67_live_preview_technical_ltr')
+                                        : null,
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      _formatChannelValue(
+                                        channel,
+                                        s.previewValue(channel),
+                                      ),
+                                      style: TextStyle(
+                                        color: Color(palette.statusInfo),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -394,7 +401,7 @@ class _DefaultWorkbenchLivePreviewState
                         ),
                       ),
                       child: Text(
-                        '曲线绑定当前草稿；未添加关键帧时保持静态',
+                        m67LivePreviewCurveBoundNote(m67LocaleOf(context)),
                         style: TextStyle(
                           color: Color(palette.textSecondary),
                           fontSize: 12,

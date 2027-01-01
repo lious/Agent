@@ -2,6 +2,8 @@
 /// This does not rewrite FoundationApp or WebStudioApp constructors.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_speedcurve_ai_preview_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
@@ -335,7 +337,22 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
   bool _syncing = false;
   bool _loading = false;
   bool _storageBlocked = false;
-  String saveStatus = '尚未保存';
+  M67ShellSaveStatusKind _saveStatusKind = M67ShellSaveStatusKind.unsaved;
+  String? _saveStatusCustomNotice;
+
+  StudioUiLocale get _activeLocale =>
+      mounted ? m67LocaleOf(context) : StudioUiLocale.zhHans;
+
+  String get saveStatus => m67ShellSaveStatus(
+        _activeLocale,
+        _saveStatusKind,
+        customNotice: _saveStatusCustomNotice,
+      );
+
+  void _setSaveStatusKind(M67ShellSaveStatusKind kind, {String? notice}) {
+    _saveStatusKind = kind;
+    _saveStatusCustomNotice = notice;
+  }
   DraftSavePillState savePillState = DraftSavePillState.idle;
   DateTime? lastSavedAt;
   final Map<String, Map<String, dynamic>> legacyDraftBackups = <String, Map<String, dynamic>>{};
@@ -349,10 +366,14 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       _syncing = true;
       if (raw != null && result.warning == null) drafts.restore(result.drafts);
       _storageBlocked = result.warning != null;
-      saveStatus = result.warning ?? '草稿已恢复';
+      if (result.warning != null) {
+        _setSaveStatusKind(M67ShellSaveStatusKind.customNotice, notice: result.warning);
+      } else {
+        _setSaveStatusKind(M67ShellSaveStatusKind.restored);
+      }
     } catch (_) {
       _storageBlocked = true;
-      saveStatus = '存储不可用；当前仅保存在内存';
+      _setSaveStatusKind(M67ShellSaveStatusKind.memoryOnly);
     } finally {
       _syncing = false;
       if (mounted) setState(() => _loading = false);
@@ -584,8 +605,8 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       },
       writeEncoded: (json) async {
         if (widget.storage == null || _storageBlocked) {
-          throw const DraftStorageUnavailableException(
-            '存储不可用；当前仅保存在内存',
+          throw DraftStorageUnavailableException(
+            m67ShellSaveStatus(_activeLocale, M67ShellSaveStatusKind.memoryOnly),
           );
         }
         await widget.storage!.write(json);
@@ -613,21 +634,21 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       },
       onStatusChanged: (status, _) {
         if (!mounted) return;
-        final next = switch (status) {
-          DraftSaveStatus.idle => saveStatus,
-          DraftSaveStatus.dirty => '草稿有未保存变更',
-          DraftSaveStatus.saving => '正在保存草稿…',
-          DraftSaveStatus.saved => '草稿已保存',
-          DraftSaveStatus.memoryOnly => '存储不可用；当前仅保存在内存',
-          DraftSaveStatus.error => '保存失败；编辑仍在内存',
+        final nextKind = switch (status) {
+          DraftSaveStatus.idle => _saveStatusKind,
+          DraftSaveStatus.dirty => M67ShellSaveStatusKind.dirty,
+          DraftSaveStatus.saving => M67ShellSaveStatusKind.saving,
+          DraftSaveStatus.saved => M67ShellSaveStatusKind.saved,
+          DraftSaveStatus.memoryOnly => M67ShellSaveStatusKind.memoryOnly,
+          DraftSaveStatus.error => M67ShellSaveStatusKind.saveErrorInMemory,
         };
         final pill = draftSavePillStateFor(status);
         if (status == DraftSaveStatus.saved) {
           lastSavedAt = (widget.saveClock ?? DateTime.now)();
         }
-        if (next != saveStatus || pill != savePillState) {
+        if (nextKind != _saveStatusKind || pill != savePillState) {
           setState(() {
-            saveStatus = next;
+            _setSaveStatusKind(nextKind);
             if (status != DraftSaveStatus.idle) savePillState = pill;
           });
         }
@@ -688,7 +709,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
 
     String? blocked;
     if (widget.pairingIsWeb) {
-      blocked = '网页跨设备 peer 递送受阻；仍是本机会话，不能显示成已跨设备递送';
+      blocked = m67ShellWebPeerDeliveryBlocked(_activeLocale);
     } else if (bridge.playDeliveryBlockedReason != null) {
       blocked = bridge.playDeliveryBlockedReason;
     }
@@ -697,7 +718,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
       sendPlayDeliver: blocked == null ? send : null,
       blockedReason: blocked ??
           (send == null
-              ? '未配对；仍是本机会话，不能显示成已跨设备递送'
+              ? m67ShellUnpairedLocalSession(_activeLocale)
               : null),
     );
     host.attachPeerDelivery(hooks);
@@ -781,7 +802,7 @@ class StudioDesktopShellAppState extends State<StudioDesktopShellApp>
     if (route == StudioDesktopRoute.workbench &&
         session.hasActivePanelSession) {
       session.professional.requestLeavePanelSession(
-        destinationLabel: '首页',
+        destinationLabel: m67ShellDestinationHome(_activeLocale),
         onLeave: _performOpenHub,
       );
       return;
@@ -813,7 +834,7 @@ playHost = null;
     if (route == StudioDesktopRoute.workbench &&
         session.hasActivePanelSession) {
       session.professional.requestLeavePanelSession(
-        destinationLabel: '切换工程',
+        destinationLabel: m67ShellDestinationSwitchProject(_activeLocale),
         onLeave: () => unawaited(_performOpenWorkbench(draft)),
       );
       return;
@@ -832,7 +853,7 @@ playHost = null;
           (_saveScheduler.lastFlushFailed || _storageBlocked)) {
         if (mounted) {
           setState(() {
-            saveStatus = '保存失败，已留在当前草稿；请重试后再切换';
+            _setSaveStatusKind(M67ShellSaveStatusKind.saveFailedStayOnDraft);
             savePillState = DraftSavePillState.error;
           });
         }
@@ -844,7 +865,7 @@ playHost = null;
       if (!aiFlushed) {
         if (mounted) {
           setState(() {
-            saveStatus = '任务记录保存失败，已留在当前草稿；请重试后再切换';
+            _setSaveStatusKind(M67ShellSaveStatusKind.taskSaveFailedStayOnDraft);
             savePillState = DraftSavePillState.error;
           });
         }
@@ -898,7 +919,7 @@ playHost = null;
         findByHash: widget.findAssetByHash,
       )) {
         projectRestoredOk = false;
-        saveStatus = '工程快照损坏；已回退内存工程';
+        _setSaveStatusKind(M67ShellSaveStatusKind.snapshotCorruptFallback);
       } else if (session.lastMigrationReport?.hadLegacyAbsolutePaths == true &&
           !legacyDraftBackups.containsKey(draft.id)) {
         legacyDraftBackups[draft.id] = Map<String, dynamic>.from(draft.project);
@@ -933,7 +954,7 @@ playHost = null;
                   return;
                 }
                 if (report.notice != null) {
-                  setState(() => saveStatus = report.notice!);
+                  setState(() => _setSaveStatusKind(M67ShellSaveStatusKind.customNotice, notice: report.notice!));
                 }
               },
               onError: (Object _, StackTrace _) {},
@@ -966,7 +987,7 @@ playHost = null;
     if (bind == null) {
       // Honest refusal: do not mint a MemoryProjectCommandPort and call it done.
       controllers.collab.syncPathLabel =
-          '未注入工作区/浏览器工程端口绑定；协作不能冒充已接到当前工程';
+          m67ShellCollabBindingMissing(_activeLocale);
       controllers.collabPersisted = false;
       controllers.usesMemoryCollabPort = controllers.usesMemoryCollabPort;
       return;
@@ -1101,8 +1122,8 @@ playHost = null;
       savePersisted: widget.savePlaySession,
       // Start honest local-only; _syncOpenPlayDeliveryFromBridge attaches send
       // if pairing is already live, and again when pairing changes later.
-      peerDelivery: const PlayPeerDeliveryHooks(
-        blockedReason: '未配对；仍是本机会话，不能显示成已跨设备递送',
+      peerDelivery: PlayPeerDeliveryHooks(
+        blockedReason: m67ShellUnpairedLocalSession(_activeLocale),
       ),
     );
     playHost = host;
@@ -1129,7 +1150,7 @@ playHost = null;
     );
     if (resolution.outcome == ProfessionalKeyOutcome.conflict) {
       session.professionalStatus(
-        '快捷键冲突：${resolution.label}（${resolution.actions.join(' / ')}），请在快捷键方案中解决',
+        m67ShellShortcutConflict(_activeLocale, resolution.label, resolution.actions.join(' / ')),
       );
       return KeyEventResult.handled;
     }
@@ -1151,7 +1172,7 @@ playHost = null;
       if (shortcut != null) {
         session.handleShortcut(shortcut);
       } else {
-        session.professionalStatus('快捷键 $action 尚未接入执行器');
+        session.professionalStatus(m67ShellShortcutUnwired(_activeLocale, action));
       }
       return KeyEventResult.handled;
     }
@@ -1437,8 +1458,8 @@ playHost = null;
                 child: Listener(
                   onPointerSignal: (event) => onPointerSignal(event, profile),
                   child: _loading
-                      ? const WorkbenchStateView.loading(
-                          title: '正在加载工作台与草稿…',
+                      ? WorkbenchStateView.loading(
+                          title: m67ShellLoadingTitle(m67LocaleOf(context)),
                           showSkeleton: true,
                         )
                       : Column(
@@ -1447,19 +1468,32 @@ playHost = null;
                               state: savePillState == DraftSavePillState.idle
                                   ? draftSavePillStateForText(saveStatus)
                                   : savePillState,
-                              detail: saveStatus,
+                              detail: m67ShellSaveStatus(
+                                m67LocaleOf(context),
+                                _saveStatusKind,
+                                customNotice: _saveStatusCustomNotice,
+                              ),
                               lastSavedAt: lastSavedAt,
                               portabilityNotice:
                                   route == StudioDesktopRoute.workbench
                                       ? (!widget.pairingIsWeb &&
                                               (session.projectRoot == null ||
                                                   session.projectRoot!.isEmpty)
-                                          ? '当前草稿不可跨端迁移'
+                                          ? m67ShellDraftNotPortable(
+                                              m67LocaleOf(context),
+                                            )
                                           : (session.hasUncollectedExternalMedia
-                                              ? '有素材未收纳'
+                                              ? m67ShellUncollectedMedia(
+                                                  m67LocaleOf(context),
+                                                )
                                               : null))
                                       : null,
                               onRetry: () => unawaited(flushSave()),
+                            ),
+                            Directionality(
+                              key: const Key('m67_desktop_shell_app_technical_ltr'),
+                              textDirection: TextDirection.ltr,
+                              child: const SizedBox.shrink(),
                             ),
                             if (profile.showWebBrowserDraftBanner)
                               WebResponsiveStatusBanner(

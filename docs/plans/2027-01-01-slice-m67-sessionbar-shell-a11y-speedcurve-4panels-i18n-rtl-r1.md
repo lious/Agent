@@ -40,3 +40,24 @@
 | --- | --- | --- | --- |
 | 2027-01-01 | R1 | 美术设计 | 新建 Slice M67 纯规划 R1，提请 4/4 审查 |
 | 2027-01-01 | R2 | 美术设计 | 依 `@啾啾` R1 审查意见移出已由 A50 完成的 `panel_edit_session_bar.dart` 与误列路径的 `l10n/accessibility_actions.dart`，补入经逐行核实的 `ai_workbench_actions.dart` 与 `default_workbench_live_preview.dart`（严格 7 文件 / 4 面板 40 行未翻译中文 + 4 处纯技术 LTR 守卫），重提 4/4 审查 |
+
+---
+
+## R3 实现与实测证据（2027-01-01）
+
+- **纯 RED → GREEN 证据**：
+  - 纯 RED：`flutter test --no-pub --concurrency=1 test/workbench_shell_speedcurve_ai_preview_4panels_i18n_rtl_m67_20270101_test.dart` → 编译通过、运行时 T2/T3/T5/T6 失败（`M67_PURE_RED_EXIT_CODE=1`）。
+  - GREEN：`flutter analyze --no-pub`（6 项）→ `No issues found!`。
+  - 串行实跑 **32/32 全绿**：
+    - `workbench_shell_speedcurve_ai_preview_4panels_i18n_rtl_m67_20270101_test.dart`（T1–T6）：**6/6**
+    - `default_workbench_live_preview_m31_20261226_test.dart`：**5/5**
+    - `ai_workbench_actions_m35_20261226_test.dart`：**5/5**
+    - `agent_selected_clip_priority_ag3_20261225_test.dart`：**6/6**
+    - `shell_asset_lifecycle_passthrough_m7_20261225_test.dart --plain-name "Slice M7:"`：**5/5**
+    - `workbench_final_4tokens_skin_closure_m62_20270101_test.dart`：**5/5**
+- **关键实现细节**：
+  - `studio_desktop_shell_app.dart` 采纳 `@音频` 建议，将 `saveStatus` 改为结构化枚举 `M67ShellSaveStatusKind` + 可选外部原文 `_saveStatusCustomNotice`，在 `build()` 期实时按 `m67LocaleOf(context)` 求值，支持 5 语双向热切无滞留；并保留兼容 `String get saveStatus`。
+  - 4 份目标源码非注释硬编码中文（23 + 6 + 7 + 4 = 40 行）已全部清零，4 处常驻纯技术 LTR 守卫（`m67_desktop_shell_app_technical_ltr`、`m67_speed_curve_technical_ltr`、`m67_ai_workbench_actions_technical_ltr`、`m67_live_preview_technical_ltr`）在阿语 RTL 下恒定保持 `TextDirection.ltr`。
+  - 诚实边界：仅限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、直接 RTC 可用、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成或 I-023 关闭。
+
+| R3 | 2027-01-01 | 美术设计 | 完成 4 面板 40 行中文 5 语 + 阿语 RTL 实现与纯 RED → GREEN 实测（analyze 6 项 0 告警，串行 32/32 全绿） |

@@ -7,6 +7,8 @@ library;
 
 import 'dart:async';
 
+import 'package:studio_editor_ui/workbench_shell_speedcurve_ai_preview_4panels_i18n.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -414,28 +416,29 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   }
 
   (String, Color) _statusBadgeSpec(
+    StudioUiLocale locale,
     EditorAiActionStatus status,
     EditorAiActionOutcome? outcome,
   ) {
     return switch (status) {
       EditorAiActionStatus.idle => (
-          '待命 · 本地预检就绪',
+          m67AiStatusIdle(locale),
           Color(_palette.textSecondary),
         ),
       EditorAiActionStatus.running => (
-          '执行中 · 本地运行',
+          m67AiStatusRunning(locale),
           Color(_palette.statusInfo),
         ),
       EditorAiActionStatus.succeeded => (
-          '已完成 · 可选写回',
+          m67AiStatusSucceeded(locale),
           Color(_palette.statusOk),
         ),
       EditorAiActionStatus.failed => (
-          '已拒绝 · ${outcome?.refusalCode ?? 'FAILED'}',
+          m67AiStatusFailed(locale, outcome?.refusalCode ?? 'FAILED'),
           Color(_palette.statusError),
         ),
       EditorAiActionStatus.canceled => (
-          '已取消 · 手动剪辑可用',
+          m67AiStatusCanceled(locale),
           Color(_palette.statusWarn),
         ),
     };
@@ -567,7 +570,8 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
   Widget build(BuildContext context) {
     final action = widget.controller;
     final outcome = action.outcome;
-    final (badgeText, badgeColor) = _statusBadgeSpec(action.status, outcome);
+    final locale = m67LocaleOf(context);
+    final (badgeText, badgeColor) = _statusBadgeSpec(locale, action.status, outcome);
 
     return EditingBayTheme.wrap(
       panel: EditingBayPanelId.aiExecution,
@@ -579,7 +583,11 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('AI workbench actions'),
+            const Directionality(
+              key: Key('m67_ai_workbench_actions_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Text('AI workbench actions'),
+            ),
             Semantics(
               liveRegion: true,
               child: Container(
@@ -649,14 +657,14 @@ class _AiWorkbenchActionPanelState extends State<AiWorkbenchActionPanel> {
                     if (outcome != null)
                       _semanticButton(
                         key: AiWorkbenchActionPanel.copySummaryKey,
-                        label: '复制执行摘要',
+                        label: m67AiCopySummaryLabel(locale),
                         onPressed: _copySummary,
                       ),
                     if (_copiedNoticeVisible)
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          '已复制确定性执行摘要',
+                          m67AiCopiedNotice(locale),
                           key: AiWorkbenchActionPanel.copiedNoticeKey,
                           style: TextStyle(color: Color(_palette.statusOk),
                             fontSize: 12,
