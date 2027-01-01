@@ -1725,6 +1725,11 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
           }
         }
         targetLabel = resolved.label;
+        if (step.target.kind == AgentMultistepTargetKind.splitRef && resolved.clipId != null) {
+          targetStepIndex = steps.indexWhere((st) => st.uid == step.target.splitStepUid) + 1;
+          targetIsRight = step.target.isRight;
+          targetClipId = resolved.clipId;
+        }
         sandboxStep = TimelinePlanStep(
           stepId: stepId,
           capabilityId: 'timeline.clip.delete',
@@ -1751,6 +1756,11 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
           return failAt(i, 'FIELD_LOCKED', agentMultistepTr(locale, 'lockedError'));
         }
         targetLabel = resolved.label;
+        if (step.target.kind == AgentMultistepTargetKind.splitRef && resolved.clipId != null) {
+          targetStepIndex = steps.indexWhere((st) => st.uid == step.target.splitStepUid) + 1;
+          targetIsRight = step.target.isRight;
+          targetClipId = resolved.clipId;
+        }
         sandboxStep = TimelinePlanStep(
           stepId: stepId,
           capabilityId: 'timeline.clip.setOpacity',
@@ -1798,6 +1808,11 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
           };
         }
         targetLabel = resolved.label;
+        if (step.target.kind == AgentMultistepTargetKind.splitRef && resolved.clipId != null) {
+          targetStepIndex = steps.indexWhere((st) => st.uid == step.target.splitStepUid) + 1;
+          targetIsRight = step.target.isRight;
+          targetClipId = resolved.clipId;
+        }
         sandboxStep = TimelinePlanStep(
           stepId: stepId,
           capabilityId: 'timeline.clip.setTransform',
@@ -1821,6 +1836,11 @@ Future<AgentMultistepPreview> compileAgentMultistepPreview({
           return failAt(i, 'FIELD_LOCKED', agentMultistepTr(locale, 'lockedError'));
         }
         targetLabel = resolved.label;
+        if (step.target.kind == AgentMultistepTargetKind.splitRef && resolved.clipId != null) {
+          targetStepIndex = steps.indexWhere((st) => st.uid == step.target.splitStepUid) + 1;
+          targetIsRight = step.target.isRight;
+          targetClipId = resolved.clipId;
+        }
         sandboxStep = TimelinePlanStep(
           stepId: stepId,
           capabilityId: 'timeline.audio.setClipGain',

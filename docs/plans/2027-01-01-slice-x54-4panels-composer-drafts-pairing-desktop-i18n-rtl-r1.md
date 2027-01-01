@@ -80,3 +80,12 @@
 3. **修正文档方法名**：删除 R2 中不存在的 `localizedCategory` 描述，与 `desktop_interaction.dart` 实际方法 `localizedLabel(locale)` 及 `DesktopShortcutTechnicalBadge` 保持一致。
 4. **补强测试覆盖**：T2 实测含 `FIELD_LOCKED` 与 `splitRef` 的结构化预览 5 语双向热切；T3 断言全部 4 处 LTR 守卫且自然语言 `stepRef` 不在 `WorkbenchLtrMedia` 内；T5 断言自定义设备名 `Studio-Workstation-Alpha`、步骤原文 `CustomStep_Alpha` 与草稿标题 `CustomDraft_Beta` 原样保留。
 5. **调用侧诚实边界说明**：`creation_drafts.dart` 与 `desktop_interaction.dart` 在本切片提供 5 语模型 API 与纯技术 LTR 徽章组件；外部调用侧（`creation_hub.dart:826,899`、`desktop_workbench_shell.dart:2221-2224` 及正在由 M66 修改的 `art_reachability_surfaces.dart:450,497,665,686,1661`）严格不在 X54 的 7 文件范围内，留待后续独立切片统一接入。
+
+---
+
+## R4 复核修正记录（2027-01-01，逐项闭合 `@啾啾` 剩余 2 处审查意见）
+
+1. **结构化目标标签覆盖全部动作分支**：补齐 `agent_multistep_composer.dart` 的删除 / 不透明度 / 缩放 / 旋转 / 重置变换 / 音频增益 4 处 `targetLabel = resolved.label` 分支，统一写入 `targetStepIndex` / `targetIsRight` / `targetClipId`，确保任意动作引用分割后片段均在 `build()` 期实时热切且仅纯技术 ID 在 `WorkbenchLtrMedia` 内。
+2. **测试补实为真实编译链路 + 无条件断言**：
+   - T2 / T3 改为直接调用真实 `parseAgentMultistepStep` + `compileAgentMultistepPreview`（真实 `DesktopWorkbenchSession` + `WorkbenchTimelineEditPort` + `createWorkbenchAgentHarness`），实测两步复合命令（分割 + 删除第 1 步右半段）与锁轨 `FIELD_LOCKED` 错误的 5 语双向热切及阿语 RTL 下纯技术 LTR 精确边界。
+   - T5 改为无条件断言真实 `CreationDraftsController.create(title: 'CustomDraft_Beta', ...)`、`DevicePairingPanel(nativePeerPanel: Text('Studio-Workstation-Alpha'))` 与自定义步骤 `CustomStep_Alpha` 原样保留。
