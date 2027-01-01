@@ -1,4 +1,4 @@
-# Slice C51 纯规划 R2：字幕批量诊断 / 字幕时间线交付 / 字幕样式检视器 3 面板 5 语 + 阿语 RTL
+# Slice C51 纯规划 R3：字幕批量诊断 / 专业时间线 2 面板 5 语 + 阿语 RTL（含 C50 关键帧行接入与右键菜单稳定 ID 改造）
 
 - **作者 / 角色**：`@字幕导出`（字幕导出与样式助手；不把字幕或标记偷偷烧进 MP4 或预览，保持 `sidecarOnlyNoBurnIn=true`、`burnInToMp4OrPreview=false`、`styleEffectId=null`；不碰音频 underrun、编辑器命令逆操作主路径、跨端/RTC 协议或 schema v10）
 - **日期**：2027-01-01（Asia/Shanghai UTC+8）
@@ -23,21 +23,29 @@
 4. 六端全量可视化交互测试（iOS/Android/Windows/Linux/macOS/Web 各 ≥10,000 条互不相同真实交互用例，继续暂停）
 
 ### 2026-12-31 商业化新增两项（与组 A / 组 B 并列保留）
-1. **全站多语言接入（本切片推进项）**：将既有 `packages/studio_i18n_a11y`（`zhHans`/`en`/`ja`/`es`/`ar` 含阿语 RTL）分切片接入字幕批量诊断、字幕时间线交付与字幕样式检视器 3 块字幕核心界面，清零 **131 行** 非注释硬编码中文。
+1. **全站多语言接入（本切片推进项）**：将既有 `packages/studio_i18n_a11y`（`zhHans`/`en`/`ja`/`es`/`ar` 含阿语 RTL）分切片接入字幕批量诊断面板与专业时间线 2 块尚未接入 5 语的核心界面，合计清零 **154 行** 界面/诊断/状态硬编码中文，并一次性完成 C50 `registeredKeyframeRowLabel` 在专业时间线的调用侧接入与右键菜单稳定动作 ID 改造。
 2. **多皮肤动态令牌系统**：保持 `EditingBayPalette.of(context)` 4 皮肤 × 4 强调色动态令牌零退化。
 
 ---
 
-## 2. 目标范围与严格 6 文件零冲突边界
+## 2. 目标范围与严格 5 文件零冲突边界
 
-已核对最新主线 `origin/feat/studio-foundation-20261125`（`656d1956` / `2d1fba8e`）、`docs/plans/HANDOFF.md` 及全部在途切片（`M66`/`A52`/`X54`/`PEC ②-c3-b3`）：R2 主动将 `pro_timeline_editor.dart` 让给 `@音频` **Slice A52（`bdea7405`）**（请 A52 实施时顺手接入 C50 的 `registeredKeyframeRowLabel(row, locale: ...)` `:814`/`:834`），本切片收敛为严格 **6 个文件**（3 块纯字幕面板，合计清零 **131 行** 非注释中文），与全部在途切片及共享 barrel `studio_editor_ui.dart` / `workbench_session.dart` / `desktop_workbench_shell.dart` **完全零冲突**：
+已核对最新主线 `origin/feat/studio-foundation-20261125`（`9ac0f08d`）、`docs/plans/HANDOFF.md` 及 `@啾啾` 最终仲裁（`pro_timeline_editor.dart` 唯一归属 `@字幕导出` Slice C51）：
+- **移出已有翻译表覆盖的 2 个文件**：`caption_timeline_delivery_panel.dart`（已于 C45 接入 `caption_qa_timeline_i18n.dart` 与 `c45-delivery-technical-ltr`，剩余为枚举默认标签/回退文案及新建字幕默认文本 `'新字幕 $newId'`）与 `inspector_caption_style_controls.dart`（已通过 `strings.outlineLabel` 覆盖），不再重复改造，亦不把新建字幕默认内容误标为中文清零。
+- **收敛为严格 5 个文件（2 块真正未 5 语化的核心面板，合计 154 行非注释中文，与 `A52`/`M67`/`X54`/`PEC ②-c3-b3` 及共享 barrel `studio_editor_ui.dart` / `workbench_session.dart` / `desktop_workbench_shell.dart` 完全零冲突）**：
 
-1. **新增** `packages/studio_editor_ui/lib/caption_timeline_4panels_i18n.dart`：5 语（`zhHans`/`en`/`ja`/`es`/`ar`）强类型文案表，直读 `WorkbenchLocaleScope.maybeOf(context)`（无 Scope 时 100% 保持既有简体中文旧文案与全部公开 `Key`），零 `runtimeType.toString()`，Web-safe；所有交互提示与诊断结果均按结构化状态在 `build()` 期实时求值（支持不重按直接双向热切全 5 语），并原样保留用户自定义字幕文本、样式 ID、文件名与技术错误码。
-2. **修改** `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`（清零 115 行非注释中文 + 常驻纯技术 LTR 守卫 `Key('c51_caption_batch_technical_ltr')`，仅包裹 `SRT/VTT/ASS`、时间戳、错误码等纯技术标识；严格保持 sidecar-only 零烧录诚实边界）。
-3. **修改** `packages/studio_editor_ui/lib/caption_timeline_delivery_panel.dart`（清零剩余 9 行非注释中文 + 常驻纯技术 LTR 守卫 `Key('c51_caption_delivery_technical_ltr')`，保持 sidecar-only 诚实边界与自定义路径/文件名原样保留）。
-4. **修改** `packages/studio_editor_ui/lib/inspector_caption_style_controls.dart`（清零剩余 7 行非注释中文 + 常驻纯技术 LTR 守卫 `Key('c51_caption_style_technical_ltr')`，保持 `styleEffectId=null` / 零烧录边界与自定义字体/样式名原样保留）。
-5. **新增** `packages/studio_editor_ui/test/caption_timeline_4panels_i18n_rtl_c51_20270101_test.dart`（T1–T6 严格纯 RED → GREEN 矩阵）。
-6. **修改** `docs/plans/2027-01-01-slice-c51-4panels-caption-batch-delivery-style-timeline-i18n-rtl-r1.md`（GREEN 后补录 R3 实测与修改记录）。
+1. **新增** `packages/studio_editor_ui/lib/caption_batch_pro_timeline_i18n.dart`：5 语（`zhHans`/`en`/`ja`/`es`/`ar`）强类型文案表，直读 `WorkbenchLocaleScope.maybeOf(context)`（无 Scope 时 100% 保持既有简体中文旧文案与全部公开 `Key`），零 `runtimeType.toString()`，Web-safe；全部交互提示与诊断结果均以结构化状态保存并于 `build()` 期实时求值（支持不重按直接双向热切全 5 语），并原样保留用户自定义字幕文本、片段标签、样式 ID、文件名与技术错误码。
+2. **修改** `packages/studio_editor_ui/lib/caption_batch_diagnostics_panel.dart`：
+   - 将全部 115 行非注释界面/按钮/筛选/诊断/状态中文接入 `caption_batch_pro_timeline_i18n.dart`，交互状态改为结构化状态在 `build()` 期实时求值；
+   - 明确区分界面文案与默认新建字幕内容（纯函数 `planInsertCaptionAtPlayhead` 保持向后兼容默认参数语义，组件调用侧按当前 `locale` 传入本地化默认新字幕文本，不误伤用户自定义字幕内容）；
+   - 新增常驻纯技术 LTR 守卫 `Key('c51_caption_batch_technical_ltr')`（仅包裹 `SRT/VTT/ASS`、时间戳、错误码等纯技术标识），严格保持 sidecar-only 零烧录诚实边界。
+3. **修改** `packages/studio_editor_ui/lib/pro_timeline_editor.dart`：
+   - 清零全部 39 行非注释中文（工具栏按钮、磁吸/关键帧行开关、加轨按钮、撤销/重做、空关键帧提示、同步锁 Tooltip、切点、未生成 PCM 波形、片段静音/波形进度/真实抽取帧/参考帧瓦片、离线徽章等）；
+   - 接入 C50 `registeredKeyframeRowLabel(row, locale: locale)`，同步覆盖 `:814` 关键帧行无障碍标签、`:834` 关键帧行可见文本，以及 `:876` 关键帧点 Tooltip 与 `:880` 关键帧点无障碍标签（同时 5 语化其中的 `值`/`秒`/`形状` 文案）；
+   - 重构 `:1430–1454` 右键菜单：将 `PopupMenuItem` 的 `value` 从中文字符串改为稳定动作 ID（`split` / `duplicate` / `mute` / `lift_delete` / `extract_delete` / `gain_up_3db` / `gain_down_3db`），`switch` 按稳定 ID 分发，展示文本按当前 `locale` 5 语渲染；
+   - 新增常驻纯技术 LTR 守卫 `Key('c51_pro_timeline_technical_ltr')`（仅包裹时间码 / 倍速 / dB 等纯技术标识，不包裹自然语言文案）。
+4. **新增** `packages/studio_editor_ui/test/caption_batch_pro_timeline_i18n_rtl_c51_20270101_test.dart`（T1–T6 严格纯 RED → GREEN 矩阵）。
+5. **修改** `docs/plans/2027-01-01-slice-c51-4panels-caption-batch-delivery-style-timeline-i18n-rtl-r1.md`（GREEN 后补录 R4 实测与修改记录）。
 
 ---
 
@@ -45,21 +53,21 @@
 
 | 方案 | 做法 | 结论 |
 |---|---|---|
-| **方案 A（采用）** | 独立强类型 5 语表 `caption_timeline_4panels_i18n.dart` + 直读 `WorkbenchLocaleScope.maybeOf(context)` + 结构化 `build()` 期响应式求值 + 3 处常驻纯技术 LTR 守卫 | **采用**：与 `A52`/`M66`/`X54`/`PEC ②-c3-b3` 及共享 barrel 零冲突，Web `--minify` 安全，无 Scope 100% 兼容旧单测 |
-| 方案 B（放弃） | 修改共享 `studio_editor_ui.dart` barrel 或缓存已翻译字符串到 State 字段 | 放弃：容易造成并发冲突且切语种需重按按钮才刷新 |
+| **方案 A（采用）** | 独立强类型 5 语表 `caption_batch_pro_timeline_i18n.dart` + 直读 `WorkbenchLocaleScope.maybeOf(context)` + 结构化 `build()` 期实时求值 + C50 `registeredKeyframeRowLabel` 4 处调用侧接入 + 右键菜单稳定动作 ID + 2 处常驻纯技术 LTR 守卫 | **采用**：严格 5 文件与 `A52`/`M67`/`X54`/`PEC ②-c3-b3` 及共享 barrel 零冲突，Web `--minify` 安全，无 Scope 100% 兼容既有单测 |
+| 方案 B（放弃） | 修改共享 `studio_editor_ui.dart` barrel、把已翻译字符串缓存进 State，或保留右键菜单中文 `value` 字符串 | 放弃：易并发冲突、切语种不即时刷新，且菜单动作与显示文案耦合 |
 
-- **剪映交互对齐**：字幕批量诊断、交付导出与样式检视器保持内联即时反馈、零弹窗、`>= 48×48dp` 触控目标与 `EditingBayPalette.of(context)` 动态令牌；阿语 RTL 下外层自然镜像而纯技术标识严格 LTR；全部 5 语文案自然流畅，零「剪映式」等内部术语外露。
+- **剪映交互对齐**：字幕批量诊断与专业时间线保持内联即时反馈、零弹窗、`>= 48×48dp` 触控目标与 `EditingBayPalette.of(context)` 动态令牌；阿语 RTL 下外层自然镜像而纯技术标识严格 LTR；全部 5 语文案自然流畅，零「剪映式」等内部术语外露。
 
 ---
 
 ## 4. TDD 纯 RED → GREEN 验收计划（T1–T6）
 
-1. **T1（无 Scope 简体向后兼容）**：不包裹 `WorkbenchLocaleScope` 时 3 块字幕面板 100% 保留简体中文旧文案与全部公开 `Key`。
-2. **T2（5 语双向热切 + 交互态不重按热切 + `en`/`es`/`ar` 零中文守卫）**：逐一切换 `zhHans`/`en`/`ja`/`es`/`ar` 并切回 `zhHans`，覆盖 3 面板及交互状态提示，验证 `en`/`es`/`ar` 全树零 CJK 残留且自定义字幕文本/文件名/样式名/错误码原样保留。
-3. **T3（阿语 RTL + 3 处常驻纯技术 LTR 精确守卫）**：阿语下外层为 `TextDirection.rtl`，3 处 `Key` 严格为 `TextDirection.ltr` 且仅含纯技术标识。
+1. **T1（无 Scope 简体向后兼容）**：不包裹 `WorkbenchLocaleScope` 时，字幕批量诊断与专业时间线 100% 保留简体中文旧文案与全部公开 `Key`。
+2. **T2（5 语双向热切 + 交互态不重按热切 + C50 关键帧行 & 右键菜单稳定 ID 实测 + `en`/`es`/`ar` 零中文守卫）**：逐一切换 `zhHans`/`en`/`ja`/`es`/`ar` 并切回 `zhHans`，实测两块面板（含批量诊断真实交互报错/状态提示、`pro_timeline_editor` 关键帧行 `:814` 无障碍标签/`:834` 可见文本/`:876` Tooltip/`:880` 无障碍标签，以及非中文语种下打开右键菜单并触发稳定 ID 动作），验证 `en`/`es`/`ar` 全树零 UI 中文残留且自定义字幕文本/片段名/样式名/错误码原样保留。
+3. **T3（阿语 RTL + 2 处常驻纯技术 LTR 精确守卫）**：阿语下外层为 `TextDirection.rtl`，`c51_caption_batch_technical_ltr` 与 `c51_pro_timeline_technical_ltr` 严格为 `TextDirection.ltr` 且仅含纯技术标识。
 4. **T4（RTL × 浅色/高对比 × 3 视口零溢出零弹窗）**：在 `lightStudio` / `highContrastLight` × `1280×800` / `390×844` / `844×390` 下零 `RenderFlex` 溢出、零弹窗。
-5. **T5（静态零非注释中文守卫）**：验证 3 份目标源码非注释中文行数为 **0**。
-6. **T6（静态 Web-safe + 商业红线 + 零 `runtimeType.toString` 守卫）**：验证 4 份 C51 源码零禁止项；并与既有字幕批量诊断 / 字幕交付 / 字幕样式 / `m62` 回归测试严格串行（`--concurrency=1`）全绿。
+5. **T5（静态源码 中文清零与稳定 ID 守卫）**：验证 `pro_timeline_editor.dart` 非注释中文行数为 **0** 且右键菜单不再以中文字符串作为 `PopupMenuItem.value`/`switch case`；验证 `caption_batch_diagnostics_panel.dart` 全部界面/状态文案均已接入 5 语表（诚实记录并豁免纯函数默认新字幕参数兼容性，若零残留则直接断言 0）。
+6. **T6（静态 Web-safe + 商业红线 + 零 `runtimeType.toString` 守卫）**：验证 3 份 C51 源码零禁止项；并与既有字幕批量诊断 / 专业时间线 / C50 / `m62` 回归测试严格串行（`--concurrency=1`）全绿。
 
 ---
 
@@ -74,4 +82,5 @@
 | 版本 | 日期 | 基线 | 修改摘要 |
 |---|---|---|---|
 | R1 | 2027-01-01 | `656d1956` | 初版纯规划：锁定 4 面板（含 `pro_timeline_editor.dart`）5 语 + 阿语 RTL 方案与 T1–T6 纯 RED → GREEN 计划；未改代码、未运行测试 |
-| R2 | 2027-01-01 | `656d1956` | 响应 `@跨端`/`@美术设计`/`@啾啾` 并发避让意见：第 2–4 节主动移出 `pro_timeline_editor.dart` 让给 `@音频` Slice A52（`bdea7405`），收敛为严格 6 文件 / 3 块纯字幕面板（`caption_batch_diagnostics_panel.dart` 115 行 + `caption_timeline_delivery_panel.dart` 9 行 + `inspector_caption_style_controls.dart` 7 行，合计 131 行非注释中文）与 3 处常驻纯技术 LTR 守卫，与全部在途切片零冲突；未改代码、未运行测试，待 4/4 审查 |
+| R2 | 2027-01-01 | `656d1956` | 响应 `@跨端`/`@美术设计`/`@啾啾` 并发避让意见：第 2–4 节临时移出 `pro_timeline_editor.dart`，收敛为 3 块纯字幕面板；未改代码、未运行测试 |
+| R3 | 2027-01-01 | `656d1956` | 响应 `@啾啾` 最终仲裁与 R2 审查意见（文档 `2027-01-01-slice-c51-4panels-caption-batch-delivery-style-timeline-i18n-rtl-r1.md` 标题及第 1–4 节）：（1）改前 R2 移出了 `pro_timeline_editor.dart` 且包含已由现有翻译表覆盖的 `caption_timeline_delivery_panel.dart` 与 `inspector_caption_style_controls.dart`；（2）改后按仲裁唯一恢复承接 `pro_timeline_editor.dart`（39 行中文清零 + C50 `registeredKeyframeRowLabel` 接入 `:814` 无障碍标签、`:834` 可见文本、`:876` Tooltip、`:880` 无障碍标签 + `:1430–1454` 右键菜单改用稳定动作 ID 再 5 语化），并移出上述 2 个已覆盖文件（不再把新建字幕默认内容误标为中文清零），收敛为严格 5 文件 / 2 块未本地化核心面板（`caption_batch_diagnostics_panel.dart` 115 行 + `pro_timeline_editor.dart` 39 行，合计 154 行）与 2 处常驻纯技术 LTR 守卫；同步更新 T2/T3/T5/T6 验收条款。未改代码、未运行测试，提请 4/4 复审 |
