@@ -51,3 +51,22 @@
 ## R1 修改记录（2027-01-01）
 
 - 基线 `e6b738f46ad826be9bd1564c089b1745724ab906` 创建纯规划 R1 文档，已核对 `HANDOFF.md` 与 `X53`/`M65`/`C50`/`A51`/`PEC ②-c2-b1` 完全零文件重叠；齐 4/4 前不编码。
+
+---
+
+## R2 实测与修改记录（2027-01-01）
+
+- **纯 RED 验证**：`test/composer_drafts_pairing_desktop_4panels_i18n_rtl_x54_20270101_test.dart` 在零 `lib/` 改动基线上干净编译并严格失败（`X54_PURE_RED_EXIT_CODE=1`，`+2 -4`）。
+- **GREEN 实装**：严格 7 文件，零共享 barrel/`analysis_options.yaml`/既有测试改动：
+  1. 新增 `lib/composer_drafts_pairing_desktop_4panels_i18n.dart`（5 语表 + `AgentMultistepNlpPatterns` + 4 目标文件统一导出）
+  2. 修改 `lib/agent_multistep_composer.dart`（全量迁出中文字面量与 NLP 正则常数至 i18n 模块 + 常驻 `x54_agent_composer_technical_ltr` 守卫）
+  3. 修改 `lib/creation_drafts.dart`（`draftKindLabel(kind, locale: ...)` 与 5 语默认演示草稿标题，保留默认 `zh-CN` 兼容）
+  4. 修改 `lib/device_pairing_panel.dart`（全量迁出 5 语状态文案与元数据说明至 i18n 模块 + 常驻 `x54_device_pairing_technical_ltr` 守卫）
+  5. 修改 `lib/desktop_interaction.dart`（5 语 `localizedLabel(locale)` / `localizedCategory(locale)` 与 `zh-CN` 默认兼容）
+  6. 新增 `test/composer_drafts_pairing_desktop_4panels_i18n_rtl_x54_20270101_test.dart`（T1–T6）
+  7. 本规划文档 R2 实测记录
+- **云端 Linux 独立实跑（串行 `--concurrency=1`）**：
+  - `flutter analyze --no-pub` 6 项 → **`No issues found!`**
+  - `composer_drafts_pairing_desktop_4panels_i18n_rtl_x54_20270101_test.dart`（T1–T6）→ **`6/6 All tests passed!`**
+  - 回归：`group_a_agent_multistep_composer_20261231_test.dart`（`8/8`）+ `device_pairing_skin_5locale_rtl_x44_20270101_test.dart`（`6/6`）+ `device_pairing_panel_x31_20261226_test.dart`（`5/5`）+ `workbench_final_4tokens_skin_closure_m62_20270101_test.dart`（`5/5`）→ 合计 **`30/30 All tests passed!`**
+- **口径**：限云端 Linux 静态检查与串行 Flutter 测试口径，不宣称物理真机验收、OS 语言/主题原生监听、跨重启落盘、跨机网络实测、直接 RTC 可用、付费接口、模型权重下载、商店发行、六端全量完成、PEC 整体达成或 I-023 关闭。
