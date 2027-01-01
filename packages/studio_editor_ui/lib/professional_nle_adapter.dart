@@ -12,8 +12,21 @@ import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 
 import 'closed_items_entry_shell.dart';
 import 'nested_compound_editor_i18n.dart';
+import 'professional_nle_adapter_i18n.dart';
+
 
 part 'nested_compound_editor_controller.dart';
+
+final Expando<StudioUiLocale> _a54ActiveLocale = Expando<StudioUiLocale>(
+  'a54ActiveLocale',
+);
+final Expando<A54NleStatusEntry> _a54LastStatus = Expando<A54NleStatusEntry>(
+  'a54LastStatus',
+);
+StudioUiLocale _a54CurrentTopLocale = StudioUiLocale.zhHans;
+
+String _a54(String id, [List<String> args = const <String>[]]) =>
+    ProfessionalNleAdapterI18n.format(_a54CurrentTopLocale, id, args);
 
 Map<String, dynamic> _range(int start, int duration) => {
   'start': doc.Q.of(start, 1000000).toJson(),
@@ -44,11 +57,35 @@ Map<String, dynamic> _rangePreservingStored(
 }
 
 extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
+  StudioUiLocale get activeLocale =>
+      _a54ActiveLocale[this] ?? StudioUiLocale.zhHans;
+
+  A54NleStatusEntry? get lastStatusEntry => _a54LastStatus[this];
+
+  String? localizedLastStatus(StudioUiLocale locale) {
+    final entry = _a54LastStatus[this];
+    if (entry == null) return null;
+    return ProfessionalNleAdapterI18n.format(locale, entry.id, entry.args);
+  }
+
+  void setActiveLocale(StudioUiLocale locale) {
+    _a54ActiveLocale[this] = locale;
+    _a54CurrentTopLocale = locale;
+    final entry = _a54LastStatus[this];
+    if (entry != null) {
+      status(ProfessionalNleAdapterI18n.format(locale, entry.id, entry.args));
+    }
+  }
+
+  String _a54(String id, [List<String> args = const <String>[]]) {
+    _a54LastStatus[this] = A54NleStatusEntry(id, args);
+    return ProfessionalNleAdapterI18n.format(activeLocale, id, args);
+  }
   /// Slice A: open pinned nest via openNested into the timeline area.
   /// Does not mark persistable edit and does not run §9 writeback.
   void enterClosedNestedReadonly({String? nestClipId}) {
     if (isNestedEditorActive) {
-      status('请先退出当前复合片段编辑界面');
+      status(_a54('k000'));
       return;
     }
     final project = nleDocument;
@@ -57,26 +94,26 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       preferClipId: nestClipId ?? clip?.id,
     );
     if (id == null) {
-      status('没有复合片段可进入；只读 openNested 需要 source.kind=sequence');
+      status(_a54('k001'));
       return;
     }
     try {
       session.closedItems.enterNestedReadonly(
         project: project,
         nestClipId: id,
-        childLabel: clip?.label ?? '子时间线',
+        childLabel: clip?.label ?? _a54('k002'),
       );
       session.bumpClosedItems();
-      status('已只读打开子时间线 $id（不可持久化编辑）');
+      status(_a54('k003', [(id).toString()]));
     } on StudioException catch (e) {
-      status('进入子时间线失败：${e.code}');
+      status(_a54('k004', [(e.code).toString()]));
     } catch (e) {
-      status('进入子时间线失败：OPEN_NESTED_FAILED');
+      status(_a54('k005'));
     }
   }
   /// Import a real validated document into the visible working timeline.
   void bindNleDocument(doc.ProjectDocument document) =>
-      _publish(document, '已载入验证工程元数据');
+      _publish(document, _a54('k006'));
   doc.ProjectDocument get nleDocument {
     final stored = data['nleDocument'];
     final hasStoredDocument = stored is Map;
@@ -925,7 +962,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           requestedRate: rate,
         ),
       );
-      return '变速已拒绝：转场在变速后不再有效（${codes.join("、")}）；工程未改动。可选择『移除冲突转场并变速』。';
+      return _a54('k007', [codes.join(ProfessionalNleAdapterI18n.listSeparator(activeLocale))]);
     }
 
     // Non-removable or non-transition error (OFF_FRAME_GRID, OFF_SAMPLE_GRID,
@@ -938,9 +975,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     };
     final codeSummary = codes.isEmpty ? 'EDIT_REJECTED' : codes.join('、');
     if (codes.contains('OFF_FRAME_GRID') || codes.contains('OFF_SAMPLE_GRID')) {
-      return '变速已拒绝：变速后时长不在帧/采样网格上（$codeSummary）；工程未改动。';
+      return _a54('k008', [(codeSummary).toString()]);
     }
-    return '变速已拒绝：存在无法通过移除转场解决的校验失败（$codeSummary）；工程未改动。';
+    return _a54('k009', [(codeSummary).toString()]);
   }
 
   /// Explicitly removes recorded conflicting transitions and applies the
@@ -948,9 +985,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   InspectorEditOutcome applyPendingRetimeRemovingConflictingTransitions() {
     final pending = session.pendingRetimeTransitionRemoval;
     if (pending == null) {
-      const msg = '当前没有待确认的变速转场移除请求；工程未改动';
+      final msg = _a54('k010');
       status(msg);
-      return const InspectorEditOutcome.refused('NOT_FOUND', msg);
+      return InspectorEditOutcome.refused('NOT_FOUND', msg);
     }
 
     final clipMap = {for (final c in session.clips) c.id: c};
@@ -961,9 +998,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         });
     if (stale) {
       session.clearPendingRetimeTransitionRemoval(notify: true);
-      const msg = '工程已变化，请重新执行变速';
+      final msg = _a54('k011');
       status(msg);
-      return const InspectorEditOutcome.refused('STALE_REQUEST', msg);
+      return InspectorEditOutcome.refused('STALE_REQUEST', msg);
     }
 
     try {
@@ -1003,11 +1040,11 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         );
         final finalDoc = doc.ProjectDocument.fromJson(finalJson);
         if (doc.findTransitionConflicts(finalDoc).isNotEmpty) {
-          throw const StudioException('TRANSITION_CONFLICT');
+          throw StudioException('TRANSITION_CONFLICT');
         }
         doc.requireLocalEditingWritable(finalDoc);
         session.clearPendingRetimeTransitionRemoval();
-        final okMsg = '已移除 $removedCount 个冲突转场并完成变速（可撤销）';
+        final okMsg = _a54('k012', [(removedCount).toString()]);
         _publish(
           finalDoc,
           okMsg,
@@ -1028,11 +1065,11 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         );
         final verified = doc.ProjectDocument.fromJson(finalDoc.toJson());
         if (doc.findTransitionConflicts(verified).isNotEmpty) {
-          throw const StudioException('TRANSITION_CONFLICT');
+          throw StudioException('TRANSITION_CONFLICT');
         }
         doc.requireLocalEditingWritable(verified);
         session.clearPendingRetimeTransitionRemoval();
-        final okMsg = '已移除 $removedCount 个冲突转场并应用变速曲线（可撤销）';
+        final okMsg = _a54('k013', [(removedCount).toString()]);
         _publish(
           verified,
           okMsg,
@@ -1044,12 +1081,12 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     } on StudioException catch (e) {
       session.clearPendingRetimeTransitionRemoval();
       final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
-      final msg = '移除冲突转场并应用失败：$detail；工程未改动';
+      final msg = _a54('k014', [(detail).toString()]);
       status(msg);
       return InspectorEditOutcome.refused(e.code, msg, e.path);
     } catch (e) {
       session.clearPendingRetimeTransitionRemoval();
-      final msg = '移除冲突转场并应用失败：$e；工程未改动';
+      final msg = _a54('k014', [(e).toString()]);
       status(msg);
       return InspectorEditOutcome.refused('EDIT_FAILED', msg);
     }
@@ -1087,7 +1124,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           WorkbenchClip(
             id: item['id'] as String,
             trackId: t['id'] as String,
-            label: item['name'] as String? ?? previous?.label ?? '空隙',
+            label: item['name'] as String? ?? previous?.label ?? _a54('k015'),
             startUs: _us(item['timelineRange']['start']),
             durationUs: _us(item['timelineRange']['duration']),
             sourceInUs: item['sourceRange'] == null
@@ -1176,9 +1213,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         newId: () =>
             'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
-      _publish(after, '已写入序列文件 LUT（可撤销）', operation: 'SetFileLut');
+      _publish(after, _a54('k016'), operation: 'SetFileLut');
     } catch (e) {
-      status('文件 LUT：$e；工程未改动');
+      status(_a54('k017', [(e).toString()]));
     }
   }
 
@@ -1201,9 +1238,9 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         newId: () =>
             'pro-filelut-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
       );
-      _publish(after, '已移除序列文件 LUT（可撤销）', operation: 'RemoveFileLut');
+      _publish(after, _a54('k018'), operation: 'RemoveFileLut');
     } catch (e) {
-      status('文件 LUT：$e；工程未改动');
+      status(_a54('k017', [(e).toString()]));
     }
   }
 
@@ -1290,14 +1327,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       _publish(
         after,
         kind == 'audio'
-            ? '音频轨 Mute/Solo 已写入（可撤销）'
-            : '画面/字幕轨 Mute/Solo 已写入（可撤销）',
-        operation: op.runtimeType.toString(),
+            ? _a54('k019')
+            : _a54('k020'),
+        operation: ProfessionalNleAdapterI18n.operationName(op),
       );
     } on StudioException catch (e) {
       status(e.code);
     } catch (e) {
-      status('Mute/Solo：$e；工程未改动');
+      status(_a54('k021', [(e).toString()]));
     }
   }
 
@@ -1335,14 +1372,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       );
       _publish(
         after,
-        syncLock ? '已开启轨道同步锁（可撤销）' : '已关闭轨道同步锁（可撤销）',
+        syncLock ? _a54('k022') : _a54('k023'),
         operation: 'SetTrackState',
         baselineDocument: before,
       );
     } on StudioException catch (e) {
       status(e.code);
     } catch (e) {
-      status('同步锁：$e；工程未改动');
+      status(_a54('k024', [(e).toString()]));
     }
   }
 
@@ -1351,8 +1388,8 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     allowDesyncForTrim = value;
     status(
       value
-          ? '允许不同步（波纹修剪忽略音画链接）'
-          : '已恢复同步链接（默认）',
+          ? _a54('k025')
+          : _a54('k026'),
     );
   }
 
@@ -1378,22 +1415,22 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       }
       _publish(
         result.document,
-        'NLE ${operation.runtimeType} 已执行，可撤销/重做',
-        operation: operation.runtimeType.toString(),
+        _a54('k027', [ProfessionalNleAdapterI18n.operationName(operation)]),
+        operation: ProfessionalNleAdapterI18n.operationName(operation),
         baselineDocument: before,
       );
     } on StudioException catch (e) {
       if (e.code == nle.syncLockViolation || e.code == 'SYNC_LOCKED') {
         status(
-          '同步锁冲突（${e.code}）：联动或链接轨道受保护；可关闭该轨同步锁（SL）、解锁或先音画分离后重试；工程未改动',
+          _a54('k028', [(e.code).toString()]),
         );
       } else if (e.code == nle.trackLocked || e.code == 'FIELD_LOCKED') {
-        status('轨道已锁定（${e.code}）；工程未改动');
+        status(_a54('k029', [(e.code).toString()]));
       } else {
-        status('NLE 约束：$e；工程未改动（无素材元数据的参考片段不可编辑）');
+        status(_a54('k030', [(e).toString()]));
       }
     } catch (e) {
-      status('NLE 约束：$e；工程未改动（无素材元数据的参考片段不可编辑）');
+      status(_a54('k030', [(e).toString()]));
     }
   }
 
@@ -1407,7 +1444,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   void stepProfessional(int direction) {
     final c = session.selected.firstOrNull;
     if (c == null) {
-      status('请先选中片段');
+      status(_a54('k031'));
       return;
     }
     final row = session.clips.where((v) => v.trackId == c.trackId).toList()
@@ -1416,7 +1453,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         delta = sequenceFrameDelta(direction);
     switch (mode) {
       case ProfessionalEditMode.select:
-        status('选择模式：切换到专业修剪模式后再应用一步');
+        status(_a54('k032'));
       case ProfessionalEditMode.ripple:
         applyNle(
           nle.RippleTrimOp(
@@ -1445,7 +1482,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             ),
           );
         } else {
-          status('滚动需要右侧相邻片段');
+          status(_a54('k033'));
         }
       case ProfessionalEditMode.slide:
         if (i > 0 && i + 1 < row.length) {
@@ -1459,13 +1496,13 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             ),
           );
         } else {
-          status('滑动需要左右相邻片段');
+          status(_a54('k034'));
         }
     }
   }
 
   void detach() => clip == null
-      ? status('请先选择片段')
+      ? status(_a54('k035'))
       : applyNle(nle.DetachAudioOp(clipId: clip!.id));
   void linkOrCut({bool cut = false, bool out = false}) {
     final v = session.selected
@@ -1473,7 +1510,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             .firstOrNull,
         a = session.selected.where((c) => isAudioTrack(c.trackId)).firstOrNull;
     if (v == null || a == null) {
-      status('请同时选择视频与音频片段；J/L-cut 要求已链接的音画');
+      status(_a54('k036'));
       return;
     }
     applyNle(
@@ -1575,7 +1612,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               includeLinks: !allowDesyncForTrim,
             ));
         } else {
-          status('滚动需要相邻片段');
+          status(_a54('k037'));
         }
       case ProfessionalEditMode.slide:
         if (i > 0 && i + 1 < row.length) {
@@ -1589,7 +1626,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             ),
           );
         } else {
-          status('滑动需要左右相邻片段');
+          status(_a54('k034'));
         }
     }
     return true;
@@ -1668,24 +1705,24 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
 
   void enterNestedEditable({String? nestClipId}) {
     if (isNestedEditorActive) {
-      status('请先退出当前复合片段编辑界面');
+      status(_a54('k000'));
       return;
     }
     final id = _findNestClipId(prefer: nestClipId ?? clip?.id);
     if (id == null) {
-      status('没有复合片段可进入');
+      status(_a54('k038'));
       return;
     }
     final ref = _nestRef(id)!;
     final rootId = nleDocument.toJson()['rootSequenceId'] as String;
     final onStack = nestedEntryStack.any((f) => f.sequenceId == ref.childId);
     if (ref.childId == rootId || onStack || _nestGraphHasCycle()) {
-      status('NEST_CYCLE_DETECTED：循环嵌套，未进入');
+      status(_a54('k039'));
       return;
     }
     final child = _sequenceJson(ref.childId);
     if (child == null) {
-      status('子序列不存在，未进入');
+      status(_a54('k040'));
       return;
     }
     if (nestedEntryStack.isNotEmpty && nestedChildWorkingCopy != null) {
@@ -1709,13 +1746,13 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     );
     nestedChildWorkingCopy = workingCopy;
     nestedChildOriginalDuration = origDur;
-    status('已进入子时间线 ${ref.childId}，编辑作用于子序列工作副本');
+    status(_a54('k041', [(ref.childId).toString()]));
   }
 
   void setNestedLengthPolicy(String? policy) {
     if (nestedEntryStack.isEmpty) return;
     nestedEntryStack.last.defaultLengthPolicy = policy;
-    status('子序列时长策略：${policy ?? '未选'}');
+    status(_a54('k043', [policy ?? _a54('k042')]));
   }
 
 
@@ -1739,7 +1776,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   void trimNestedChildClip(String clipId, int deltaFrames) {
     final copy = nestedChildWorkingCopy;
     if (copy == null || nestedEntryStack.isEmpty) {
-      status('未进入子时间线');
+      status(_a54('k044'));
       return;
     }
     final fps = sequenceFrameRate;
@@ -1753,7 +1790,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       }
     }
     if (target == null) {
-      status('子序列工作副本中没有该片段');
+      status(_a54('k045'));
       return;
     }
     final duration = doc.Q.fromJson(
@@ -1761,7 +1798,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     );
     final next = duration + delta;
     if (next <= doc.Q.of(0)) {
-      status('子序列片段时长无效，工作副本未改');
+      status(_a54('k046'));
       return;
     }
     if ('${next.toJson()}' == '${duration.toJson()}') return;
@@ -1772,7 +1809,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
             : nleDocument.toJson();
     if (doc.speedCurveMapForClip(projectJson, target) != null) {
       status(
-        'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE：含变速曲线的子片段不能直接 ±1 帧裁切，请先移除曲线',
+        _a54('k047'),
       );
       return;
     }
@@ -1781,7 +1818,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     if (tm is Map) {
       if (tm['kind'] != 'linear') {
         status(
-          'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE：非线性时间映射子片段不能直接 ±1 帧裁切',
+          _a54('k048'),
         );
         return;
       }
@@ -1789,7 +1826,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       if (rateRaw is Map) {
         rate = doc.Q.fromJson(Map<String, dynamic>.from(rateRaw));
         if (rate <= doc.Q.of(0)) {
-          status('子序列片段速率无效，工作副本未改');
+          status(_a54('k049'));
           return;
         }
       }
@@ -1818,17 +1855,17 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     }
     copy['duration'] = covered.toJson();
     frame.workingCopy = copy;
-    status('已修改子序列工作副本 $clipId，尚未写回父序列');
+    status(_a54('k050', [(clipId).toString()]));
   }
 
   void editNestedChildDurationUs(int durationUs) {
     final copy = nestedChildWorkingCopy;
     if (copy == null || nestedEntryStack.isEmpty) {
-      status('未进入子时间线');
+      status(_a54('k044'));
       return;
     }
     if (durationUs <= 0) {
-      status('子序列时长无效，工作副本未改');
+      status(_a54('k051'));
       return;
     }
     final nextDurJson = doc.Q.of(durationUs, 1000000).toJson();
@@ -1840,7 +1877,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     frame.localRedo.clear();
     copy['duration'] = nextDurJson;
     frame.workingCopy = copy;
-    status('已更新子序列工作副本时长，尚未写回父序列');
+    status(_a54('k052'));
   }
 
   bool get canNestedLocalUndo =>
@@ -1858,7 +1895,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     final prev = frame.localUndo.removeLast();
     nestedChildWorkingCopy = prev;
     frame.workingCopy = prev;
-    status('已撤销子序列局部编辑');
+    status(_a54('k053'));
     return true;
   }
 
@@ -1871,13 +1908,13 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     final next = frame.localRedo.removeLast();
     nestedChildWorkingCopy = next;
     frame.workingCopy = next;
-    status('已重做子序列局部编辑');
+    status(_a54('k054'));
     return true;
   }
 
   void discardNestedExit() {
     if (nestedEntryStack.isEmpty) {
-      status('当前位于根序列');
+      status(_a54('k055'));
       return;
     }
     nestedEntryStack.removeLast();
@@ -1893,7 +1930,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
               ? null
               : '${nestedChildWorkingCopy!['duration']}');
     }
-    status('已放弃子序列改动并退出，未写入文档历史');
+    status(_a54('k056'));
   }
 
 
@@ -2053,19 +2090,19 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     List<String>? rippleTrackIds,
   }) {
     if (nestedEntryStack.isEmpty || nestedChildWorkingCopy == null) {
-      return const NestedWritebackOutcome(
+      return NestedWritebackOutcome(
         ok: false,
         code: 'NOT_IN_NESTED_SEQUENCE',
-        message: '当前位于根序列，没有可写回的子序列',
+        message: _a54('k057'),
       );
     }
     for (final f in nestedEntryStack) {
       final live = _nestRef(f.nestClipId);
       if (live == null || live.version != f.pinnedVersion) {
-        return const NestedWritebackOutcome(
+        return NestedWritebackOutcome(
           ok: false,
           code: 'PINNED_VERSION_STALE',
-          message: 'pinnedVersion 已失效，拒绝写回；工程未改动',
+          message: _a54('k058'),
         );
       }
     }
@@ -2074,10 +2111,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
         '${nestedChildWorkingCopy!['duration']}' != nestedChildOriginalDuration;
     final policyName = frame.defaultLengthPolicy;
     if (changed && policyName == null) {
-      return const NestedWritebackOutcome(
+      return NestedWritebackOutcome(
         ok: false,
         code: 'NEST_LENGTH_POLICY_REQUIRED',
-        message: '子序列时长已改变，请先确认 clamp / extend / ripple',
+        message: _a54('k059'),
       );
     }
     final mapped = switch (policyName) {
@@ -2120,10 +2157,10 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           nestClipId: frame.nestClipId,
         );
         if (adjusted == null) {
-          return const NestedWritebackOutcome(
+          return NestedWritebackOutcome(
             ok: false,
             code: 'NEST_EXTEND_OVERLAP',
-            message: 'extend 无法应用：延长后的复合片段会与后续片段重叠；工程未改动',
+            message: _a54('k060'),
           );
         }
         after = adjusted;
@@ -2131,14 +2168,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       if (!dryRun) {
         _publish(
           after,
-          '已通过 CommitNestedWriteback 写回父序列（可撤销）',
+          _a54('k061'),
           operation: 'CommitNestedWriteback',
         );
         _popNestedEntryStackAfterWriteback();
       }
       return NestedWritebackOutcome(
         ok: true,
-        message: '已通过 CommitNestedWriteback 写回父序列（可撤销）',
+        message: _a54('k061'),
         afterDocument: after,
         usedAdapterExtend: usedExtend,
       );
@@ -2160,7 +2197,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           if (!dryRun) {
             _publish(
               manual,
-              '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
+              _a54('k062'),
               operation: 'CommitNestedWriteback',
             );
             _popNestedEntryStackAfterWriteback();
@@ -2168,21 +2205,21 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           return NestedWritebackOutcome(
             ok: true,
             message:
-                '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
+                _a54('k062'),
             afterDocument: manual,
             usedAdapterExtend: true,
           );
         }
-        return const NestedWritebackOutcome(
+        return NestedWritebackOutcome(
           ok: false,
           code: 'NEST_EXTEND_OVERLAP',
-          message: 'extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动',
+          message: _a54('k063'),
         );
       }
       return NestedWritebackOutcome(
         ok: false,
         code: e.code,
-        message: '嵌套写回失败：${e.code}；工程未改动',
+        message: _a54('k064', [(e.code).toString()]),
       );
     } catch (e) {
       if (changed && policyName == 'extend') {
@@ -2194,7 +2231,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           if (!dryRun) {
             _publish(
               manual,
-              '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
+              _a54('k062'),
               operation: 'CommitNestedWriteback',
             );
             _popNestedEntryStackAfterWriteback();
@@ -2202,21 +2239,21 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           return NestedWritebackOutcome(
             ok: true,
             message:
-                '已写回父序列：extend 保留原速率调整复合片段时长，未推移后续片段（可撤销）',
+                _a54('k062'),
             afterDocument: manual,
             usedAdapterExtend: true,
           );
         }
-        return const NestedWritebackOutcome(
+        return NestedWritebackOutcome(
           ok: false,
           code: 'NEST_EXTEND_OVERLAP',
-          message: 'extend 无法应用：核心写回未能生成不推移后续片段的结果，或延长后会重叠；工程未改动',
+          message: _a54('k063'),
         );
       }
       return NestedWritebackOutcome(
         ok: false,
         code: 'NEST_WRITEBACK_FAILED',
-        message: '嵌套写回失败：$e；工程未改动',
+        message: _a54('k064', [(e).toString()]),
       );
     }
   }
@@ -2319,7 +2356,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   void compound() {
     final ids = session.selected.map((c) => c.id).toList();
     if (ids.isEmpty) {
-      status('请先选择复合片段成员');
+      status(_a54('k065'));
       return;
     }
     applyNle(
@@ -2334,16 +2371,16 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
   /// canonical linked A/V compound pair) in-place on the root sequence.
   void decomposeSelectedCompound() {
     if (nestedEntryStack.isNotEmpty || session.closedItems.nested != null) {
-      status('请先返回根序列再分解复合片段；工程未改动');
+      status(_a54('k066'));
       return;
     }
     final ids = session.selected.map((c) => c.id).toList();
     if (ids.isEmpty) {
-      status('请先选择复合片段；工程未改动');
+      status(_a54('k067'));
       return;
     }
     if (ids.length > 2) {
-      status('请仅选择单个复合片段或同一对音视频复合实例；工程未改动');
+      status(_a54('k068'));
       return;
     }
     final raw = nleDocument.toJson();
@@ -2365,7 +2402,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
     if (first == null ||
         first.clip['source'] is! Map ||
         (first.clip['source'] as Map)['kind'] != 'sequence') {
-      status('当前选中片段不是复合片段；工程未改动');
+      status(_a54('k069'));
       return;
     }
     if (ids.length == 2) {
@@ -2407,7 +2444,7 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
           members.contains(ids[0]) &&
           members.contains(ids[1]);
       if (!isPairedCompound) {
-        status('请仅选择单个复合片段或同一对音视频复合实例；工程未改动');
+        status(_a54('k068'));
         return;
       }
     }
@@ -2473,13 +2510,13 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
       );
       _publish(
         after,
-        '已移动并闭合源空隙（可撤销）',
+        _a54('k070'),
         operation: 'MoveClips:autoClose',
         baselineDocument: before,
       );
       return true;
     } on StudioException catch (e) {
-      status('磁吸闭合移动被拒绝：${e.code}；工程未改动');
+      status(_a54('k071', [(e.code).toString()]));
       return false;
     }
   }
@@ -2487,14 +2524,14 @@ extension ProfessionalNleAdapter on ProfessionalWorkbenchController {
 }
 
 String _speedCurveRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' => '轨道或片段变速字段已锁定',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有变速曲线可移除',
+  'FIELD_LOCKED' => _a54('k072'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k074'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '变速曲线点列不合法，或与叠化 / 亮度擦除 / 推镜转场冲突',
+    _a54('k075'),
   'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' =>
-    '该编辑需要恒定速率：请先移除变速曲线',
-  _ => '变速曲线被拒绝',
+    _a54('k076'),
+  _ => _a54('k077'),
 };
 
 extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController {
@@ -2514,12 +2551,12 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
       );
       if (after.canonicalJson == before.canonicalJson) {
         session.clearPendingRetimeTransitionRemoval();
-        status('$okMessage（无变化）');
-        return InspectorEditOutcome.ok('$okMessage（无变化）');
+        status(_a54('k078', [(okMessage).toString()]));
+        return InspectorEditOutcome.ok(_a54('k078', [(okMessage).toString()]));
       }
       session.clearPendingRetimeTransitionRemoval();
-      _publish(after, '$okMessage（可撤销）', operation: op.runtimeType.toString());
-      return InspectorEditOutcome.ok('$okMessage（可撤销）');
+      _publish(after, _a54('k079', [(okMessage).toString()]), operation: ProfessionalNleAdapterI18n.operationName(op));
+      return InspectorEditOutcome.ok(_a54('k079', [(okMessage).toString()]));
     } on StudioException catch (e) {
       if (handleTransitionConflict &&
           e.code == 'UNSUPPORTED_EDIT_TECHNIQUE' &&
@@ -2599,15 +2636,14 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
                   speedCurvePoints: op.points,
                 ),
               );
-              const message =
-                  '变速曲线已拒绝：该片段参与转场，变速曲线与转场不能共存；工程未改动。可选择『移除冲突转场并应用变速曲线』。';
+              final message = _a54('k080');
               status(message);
               return InspectorEditOutcome.refused(e.code, message, e.path);
             }
             session.clearPendingRetimeTransitionRemoval();
             final reasonCode = simError?.code ?? 'TRANSITION_PROFILE_UNSUPPORTED';
             final message =
-                '变速曲线已拒绝：该片段参与的转场无法自动移除（$reasonCode）；工程未改动';
+                _a54('k081', [(reasonCode).toString()]);
             status(message);
             return InspectorEditOutcome.refused(reasonCode, message, e.path);
           }
@@ -2615,12 +2651,12 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
       }
       session.clearPendingRetimeTransitionRemoval();
       final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
-      final message = '${_speedCurveRefusalText(e.code)}：$detail；工程未改动';
+      final message = _a54('k082', [(_speedCurveRefusalText(e.code)).toString(), (detail).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message, e.path);
     } catch (e) {
       session.clearPendingRetimeTransitionRemoval();
-      final message = '变速曲线编辑失败：$e；工程未改动';
+      final message = _a54('k083', [(e).toString()]);
       status(message);
       return InspectorEditOutcome.refused('EDIT_FAILED', message);
     }
@@ -2670,20 +2706,20 @@ extension ProfessionalInspectorSliceCAdapter on ProfessionalWorkbenchController 
   ) =>
       _runSpeedCurveEdit(
         doc.SetSpeedCurve(clipId, points),
-        '已写入变速曲线',
+        _a54('k084'),
         handleTransitionConflict: true,
       );
 
   InspectorEditOutcome removeInspectorSpeedCurve(String clipId) {
     final existing = speedCurveEffectForClip(clipId);
     if (existing == null) {
-      final message = "${_speedCurveRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动";
+      final message = _a54('k082', [_speedCurveRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runSpeedCurveEdit(
       doc.RemoveSpeedCurve(existing['id'] as String),
-      '已移除变速曲线',
+      _a54('k085'),
     );
   }
 }
@@ -2726,85 +2762,85 @@ final class InspectorEditOutcome {
 }
 
 String _lutRefusalText(String code) => switch (code) {
-  'S2_LUT_CUBE_INVALID' => '.cube 文本不合法或超出支持范围',
-  'S2_LUT_CUBE_UNAVAILABLE' => '.cube 内容不可用（为空或无法读取）',
-  'FIELD_LOCKED' => '视频轨已锁定，禁止修改序列文件 LUT',
-  'NOT_FOUND' => '当前序列没有文件 LUT 可清除',
-  _ => '文件 LUT 被拒绝',
+  'S2_LUT_CUBE_INVALID' => _a54('k086'),
+  'S2_LUT_CUBE_UNAVAILABLE' => _a54('k087'),
+  'FIELD_LOCKED' => _a54('k088'),
+  'NOT_FOUND' => _a54('k089'),
+  _ => _a54('k090'),
 };
 
 String _pushRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' => _a54('k091'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '推镜转场不被支持：与叠化 / 亮度擦除冲突，或片段带变速曲线 / 非 1 倍线性速率',
-  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有推镜转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '推镜转场被拒绝',
+    _a54('k092'),
+  'HANDLE_UNAVAILABLE' => _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k095'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k097'),
 };
 
 String _slideRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => _a54('k091'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '滑入覆盖转场不被支持：与推镜 / 叠化 / 亮度擦除冲突，或片段带变速曲线 / 非 1 倍线性速率',
-  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有滑入覆盖转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '滑入覆盖转场被拒绝',
+    _a54('k098'),
+  'HANDLE_UNAVAILABLE' => _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k099'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k100'),
 };
 
 String _wipeRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => _a54('k091'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '硬边擦除转场不被支持：与推镜 / 滑入覆盖 / 纯色过渡 / 叠化 / 亮度擦除冲突，或片段带变速曲线 / 非 1 倍线性速率',
-  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有硬边擦除转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '硬边擦除转场被拒绝',
+    _a54('k101'),
+  'HANDLE_UNAVAILABLE' => _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k102'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k103'),
 };
 
 String _dipToColorRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => _a54('k091'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '纯色过渡转场不被支持：RGB 须为 0..255 整数，或与推镜 / 滑入覆盖 / 硬边擦除 / 虹膜擦除 / 叠化 / 亮度擦除 / 变速曲线冲突',
-  'HANDLE_UNAVAILABLE' => '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有纯色过渡转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '纯色过渡转场被拒绝',
+    _a54('k104'),
+  'HANDLE_UNAVAILABLE' => _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k105'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k106'),
 };
 
 String _irisWipeRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => _a54('k091'),
   'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '圆形虹膜擦除不被支持：模式须为 open / close，或与纯色过渡 / 硬边擦除 / 滑入覆盖 / 推镜 / 叠化 / 亮度擦除 / 变速曲线冲突',
+    _a54('k107'),
   'HANDLE_UNAVAILABLE' || 'TRANSITION_HANDLE_MISSING' =>
-    '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有圆形虹膜擦除转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '圆形虹膜擦除转场被拒绝',
+    _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k108'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k109'),
 };
 
 String _dissolveRefusalText(String code) => switch (code) {
-  'FIELD_LOCKED' || 'TRACK_LOCKED' => '轨道或片段转场字段已锁定',
+  'FIELD_LOCKED' || 'TRACK_LOCKED' => _a54('k091'),
   'TRANSITION_PROFILE_UNSUPPORTED' || 'UNSUPPORTED_EDIT_TECHNIQUE' =>
-    '交叉叠化转场不被支持：仅支持 1 倍线性速率且未挂变速曲线的视频片段',
+    _a54('k110'),
   'TRANSITION_HANDLE_MISSING' || 'HANDLE_UNAVAILABLE' =>
-    '源素材余量不足，无法覆盖所选转场时长',
-  'TRANSITION_NOT_ADJACENT' => '所选片段之后没有同轨相邻片段',
-  'CLIP_NOT_FOUND' => '找不到所选片段',
-  'NOT_FOUND' => '所选片段上没有交叉叠化转场可移除',
-  'TRANSITION_RANGE' => '转场前后帧数须为非负整数，且不能同时为 0',
-  _ => '交叉叠化转场被拒绝',
+    _a54('k093'),
+  'TRANSITION_NOT_ADJACENT' => _a54('k094'),
+  'CLIP_NOT_FOUND' => _a54('k073'),
+  'NOT_FOUND' => _a54('k111'),
+  'TRANSITION_RANGE' => _a54('k096'),
+  _ => _a54('k112'),
 };
 
 extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController {
@@ -2838,12 +2874,12 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
 
   InspectorEditOutcome applyDocumentEditOperation(
     doc.EditOperation op, {
-    String okMessage = '已应用文档编辑',
+    String? okMessage,
     String idPrefix = 'pro-p0c',
   }) => _runInspectorEdit(
     op,
-    okMessage,
-    (code) => '文档编辑被拒绝（$code）',
+    okMessage ?? _a54('k113'),
+    (code) => _a54('k114', [(code).toString()]),
     idPrefix,
   );
 
@@ -3051,16 +3087,16 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
               '$idPrefix-${DateTime.now().microsecondsSinceEpoch}-${_allocation++}',
         );
         if (after.canonicalJson == before.canonicalJson) {
-          status('$okMessage（无变化）');
-          return InspectorEditOutcome.ok('$okMessage（无变化）');
+          status(_a54('k078', [(okMessage).toString()]));
+          return InspectorEditOutcome.ok(_a54('k078', [(okMessage).toString()]));
         }
         _publish(
           after,
-          '$okMessage（可撤销）',
-          operation: op.runtimeType.toString(),
+          _a54('k079', [(okMessage).toString()]),
+          operation: ProfessionalNleAdapterI18n.operationName(op),
           baselineDocument: before,
         );
-        return InspectorEditOutcome.ok('$okMessage（可撤销）');
+        return InspectorEditOutcome.ok(_a54('k079', [(okMessage).toString()]));
       }
 
       // Step 4B: PasteClips (single or inside CompoundEditOperation)
@@ -3094,8 +3130,8 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         },
       );
       if (after.canonicalJson == before.canonicalJson) {
-        status('$okMessage（无变化）');
-        return InspectorEditOutcome.ok('$okMessage（无变化）');
+        status(_a54('k078', [(okMessage).toString()]));
+        return InspectorEditOutcome.ok(_a54('k078', [(okMessage).toString()]));
       }
 
       final liveAudio = <String, ({double gainDb, bool muted, String? assetId})>{
@@ -3154,19 +3190,19 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
 
       _publish(
         after,
-        '$okMessage（可撤销）',
-        operation: op.runtimeType.toString(),
+        _a54('k079', [(okMessage).toString()]),
+        operation: ProfessionalNleAdapterI18n.operationName(op),
         newClipOverrides: overrides,
         baselineDocument: before,
       );
-      return InspectorEditOutcome.ok('$okMessage（可撤销）');
+      return InspectorEditOutcome.ok(_a54('k079', [(okMessage).toString()]));
     } on StudioException catch (e) {
       final detail = e.path.isEmpty ? e.code : '${e.code} (${e.path})';
-      final message = '${refusalText(e.code)}：$detail；工程未改动';
+      final message = _a54('k082', [(refusalText(e.code)).toString(), (detail).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message, e.path);
     } catch (e) {
-      final message = '编辑失败：$e；工程未改动';
+      final message = _a54('k115', [(e).toString()]);
       status(message);
       return InspectorEditOutcome.refused('EDIT_FAILED', message);
     }
@@ -3200,14 +3236,14 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome applyInspectorSequenceFileLut(String cubeText) =>
       _runInspectorEdit(
         doc.SetFileLut(cubeText),
-        '已写入序列文件 LUT',
+        _a54('k116'),
         _lutRefusalText,
         'pro-filelut',
       );
 
   InspectorEditOutcome removeInspectorSequenceFileLut() => _runInspectorEdit(
     const doc.RemoveFileLut(),
-    '已移除序列文件 LUT',
+    _a54('k117'),
     _lutRefusalText,
     'pro-filelut',
   );
@@ -3265,14 +3301,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
-      final message = '${_pushRefusalText('TRANSITION_NOT_ADJACENT')}：'
-          'TRANSITION_NOT_ADJACENT；工程未改动';
+      final message = _a54('k082', [_pushRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3285,7 +3320,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         direction: direction,
       ),
-      '已写入推镜转场（$direction）',
+      _a54('k119', [(direction).toString()]),
       _pushRefusalText,
       'pro-push',
     );
@@ -3294,13 +3329,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorPushTransition(String leftClipId) {
     final existing = pushTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_pushRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_pushRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemovePushTransition(existing['id'] as String),
-      '已移除推镜转场',
+      _a54('k120'),
       _pushRefusalText,
       'pro-push',
     );
@@ -3325,14 +3360,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
-      final message = '${_slideRefusalText('TRANSITION_NOT_ADJACENT')}：'
-          'TRANSITION_NOT_ADJACENT；工程未改动';
+      final message = _a54('k082', [_slideRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3345,7 +3379,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         direction: direction,
       ),
-      '已写入滑入覆盖转场（$direction）',
+      _a54('k121', [(direction).toString()]),
       _slideRefusalText,
       'pro-slide',
     );
@@ -3354,13 +3388,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorSlideTransition(String leftClipId) {
     final existing = slideTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_slideRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_slideRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveSlideTransition(existing['id'] as String),
-      '已移除滑入覆盖转场',
+      _a54('k122'),
       _slideRefusalText,
       'pro-slide',
     );
@@ -3385,14 +3419,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
-      final message = '${_wipeRefusalText('TRANSITION_NOT_ADJACENT')}：'
-          'TRANSITION_NOT_ADJACENT；工程未改动';
+      final message = _a54('k082', [_wipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3405,7 +3438,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         direction: direction,
       ),
-      '已写入硬边擦除转场（$direction）',
+      _a54('k123', [(direction).toString()]),
       _wipeRefusalText,
       'pro-wipe',
     );
@@ -3414,13 +3447,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorWipeTransition(String leftClipId) {
     final existing = wipeTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_wipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_wipeRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveWipeTransition(existing['id'] as String),
-      '已移除硬边擦除转场',
+      _a54('k124'),
       _wipeRefusalText,
       'pro-wipe',
     );
@@ -3445,22 +3478,21 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final List<int> validatedRgb;
     try {
       validatedRgb = doc.requireValidDipToColorRgb(colorRgb);
     } on StudioException catch (e) {
-      final message = '${_dipToColorRefusalText(e.code)}：${e.code}；工程未改动';
+      final message = _a54('k082', [(_dipToColorRefusalText(e.code)).toString(), (e.code).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
-      final message = '${_dipToColorRefusalText('TRANSITION_NOT_ADJACENT')}：'
-          'TRANSITION_NOT_ADJACENT；工程未改动';
+      final message = _a54('k082', [_dipToColorRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3473,7 +3505,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         colorRgb: validatedRgb,
       ),
-      '已写入纯色过渡转场（RGB ${validatedRgb.join(', ')}）',
+      _a54('k125', [validatedRgb.join(', ')]),
       _dipToColorRefusalText,
       'pro-dip',
     );
@@ -3482,13 +3514,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorDipToColorTransition(String leftClipId) {
     final existing = dipToColorTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_dipToColorRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_dipToColorRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveDipToColorTransition(existing['id'] as String),
-      '已移除纯色过渡转场',
+      _a54('k126'),
       _dipToColorRefusalText,
       'pro-dip',
     );
@@ -3513,22 +3545,21 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final String validatedMode;
     try {
       validatedMode = doc.requireValidIrisWipeMode(mode);
     } on StudioException catch (e) {
-      final message = '${_irisWipeRefusalText(e.code)}：${e.code}；工程未改动';
+      final message = _a54('k082', [(_irisWipeRefusalText(e.code)).toString(), (e.code).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
-      final message = '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：'
-          'TRANSITION_NOT_ADJACENT；工程未改动';
+      final message = _a54('k082', [_irisWipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3541,7 +3572,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         mode: validatedMode,
       ),
-      '已写入圆形虹膜擦除转场（$validatedMode）',
+      _a54('k127', [(validatedMode).toString()]),
       _irisWipeRefusalText,
       'pro-iris',
     );
@@ -3550,13 +3581,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorIrisWipeTransition(String leftClipId) {
     final existing = irisWipeTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_irisWipeRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveIrisWipeTransition(existing['id'] as String),
-      '已移除圆形虹膜擦除转场',
+      _a54('k128'),
       _irisWipeRefusalText,
       'pro-iris',
     );
@@ -3582,14 +3613,14 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
       final message =
-          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+          _a54('k082', [_irisWipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3601,7 +3632,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(beforeFrames)),
         fps.frameTime(BigInt.from(afterFrames)),
       ),
-      '已写入交叉叠化转场',
+      _a54('k129'),
       _dissolveRefusalText,
       'pro-dissolve',
     );
@@ -3610,13 +3641,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorDissolve(String leftClipId) {
     final existing = dissolveForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_dissolveRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_dissolveRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveDissolve(existing['id'] as String),
-      '已移除交叉叠化转场',
+      _a54('k130'),
       _dissolveRefusalText,
       'pro-dissolve',
     );
@@ -3642,14 +3673,14 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
       final message =
-          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+          _a54('k082', [_irisWipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3663,7 +3694,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         softness: softness,
         invert: invert,
       ),
-      '已写入亮度划像转场',
+      _a54('k131'),
       _irisWipeRefusalText,
       'pro-luma',
     );
@@ -3672,13 +3703,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorLumaWipe(String leftClipId) {
     final existing = lumaWipeForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_irisWipeRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveLumaWipe(existing['id'] as String),
-      '已移除亮度划像转场',
+      _a54('k132'),
       _irisWipeRefusalText,
       'pro-luma',
     );
@@ -3703,22 +3734,22 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final String validatedDirection;
     try {
       validatedDirection = doc.requireValidClockWipeDirection(direction);
     } on StudioException catch (e) {
-      final message = '${_irisWipeRefusalText(e.code)}：${e.code}；工程未改动';
+      final message = _a54('k082', [(_irisWipeRefusalText(e.code)).toString(), (e.code).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
       final message =
-          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+          _a54('k082', [_irisWipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3731,7 +3762,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         direction: validatedDirection,
       ),
-      '已写入时钟划像转场（$validatedDirection）',
+      _a54('k133', [(validatedDirection).toString()]),
       _irisWipeRefusalText,
       'pro-clock',
     );
@@ -3740,13 +3771,13 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorClockWipeTransition(String leftClipId) {
     final existing = clockWipeTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_irisWipeRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveClockWipeTransition(existing['id'] as String),
-      '已移除时钟划像转场',
+      _a54('k134'),
       _irisWipeRefusalText,
       'pro-clock',
     );
@@ -3771,22 +3802,22 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     if (beforeFrames < 0 ||
         afterFrames < 0 ||
         beforeFrames + afterFrames <= 0) {
-      const message = '转场前后帧数须为非负整数，且不能同时为 0：TRANSITION_RANGE；工程未改动';
+      final message = _a54('k118');
       status(message);
-      return const InspectorEditOutcome.refused('TRANSITION_RANGE', message);
+      return InspectorEditOutcome.refused('TRANSITION_RANGE', message);
     }
     final String validatedMode;
     try {
       validatedMode = doc.requireValidZoomMode(mode);
     } on StudioException catch (e) {
-      final message = '${_irisWipeRefusalText(e.code)}：${e.code}；工程未改动';
+      final message = _a54('k082', [(_irisWipeRefusalText(e.code)).toString(), (e.code).toString()]);
       status(message);
       return InspectorEditOutcome.refused(e.code, message);
     }
     final right = pushRightNeighbourId(leftClipId);
     if (right == null) {
       final message =
-          '${_irisWipeRefusalText('TRANSITION_NOT_ADJACENT')}：TRANSITION_NOT_ADJACENT；工程未改动';
+          _a54('k082', [_irisWipeRefusalText('TRANSITION_NOT_ADJACENT'), 'TRANSITION_NOT_ADJACENT']);
       status(message);
       return InspectorEditOutcome.refused('TRANSITION_NOT_ADJACENT', message);
     }
@@ -3799,7 +3830,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(afterFrames)),
         mode: validatedMode,
       ),
-      '已写入缩放转场（$validatedMode）',
+      _a54('k135', [(validatedMode).toString()]),
       _irisWipeRefusalText,
       'pro-zoom',
     );
@@ -3808,34 +3839,34 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome removeInspectorZoomTransition(String leftClipId) {
     final existing = zoomTransitionForLeftClip(leftClipId);
     if (existing == null) {
-      final message = '${_irisWipeRefusalText('NOT_FOUND')}：NOT_FOUND；工程未改动';
+      final message = _a54('k082', [_irisWipeRefusalText('NOT_FOUND'), 'NOT_FOUND']);
       status(message);
       return InspectorEditOutcome.refused('NOT_FOUND', message);
     }
     return _runInspectorEdit(
       doc.RemoveZoomTransition(existing['id'] as String),
-      '已移除缩放转场',
+      _a54('k136'),
       _irisWipeRefusalText,
       'pro-zoom',
     );
   }
 
   String _touchTrimRefusalText(String code) => switch (code) {
-    'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' => '变速曲线片段需恒定速率方可修剪',
-    'TRACK_LOCKED' => '目标轨道已锁定，无法修剪',
-    'FIELD_LOCKED' => '目标字段已锁定，无法修剪',
-    'NOT_ADJACENT' => '相邻片段未紧邻，无法执行该修剪',
-    _ => '触控修剪被拒绝',
+    'SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE' => _a54('k137'),
+    'TRACK_LOCKED' => _a54('k138'),
+    'FIELD_LOCKED' => _a54('k139'),
+    'NOT_ADJACENT' => _a54('k140'),
+    _ => _a54('k141'),
   };
 
   /// Commit a single validated touch-trim [EditOperation] (SlipClip / RollCut /
   /// SlideClip) into nleDocument with undo support and honest refusal codes.
   InspectorEditOutcome applyTouchTrimOperation(doc.EditOperation op) {
     final label = switch (op) {
-      doc.SlipClip() => '已应用 Slip 滑移修剪',
-      doc.RollCut() => '已应用 Roll 滚动修剪',
-      doc.SlideClip() => '已应用 Slide 滑动修剪',
-      _ => '已应用触控修剪',
+      doc.SlipClip() => _a54('k142'),
+      doc.RollCut() => _a54('k143'),
+      doc.SlideClip() => _a54('k144'),
+      _ => _a54('k145'),
     };
     return _runInspectorEdit(
       op,
@@ -3846,15 +3877,15 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   }
 
   String _basicColorMixRefusalText(String code) => switch (code) {
-    'FIELD_LOCKED' => '目标轨道或字段已锁定，无法写入',
-    'CLIP_NOT_FOUND' => '未找到目标片段',
-    'CROP_RANGE' => '裁剪边界不合法（须满足 0 <= left < right <= 1 且 0 <= top < bottom <= 1）',
-    'COLOR_BASIC_RANGE' => '基础调色参数超出允许范围',
+    'FIELD_LOCKED' => _a54('k146'),
+    'CLIP_NOT_FOUND' => _a54('k147'),
+    'CROP_RANGE' => _a54('k148'),
+    'COLOR_BASIC_RANGE' => _a54('k149'),
     'TRANSFORM_SCALE_RANGE' || 'TRANSFORM_ANCHOR_RANGE' || 'TRANSFORM_CPU_PROFILE_RANGE' =>
-      '画面变换参数超出允许范围',
-    'KEYFRAME_NOT_FOUND' => '当前时间点不存在可移除的不透明度关键帧',
-    'KEYFRAME_NOT_ON_FRAME' => '关键帧时间未对齐序列帧率',
-    _ => '当前编辑被工程规则拒绝',
+      _a54('k150'),
+    'KEYFRAME_NOT_FOUND' => _a54('k151'),
+    'KEYFRAME_NOT_ON_FRAME' => _a54('k152'),
+    _ => _a54('k153'),
   };
 
   InspectorEditOutcome applyInspectorClipTransform(
@@ -3877,12 +3908,12 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       });
       return _runInspectorEdit(
         op,
-        '已更新画面变换（Transform2D）',
+        _a54('k154'),
         _basicColorMixRefusalText,
         'pro-tf',
       );
     } on StudioException catch (e) {
-      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      final msg = _a54('k082', [(_basicColorMixRefusalText(e.code)).toString(), (e.code).toString()]);
       status(msg);
       return InspectorEditOutcome.refused(e.code, msg);
     }
@@ -3905,12 +3936,12 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       });
       return _runInspectorEdit(
         op,
-        '已更新画面裁剪（Crop）',
+        _a54('k155'),
         _basicColorMixRefusalText,
         'pro-crop',
       );
     } on StudioException catch (e) {
-      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      final msg = _a54('k082', [(_basicColorMixRefusalText(e.code)).toString(), (e.code).toString()]);
       status(msg);
       return InspectorEditOutcome.refused(e.code, msg);
     }
@@ -3928,7 +3959,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         fps.frameTime(BigInt.from(frameIndex)),
         opacity,
       ),
-      '已写入不透明度关键帧（@${frameIndex}f）',
+      _a54('k156', [(frameIndex).toString()]),
       _basicColorMixRefusalText,
       'pro-opkf',
     );
@@ -3944,7 +3975,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         clipId,
         fps.frameTime(BigInt.from(frameIndex)),
       ),
-      '已移除不透明度关键帧（@${frameIndex}f）',
+      _a54('k157', [(frameIndex).toString()]),
       _basicColorMixRefusalText,
       'pro-opkf',
     );
@@ -3964,12 +3995,12 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       });
       return _runInspectorEdit(
         op,
-        '已更新基础调色（ColorBasic）',
+        _a54('k158'),
         _basicColorMixRefusalText,
         'pro-color',
       );
     } on StudioException catch (e) {
-      final msg = '${_basicColorMixRefusalText(e.code)}：${e.code}；工程未改动';
+      final msg = _a54('k082', [(_basicColorMixRefusalText(e.code)).toString(), (e.code).toString()]);
       status(msg);
       return InspectorEditOutcome.refused(e.code, msg);
     }
@@ -3987,30 +4018,30 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
       muted: muted,
       solo: solo,
     ),
-    '已更新主总线音频（Master Audio）',
+    _a54('k159'),
     _basicColorMixRefusalText,
     'pro-master',
   );
 
   String _projectLifecycleRefusalText(String code) => switch (code) {
-    'FIELD_LOCKED' => '目标字段已锁定，无法修改',
-    'REF_NOT_FOUND' => '目标素材不存在，无法执行代理操作',
-    'PROXY_ADOPTION_CONFLICT' => '预览代理冲突或该素材已挂接代理',
-    'SCHEMA_INVALID' => '素材或代理元数据校验未通过',
-    _ => '工程或素材操作被拒绝',
+    'FIELD_LOCKED' => _a54('k160'),
+    'REF_NOT_FOUND' => _a54('k161'),
+    'PROXY_ADOPTION_CONFLICT' => _a54('k162'),
+    'SCHEMA_INVALID' => _a54('k163'),
+    _ => _a54('k164'),
   };
 
   /// Commit `RenameProject` into `nleDocument` with undo/redo support.
   InspectorEditOutcome renameProject(String title) {
     final normalized = title.trim();
     if (normalized.isEmpty) {
-      const message = '工程标题不能为空；工程未改动';
+      final message = _a54('k165');
       status(message);
-      return const InspectorEditOutcome.refused('INVALID_TITLE', message);
+      return InspectorEditOutcome.refused('INVALID_TITLE', message);
     }
     return _runInspectorEdit(
       doc.RenameProject(normalized),
-      '已重命名工程为「$normalized」',
+      _a54('k166', [(normalized).toString()]),
       _projectLifecycleRefusalText,
       'pro-rename',
     );
@@ -4032,7 +4063,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
         clipId: clipId,
         matchEmptySequence: matchEmptySequence,
       ),
-      '已登记视频素材并追加至时间线',
+      _a54('k167'),
       _projectLifecycleRefusalText,
       'pro-asset',
     );
@@ -4044,7 +4075,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   ) {
     return _runInspectorEdit(
       doc.AttachPreviewProxies(resources),
-      '已挂接预览代理索引',
+      _a54('k168'),
       _projectLifecycleRefusalText,
       'pro-proxy-attach',
     );
@@ -4054,7 +4085,7 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
   InspectorEditOutcome discardPreviewProxies(String assetId) {
     return _runInspectorEdit(
       doc.DiscardPreviewProxies(assetId),
-      '已解绑当前预览代理引用',
+      _a54('k169'),
       _projectLifecycleRefusalText,
       'pro-proxy-discard',
     );
@@ -4064,23 +4095,23 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
     doc.ExplicitSourceCaptionCropRefusal refusal,
   ) => switch (refusal) {
     doc.ExplicitSourceCaptionCropRefusal.notConfirmed =>
-      '未显式确认，不执行源区间裁切。',
+      _a54('k170'),
     doc.ExplicitSourceCaptionCropRefusal.notSourceAnchored =>
-      '该字幕不是源锚定（source）字幕，不能执行源区间裁切。',
+      _a54('k171'),
     doc.ExplicitSourceCaptionCropRefusal.noSourceIntersection =>
-      '拟去掉的源区间与该字幕的源窗口没有交集，文档不会改变。',
+      _a54('k172'),
   };
 
   static String _explicitSourceCropCodedMessage(String code) => switch (code) {
-    'REF_NOT_FOUND' => '找不到目标字幕或宿主片段（REF_NOT_FOUND）。',
+    'REF_NOT_FOUND' => _a54('k173'),
     'TIME_MAP_MISMATCH' =>
-      '宿主片段时间映射不是线性正速率，拒绝源区间裁切（TIME_MAP_MISMATCH）。',
+      _a54('k174'),
     doc.speedCurveEditRequiresConstantRate =>
-      '宿主片段挂有变速曲线（studio.fx/speedCurve），拒绝源区间裁切（SPEED_CURVE_EDIT_REQUIRES_CONSTANT_RATE）。',
-    'INVALID_TIME_RANGE' => '拟去掉的源区间时长必须大于 0（INVALID_TIME_RANGE）。',
-    'FIELD_LOCKED' => '字幕所在字幕轨已锁定，无法执行源区间裁切（FIELD_LOCKED）。',
-    'DUPLICATE_ID' => '中间拆分生成的新字幕编号已存在（DUPLICATE_ID）。',
-    _ => '无法执行源区间裁切（$code）。',
+      _a54('k175'),
+    'INVALID_TIME_RANGE' => _a54('k176'),
+    'FIELD_LOCKED' => _a54('k177'),
+    'DUPLICATE_ID' => _a54('k178'),
+    _ => _a54('k179', [(code).toString()]),
   };
 
 
@@ -4224,14 +4255,14 @@ extension ProfessionalInspectorSliceBAdapter on ProfessionalWorkbenchController 
 
       final okMsg = switch (result.shape) {
         doc.ExplicitSourceCaptionCropShape.trimmedStart =>
-          '已完成源字幕区间裁切（裁切前端，可撤销）',
+          _a54('k180'),
         doc.ExplicitSourceCaptionCropShape.trimmedEnd =>
-          '已完成源字幕区间裁切（裁切后端，可撤销）',
+          _a54('k181'),
         doc.ExplicitSourceCaptionCropShape.split =>
-          '已完成源字幕区间裁切（拆为两段 $rightId，可撤销）',
+          _a54('k182', [(rightId).toString()]),
         doc.ExplicitSourceCaptionCropShape.croppedEmpty =>
-          '已完成源字幕区间裁切（整条裁空删除，可撤销）',
-        null => '已完成源字幕区间裁切（可撤销）',
+          _a54('k183'),
+        null => _a54('k184'),
       };
 
       _publish(
