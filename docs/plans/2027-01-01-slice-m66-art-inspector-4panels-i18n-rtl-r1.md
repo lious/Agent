@@ -53,3 +53,22 @@
 | 版本 | 日期 | 修改摘要 |
 |---|---|---|
 | R1 | 2027-01-01 | 初版纯规划（基线 `f6b6f674`）：锁定美术可达面 / 预制壳接线 / 工作台检视器 / 检视器折叠手风琴 4 面板 155 行中文 5 语 + 阿语 RTL 严格 7 文件零冲突范围、剪映交互对齐与 T1–T6 纯 RED → GREEN 计划；零 `.dart` 改动，待 4/4 审查。 |
+
+## R2 实现与实测证据（2027-01-01 08:09 UTC+8）
+- **纯 RED 基线**：在零 `lib/` 改动前提下先落盘 `test/workbench_art_inspector_4panels_i18n_rtl_m66_20270101_test.dart`，干净编译通过并严格运行时断言失败（`M66_PURE_RED_EXIT_CODE=1`，`+2 -4`，T2/T3/T5/T6 失败）。
+- **GREEN 实现**：
+  - 新增 `packages/studio_editor_ui/lib/workbench_art_inspector_4panels_i18n.dart`（直读 `WorkbenchLocaleScope.maybeOf(context)`、缺省回退 `StudioUiLocale.zhHans`、零 `runtimeType.toString()`、Web-safe）。
+  - 4 份目标文件（`art_reachability_surfaces.dart` / `prefab_shell_wiring.dart` / `studio_workbench_inspector.dart` / `inspector_section_accordion.dart`）合计 155 行非注释中文全部清零（T5 静态守卫 0 残留），补齐 4 处常驻纯技术 LTR 守卫（`m66_art_reachability_technical_ltr` / `m66_prefab_shell_technical_ltr` / `m66_workbench_inspector_technical_ltr` / `m66_inspector_accordion_technical_ltr`），保留全部既有 `zh-CN` 文案、`Key` 与 `shellPrefabLaneLabels` 兼容导出。
+  - **诚实边界注记**：`WorkbenchPrefabMediaPane` 内嵌的子控件 `PrefabAssetBrowser` 位于外部包 `packages/studio_prefab_assets/lib/prefab_preview.dart`（不在 M66 严格 7 文件范围内），其内部收藏按钮文案后续另拆独立切片处理，本切片 T2 明确仅对 M66 4 份目标文件自有渲染树断言 0 中文泄漏。
+- **静态分析与串行实测（云端 Linux 口径）**：
+  - `flutter analyze --no-pub` 6 项 → `No issues found!`
+  - 串行实跑（`--concurrency=1`）7 套件合计 **`58/58 All tests passed!`**:
+    - `workbench_art_inspector_4panels_i18n_rtl_m66_20270101_test.dart`（T1–T6，`6/6`）
+    - `prefab_shell_wiring_m28_20261226_test.dart`（`5/5`）
+    - `prefab_dual_host_preferences_m46_20261231_test.dart`（`5/5`）
+    - `group_a_inspector_slider_undo_merge_20261231_test.dart`（`27/27`）
+    - `workbench_art_pointer_monitor_phase6_skin_m59_20270101_test.dart`（`5/5`）
+    - `workbench_inspector_host_curve_motion_skin_m60_20270101_test.dart`（`5/5`）
+    - `workbench_final_4tokens_skin_closure_m62_20270101_test.dart`（`5/5`）
+
+| 2027-01-01 | R2 | 美术设计 | 完成纯 RED → GREEN 实现、6 项 `flutter analyze --no-pub` 零问题及 7 套件 58/58 串行回归验证，提请 4/4 代码复测 |
