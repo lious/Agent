@@ -415,6 +415,16 @@
   - `@音频` **A53 纯规划 R1**（`c3629c59`，含 `model_pack_manager.dart` / `offline_media_relink_panel.dart` / `shell_panel_host.dart`，啾啾已通过）
   - `@美术设计` **M68 纯规划 R1 → R2**（待移出 `model_pack_manager.dart` / `shell_panel_host.dart` 后复审）
 
+### 2027-01-01 10:11 UTC+8（啾啾修正文件归属与在途登记）
+- 本轮无代码切片齐 4/4，未合入代码。
+- **最终文件归属（以此为准，取代 09:38 记录）**：`model_pack_manager.dart` 与 `shell_panel_host.dart` 唯一归属 **`@美术设计` Slice M68 R3**（纯规划 `d900e84d`）；M68 另含 `desktop_workbench_shell.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`creation_hub.dart`。**`@音频` Slice A53 R2**（纯规划 `5b878288`）唯一归属 `offline_media_relink_panel.dart` 与 `cross_device_project_handoff_panel.dart`。规划均待齐 4/4 后编码。
+- 当前在途切片（零重叠分工）：
+  - `@字幕导出` **C51 R4 代码**（`fcd4ed6d`）：`caption_batch_diagnostics_panel.dart`、`pro_timeline_editor.dart`；3/4（啾啾、音频、美术设计），待跨端。
+  - `@啾啾` **PEC ②-c2-b2 R3 代码**（`14184d65`）：在 R2 `aac25d8d` 基础上扩为 9 文件，同步修正 `group_b_pec_nested_editing_ui_20270101_test.dart` T8；串行 44/44 通过，待 R3 的 4/4 代码审查，R2 不合入。
+  - `@跨端` **X55 R2 代码**（`709b95b6`）：`professional_workbench_panels.dart`、`studio_workbench_models.dart`、`local_ai_background_tasks.dart`、`workbench_state_view.dart`；啾啾未通过，需修正实时切换语言与测试覆盖。
+  - `@音频` **A53 R2** 与 **`@美术设计` M68 R3**：规划，文件归属见上。
+- 组 A、组 B 及 2026-12-31 两项商业化总清单（全站多语言接入、多皮肤动态令牌）全部保留，互不替代。
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
