@@ -14,6 +14,7 @@ import 'package:studio_document/studio_document.dart' as doc;
 
 import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
+import 'workbench_archive_preset_crop_theme_4panels_i18n.dart';
 import 'workbench_editing_bay_theme.dart';
 import 'workbench_motion_language.dart';
 import 'workbench_locale.dart';
@@ -266,6 +267,17 @@ class PresetThumbnailPreviewGrid<T> extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
+                  Directionality(
+                    key: const Key('m65_preset_thumbnail_technical_ltr'),
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      cardKeyPrefix,
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
                   Text(
                     title,
                     style: TextStyle(
@@ -534,42 +546,42 @@ final class FilterThumbnailPreset {
 const List<FilterThumbnailPreset> kFilterThumbnailPresets = [
   FilterThumbnailPreset(
     id: 'original',
-    label: '原片重置',
+    label: M65PresetGridStrings.filterNeutralZh,
     exposureStops: 0.0,
     contrast: 1.0,
     saturation: 1.0,
   ),
   FilterThumbnailPreset(
     id: 'warm_film',
-    label: '暖阳胶片',
+    label: M65PresetGridStrings.filterWarmFilmZh,
     exposureStops: 0.25,
     contrast: 1.15,
     saturation: 1.18,
   ),
   FilterThumbnailPreset(
     id: 'cool_cinema',
-    label: '冷冽青橙',
+    label: M65PresetGridStrings.filterCoolTealZh,
     exposureStops: -0.15,
     contrast: 1.22,
     saturation: 0.90,
   ),
   FilterThumbnailPreset(
     id: 'mono_high',
-    label: '高对比黑白',
+    label: M65PresetGridStrings.filterNoirBwZh,
     exposureStops: 0.05,
     contrast: 1.35,
     saturation: 0.0,
   ),
   FilterThumbnailPreset(
     id: 'soft_daylight',
-    label: '柔和日系',
+    label: M65PresetGridStrings.filterSoftPastelZh,
     exposureStops: 0.35,
     contrast: 0.88,
     saturation: 0.82,
   ),
   FilterThumbnailPreset(
     id: 'vintage_lowkey',
-    label: '复古暗调',
+    label: M65PresetGridStrings.filterVintageDarkZh,
     exposureStops: -0.35,
     contrast: 1.10,
     saturation: 0.72,
@@ -609,7 +621,7 @@ class _FilterPresetThumbnailGridState extends State<FilterPresetThumbnailGrid> {
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null || clipId.isEmpty) {
       setState(() {
-        _errorText = '未选中片段，无法写入滤镜预设；工程未改动';
+        _errorText = '__m65_filter_no_clip__';
       });
       return;
     }
@@ -642,14 +654,19 @@ class _FilterPresetThumbnailGridState extends State<FilterPresetThumbnailGrid> {
     final hoverStatus = hovered == null
         ? null
         : locale == StudioUiLocale.zhHans
-        ? '分屏预览：${hovered.label}（EV ${hovered.exposureStops.toStringAsFixed(2)} · 对比 ${hovered.contrast.toStringAsFixed(2)} · 饱和 ${hovered.saturation.toStringAsFixed(2)}）'
+        ? M65PresetGridStrings.filterHoverZh(
+            label: hovered.label,
+            ev: hovered.exposureStops.toStringAsFixed(2),
+            contrast: hovered.contrast.toStringAsFixed(2),
+            saturation: hovered.saturation.toStringAsFixed(2),
+          )
         : _creativeText(locale, CreativeLibraryKey.filterHover, {
             'label': _presetLabel(locale, hovered.id, hovered.label),
             'ev': hovered.exposureStops.toStringAsFixed(2),
             'contrast': hovered.contrast.toStringAsFixed(2),
             'saturation': hovered.saturation.toStringAsFixed(2),
           });
-    final rawError = _errorText;
+    final rawError = _errorText == '__m65_filter_no_clip__' ? M65PresetGridStrings.filterNoSelectionError(locale) : _errorText;
 
     return PresetThumbnailPreviewGrid<FilterThumbnailPreset>(
       title: _creativeText(locale, CreativeLibraryKey.filterTitle),
@@ -787,15 +804,15 @@ final class TransitionThumbnailPreset {
 }
 
 const List<TransitionThumbnailPreset> kTransitionThumbnailPresets = [
-  TransitionThumbnailPreset(id: 'dissolve', label: '交叉叠化'),
-  TransitionThumbnailPreset(id: 'lumaWipe', label: '亮度擦除'),
-  TransitionThumbnailPreset(id: 'push', label: '推拉'),
-  TransitionThumbnailPreset(id: 'slide', label: '滑动'),
-  TransitionThumbnailPreset(id: 'wipe', label: '线性擦除'),
-  TransitionThumbnailPreset(id: 'dipToColor', label: '闪黑'),
-  TransitionThumbnailPreset(id: 'irisWipe', label: '光圈擦除'),
-  TransitionThumbnailPreset(id: 'clockWipe', label: '时钟擦除'),
-  TransitionThumbnailPreset(id: 'zoom', label: '缩放'),
+  TransitionThumbnailPreset(id: 'dissolve', label: M65PresetGridStrings.transitionDissolveZh),
+  TransitionThumbnailPreset(id: 'lumaWipe', label: M65PresetGridStrings.transitionLumaWipeZh),
+  TransitionThumbnailPreset(id: 'push', label: M65PresetGridStrings.transitionPushZh),
+  TransitionThumbnailPreset(id: 'slide', label: M65PresetGridStrings.transitionSlideZh),
+  TransitionThumbnailPreset(id: 'wipe', label: M65PresetGridStrings.transitionWipeZh),
+  TransitionThumbnailPreset(id: 'dipToColor', label: M65PresetGridStrings.transitionDipToColorZh),
+  TransitionThumbnailPreset(id: 'irisWipe', label: M65PresetGridStrings.transitionIrisWipeZh),
+  TransitionThumbnailPreset(id: 'clockWipe', label: M65PresetGridStrings.transitionClockWipeZh),
+  TransitionThumbnailPreset(id: 'zoom', label: M65PresetGridStrings.transitionZoomZh),
 ];
 
 class TransitionPresetThumbnailGrid extends StatefulWidget {
@@ -861,7 +878,7 @@ class _TransitionPresetThumbnailGridState
     final clipId = c.session.selected.firstOrNull?.id;
     if (clipId == null || clipId.isEmpty) {
       setState(() {
-        _errorText = '未选中片段，无法写入转场；工程未改动';
+        _errorText = '__m65_transition_no_clip__';
       });
       return;
     }
@@ -914,7 +931,7 @@ class _TransitionPresetThumbnailGridState
       ),
       _ => const InspectorEditOutcome.refused(
         'UNSUPPORTED_EDIT_TECHNIQUE',
-        '未准入转场类型；工程未改动',
+        M65PresetGridStrings.unsupportedTransitionZh,
       ),
     };
     setState(() {
@@ -946,12 +963,15 @@ class _TransitionPresetThumbnailGridState
         final hoverStatus = hovered == null
             ? null
             : locale == StudioUiLocale.zhHans
-            ? '预览：${hovered.label}（进度 ${(activeProgress * 100).round()}%）'
+            ? M65PresetGridStrings.transitionHoverZh(
+                label: hovered.label,
+                percent: (activeProgress * 100).round(),
+              )
             : _creativeText(locale, CreativeLibraryKey.transitionHover, {
                 'label': _presetLabel(locale, hovered.id, hovered.label),
                 'percent': (activeProgress * 100).round(),
               });
-        final rawError = _errorText;
+        final rawError = _errorText == '__m65_transition_no_clip__' ? M65PresetGridStrings.transitionNoSelectionError(locale) : (_errorText == M65PresetGridStrings.unsupportedTransitionZh ? M65PresetGridStrings.unsupportedTransitionError(locale) : _errorText);
 
         return PresetThumbnailPreviewGrid<TransitionThumbnailPreset>(
           title: _creativeText(locale, CreativeLibraryKey.transitionTitle),
@@ -1152,18 +1172,18 @@ final class CaptionThumbnailPreset {
 const List<CaptionThumbnailPreset> kCaptionThumbnailPresets = [
   CaptionThumbnailPreset(
     id: 'karaoke',
-    label: '卡拉 OK',
-    subtitle: '逐字高亮',
+    label: M65PresetGridStrings.captionKaraokeZh,
+    subtitle: M65PresetGridStrings.captionKaraokeSubZh,
   ),
   CaptionThumbnailPreset(
     id: 'bounce',
-    label: '弹跳强调',
-    subtitle: '当前词放大',
+    label: M65PresetGridStrings.captionBounceZh,
+    subtitle: M65PresetGridStrings.captionBounceSubZh,
   ),
   CaptionThumbnailPreset(
     id: 'typewriter',
-    label: '打字机',
-    subtitle: '逐字显现',
+    label: M65PresetGridStrings.captionTypewriterZh,
+    subtitle: M65PresetGridStrings.captionTypewriterSubZh,
   ),
 ];
 
@@ -1272,7 +1292,10 @@ class _CaptionStyleThumbnailGridState extends State<CaptionStyleThumbnailGrid>
         final hoverStatus = hoveredPreset == null
             ? null
             : locale == StudioUiLocale.zhHans
-            ? '样式预览：${hoveredPreset.label}（${hoveredPreset.subtitle}）'
+            ? M65PresetGridStrings.captionHoverZh(
+                label: hoveredPreset.label,
+                subtitle: hoveredPreset.subtitle,
+              )
             : _creativeText(locale, CreativeLibraryKey.captionHover, {
                 'label': _presetLabel(
                   locale,

@@ -443,7 +443,7 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
           createdAt: nowUtc,
           metadata: {
             'operation': unpack ? 'unpack' : 'pack',
-            'titleZh': unpack ? '解包工程归档' : '打包工程归档',
+            'titleZh': _ArchivePanelI18n.zhJobTitle(unpack),
           },
         ),
         (context) async {
@@ -817,6 +817,18 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(_t.archiveTitle, style: TextStyle(color: Color(palette.textPrimary))),
+                            Directionality(
+                              key: const Key('m65_streaming_archive_technical_ltr'),
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                'Archive',
+                                style: TextStyle(
+                                  color: Color(palette.textSecondary),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
                             Directionality(
                               key: const Key('c48-archive-technical-ltr'),
                               textDirection: TextDirection.ltr,
@@ -1253,6 +1265,8 @@ class _StreamingArchivePanelState extends State<StreamingArchivePanel> {
 
 final class _ArchivePanelI18n {
   const _ArchivePanelI18n(this.tag);
+
+  static String zhJobTitle(bool unpack) => unpack ? '解包工程归档' : '打包工程归档';
   final String tag;
 
   static _ArchivePanelI18n of(BuildContext context) {
