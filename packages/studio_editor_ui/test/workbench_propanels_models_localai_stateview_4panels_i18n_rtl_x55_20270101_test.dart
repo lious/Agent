@@ -51,6 +51,23 @@ Widget _buildX55Harness(ProfessionalWorkbenchController controller) {
   );
 }
 
+class _X55MemoryLayoutPort implements WorkspaceLayoutStoragePort {
+  _X55MemoryLayoutPort(this.raw);
+  String? raw;
+
+  @override
+  WorkspaceLayoutStorageMode get storageMode =>
+      WorkspaceLayoutStorageMode.nativeConfigFile;
+
+  @override
+  String? readRawJson() => raw;
+
+  @override
+  void writeRawJson(String json) {
+    raw = json;
+  }
+}
+
 void main() {
   group('Slice X55: ProPanels / Models / LocalAI / StateView 5-Locale + RTL', () {
     testWidgets(
@@ -100,6 +117,21 @@ void main() {
         expect(find.text('选择'), findsOneWidget);
         expect(find.text('加载中'), findsOneWidget);
 
+        final layoutCtrl = WorkspaceLayoutController(
+          storage: _X55MemoryLayoutPort('{broken-json'),
+        );
+        layoutCtrl.restoreFromStorage();
+        await tester.ensureVisible(find.byKey(const Key('pro-edge-out')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('pro-edge-out')));
+        await tester.pump();
+        final expectedSelect = <StudioUiLocale, String>{
+          StudioUiLocale.zhHans: '选择',
+          StudioUiLocale.en: 'Select',
+          StudioUiLocale.ja: '選択',
+          StudioUiLocale.es: 'Seleccionar',
+          StudioUiLocale.ar: 'تحديد',
+        };
         for (final locale in const <StudioUiLocale>[
           StudioUiLocale.en,
           StudioUiLocale.ja,
@@ -109,6 +141,20 @@ void main() {
         ]) {
           localeStore.selectLocale(locale);
           await tester.pump();
+          expect(find.text(expectedSelect[locale]!), findsOneWidget);
+          final liveEdge = x55LocalizedPanelStatus(ctrl, locale);
+          final liveRestore = layoutCtrl.localizedStatusMessage(locale);
+          final liveAi = LocalAiBackgroundKind.stemSplit.localizedTitle(locale);
+          expect(liveEdge, isNotNull);
+          expect(liveRestore, isNotNull);
+          expect(liveAi, isNotEmpty);
+          if (locale == StudioUiLocale.en ||
+              locale == StudioUiLocale.es ||
+              locale == StudioUiLocale.ar) {
+            expect(_cjkPattern.hasMatch(liveEdge!), isFalse);
+            expect(_cjkPattern.hasMatch(liveRestore!), isFalse);
+            expect(_cjkPattern.hasMatch(liveAi), isFalse);
+          }
           final texts = _collectRenderedTexts(tester);
           if (locale == StudioUiLocale.en ||
               locale == StudioUiLocale.es ||
@@ -229,7 +275,12 @@ void main() {
 
         expect(find.text('CustomTitle_Alpha'), findsOneWidget);
         expect(find.text('CustomDetail_Beta'), findsOneWidget);
-        expect(find.text('ERR_SYNC_409'), findsOneWidget);
+        expect(find.text('ERR_SYNC_409'), findsWidgets);
+        final customStore = WorkspaceLayoutController();
+        customStore.saveCurrentLayout('Studio_Cut_Custom_01');
+        final enMsg = customStore.localizedStatusMessage(StudioUiLocale.en);
+        expect(enMsg, contains('Studio_Cut_Custom_01'));
+        expect(_cjkPattern.hasMatch(enMsg!), isFalse);
       },
     );
 

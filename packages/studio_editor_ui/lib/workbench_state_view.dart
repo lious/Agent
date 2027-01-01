@@ -269,7 +269,7 @@ final class WorkbenchStateView extends StatelessWidget {
                 key: const Key('x55_state_view_technical_ltr'),
                 textDirection: TextDirection.ltr,
                 child: Text(
-                  'state=${kind.name}',
+                  'STATE:${kind.name.toUpperCase()}',
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 10,

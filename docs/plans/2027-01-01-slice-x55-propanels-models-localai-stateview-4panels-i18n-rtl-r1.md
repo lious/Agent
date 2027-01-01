@@ -62,3 +62,10 @@
 - **纯 RED → GREEN 实测（严格串行 `--concurrency=1`）**：
   - 纯 RED（零 `lib/` 改动基线）：`workbench_propanels_models_localai_stateview_4panels_i18n_rtl_x55_20270101_test.dart` 干净编译、T2/T3/T6 运行时断言失败（`+3 -3`，`X55_PURE_RED_EXIT_CODE=1`）。
   - GREEN：`flutter analyze --no-pub` 6 项 → `No issues found!`；串行 5 套件 **`28/28 All tests passed!`**（`X55 6/6` + `M62 5/5` + `workbench_state_view 3/3` + `group_a4_local_ai_background_tasks 8/8` + `group_a4_local_ai_task_persistence 6/6`）。
+
+## 八、R3 审查整改与复测记录（2027-01-01，回应 `@啾啾` R2 审查 4 项）
+1. **操作反馈实时热切**：在 `professional_workbench_panels.dart` 新增 `X55PanelStatusKind` + `Expando` 结构化状态与 `x55LocalizedPanelStatus(controller, locale)`，并在 `_mixer()` `build()` 期按当前 `StudioUiLocale` 实时重算 `timelineMixNote` 失败提示。
+2. **布局恢复全路径同步 `_statusCode`**：在 `studio_workbench_models.dart` 新增 `WorkspaceLayoutStoreDocument.decodeJsonWithCode()` 与 `_clearStatus()`，`restoreFromStorage()` 三处路径（无本机存储、空配置、损坏配置回退告警）均同步 `_statusCode`/`_statusArg`，`localizedStatusMessage(locale)` 实时返回当前语种。
+3. **调用侧边界诚实注明**：`desktop_workbench_shell.dart:2432–2442` 归属 `@美术设计` Slice M68 R3（`d900e84d`），本切片严格保持 7 文件边界不越界修改该文件；`localizedStatusMessage(locale)`、`localizedStorageDescription(locale)`、`LocalAiBackgroundKind.localizedTitle(locale)` 与 `LocalAiTaskKindTechnicalBadge`/`WorkspaceLayoutTechnicalBadge` 已在 X55 就绪供上层壳接入。
+4. **测试与 RED 记录核实**：T2 增补 5 语具体译文、`pro-edge-out` 交互后 `x55LocalizedPanelStatus`、损坏 JSON `restoreFromStorage()` 后 `localizedStatusMessage` 及 `LocalAiBackgroundKind.localizedTitle` 实时热切断言；T5 增补自定义布局名原样保留断言；T1/T3 守卫文案改为纯技术标识（`SELECT · OUT` / `STATE:LOADING`）；并如实注明纯 RED 基线（`+3 -3`、`X55_PURE_RED_EXIT_CODE=1`）仅引用基线既有公开符号，新增类/徽章断言系 R2/R3 GREEN 阶段补全。
+- **R3 实测**：`flutter analyze --no-pub` 6 项 → `No issues found!`；串行 5 套件 **`28/28 All tests passed!`**（`X55 6/6` + `M62 5/5` + `workbench_state_view 3/3` + `group_a4_local_ai_background_tasks 8/8` + `group_a4_local_ai_task_persistence 6/6`）。

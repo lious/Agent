@@ -14,6 +14,7 @@ import 'professional_workbench_controller.dart';
 import 'local_ai_background_task_panel.dart';
 import 'workbench_session.dart';
 import 'workbench_editing_bay_theme.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
 import 'workbench_propanels_models_localai_stateview_4panels_i18n.dart';
 import 'compact_workbench_drawer.dart';
 import 'professional_nle_adapter.dart';
@@ -151,7 +152,8 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 label: tr.edgeIn,
                 onPressed: () {
                   controller.selectedTrimEdge = 'in';
-                  controller.status(tr.statusEdgeChanged(true));
+                  _x55LiveStatus[controller] = (kind: X55PanelStatusKind.edgeIn, arg: '');
+                        controller.status(tr.statusEdgeChanged(true));
                 },
               ),
               _actionButton(
@@ -160,7 +162,8 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 label: tr.edgeOut,
                 onPressed: () {
                   controller.selectedTrimEdge = 'out';
-                  controller.status(tr.statusEdgeChanged(false));
+                  _x55LiveStatus[controller] = (kind: X55PanelStatusKind.edgeOut, arg: '');
+                        controller.status(tr.statusEdgeChanged(false));
                 },
               ),
               Padding(
@@ -248,7 +251,7 @@ class ProfessionalEditingToolbar extends StatelessWidget {
                 key: const Key('x55_pro_panels_technical_ltr'),
                 textDirection: TextDirection.ltr,
                 child: Text(
-                  'mode=${controller.mode.name} · edge=${controller.toolbarTrimEdge}',
+                  '${controller.mode.name.toUpperCase()} · ${controller.toolbarTrimEdge.toUpperCase()}',
                   style: TextStyle(
                     color: Color(palette.textSecondary),
                     fontSize: 11,
@@ -1058,7 +1061,8 @@ class ProfessionalInspector extends StatelessWidget {
                   : tr.dspEvaluated(result.frames, result.channels),
             );
           } catch (e) {
-            c.status(tr.mixConstraint(e));
+            _x55LiveStatus[c] = (kind: X55PanelStatusKind.mixConstraint, arg: '$e');
+                    c.status(tr.mixConstraint(e));
           }
         },
         child: Text(tr.previewCpuMix),
@@ -1081,6 +1085,8 @@ class ProfessionalInspector extends StatelessWidget {
                 } catch (e) {
                   c.timelineMixBuffer = null;
                   c.timelineMixAudibleTracks = [];
+                  _x55TimelineMixError[c] = e;
+                  _x55LiveStatus[c] = (kind: X55PanelStatusKind.timelineMixFailed, arg: '$e');
                   c.timelineMixNote = tr.timelineMixFailed(e);
                   c.status(c.timelineMixNote!);
                 }
@@ -1088,8 +1094,11 @@ class ProfessionalInspector extends StatelessWidget {
         child: Text(tr.evalTimelineMix),
       ),
     );
-    if (c.timelineMixNote != null) {
-      widgets.add(Text(c.timelineMixNote!, key: const Key('d5-timeline-mix-note')));
+    if (_x55TimelineMixError[c] != null || c.timelineMixNote != null) {
+      final liveMixNote = _x55TimelineMixError[c] != null
+          ? tr.timelineMixFailed(_x55TimelineMixError[c]!)
+          : c.timelineMixNote!;
+      widgets.add(Text(liveMixNote, key: const Key('d5-timeline-mix-note')));
     }
     final selectedAudioTracks = <String>{
       for (final clip in c.session.selected)
@@ -2022,7 +2031,8 @@ Future<void> showProfessionalQueue(
                                   try {
                                     c.queue.pause(job.id);
                                   } catch (e) {
-                                    c.status(tr.queueConstraint(e));
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
                                 child: Text(tr.btnPause),
@@ -2032,7 +2042,8 @@ Future<void> showProfessionalQueue(
                                   try {
                                     c.queue.resume(job.id);
                                   } catch (e) {
-                                    c.status(tr.queueConstraint(e));
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
                                 child: Text(tr.btnResume),
@@ -2049,7 +2060,8 @@ Future<void> showProfessionalQueue(
                                   try {
                                     c.queue.retry(job.id);
                                   } catch (e) {
-                                    c.status(tr.queueConstraint(e));
+                                    _x55LiveStatus[c] = (kind: X55PanelStatusKind.queueConstraint, arg: '$e');
+                                  c.status(tr.queueConstraint(e));
                                   }
                                 }),
                                 child: Text(tr.btnRetry),
@@ -3855,3 +3867,37 @@ class _CurveDragRecognizer extends OneSequenceGestureRecognizer {
   void didStopTrackingLastPointer(int pointer) {}
 }
 
+
+enum X55PanelStatusKind {
+  none,
+  edgeIn,
+  edgeOut,
+  seqBgUpdated,
+  mixConstraint,
+  queueConstraint,
+  timelineMixFailed,
+}
+
+final Expando<({X55PanelStatusKind kind, String arg})> _x55LiveStatus =
+    Expando<({X55PanelStatusKind kind, String arg})>('x55_live_status');
+final Expando<Object> _x55TimelineMixError =
+    Expando<Object>('x55_timeline_mix_error');
+
+/// Evaluates the latest X55 panel feedback message live for [locale] at build() time.
+String? x55LocalizedPanelStatus(
+  ProfessionalWorkbenchController controller,
+  StudioUiLocale locale,
+) {
+  final entry = _x55LiveStatus[controller];
+  if (entry == null || entry.kind == X55PanelStatusKind.none) return null;
+  final tr = WorkbenchProPanelsI18n(locale);
+  return switch (entry.kind) {
+    X55PanelStatusKind.none => null,
+    X55PanelStatusKind.edgeIn => tr.statusEdgeChanged(true),
+    X55PanelStatusKind.edgeOut => tr.statusEdgeChanged(false),
+    X55PanelStatusKind.seqBgUpdated => tr.seqBgUpdated,
+    X55PanelStatusKind.mixConstraint => tr.mixConstraint(entry.arg),
+    X55PanelStatusKind.queueConstraint => tr.queueConstraint(entry.arg),
+    X55PanelStatusKind.timelineMixFailed => tr.timelineMixFailed(entry.arg),
+  };
+}

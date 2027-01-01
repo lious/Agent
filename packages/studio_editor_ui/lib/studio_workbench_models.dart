@@ -1783,6 +1783,41 @@ final class WorkspaceLayoutStoreDocument {
 
   String encodeJson() => jsonEncode(toJson());
 
+  static ({
+    WorkspaceLayoutStoreDocument document,
+    String? warning,
+    WorkspaceLayoutMessageCode warningCode,
+    String warningArg,
+  }) decodeJsonWithCode(String raw) {
+    final decoded = decodeJson(raw);
+    final w = decoded.warning;
+    if (w == null) {
+      return (
+        document: decoded.document,
+        warning: null,
+        warningCode: WorkspaceLayoutMessageCode.none,
+        warningArg: '',
+      );
+    }
+    final zh = WorkbenchProPanelsI18n.zhDefault;
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.corruptConfig)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptConfig, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.schemaIncompatible, arg: '$kWorkspaceLayoutsSchemaVersion')) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.schemaIncompatible, warningArg: '$kWorkspaceLayoutsSchemaVersion');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.missingList)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.missingList, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.corruptEntry)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptEntry, warningArg: '');
+    }
+    if (w == zh.layoutMessage(WorkspaceLayoutMessageCode.lastActiveMissing)) {
+      return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.lastActiveMissing, warningArg: '');
+    }
+    return (document: decoded.document, warning: w, warningCode: WorkspaceLayoutMessageCode.corruptJson, warningArg: '');
+  }
+
   static ({WorkspaceLayoutStoreDocument document, String? warning}) decodeJson(
     String rawJson,
   ) {
@@ -1882,6 +1917,12 @@ final class WorkspaceLayoutController extends ChangeNotifier {
 
   WorkspaceLayoutMessageCode get statusCode => _statusCode;
   String get statusArg => _statusArg;
+
+  void _clearStatus() {
+    _statusCode = WorkspaceLayoutMessageCode.none;
+    _statusArg = '';
+    _statusMessage = null;
+  }
 
   void _setStatus(WorkspaceLayoutMessageCode code, {String arg = ''}) {
     _statusCode = code;
@@ -2019,7 +2060,7 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = storageNotice;
+      _setStatus(WorkspaceLayoutMessageCode.storageMemoryOnly);
       notifyListeners();
       return;
     }
@@ -2048,11 +2089,11 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         ),
       );
-      _statusMessage = null;
+      _clearStatus();
       notifyListeners();
       return;
     }
-    final result = WorkspaceLayoutStoreDocument.decodeJson(raw);
+    final result = WorkspaceLayoutStoreDocument.decodeJsonWithCode(raw);
     _customLayouts
       ..clear()
       ..addAll(result.document.layouts);
@@ -2064,7 +2105,11 @@ final class WorkspaceLayoutController extends ChangeNotifier {
           defaultRightInspectorWidth: defaultRightInspectorWidth,
         );
     _applyLayout(target);
-    _statusMessage = result.warning;
+    if (result.warningCode != WorkspaceLayoutMessageCode.none) {
+      _setStatus(result.warningCode, arg: result.warningArg);
+    } else {
+      _clearStatus();
+    }
     notifyListeners();
   }
 
