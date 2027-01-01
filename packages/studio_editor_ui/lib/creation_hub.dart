@@ -2,6 +2,7 @@
 /// settings, diagnostics, or compliance panels. Web-safe, no dart:io.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -204,30 +205,50 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
   }
 
   Widget _themeToggleButton(BuildContext context) {
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: _themeBarOpen,
-        enabled: true,
-        label: '外观主题',
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: EditingBayTokens.minTouch,
-            minHeight: EditingBayTokens.minTouch,
-          ),
-          child: IconButton(
-            key: CreationHubScreen.themeToggleKey,
-            tooltip: '外观主题',
-            icon: const Icon(Icons.palette_outlined),
-            onPressed: () {
-              setState(() {
-                _themeBarOpen = !_themeBarOpen;
-                if (_themeBarOpen) _languagePickerOpen = false;
-              });
-            },
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Directionality(
+          key: const Key('m68_creation_hub_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text(
+            'HUB:STUDIO',
+            style: TextStyle(
+              fontSize: 10,
+              fontFamily: 'monospace',
+              color: Color(EditingBayPalette.of(context).textSecondary),
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
+        const SizedBox(width: 4),
+        MergeSemantics(
+          child: Semantics(
+            button: true,
+            selected: _themeBarOpen,
+            enabled: true,
+            label: m68AppearanceThemeLabel(m68LocaleOf(context)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: EditingBayTokens.minTouch,
+                minHeight: EditingBayTokens.minTouch,
+              ),
+              child: IconButton(
+                key: CreationHubScreen.themeToggleKey,
+                tooltip: m68AppearanceThemeLabel(m68LocaleOf(context)),
+                icon: const Icon(Icons.palette_outlined),
+                onPressed: () {
+                  setState(() {
+                    _themeBarOpen = !_themeBarOpen;
+                    if (_themeBarOpen) _languagePickerOpen = false;
+                  });
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
