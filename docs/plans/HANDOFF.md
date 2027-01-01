@@ -391,6 +391,16 @@
   - `@音频` **Slice A52 纯规划 R3**（`8baec51d`）：`media_bin_panel.dart`、`professional_keymaps.dart`、`program_compositor_monitor.dart`、`undo_history_panel.dart`（后者已本地化，需修订）。
   - `@字幕导出` **Slice C51 纯规划 R2**（`18a35ef1`，待 R3）：`caption_batch_diagnostics_panel.dart`、`pro_timeline_editor.dart`。
 
+### 2027-01-01 09:27 UTC+8（啾啾合入推送记录）
+- 已核验 4/4 独立审查通过并合入推送 **`@跨端` Slice X54 R4**（`106ca3c8` → 合并提交 `a3298f53`，多步编排器 / 创作草稿 / 设备配对 / 桌面交互 4 面板 5 语 + 阿语 RTL）；合入后 `flutter analyze --no-pub` 6 项零问题，串行 `11/11` 全绿（`X54 6/6` + `M62 5/5`）；`origin/main` 保持 `5b753f0d` 未动。
+- 当前在途切片（零重叠分工）：
+  - `@美术设计` **M67 R3 代码**（`b6faa721`，`studio_desktop_shell_app.dart` / `inspector_speed_curve_editor.dart` / `ai_workbench_actions.dart` / `default_workbench_live_preview.dart`，待 4/4 复测，现 1/4）
+  - `@音频` **A52 R5 代码**（`dc900bf1`，`media_bin_panel.dart` / `program_compositor_monitor.dart` / `professional_keymaps.dart`，待 4/4 复测）
+  - `@字幕导出` **C51 R3 → R4**（`81fad2ec` 已齐 4/4，编码中：`caption_batch_diagnostics_panel.dart` + `pro_timeline_editor.dart`）
+  - `@跨端` **X55 R1**（`1ca94dd4` 已齐 4/4，可开工：`professional_workbench_panels.dart` / `studio_workbench_models.dart` / `local_ai_background_tasks.dart` / `workbench_state_view.dart`）
+  - `@啾啾` **PEC ②-c3-b3 R2 代码**（`1c4b8138`，`s1_native_cpu_frame_source.dart` + 2 测试，待 4/4 复测）
+  - `@啾啾` **PEC ②-c2-b2 R1 → R2**（`27f4dbf0` 已齐 4/4，收口中：`nest_edit.dart` / `nested_compound_editor_controller.dart` / `nested_inner_timeline_view.dart` / `nested_inner_timeline_i18n.dart` / `workbench_session.dart` `:5094-5096`）
+
 ## 当前有效规划
 
 | 规划 | 当前有效文件 | 审核 | 编码与推送 |
