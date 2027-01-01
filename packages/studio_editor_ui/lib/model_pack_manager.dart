@@ -4,6 +4,7 @@
 /// clearance.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_model_install/studio_model_install_catalog.dart';
@@ -14,7 +15,7 @@ import 'package:studio_editor_ui/workbench_editing_bay_components.dart';
 import 'package:studio_editor_ui/workbench_editing_bay_theme.dart';
 
 const officialV017RemainingAcceptanceForEditor =
-    '4种用途至少3种人评≥3.5/5；44.1k stereo/时长合法100%；无网络、无OOM；无法完整导出则保持实验。';
+    m68OfficialV017RemainingAcceptanceZh;
 
 /// Official pinned pack ids shown in the editor catalog, in product
 /// order. This does not invent a V-017 pack id.
@@ -551,22 +552,22 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
   ) {
     final errCode = transfer?.lastErrorCode ?? catalog.gatedErrorCode;
     if (errCode != null) {
-      return (label: '异常 · $errCode', colorHex: _palette.statusError);
+      return (label: m68ModelPackStatusError(m68LocaleOf(context), errCode), colorHex: _palette.statusError);
     }
     if (transfer?.isBusy ?? false) {
-      return (label: '传输中 · 本地模型包', colorHex: _palette.statusInfo);
+      return (label: m68ModelPackStatusTransferring(m68LocaleOf(context)), colorHex: _palette.statusInfo);
     }
     final readyCount = catalog.packs
         .where((pack) => pack.status == ModelPackUiStatus.ready)
         .length;
     if (readyCount > 0) {
       return (
-        label: '已就绪 · $readyCount/${catalog.packs.length}',
+        label: m68ModelPackStatusReady(m68LocaleOf(context), readyCount, catalog.packs.length),
         colorHex: _palette.statusOk,
       );
     }
     return (
-      label: '未安装 · 手动剪辑可用',
+      label: m68ModelPackStatusNotInstalled(m68LocaleOf(context)),
       colorHex: _palette.textSecondary,
     );
   }
@@ -581,7 +582,11 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
       child: ExpansionTile(
         leading: editingBayPanelLeading(EditingBayPanelId.modelPackManager),
         key: const Key('model-pack-manager-panel'),
-        title: const Text('Model packs and AI capability readiness'),
+        title: const Directionality(
+          key: Key('m68_model_pack_manager_technical_ltr'),
+          textDirection: TextDirection.ltr,
+          child: Text('Model packs and AI capability readiness'),
+        ),
         children: [
           _darkSectionCard(
             child: Wrap(
@@ -617,14 +622,14 @@ class _ModelPackManagerPanelState extends State<ModelPackManagerPanel> {
                 _semanticButton(
                   key: ModelPackManagerPanel.copySummaryKey,
                   onPressed: _copySummary,
-                  child: const Text('复制目录摘要'),
+                  child: Text(m68ModelPackCopySummaryLabel(m68LocaleOf(context))),
                 ),
                 if (_copiedNoticeVisible)
                   Semantics(
                     liveRegion: true,
                     container: true,
                     child: Text(
-                      '已复制确定性目录摘要',
+                      m68ModelPackCopiedNotice(m68LocaleOf(context)),
                       key: ModelPackManagerPanel.copiedNoticeKey,
                       style: TextStyle(
                         color: Color(_palette.statusOk),

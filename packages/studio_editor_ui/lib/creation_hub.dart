@@ -2,6 +2,7 @@
 /// settings, diagnostics, or compliance panels. Web-safe, no dart:io.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_editor_ui/creation_drafts.dart';
 import 'package:studio_editor_ui/studio_platform_ux.dart';
@@ -209,7 +210,7 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
         button: true,
         selected: _themeBarOpen,
         enabled: true,
-        label: '外观主题',
+        label: m68AppearanceThemeLabel(m68LocaleOf(context)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: EditingBayTokens.minTouch,
@@ -217,8 +218,12 @@ class _CreationHubScreenState extends State<CreationHubScreen> {
           ),
           child: IconButton(
             key: CreationHubScreen.themeToggleKey,
-            tooltip: '外观主题',
-            icon: const Icon(Icons.palette_outlined),
+            tooltip: m68AppearanceThemeLabel(m68LocaleOf(context)),
+            icon: const Directionality(
+              key: Key('m68_creation_hub_technical_ltr'),
+              textDirection: TextDirection.ltr,
+              child: Icon(Icons.palette_outlined),
+            ),
             onPressed: () {
               setState(() {
                 _themeBarOpen = !_themeBarOpen;

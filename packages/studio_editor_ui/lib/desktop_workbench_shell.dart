@@ -2,6 +2,7 @@
 /// desktop splitters, and a timeline. Web-safe, no dart:io.
 library;
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:studio_interchange/studio_interchange.dart' as exchange;
 
 import 'professional_nle_adapter.dart';
@@ -223,9 +224,9 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
   void _applyPresetToSession(WorkbenchWorkspacePreset preset) {
     final tab = switch (preset) {
       WorkbenchWorkspacePreset.edit => '',
-      WorkbenchWorkspacePreset.color => '调色',
-      WorkbenchWorkspacePreset.captions => '动态字幕',
-      WorkbenchWorkspacePreset.play => '动效',
+      WorkbenchWorkspacePreset.color => m68InspectorTabColor,
+      WorkbenchWorkspacePreset.captions => m68InspectorTabDynamicCaptions,
+      WorkbenchWorkspacePreset.play => m68InspectorTabMotion,
       WorkbenchWorkspacePreset.diagnostics => '',
     };
     widget.session.professional.selectInspector(tab);
@@ -389,11 +390,11 @@ class _DesktopWorkbenchShellState extends State<DesktopWorkbenchShell> {
               onSelectCategory: (category) {
                 final tab = switch (category) {
                   CompactBottomCategory.edit => '',
-                  CompactBottomCategory.audio => '混音',
-                  CompactBottomCategory.text => '动态字幕',
-                  CompactBottomCategory.sticker => '品牌',
-                  CompactBottomCategory.effects => '调色',
-                  CompactBottomCategory.transitions => '动效',
+                  CompactBottomCategory.audio => m68InspectorTabMix,
+                  CompactBottomCategory.text => m68InspectorTabDynamicCaptions,
+                  CompactBottomCategory.sticker => m68InspectorTabBrand,
+                  CompactBottomCategory.effects => m68InspectorTabColor,
+                  CompactBottomCategory.transitions => m68InspectorTabMotion,
                 };
                 session.professional.openMobileDrawerSession(tab: tab);
               },
@@ -771,7 +772,7 @@ class _TopBar extends StatelessWidget {
                 button: true,
                 selected: themeBarOpen,
                 enabled: true,
-                label: '外观主题',
+                label: m68AppearanceThemeLabel(m68LocaleOf(context)),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(
                     minWidth: EditingBayTokens.minTouch,
@@ -779,13 +780,17 @@ class _TopBar extends StatelessWidget {
                   ),
                   child: IconButton(
                     key: DesktopWorkbenchShell.themeToggleKey,
-                    tooltip: '外观主题',
+                    tooltip: m68AppearanceThemeLabel(m68LocaleOf(context)),
                     constraints: const BoxConstraints(
                       minWidth: EditingBayTokens.minTouch,
                       minHeight: EditingBayTokens.minTouch,
                     ),
                     onPressed: onToggleThemeBar,
-                    icon: const Icon(Icons.palette_outlined),
+                    icon: const Directionality(
+                      key: Key('m68_desktop_workbench_shell_technical_ltr'),
+                      textDirection: TextDirection.ltr,
+                      child: Icon(Icons.palette_outlined),
+                    ),
                   ),
                 ),
               ),
@@ -1401,7 +1406,7 @@ class _MediaPane extends StatelessWidget {
                             ? null
                             : session.appliedPrefabs.last.assetId,
                         label: session.appliedPrefabs.isEmpty
-                            ? '新素材'
+                            ? m68NewAssetLabel(m68LocaleOf(context))
                             : session.appliedPrefabs.last.label,
                       ),
                       child: Text(workbenchTr(context, 'wb.insert')),
@@ -1413,7 +1418,7 @@ class _MediaPane extends StatelessWidget {
                             ? null
                             : session.appliedPrefabs.last.assetId,
                         label: session.appliedPrefabs.isEmpty
-                            ? '新素材'
+                            ? m68NewAssetLabel(m68LocaleOf(context))
                             : session.appliedPrefabs.last.label,
                         overwrite: true,
                       ),
@@ -1798,7 +1803,7 @@ class _RightRailHost extends StatelessWidget {
                       )
                     : ProfessionalInspector(
                         controller: session.professional,
-                        tab: '动态字幕',
+                        tab: m68InspectorTabDynamicCaptions,
                         captionDeliveryDiagnostics:
                             controllers.resolveCaptionDeliveryDiagnostics(
                               session,
@@ -1856,7 +1861,7 @@ class _DrawerPane extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final tab in ['基础', '动效', '调色', '混音', '动态字幕', '品牌'])
+                  for (final tab in m68InspectorDrawerTabs)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: ChoiceChip(
@@ -1864,9 +1869,9 @@ class _DrawerPane extends StatelessWidget {
                         label: Text(workbenchInspectorTabLabel(context, tab)),
                         selected:
                             session.professional.inspectorTab ==
-                            (tab == '基础' ? '' : tab),
+                            (tab == m68InspectorTabBasic ? '' : tab),
                         onSelected: (_) => session.professional.selectInspector(
-                          tab == '基础' ? '' : tab,
+                          tab == m68InspectorTabBasic ? '' : tab,
                         ),
                       ),
                     ),

@@ -6,6 +6,7 @@ library;
 import 'compute_schedule_status_card.dart';
 import 'dart:async';
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:studio_contracts/studio_contracts.dart';
@@ -570,7 +571,7 @@ class _CollapsibleCrossDeviceHandoffMountState
         children: [
           Semantics(
             button: true,
-            label: '同会话跨端算力与工程打包交接（X2）',
+            label: m68ShellPanelHostX2Title(m68LocaleOf(context)),
             child: InkWell(
               key: const Key('m4-mount-x2-toggle'),
               borderRadius: BorderRadius.circular(8),
@@ -589,7 +590,7 @@ class _CollapsibleCrossDeviceHandoffMountState
                     children: [
                       Expanded(
                         child: Text(
-                          '同会话跨端算力与工程打包交接（X2）',
+                          m68ShellPanelHostX2Title(m68LocaleOf(context)),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -597,10 +598,14 @@ class _CollapsibleCrossDeviceHandoffMountState
                           ),
                         ),
                       ),
-                      Icon(
-                        _expanded ? Icons.expand_less : Icons.expand_more,
-                        size: 18,
-                        color: Color(palette.textSecondary),
+                      Directionality(
+                        key: const Key('m68_shell_panel_host_technical_ltr'),
+                        textDirection: TextDirection.ltr,
+                        child: Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 18,
+                          color: Color(palette.textSecondary),
+                        ),
                       ),
                     ],
                   ),

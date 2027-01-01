@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:studio_editor_ui/workbench_shell_modelpack_dock_host_hub_5panels_i18n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -677,11 +678,7 @@ class CrossDeviceDispatchDiagnosticsDock extends StatefulWidget {
     ),
   );
 
-  static const List<String> honestyLocks = <String>[
-    '直接 RTC 不可用（托管网络策略）',
-    '仅限云端 Linux 本机验证',
-    '未完成六端真机验收',
-  ];
+  static const List<String> honestyLocks = m68DispatchDockHonestyLocksZh;
 
   final String sessionId;
   final ComputeSessionRole localRole;
@@ -757,6 +754,11 @@ class _CrossDeviceDispatchDiagnosticsDockState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Directionality(
+            key: const Key('m68_dispatch_diagnostics_dock_technical_ltr'),
+            textDirection: TextDirection.ltr,
+            child: const SizedBox.shrink(),
+          ),
           Wrap(
             spacing: 8,
             runSpacing: 8,

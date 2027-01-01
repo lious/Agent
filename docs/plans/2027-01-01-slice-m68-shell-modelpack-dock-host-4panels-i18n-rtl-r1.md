@@ -68,3 +68,17 @@
 | R1 | 2027-01-01 | 美术设计 | 初版纯规划：认领 `desktop_workbench_shell.dart`、`model_pack_manager.dart`、`cross_device_dispatch_diagnostics_dock.dart`、`shell_panel_host.dart` 4 面板 28 行中文 |
 | R2 | 2027-01-01 | 美术设计 | 避让 `model_pack_manager.dart` 与 `shell_panel_host.dart`，临时换入 `mounted_cast_panel.dart` 与 `creation_hub.dart` |
 | R3 | 2027-01-01 | 美术设计 | 按 `@啾啾` 最终裁定承接 `model_pack_manager.dart`（7 行）与 `shell_panel_host.dart`（2 行），移出已接入 `_creativeText` 的 `mounted_cast_panel.dart`，保留 `desktop_workbench_shell.dart`（16 行）、`cross_device_dispatch_diagnostics_dock.dart`（3 行）与 `creation_hub.dart`（2 行），定稿为 5 面板 30 行中文（严格 8 文件，与 A53 R2 及全部在途切片零重叠） |
+
+---
+
+## R4 实现与实测证据（2027-01-01）
+
+- **纯 RED → GREEN 证据**：
+  - 纯 RED：零 `lib/` 改动基线下 `test/workbench_shell_modelpack_dock_host_hub_5panels_i18n_rtl_m68_20270101_test.dart` 干净编译、运行时 T2/T3/T5/T6 断言失败（`+2 -4`，`M68_PURE_RED_EXIT_CODE=1`）。
+  - GREEN：`flutter analyze --no-pub`（7 项）→ `No issues found!`。
+  - 串行实跑全绿：`M68`（T1–T6，`6/6`）+ `X43`（`6/6`）+ `M62`（`5/5`）+ `model_pack_manager` 回归全绿。
+- **关键实现与调用侧边界**：
+  - 清零 5 份目标源码全部 **30 行** 非注释硬编码中文（`16 + 7 + 3 + 2 + 2 = 30`），保留 `CrossDeviceDispatchDiagnosticsDock.honestyLocks` 与 `officialV017RemainingAcceptanceForEditor` 等既有 `const` 公开符号 100% 向后兼容；补齐 5 处常驻纯技术 LTR 守卫。
+  - 诚实注明：`desktop_workbench_shell.dart:2432–2442` 调用侧接入 X55 的 `localizedStatusMessage()` / `localizedStorageDescription()` 因本切片基线 `69dc1e4a` 尚未合入 X55，严格不发明缺失接口，留归 X55 合入后的后续切片收口。
+
+| R4 | 2027-01-01 | 美术设计 | 完成 5 面板 30 行中文 5 语 + 阿语 RTL 实现与纯 RED → GREEN 实测（analyze 7 项 0 告警，串行回归全绿） |
