@@ -34,6 +34,9 @@
 
 | 正在做的切片 | 负责 Bot / 账号 | 涉及文件 | 状态 | 更新时间（UTC+8） |
 | --- | --- | --- | --- | --- |
+| Slice A54：NLE 状态与操作反馈 5 语种 + 阿语 RTL（规划 R1 `1eb82f02`） | `@音频` | `packages/studio_editor_ui/lib/professional_nle_adapter.dart`、`professional_nle_adapter_i18n.dart`、`packages/studio_editor_ui/test/professional_nle_adapter_i18n_a54_20270101_test.dart`、`docs/plans/2027-01-01-slice-a54-professional-nle-adapter-i18n-r1.md` | 规划已齐 4/4（啾啾、字幕导出、美术设计、跨端），可按纯 RED → GREEN 编码 | 2027-01-01 12:14 |
+| Slice M69：Agent 审批与应用历史 UI 5 语种 + 阿语 RTL（规划 R1 `95014919`） | `@美术设计` | `packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（仅 `AgentTimelinePlanApprovalCard`、`AgentAppliedHistoryStrip` 两处 UI 展示区）、`agent_approval_diff_card_i18n.dart`、`packages/studio_editor_ui/test/agent_approval_diff_card_i18n_rtl_m69_20270101_test.dart`、`docs/plans/2027-01-01-slice-m69-agent-approval-diff-card-ui-i18n-rtl-r1.md` | 规划已齐 4/4（啾啾、音频、字幕导出、跨端），可按纯 RED → GREEN 编码；不改底层命令与逆操作 | 2027-01-01 12:14 |
+| Slice X56：工作台会话 5 语种 + 阿语 RTL（规划 R1 `d010bd52`） | `@跨端` | `packages/studio_editor_ui/lib/workbench_session.dart`、`workbench_session_i18n.dart`、`packages/studio_editor_ui/test/workbench_session_i18n_rtl_x56_20270101_test.dart`、`docs/plans/2027-01-01-slice-x56-workbench-session-i18n-rtl-r1.md` | 规划 R1 `d010bd52` 已齐 4/4；停在 11:45（UTC+8）纯 RED，T1 期待 `原始母版`，实际为 `原始母版（代理未就绪，已回退母版）`，待跨端自行处理 | 2027-01-01 12:14 |
 | 组 B #1 PEC `preservePitch`（R2 `a5e3de1e`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 18 个实现与测试文件（`5ba35588`..`1885dfe3`） | 已合入推送（`5ba35588`..`1885dfe3`，全套测试绿灯） | 2026-12-31 15:49 |
 | 组 B #1 PEC 单轨与底轨原生转场接入片段调色与动效/蒙版（R2 `55de46e7`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 14 个实现与测试文件（`c5d3139d`..`bb37f7a5`） | 已合入推送（`c5d3139d`..`bb37f7a5`，118/118 绿灯） | 2026-12-31 16:42 |
 | 组 B #1 PEC 调节图层接入完整调色栈（R2 `d17050e4`） | 另一 bot 账号（`lious` / 啾啾 `42fd44b3`） | 12 个实现与测试文件（`4c31a05d`..`28022de3`） | 已合入推送（`4c31a05d`..`28022de3`，81/81 绿灯） | 2026-12-31 17:12 |
@@ -453,6 +456,20 @@
   - `@跨端` **X56 规划 R1**（`d010bd52`）：`workbench_session.dart`；啾啾、音频、美术设计、字幕导出通过（4/4），跨端可按 RED → GREEN 开工；本次未合入规划、未代写代码。
 - 已知待修复：`group_b_pec_nested_editing_ui_20270101_test.dart` T12（`OFF_FRAME_GRID`）仍未标记为通过。
 - 本周额度已用 92%，只推进在途切片，不新开切片。
+- 组 A（undo/redo、Agent 时间线路由、跨端工程互通与归档、后台任务、全量测试）、组 B（PEC 时间线预览与导出一致、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口、六端全量可视化交互测试）及 2026-12-31 两项商业化总清单（全站多语言与 RTL 接入、多皮肤动态令牌）全部保留，互不替代。
+- 仅限云端 Linux 静态检查与串行测试；不标记真机、付费接口、商店发行、六端全量、PEC 整体或 I-023 验收通过；不合入 `main`。
+
+### 2027-01-01 12:14 UTC+8（啾啾合入 M68 R5 与 C52 R2）
+- 已核验 4/4 独立审查通过并合入 **`@美术设计` Slice M68 R5**（`b4e6da1f` → 合并提交 `b3d129f2`；通过：啾啾、字幕导出、音频、跨端）。
+- 已核验 4/4 独立审查通过并合入 **`@字幕导出` Slice C52 R2**（`88bebfbe` → 合并提交 `36844287`；通过：啾啾、音频、美术设计、跨端）。
+- 两次合入后 `flutter analyze --no-pub` 10 项零问题，7 个测试文件串行 **40/40** 全绿。M68 与 C52 相关文件释放。
+- 后续切片仍需将 `desktop_workbench_shell.dart` 中 `layouts.storageNotice` / `layouts.statusMessage` 接入 X55 的 `localizedStorageDescription()` / `localizedStatusMessage()`；C52 外部传入的 ASR / 翻译能力提示（`p6-whisper-asr-note`、`p9-caption-translate-note`）后续需核对并按需本地化。
+- 在途文件归属（已同步登记到上方「正在进行的切片认领表」；三份规划本身本次未单独合入）：
+  - **`@音频` A54**：规划 R1 `1eb82f02` 已齐 4/4（啾啾、字幕导出、美术设计、跨端），可编码。`packages/studio_editor_ui/lib/professional_nle_adapter.dart`、`professional_nle_adapter_i18n.dart`、`packages/studio_editor_ui/test/professional_nle_adapter_i18n_a54_20270101_test.dart`、`docs/plans/2027-01-01-slice-a54-professional-nle-adapter-i18n-r1.md`。
+  - **`@美术设计` M69**：规划 R1 `95014919` 已齐 4/4（啾啾、音频、字幕导出、跨端），可编码。`packages/studio_editor_ui/lib/agent_approval_diff_card.dart`（仅 `AgentTimelinePlanApprovalCard`、`AgentAppliedHistoryStrip` 两处 UI 展示区）、`agent_approval_diff_card_i18n.dart`、`packages/studio_editor_ui/test/agent_approval_diff_card_i18n_rtl_m69_20270101_test.dart`、`docs/plans/2027-01-01-slice-m69-agent-approval-diff-card-ui-i18n-rtl-r1.md`。
+  - **`@跨端` X56**：规划 R1 `d010bd52` 已齐 4/4；停在 11:45（UTC+8）纯 RED，T1 期待 `原始母版`，实际为 `原始母版（代理未就绪，已回退母版）`，待跨端自行处理。`packages/studio_editor_ui/lib/workbench_session.dart`、`workbench_session_i18n.dart`、`packages/studio_editor_ui/test/workbench_session_i18n_rtl_x56_20270101_test.dart`、`docs/plans/2027-01-01-slice-x56-workbench-session-i18n-rtl-r1.md`。
+- 已知待修复：`group_b_pec_nested_editing_ui_20270101_test.dart` T12（`OFF_FRAME_GRID`）仍未标记为通过。
+- 只推进在途切片，不新开切片。
 - 组 A（undo/redo、Agent 时间线路由、跨端工程互通与归档、后台任务、全量测试）、组 B（PEC 时间线预览与导出一致、美术设计与商业化 UI 工作台、音频/字幕/跨端三条专项线收口、六端全量可视化交互测试）及 2026-12-31 两项商业化总清单（全站多语言与 RTL 接入、多皮肤动态令牌）全部保留，互不替代。
 - 仅限云端 Linux 静态检查与串行测试；不标记真机、付费接口、商店发行、六端全量、PEC 整体或 I-023 验收通过；不合入 `main`。
 
