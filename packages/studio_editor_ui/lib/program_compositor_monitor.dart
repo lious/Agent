@@ -30,6 +30,9 @@ import 'professional_nle_adapter.dart';
 import 'professional_workbench_controller.dart';
 import 'reachable_document_clip_ids.dart';
 import 'workbench_session.dart';
+import 'package:studio_i18n_a11y/studio_i18n_a11y.dart';
+import 'workbench_locale.dart';
+import 'workbench_mediabin_keymaps_monitor_3panels_i18n.dart';
 import 'workbench_playback_clock.dart';
 
 /// Center host keyed `program-compositor-frame`.
@@ -265,7 +268,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   static int _monitorProgramAudioPrepSeq = 0;
 
   ProgramFramePixels? _display;
-  String? _status;
+  A52ProgramMonitorStatusKind? _statusKind;
+  String? _statusDetail;
   ui.Image? _image;
   final SingleFlightLatestCoalescer _refreshCoalescer =
       SingleFlightLatestCoalescer();
@@ -840,8 +844,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _programAudioPlan = _planForSession();
         _playedProgramAudio = false;
         _lastAudioEvaluation = null;
-        _status =
-            '节目合成器未接 native CPU 合成（真实媒体）。不以色块冒充节目帧。';
+        _statusKind = A52ProgramMonitorStatusKind.noNativeCompositor;
+        _statusDetail = null;
       });
       return;
     }
@@ -922,9 +926,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _display = shown;
         _lastDeliveredFrameIndex = delivery;
         _programAudioPlan = plan;
-        _status = audioError == null
+        _statusKind = audioError == null
             ? null
-            : '节目帧已合成；节目声音求值失败：$audioError';
+            : A52ProgramMonitorStatusKind.audioEvalFailed;
+        _statusDetail = audioError?.toString();
       });
       unawaited(_decodeAndApply(shown, id));
     } on StudioException catch (e) {
@@ -934,7 +939,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _display = null;
         _image = null;
         _programAudioPlan = _planForSession();
-        _status = '节目合成拒绝：${e.code}（诚实失败，不是节目帧）';
+        _statusKind = A52ProgramMonitorStatusKind.rejected;
+        _statusDetail = e.code;
       });
     } catch (e) {
       if (!mounted || !_refreshCoalescer.isCurrent(id)) return;
@@ -943,7 +949,8 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
         _display = null;
         _image = null;
         _programAudioPlan = _planForSession();
-        _status = '节目合成失败：$e';
+        _statusKind = A52ProgramMonitorStatusKind.failed;
+        _statusDetail = '$e';
       });
     }
   }
@@ -976,6 +983,10 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = EditingBayPalette.of(context);
+    final locale =
+        WorkbenchLocaleScope.maybeOf(context)?.locale ?? StudioUiLocale.zhHans;
+    final strings = A52ProgramMonitorStrings(locale);
+    final bounds = _sequenceBounds();
     return SizedBox(
       key: const Key('program-compositor-frame'),
       height: widget.height,
@@ -1004,13 +1015,28 @@ class ProgramCompositorMonitorState extends State<ProgramCompositorMonitor> {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    _status ?? '等待节目帧…',
+                    strings.statusText(_statusKind, detail: _statusDetail),
                     key: const Key('program-compositor-status'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
               ),
+            Positioned(
+              bottom: 6,
+              left: 6,
+              child: Directionality(
+                key: const Key('a52_program_monitor_technical_ltr'),
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '${bounds.canvasWidth}x${bounds.canvasHeight} · ${_statusKind?.code ?? (_display != null ? 'LIVE' : 'WAIT')}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Color(palette.textSecondary),
+                  ),
+                ),
+              ),
+            ),
             if (widget.session.isPlaying &&
                 (!(_programAudioPlan?.previewCanPlayProgramAudio ?? false) ||
                     _lastAudioPrepareFailed) &&
